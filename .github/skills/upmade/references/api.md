@@ -180,7 +180,7 @@ Generated from Stencil docs JSON. For framework bindings, use the matching setup
 | activeWorkspaceId | string |  | Optional workspace ID to set as active. If provided, the editor will automatically activate the workspace with this ID. |
 | assetStorageConfig | UpmadeAssetStorageConfig |  |  |
 | chatBoxChips | UpmadeChatBoxChip[] |  | Chips shown above the chat box, e.g. the selected object or the element the next prompt refers to. Up to three share one row as wide as the box; the rest are summarized as "+N more". Pass a new array to change them. The editor never removes chips itself: update the array when \`chatChipRemove\` fires. |
-| chatBoxMenuItems | IUpmadeMenuItem<any>[] |  | Items of the chat box's "+" menu, left of the input (one level). Defaults to "Add image" and "Add agent" (\`UPMADE_DEFAULT_CHAT_BOX_MENU_ITEMS\`), which only emit \`chatBoxMenuItemSelect\`: the app decides what they do. An item's \`action\` runs when it is picked. \`[]\` hides the "+". |
+| chatBoxMenuItems | IUpmadeMenuItem<any>[] |  | Items of the chat box's "+" menu, left of the input. An item with \`children\` drills down: the menu stays open and slides in its children (any depth) with a back button. Defaults to "Add image" and "Add agent" (\`UPMADE_DEFAULT_CHAT_BOX_MENU_ITEMS\`); "Add agent" opens one child per agent (pink, green, yellow), all of which only emit \`chatBoxMenuItemSelect\`: the app decides what they do. An item's \`action\` runs with its parent when it is picked. \`[]\` hides the "+". |
 | chatBoxMode | "collapsed" \| "expanded" |  | Initial chat box mode. A collapsed chat box expands automatically when its text overflows one row. |
 | chatSession | UpmadeChatSession |  | A chat session the chat box sends its prompts to, with \`chatBoxChips\` as what they refer to. While it runs, the chat box shows its progress and the stop button stops it. Call \`preventDefault()\` on \`chatSubmit\` to send a prompt yourself. |
 | cursorTarget | HTMLElement |  | The element to use as the target for the cursor. Defaults to the editor container if not set. |
@@ -338,7 +338,7 @@ Generated from Stencil docs JSON. For framework bindings, use the matching setup
 | activeWorkspaceChange | ActiveWorkspaceChangeEvent |  |
 | agentsChange | UpmadeAgentsChangeEvent | Emitted when agents are added or removed, or when what the avatar stack shows of them changes (name, color, avatar, status, visibility, activity). Never emitted for plain cursor motion. |
 | awarenessChange | Map<number, Record<string, any>> |  |
-| chatBoxMenuItemSelect | IUpmadeMenuItemSelectEvent | Emitted when an item of the chat box's "+" menu is picked, after its \`action\`. \`detail.item.id\` is \`'image'\` or \`'agent'\` for the default items. |
+| chatBoxMenuItemSelect | IUpmadeMenuItemSelectEvent | Emitted when an item of the chat box's "+" menu is picked, after its \`action\`. \`detail.item.id\` is \`'image'\`, or \`'pink'\`, \`'green'\` or \`'yellow'\` (parent \`'agent'\`) for the default items; \`detail.parent\` is the item's parent (\`null\` on the top level). |
 | chatChipRemove | UpmadeChatBoxChip | Emitted with the chat box chip whose remove button the user activated. The chip stays until \`chatBoxChips\` no longer contains it. |
 | chatStop | void | Emitted when the user stops the current chat response. A \`chatSession\` is stopped too. |
 | chatSubmit | string | Emitted with the chat box text when the user submits it. With a \`chatSession\`, the prompt is sent to it unless a listener calls \`preventDefault()\`. |

@@ -33,11 +33,22 @@ export const UPMADE_CHAT_BOX_MENU_IMAGE_ITEM: Readonly<IUpmadeMenuItem> = Object
   icon: 'image',
 });
 
-/** Item of the chat box's "+" menu that adds an agent. Shown by default; what it does is up to the app (`chatBoxMenuItemSelect`). */
+/** Children of the chat box's "agent" menu item: one per agent, in the agent's colour (`value`). */
+export const UPMADE_CHAT_BOX_MENU_AGENT_ITEMS: readonly Readonly<IUpmadeMenuItem<string>>[] = Object.freeze([
+  Object.freeze({ id: 'pink', label: 'chatBox.menu.agent.pink', icon: 'bot', iconColor: '#FF6AB5', value: '#FF6AB5' }),
+  Object.freeze({ id: 'green', label: 'chatBox.menu.agent.green', icon: 'bot', iconColor: '#4ADE80', value: '#4ADE80' }),
+  Object.freeze({ id: 'yellow', label: 'chatBox.menu.agent.yellow', icon: 'bot', iconColor: '#FFD60A', value: '#FFD60A' }),
+]);
+
+/**
+ * Item of the chat box's "+" menu that adds an agent. Shown by default; it opens its children, one per agent (pink,
+ * green, yellow). What picking one does is up to the app (`chatBoxMenuItemSelect`, with this item as `parent`).
+ */
 export const UPMADE_CHAT_BOX_MENU_AGENT_ITEM: Readonly<IUpmadeMenuItem> = Object.freeze({
   id: 'agent',
   label: 'chatBox.menu.agent',
   icon: 'bot',
+  children: UPMADE_CHAT_BOX_MENU_AGENT_ITEMS as IUpmadeMenuItem[],
 });
 
 /** The default items of the chat box's "+" menu. */

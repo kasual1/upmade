@@ -128,7 +128,7 @@ export namespace Components {
          */
         "loading": boolean;
         /**
-          * Items of the "+" menu left of the input, one level (children are ignored). The "+" is hidden without items. A picked item's `action` runs, then `menuItemSelect` is emitted. `isVisible` (also a function) hides items; a label that is a term key is translated.
+          * Items of the "+" menu left of the input. The "+" is hidden without items. An item with `children` drills down: the menu stays open and slides in its children (any depth), with a back button. A picked item's `action` runs with its parent, then `menuItemSelect` is emitted. `isVisible` (also a function) hides items at every level, and an item whose children are all hidden is hidden too; a label that is a term key is translated.
           * @default []
          */
         "menuItems": IUpmadeMenuItem[];
@@ -267,6 +267,27 @@ export namespace Components {
          */
         "trapFocus": boolean;
     }
+    /**
+     * A menu whose items can have nested children (any depth). Picking an item with children keeps the menu
+     * open and slides its children in, with a header to go back; picking any other item emits `itemSelect`.
+     * Looks like `upmade-menu` and uses its `--upmade-menu-*` CSS variables.
+     */
+    interface UpmadeDrilldownMenu {
+        /**
+          * Accessible label of the back button of nested levels.
+          * @default 'Back'
+         */
+        "backLabel": string;
+        /**
+          * Items of the root level. An item with `children` opens them as the next level instead of being picked.
+          * @default []
+         */
+        "items": IUpmadeMenuItem[];
+        /**
+          * Shows the root level again, without animation.
+         */
+        "reset": () => Promise<void>;
+    }
     interface UpmadeDropdown {
         /**
           * Force the dropdown to open in a specific direction instead of auto-detecting
@@ -316,7 +337,7 @@ export namespace Components {
          */
         "chatBoxChips": UpmadeChatBoxChip[];
         /**
-          * Items of the chat box's "+" menu, left of the input (one level). Defaults to "Add image" and "Add agent" (`UPMADE_DEFAULT_CHAT_BOX_MENU_ITEMS`), which only emit `chatBoxMenuItemSelect`: the app decides what they do. An item's `action` runs when it is picked. `[]` hides the "+".
+          * Items of the chat box's "+" menu, left of the input. An item with `children` drills down: the menu stays open and slides in its children (any depth) with a back button. Defaults to "Add image" and "Add agent" (`UPMADE_DEFAULT_CHAT_BOX_MENU_ITEMS`); "Add agent" opens one child per agent: pink, green and yellow (`UPMADE_CHAT_BOX_MENU_AGENT_ITEMS`). The defaults only emit `chatBoxMenuItemSelect`: the app decides what they do. An item's `action` runs with its parent when it is picked. `[]` hides the "+".
           * @default [...UPMADE_DEFAULT_CHAT_BOX_MENU_ITEMS]
          */
         "chatBoxMenuItems": IUpmadeMenuItem[];
@@ -1198,6 +1219,10 @@ export interface UpmadeDialogCustomEvent<T> extends CustomEvent<T> {
     detail: T;
     target: HTMLUpmadeDialogElement;
 }
+export interface UpmadeDrilldownMenuCustomEvent<T> extends CustomEvent<T> {
+    detail: T;
+    target: HTMLUpmadeDrilldownMenuElement;
+}
 export interface UpmadeDropdownCustomEvent<T> extends CustomEvent<T> {
     detail: T;
     target: HTMLUpmadeDropdownElement;
@@ -1484,6 +1509,28 @@ declare global {
     var HTMLUpmadeDialogElement: {
         prototype: HTMLUpmadeDialogElement;
         new (): HTMLUpmadeDialogElement;
+    };
+    interface HTMLUpmadeDrilldownMenuElementEventMap {
+        "itemSelect": IUpmadeMenuItemSelectEvent;
+    }
+    /**
+     * A menu whose items can have nested children (any depth). Picking an item with children keeps the menu
+     * open and slides its children in, with a header to go back; picking any other item emits `itemSelect`.
+     * Looks like `upmade-menu` and uses its `--upmade-menu-*` CSS variables.
+     */
+    interface HTMLUpmadeDrilldownMenuElement extends Components.UpmadeDrilldownMenu, HTMLStencilElement {
+        addEventListener<K extends keyof HTMLUpmadeDrilldownMenuElementEventMap>(type: K, listener: (this: HTMLUpmadeDrilldownMenuElement, ev: UpmadeDrilldownMenuCustomEvent<HTMLUpmadeDrilldownMenuElementEventMap[K]>) => any, options?: boolean | AddEventListenerOptions): void;
+        addEventListener<K extends keyof DocumentEventMap>(type: K, listener: (this: Document, ev: DocumentEventMap[K]) => any, options?: boolean | AddEventListenerOptions): void;
+        addEventListener<K extends keyof HTMLElementEventMap>(type: K, listener: (this: HTMLElement, ev: HTMLElementEventMap[K]) => any, options?: boolean | AddEventListenerOptions): void;
+        addEventListener(type: string, listener: EventListenerOrEventListenerObject, options?: boolean | AddEventListenerOptions): void;
+        removeEventListener<K extends keyof HTMLUpmadeDrilldownMenuElementEventMap>(type: K, listener: (this: HTMLUpmadeDrilldownMenuElement, ev: UpmadeDrilldownMenuCustomEvent<HTMLUpmadeDrilldownMenuElementEventMap[K]>) => any, options?: boolean | EventListenerOptions): void;
+        removeEventListener<K extends keyof DocumentEventMap>(type: K, listener: (this: Document, ev: DocumentEventMap[K]) => any, options?: boolean | EventListenerOptions): void;
+        removeEventListener<K extends keyof HTMLElementEventMap>(type: K, listener: (this: HTMLElement, ev: HTMLElementEventMap[K]) => any, options?: boolean | EventListenerOptions): void;
+        removeEventListener(type: string, listener: EventListenerOrEventListenerObject, options?: boolean | EventListenerOptions): void;
+    }
+    var HTMLUpmadeDrilldownMenuElement: {
+        prototype: HTMLUpmadeDrilldownMenuElement;
+        new (): HTMLUpmadeDrilldownMenuElement;
     };
     interface HTMLUpmadeDropdownElementEventMap {
         "valueChanged": string;
@@ -2079,6 +2126,7 @@ declare global {
         "upmade-current-user": HTMLUpmadeCurrentUserElement;
         "upmade-current-user-dialog": HTMLUpmadeCurrentUserDialogElement;
         "upmade-dialog": HTMLUpmadeDialogElement;
+        "upmade-drilldown-menu": HTMLUpmadeDrilldownMenuElement;
         "upmade-dropdown": HTMLUpmadeDropdownElement;
         "upmade-editor": HTMLUpmadeEditorElement;
         "upmade-export": HTMLUpmadeExportElement;
@@ -2224,7 +2272,7 @@ declare namespace LocalJSX {
          */
         "loading"?: boolean;
         /**
-          * Items of the "+" menu left of the input, one level (children are ignored). The "+" is hidden without items. A picked item's `action` runs, then `menuItemSelect` is emitted. `isVisible` (also a function) hides items; a label that is a term key is translated.
+          * Items of the "+" menu left of the input. The "+" is hidden without items. An item with `children` drills down: the menu stays open and slides in its children (any depth), with a back button. A picked item's `action` runs with its parent, then `menuItemSelect` is emitted. `isVisible` (also a function) hides items at every level, and an item whose children are all hidden is hidden too; a label that is a term key is translated.
           * @default []
          */
         "menuItems"?: IUpmadeMenuItem[];
@@ -2393,6 +2441,27 @@ declare namespace LocalJSX {
          */
         "trapFocus"?: boolean;
     }
+    /**
+     * A menu whose items can have nested children (any depth). Picking an item with children keeps the menu
+     * open and slides its children in, with a header to go back; picking any other item emits `itemSelect`.
+     * Looks like `upmade-menu` and uses its `--upmade-menu-*` CSS variables.
+     */
+    interface UpmadeDrilldownMenu {
+        /**
+          * Accessible label of the back button of nested levels.
+          * @default 'Back'
+         */
+        "backLabel"?: string;
+        /**
+          * Items of the root level. An item with `children` opens them as the next level instead of being picked.
+          * @default []
+         */
+        "items"?: IUpmadeMenuItem[];
+        /**
+          * Emitted when an item without children is picked, with its immediate parent (`null` on the root level).
+         */
+        "onItemSelect"?: (event: UpmadeDrilldownMenuCustomEvent<IUpmadeMenuItemSelectEvent>) => void;
+    }
     interface UpmadeDropdown {
         /**
           * Force the dropdown to open in a specific direction instead of auto-detecting
@@ -2426,7 +2495,7 @@ declare namespace LocalJSX {
          */
         "chatBoxChips"?: UpmadeChatBoxChip[];
         /**
-          * Items of the chat box's "+" menu, left of the input (one level). Defaults to "Add image" and "Add agent" (`UPMADE_DEFAULT_CHAT_BOX_MENU_ITEMS`), which only emit `chatBoxMenuItemSelect`: the app decides what they do. An item's `action` runs when it is picked. `[]` hides the "+".
+          * Items of the chat box's "+" menu, left of the input. An item with `children` drills down: the menu stays open and slides in its children (any depth) with a back button. Defaults to "Add image" and "Add agent" (`UPMADE_DEFAULT_CHAT_BOX_MENU_ITEMS`); "Add agent" opens one child per agent: pink, green and yellow (`UPMADE_CHAT_BOX_MENU_AGENT_ITEMS`). The defaults only emit `chatBoxMenuItemSelect`: the app decides what they do. An item's `action` runs with its parent when it is picked. `[]` hides the "+".
           * @default [...UPMADE_DEFAULT_CHAT_BOX_MENU_ITEMS]
          */
         "chatBoxMenuItems"?: IUpmadeMenuItem[];
@@ -2556,7 +2625,7 @@ declare namespace LocalJSX {
         "onAgentsChange"?: (event: UpmadeEditorCustomEvent<UpmadeAgentsChangeEvent>) => void;
         "onAwarenessChange"?: (event: UpmadeEditorCustomEvent<Map<number, Record<string, any>>>) => void;
         /**
-          * Emitted when an item of the chat box's "+" menu is picked, after its `action`. `detail.item.id` is `'image'` or `'agent'` for the default items.
+          * Emitted when an item of the chat box's "+" menu is picked, after its `action`. `detail.item.id` is `'image'`, or `'pink'`, `'green'` or `'yellow'` (parent `'agent'`) for the default items; `detail.parent` is the item's parent (`null` on the top level).
          */
         "onChatBoxMenuItemSelect"?: (event: UpmadeEditorCustomEvent<IUpmadeMenuItemSelectEvent>) => void;
         /**
@@ -3304,6 +3373,9 @@ declare namespace LocalJSX {
         "fullscreenOnMobile": boolean;
         "contained": boolean;
     }
+    interface UpmadeDrilldownMenuAttributes {
+        "backLabel": string;
+    }
     interface UpmadeDropdownAttributes {
         "value": string;
         "width": string;
@@ -3455,6 +3527,7 @@ declare namespace LocalJSX {
         "upmade-current-user": Omit<UpmadeCurrentUser, keyof UpmadeCurrentUserAttributes> & { [K in keyof UpmadeCurrentUser & keyof UpmadeCurrentUserAttributes]?: UpmadeCurrentUser[K] } & { [K in keyof UpmadeCurrentUser & keyof UpmadeCurrentUserAttributes as `attr:${K}`]?: UpmadeCurrentUserAttributes[K] } & { [K in keyof UpmadeCurrentUser & keyof UpmadeCurrentUserAttributes as `prop:${K}`]?: UpmadeCurrentUser[K] };
         "upmade-current-user-dialog": UpmadeCurrentUserDialog;
         "upmade-dialog": Omit<UpmadeDialog, keyof UpmadeDialogAttributes> & { [K in keyof UpmadeDialog & keyof UpmadeDialogAttributes]?: UpmadeDialog[K] } & { [K in keyof UpmadeDialog & keyof UpmadeDialogAttributes as `attr:${K}`]?: UpmadeDialogAttributes[K] } & { [K in keyof UpmadeDialog & keyof UpmadeDialogAttributes as `prop:${K}`]?: UpmadeDialog[K] };
+        "upmade-drilldown-menu": Omit<UpmadeDrilldownMenu, keyof UpmadeDrilldownMenuAttributes> & { [K in keyof UpmadeDrilldownMenu & keyof UpmadeDrilldownMenuAttributes]?: UpmadeDrilldownMenu[K] } & { [K in keyof UpmadeDrilldownMenu & keyof UpmadeDrilldownMenuAttributes as `attr:${K}`]?: UpmadeDrilldownMenuAttributes[K] } & { [K in keyof UpmadeDrilldownMenu & keyof UpmadeDrilldownMenuAttributes as `prop:${K}`]?: UpmadeDrilldownMenu[K] };
         "upmade-dropdown": Omit<UpmadeDropdown, keyof UpmadeDropdownAttributes> & { [K in keyof UpmadeDropdown & keyof UpmadeDropdownAttributes]?: UpmadeDropdown[K] } & { [K in keyof UpmadeDropdown & keyof UpmadeDropdownAttributes as `attr:${K}`]?: UpmadeDropdownAttributes[K] } & { [K in keyof UpmadeDropdown & keyof UpmadeDropdownAttributes as `prop:${K}`]?: UpmadeDropdown[K] };
         "upmade-editor": Omit<UpmadeEditor, keyof UpmadeEditorAttributes> & { [K in keyof UpmadeEditor & keyof UpmadeEditorAttributes]?: UpmadeEditor[K] } & { [K in keyof UpmadeEditor & keyof UpmadeEditorAttributes as `attr:${K}`]?: UpmadeEditorAttributes[K] } & { [K in keyof UpmadeEditor & keyof UpmadeEditorAttributes as `prop:${K}`]?: UpmadeEditor[K] };
         "upmade-export": Omit<UpmadeExport, keyof UpmadeExportAttributes> & { [K in keyof UpmadeExport & keyof UpmadeExportAttributes]?: UpmadeExport[K] } & { [K in keyof UpmadeExport & keyof UpmadeExportAttributes as `attr:${K}`]?: UpmadeExportAttributes[K] } & { [K in keyof UpmadeExport & keyof UpmadeExportAttributes as `prop:${K}`]?: UpmadeExport[K] };
@@ -3504,6 +3577,12 @@ declare module "@stencil/core" {
             "upmade-current-user": LocalJSX.IntrinsicElements["upmade-current-user"] & JSXBase.HTMLAttributes<HTMLUpmadeCurrentUserElement>;
             "upmade-current-user-dialog": LocalJSX.IntrinsicElements["upmade-current-user-dialog"] & JSXBase.HTMLAttributes<HTMLUpmadeCurrentUserDialogElement>;
             "upmade-dialog": LocalJSX.IntrinsicElements["upmade-dialog"] & JSXBase.HTMLAttributes<HTMLUpmadeDialogElement>;
+            /**
+             * A menu whose items can have nested children (any depth). Picking an item with children keeps the menu
+             * open and slides its children in, with a header to go back; picking any other item emits `itemSelect`.
+             * Looks like `upmade-menu` and uses its `--upmade-menu-*` CSS variables.
+             */
+            "upmade-drilldown-menu": LocalJSX.IntrinsicElements["upmade-drilldown-menu"] & JSXBase.HTMLAttributes<HTMLUpmadeDrilldownMenuElement>;
             "upmade-dropdown": LocalJSX.IntrinsicElements["upmade-dropdown"] & JSXBase.HTMLAttributes<HTMLUpmadeDropdownElement>;
             "upmade-editor": LocalJSX.IntrinsicElements["upmade-editor"] & JSXBase.HTMLAttributes<HTMLUpmadeEditorElement>;
             "upmade-export": LocalJSX.IntrinsicElements["upmade-export"] & JSXBase.HTMLAttributes<HTMLUpmadeExportElement>;

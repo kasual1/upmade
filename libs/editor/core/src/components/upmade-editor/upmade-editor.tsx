@@ -485,9 +485,11 @@ export class UpmadeEditor {
   /** Initial chat box mode. A collapsed chat box expands automatically when its text overflows one row. */
   @Prop() chatBoxMode: UpmadeChatBoxMode = "collapsed";
   /**
-   * Items of the chat box's "+" menu, left of the input (one level). Defaults to "Add image" and "Add agent"
-   * (`UPMADE_DEFAULT_CHAT_BOX_MENU_ITEMS`), which only emit `chatBoxMenuItemSelect`: the app decides what they do.
-   * An item's `action` runs when it is picked. `[]` hides the "+".
+   * Items of the chat box's "+" menu, left of the input. An item with `children` drills down: the menu stays open and
+   * slides in its children (any depth) with a back button. Defaults to "Add image" and "Add agent"
+   * (`UPMADE_DEFAULT_CHAT_BOX_MENU_ITEMS`); "Add agent" opens one child per agent: pink, green and yellow
+   * (`UPMADE_CHAT_BOX_MENU_AGENT_ITEMS`). The defaults only emit `chatBoxMenuItemSelect`: the app decides what they do.
+   * An item's `action` runs with its parent when it is picked. `[]` hides the "+".
    */
   @Prop() chatBoxMenuItems: IUpmadeMenuItem[] = [...UPMADE_DEFAULT_CHAT_BOX_MENU_ITEMS];
   /** Whether the chat box shows its progress ring and turns its send button into a stop button. */
@@ -575,8 +577,8 @@ export class UpmadeEditor {
   @Event()
   cursorLabelAction!: EventEmitter<UpmadeCursorLabelActionEvent>;
   /**
-   * Emitted when an item of the chat box's "+" menu is picked, after its `action`. `detail.item.id` is `'image'`
-   * or `'agent'` for the default items.
+   * Emitted when an item of the chat box's "+" menu is picked, after its `action`. `detail.item.id` is `'image'`,
+   * or `'pink'`, `'green'` or `'yellow'` (parent `'agent'`) for the default items; `detail.parent` is the item's parent (`null` on the top level).
    */
   @Event()
   chatBoxMenuItemSelect!: EventEmitter<IUpmadeMenuItemSelectEvent>;

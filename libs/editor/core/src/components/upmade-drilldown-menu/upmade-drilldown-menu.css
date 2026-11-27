@@ -1,0 +1,239 @@
+/* The container looks like upmade-menu; the padding moves into each level so levels slide edge to edge. */
+:host {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  font-family: var(--upmade-menu-font-family, var(--upmade-global-font-family, sans-serif));
+  background-color: var(--upmade-menu-background-color, #ffffff);
+  width: var(--upmade-menu-width, 200px);
+  border-radius: var(--upmade-menu-border-radius, 12px);
+  box-shadow: var(--upmade-menu-box-shadow, 0 0 3px rgba(0, 0, 0, 0.08));
+  border: var(--upmade-menu-border, 1px solid #ebebeb);
+  z-index: 2;
+  max-height: var(--upmade-portal-max-height, 300px);
+  box-sizing: border-box;
+  overflow: hidden;
+  -webkit-tap-highlight-color: transparent;
+  clip-path: inset(0 round var(--upmade-menu-border-radius, 12px));
+}
+
+.drilldown-viewport {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  flex: 0 1 auto;
+  min-height: 0;
+  overflow: hidden;
+  transition: height 200ms ease;
+}
+
+.drilldown-level {
+  display: flex;
+  flex-direction: column;
+  flex: 0 1 auto;
+  min-height: 0;
+  gap: var(--upmade-menu-gap, 4px);
+  padding: var(--upmade-menu-padding, 8px);
+  box-sizing: border-box;
+  overflow-y: auto;
+  scrollbar-color: var(--upmade-global-scrollbar-thumb-color, #ebebeb) transparent;
+  scrollbar-width: thin;
+}
+
+/* Opened above its anchor, the menu grows and shrinks at its top edge: the levels stay at the bottom, so they only
+   slide horizontally while the top edge uncovers or covers rows. */
+.drilldown-viewport.grows-up {
+  justify-content: flex-end;
+}
+
+.drilldown-viewport.grows-up .drilldown-level.leaving {
+  top: auto;
+  bottom: 0;
+}
+
+/* While the height animates, the shown level keeps its final size (set by the component) instead of shrinking with
+   the changing viewport. */
+.drilldown-viewport.animating .drilldown-level.current {
+  flex-shrink: 0;
+}
+
+.drilldown-level.leaving {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  pointer-events: none;
+}
+
+.drilldown-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--upmade-menu-gap, 4px);
+}
+
+.enter-forward {
+  animation: drilldown-enter-from-right 200ms ease both;
+}
+
+.leave-forward {
+  animation: drilldown-leave-to-left 200ms ease both;
+}
+
+.enter-back {
+  animation: drilldown-enter-from-left 200ms ease both;
+}
+
+.leave-back {
+  animation: drilldown-leave-to-right 200ms ease both;
+}
+
+@keyframes drilldown-enter-from-right {
+  from {
+    transform: translateX(100%);
+    opacity: 0;
+  }
+  to {
+    transform: none;
+    opacity: 1;
+  }
+}
+
+@keyframes drilldown-leave-to-left {
+  /* A level still sliding in when the user navigates again leaves from where it is (set by the component). */
+  from {
+    transform: var(--drilldown-leave-from-transform, none);
+    opacity: var(--drilldown-leave-from-opacity, 1);
+  }
+  to {
+    transform: translateX(-100%);
+    opacity: 0;
+  }
+}
+
+@keyframes drilldown-enter-from-left {
+  from {
+    transform: translateX(-100%);
+    opacity: 0;
+  }
+  to {
+    transform: none;
+    opacity: 1;
+  }
+}
+
+@keyframes drilldown-leave-to-right {
+  /* A level still sliding in when the user navigates again leaves from where it is (set by the component). */
+  from {
+    transform: var(--drilldown-leave-from-transform, none);
+    opacity: var(--drilldown-leave-from-opacity, 1);
+  }
+  to {
+    transform: translateX(100%);
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .drilldown-viewport {
+    transition: none;
+  }
+
+  .enter-forward,
+  .leave-forward,
+  .enter-back,
+  .leave-back {
+    animation: none;
+  }
+}
+
+/* Rows: the look of upmade-menu-item. */
+.drilldown-item,
+.drilldown-back {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-shrink: 0;
+  width: 100%;
+  margin: 0;
+  padding: var(--upmade-menu-item-padding, 8px);
+  box-sizing: border-box;
+  gap: 16px;
+  height: var(--upmade-menu-item-height, 40px);
+  min-height: var(--upmade-menu-item-min-height, 40px);
+  font-family: var(--upmade-menu-font-family, var(--upmade-global-font-family, sans-serif));
+  font-size: var(--upmade-menu-item-font-size, 14px);
+  color: var(--upmade-menu-item-color, #333333);
+  text-align: left;
+  background: transparent;
+  border: none;
+  border-radius: var(--upmade-menu-item-border-radius, 12px);
+  cursor: var(--upmade-global-pointer-cursor, pointer);
+  -webkit-tap-highlight-color: transparent;
+}
+
+.drilldown-back {
+  justify-content: flex-start;
+  gap: 8px;
+  font-weight: 600;
+}
+
+.drilldown-item:focus,
+.drilldown-back:focus {
+  outline: none;
+}
+
+.drilldown-item:focus-visible,
+.drilldown-back:focus-visible {
+  background-color: var(--upmade-menu-item-overlay-background-color, hsl(0, 0%, 0%, 4.3%));
+}
+
+@media (hover: hover) {
+  .drilldown-item:hover,
+  .drilldown-back:hover {
+    background-color: var(--upmade-menu-item-overlay-background-color, hsl(0, 0%, 0%, 4.3%));
+  }
+}
+
+.drilldown-item.selected {
+  background-color: var(--upmade-menu-item-selected-background-color, #007aff);
+  color: var(--upmade-menu-item-selected-color, #ffffff);
+}
+
+.drilldown-item.disabled {
+  opacity: 0.5;
+  pointer-events: none;
+  cursor: default;
+}
+
+upmade-icon {
+  --upmade-icon-color: var(--upmade-menu-item-color, #333333);
+  flex-shrink: 0;
+}
+
+.drilldown-item.selected upmade-icon {
+  --upmade-icon-color: var(--upmade-menu-item-selected-color, #ffffff);
+}
+
+.drilldown-item-content {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+}
+
+.drilldown-item-icon {
+  display: flex;
+  align-items: center;
+  line-height: 0;
+}
+
+.drilldown-item-label,
+.drilldown-back-label {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  min-width: 0;
+}

@@ -112,6 +112,10 @@ export interface UpmadeTerms {
   'chatBox.menu': string;
   'chatBox.menu.image': string;
   'chatBox.menu.agent': string;
+  'chatBox.menu.agent.pink': string;
+  'chatBox.menu.agent.green': string;
+  'chatBox.menu.agent.yellow': string;
+  'chatBox.menu.back': string;
 
   // Utility panel
   'utility.undo': string;

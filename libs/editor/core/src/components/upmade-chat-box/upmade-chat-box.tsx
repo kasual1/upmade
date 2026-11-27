@@ -46,9 +46,10 @@ export class UpmadeChatBox {
   @Prop() chips: UpmadeChatBoxChip[] = [];
 
   /**
-   * Items of the "+" menu left of the input, one level (children are ignored). The "+" is hidden without items.
-   * A picked item's `action` runs, then `menuItemSelect` is emitted. `isVisible` (also a function) hides items;
-   * a label that is a term key is translated.
+   * Items of the "+" menu left of the input. The "+" is hidden without items. An item with `children` drills down:
+   * the menu stays open and slides in its children (any depth), with a back button. A picked item's `action` runs
+   * with its parent, then `menuItemSelect` is emitted. `isVisible` (also a function) hides items at every level,
+   * and an item whose children are all hidden is hidden too; a label that is a term key is translated.
    */
   @Prop() menuItems: IUpmadeMenuItem[] = [];
 
@@ -91,8 +92,11 @@ export class UpmadeChatBox {
   /** The "+" button while its menu is open (the portal's anchor), else `null`. */
   @State() menuAnchor: HTMLElement | null = null;
 
-  /** The "+" menu's items as shown: hidden ones left out, labels translated. Resolved when the menu opens. */
+  /** The "+" menu's items as shown: copies with hidden ones left out and labels translated, at every level. Resolved when the menu opens. */
   @State() visibleMenuItems: IUpmadeMenuItem[] = [];
+
+  /** Maps each shown copy in `visibleMenuItems` to the item as configured. */
+  private configuredMenuItems = new Map<IUpmadeMenuItem, IUpmadeMenuItem>();
 
   private menuButtonRef?: HTMLButtonElement;
 
@@ -522,16 +526,37 @@ export class UpmadeChatBox {
   };
 
   private async resolveMenuItems(): Promise<IUpmadeMenuItem[]> {
+    const configured = new Map<IUpmadeMenuItem, IUpmadeMenuItem>();
+    const items = await this.resolveMenuLevel(this.menuItems ?? [], configured);
+    this.configuredMenuItems = configured;
+    return items;
+  }
+
+  /** Resolves one level and, recursively, the levels below it. Records each copy's configured item in `configured`. */
+  private async resolveMenuLevel(levelItems: IUpmadeMenuItem[], configured: Map<IUpmadeMenuItem, IUpmadeMenuItem>): Promise<IUpmadeMenuItem[]> {
     const items = await Promise.all(
-      (this.menuItems ?? []).map(async (item): Promise<IUpmadeMenuItem | null> => {
+      levelItems.map(async (item): Promise<IUpmadeMenuItem | null> => {
         let isVisible: boolean;
         try {
           isVisible = (typeof item.isVisible === 'function' ? await item.isVisible() : item.isVisible) !== false;
         } catch {
           isVisible = false;
         }
-        // Copies: the menu may change its items (e.g. its open state), never the configured ones. One level only.
-        return isVisible ? { ...item, label: this.terms[item.label as UpmadeTermKey] ?? item.label, children: undefined } : null;
+        if (!isVisible) {
+          return null;
+        }
+
+        const hasChildren = Array.isArray(item.children) && item.children.length > 0;
+        const children = hasChildren ? await this.resolveMenuLevel(item.children, configured) : undefined;
+        // A parent whose children are all hidden would open an empty level: hide it as well.
+        if (hasChildren && children.length === 0) {
+          return null;
+        }
+
+        // Copies: the menu never changes the configured items.
+        const copy: IUpmadeMenuItem = { ...item, label: this.terms[item.label as UpmadeTermKey] ?? item.label, children };
+        configured.set(copy, item);
+        return copy;
       }),
     );
     return items.filter((item): item is IUpmadeMenuItem => !!item);
@@ -539,15 +564,17 @@ export class UpmadeChatBox {
 
   private handleMenuItemSelect = (event: CustomEvent<IUpmadeMenuItemSelectEvent>) => {
     event.stopPropagation();
-    // The menu shows translated copies: hand out the item as configured.
-    const item = this.menuItems.find(candidate => candidate.id === event.detail.item.id) ?? event.detail.item;
+    // The menu shows translated copies: hand out the item and its parent as configured.
+    const { item: shownItem, parent: shownParent } = event.detail;
+    const item = this.configuredMenuItems.get(shownItem) ?? shownItem;
+    const parent = shownParent ? this.configuredMenuItems.get(shownParent) ?? shownParent : null;
     if (!item.isDisabled) {
       try {
-        item.action?.(item, null);
+        item.action?.(item, parent);
       } catch (error) {
         console.error('[Upmade] A chat box menu action failed:', error);
       }
-      this.menuItemSelect.emit({ item, parent: null });
+      this.menuItemSelect.emit({ item, parent });
     }
     this.closeMenu();
   };
@@ -573,8 +600,12 @@ export class UpmadeChatBox {
         <upmade-icon name="plus" size={16} aria-hidden="true"></upmade-icon>
       </button>,
       // Opens above the button when there is no room below; closes on Escape and outside clicks.
-      <upmade-portal anchor={this.menuAnchor} offsetY={8} onClose={this.closeMenu}>
-        <upmade-menu items={this.visibleMenuItems} onItemSelect={this.handleMenuItemSelect} onClose={this.closeMenu}></upmade-menu>
+      <upmade-portal anchor={this.menuAnchor} offsetY={4} onClose={this.closeMenu}>
+        <upmade-drilldown-menu
+          items={this.visibleMenuItems}
+          backLabel={this.terms['chatBox.menu.back'] ?? 'Back'}
+          onItemSelect={this.handleMenuItemSelect}
+        ></upmade-drilldown-menu>
       </upmade-portal>,
     ];
   }

@@ -106,6 +106,10 @@ export const EN_LOCALE: UpmadeLocale = {
     'chatBox.menu': 'Add',
     'chatBox.menu.image': 'Add image',
     'chatBox.menu.agent': 'Add agent',
+    'chatBox.menu.agent.pink': 'Pink',
+    'chatBox.menu.agent.green': 'Green',
+    'chatBox.menu.agent.yellow': 'Yellow',
+    'chatBox.menu.back': 'Back',
 
     // Utility panel
     'utility.undo': 'Undo',

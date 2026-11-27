@@ -125,13 +125,20 @@ describe('UpmadeEditor', () => {
       expect(mockEngine.getAgents).toHaveBeenCalled();
     });
 
-    it('ships the chat box "+" menu with an image and an agent item', () => {
+    it('ships the chat box "+" menu with an image item and an agent item with one child per agent', () => {
       expect(component.chatBoxMenuItems.map(item => [item.id, item.label, item.icon])).toEqual([
         ['image', 'chatBox.menu.image', 'image'],
         ['agent', 'chatBox.menu.agent', 'bot'],
       ]);
+      // "Add agent" opens one child per agent, its icon in the agent's colour.
+      expect(component.chatBoxMenuItems[1].children.map(item => [item.id, item.label, item.icon, item.iconColor, item.value])).toEqual([
+        ['pink', 'chatBox.menu.agent.pink', 'bot', '#FF6AB5', '#FF6AB5'],
+        ['green', 'chatBox.menu.agent.green', 'bot', '#4ADE80', '#4ADE80'],
+        ['yellow', 'chatBox.menu.agent.yellow', 'bot', '#FFD60A', '#FFD60A'],
+      ]);
       // The defaults only emit chatBoxMenuItemSelect: what they do is up to the app.
-      expect(component.chatBoxMenuItems.every(item => !item.action)).toBe(true);
+      const all = component.chatBoxMenuItems.flatMap(item => [item, ...(item.children ?? [])]);
+      expect(all.every(item => !item.action)).toBe(true);
     });
 
     it('makes the chat box the home of agents while it shows', async () => {
