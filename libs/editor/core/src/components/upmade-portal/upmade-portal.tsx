@@ -113,9 +113,13 @@ export class UpmadePortal {
     if (!this.portal) return;
 
     // Scrolling inside the portal content (e.g. a height-constrained menu scrolling a
-    // focused input into view) must not close the portal.
+    // focused input into view) must not close the portal. It moves neither the anchor nor
+    // the content's size, so only a field covered by the virtual keyboard needs handling;
+    // re-measuring the height here would reset the scroll position of a constrained menu.
     if (event.composedPath().includes(this.host)) {
-      this.updatePosition();
+      if (this.portal.style.visibility === 'visible' && UpmadeKeyboardHelper.isKeyboardOpen()) {
+        this.keepFocusedFieldVisible();
+      }
       return;
     }
 
@@ -145,6 +149,11 @@ export class UpmadePortal {
   private minLeft = 0;
   private themeObserver: MutationObserver;
   private visualViewportFrame: number | null = null;
+  private contentResizeObserver: ResizeObserver | null = null;
+  /** Side of the anchor the portal was last placed on, kept while its content changes size. */
+  private placement: 'below' | 'above' | null = null;
+  /** A max-height change from the content observer, applied in the next frame (see applyMaxHeight). */
+  private maxHeightFrame: number | null = null;
   private readonly keyboardPadding = 8;
 
   private focusFirstElement() {
@@ -247,38 +256,117 @@ export class UpmadePortal {
     return Math.round(left + window.scrollX);
   }
 
-  private calculateTop() {
+  /**
+   * The portal's height without a max-height: a max-height from a previous placement would make the content seem
+   * to fit, and lifting it afterwards would let the content overflow (and, with the content observer, flip back
+   * and forth). Content smaller than its max-height has that height anyway. Otherwise the max-height is lifted just
+   * for the measurement and the scroll positions inside, which the unconstrained layout resets, are restored.
+   */
+  private measureNaturalHeight(): number {
+    const maxHeight = this.host.style.getPropertyValue('--upmade-portal-max-height');
+    const height = this.portal.getBoundingClientRect().height;
+    if (!maxHeight || height < parseFloat(maxHeight) - 1) return height;
+
+    const scrolled = this.getScrolledElements();
+    this.host.style.removeProperty('--upmade-portal-max-height');
+    const naturalHeight = this.portal.getBoundingClientRect().height;
+    this.host.style.setProperty('--upmade-portal-max-height', maxHeight);
+    scrolled.forEach(([el, scrollTop]) => (el.scrollTop = scrollTop));
+    return naturalHeight;
+  }
+
+  /** The elements inside the portal (shadow roots and slots included) that are scrolled. */
+  private getScrolledElements(): Array<[HTMLElement, number]> {
+    const scrolled: Array<[HTMLElement, number]> = [];
+    const visit = (el: Element) => {
+      if (el instanceof HTMLElement && el.scrollTop > 0) scrolled.push([el, el.scrollTop]);
+      if (el instanceof HTMLSlotElement) {
+        el.assignedElements({ flatten: true }).forEach(visit);
+      } else {
+        // A shadow host renders its shadow tree; its light children only through slots.
+        Array.from((el.shadowRoot ?? el).children).forEach(visit);
+      }
+    };
+    visit(this.host);
+    return scrolled;
+  }
+
+  /**
+   * Sets (or, for `null`, removes) the content's max-height. From the content observer it waits a frame: changing
+   * the observed element's size in its callback makes the browser report a "ResizeObserver loop" error.
+   */
+  private applyMaxHeight(maxHeight: string | null, deferred: boolean) {
+    if (this.maxHeightFrame !== null) {
+      cancelAnimationFrame(this.maxHeightFrame);
+      this.maxHeightFrame = null;
+    }
+    const apply = () => {
+      if (maxHeight === null) {
+        this.host.style.removeProperty('--upmade-portal-max-height');
+      } else {
+        this.host.style.setProperty('--upmade-portal-max-height', maxHeight);
+      }
+    };
+    if ((this.host.style.getPropertyValue('--upmade-portal-max-height') || null) === maxHeight) return;
+    if (!deferred) {
+      apply();
+      return;
+    }
+    this.maxHeightFrame = requestAnimationFrame(() => {
+      this.maxHeightFrame = null;
+      if (this.portal) apply();
+    });
+  }
+
+  private calculateTop(keepPlacement = false) {
     if (!this.anchor || !this.portal) return 0;
+
     const refRect = this.anchor.getBoundingClientRect();
-    const portalRect = this.portal.getBoundingClientRect();
+    const portalRect = { height: this.measureNaturalHeight() };
+    let maxHeight: string | null = null;
     const offset = this.offsetY ?? this.defaultOffset;
     const padding = 8; // Minimum padding from viewport edges
 
     let top = refRect.bottom + offset;
     const spaceBelow = window.innerHeight - refRect.bottom - offset - padding;
     const spaceAbove = refRect.top - offset - padding;
+    const fitsBelow = portalRect.height <= spaceBelow;
+    const fitsAbove = portalRect.height <= spaceAbove;
 
-    // Reset max-height CSS custom property  
-    this.host.style.removeProperty('--upmade-portal-max-height');
-
-    if (portalRect.height <= spaceBelow) {
+    if (keepPlacement && this.placement === 'above' && fitsAbove) {
+      // Content changed size while open above (e.g. a drilldown menu level): keep the bottom at the anchor.
+      top = refRect.top - portalRect.height - offset;
+    } else if (keepPlacement && this.placement === 'below') {
+      // Content changed size while open below: stay below rather than jumping to the other side.
+      top = refRect.bottom + offset;
+      if (!fitsBelow) {
+        maxHeight = `${spaceBelow}px`;
+      }
+    } else if (fitsBelow) {
       // Fits below the anchor
       top = refRect.bottom + offset;
-    } else if (portalRect.height <= spaceAbove) {
+      this.placement = 'below';
+    } else if (fitsAbove) {
       // Fits above the anchor
       top = refRect.top - portalRect.height - offset;
+      this.placement = 'above';
     } else {
       // Doesn't fit above or below - constrain the height
       if (spaceBelow >= spaceAbove) {
         // More space below, keep it below with constrained height
         top = refRect.bottom + offset;
-        this.host.style.setProperty('--upmade-portal-max-height', `${spaceBelow}px`);
+        this.placement = 'below';
+        maxHeight = `${spaceBelow}px`;
       } else {
         // More space above, position above with constrained height
         top = padding;
-        this.host.style.setProperty('--upmade-portal-max-height', `${spaceAbove}px`);
+        this.placement = 'above';
+        maxHeight = `${spaceAbove}px`;
       }
     }
+
+    // From the content observer (keepPlacement) the change waits a frame; the observer then repositions again.
+    this.applyMaxHeight(maxHeight, keepPlacement);
 
     return Math.round(top + window.scrollY);
   }
@@ -311,7 +399,8 @@ export class UpmadePortal {
   private openPortal() {
     this.portal = document.createElement('div');
     this.portal.setAttribute('id', this.id);
-    this.portal.style.zIndex = '1';
+    // Above the editor's overlays (toolbar, chat box, corner buttons: z-index 2), which a portal may cover.
+    this.portal.style.zIndex = 'var(--upmade-portal-z-index, 3)';
     this.portal.style.position = 'absolute';
     this.portal.style.top = '0px';
     this.portal.style.left = '0px';
@@ -345,6 +434,14 @@ export class UpmadePortal {
     // viewport does, so listen to it directly.
     window.visualViewport?.addEventListener('resize', this.handleVisualViewportChange);
     window.visualViewport?.addEventListener('scroll', this.handleVisualViewportChange);
+
+    // Positioning runs once on open; content that changes size while open (e.g. a drilldown menu sliding in
+    // another level) is repositioned, so a portal opened above its anchor keeps its bottom there.
+    this.placement = null;
+    if (typeof ResizeObserver !== 'undefined') {
+      this.contentResizeObserver = new ResizeObserver(this.handleContentResize);
+      this.contentResizeObserver.observe(this.host);
+    }
   }
 
   private closePortal() {
@@ -355,6 +452,13 @@ export class UpmadePortal {
     if (this.visualViewportFrame !== null) {
       cancelAnimationFrame(this.visualViewportFrame);
       this.visualViewportFrame = null;
+    }
+    this.contentResizeObserver?.disconnect();
+    this.contentResizeObserver = null;
+    this.placement = null;
+    if (this.maxHeightFrame !== null) {
+      cancelAnimationFrame(this.maxHeightFrame);
+      this.maxHeightFrame = null;
     }
     const portal = document.getElementById(this.id);
     if (!portal) return;
@@ -371,13 +475,23 @@ export class UpmadePortal {
   };
 
   /**
+   * Called at most once per frame, after layout and before paint, so repositioning here keeps up with content that
+   * animates its size (no one-frame lag that would make an above-anchor portal's bottom wobble).
+   */
+  private handleContentResize = () => {
+    // Not before the first positioning, which waits for the content to render (see anchorChanged).
+    if (this.portal?.style.visibility !== 'visible') return;
+    this.updatePosition(true);
+  };
+
+  /**
    * Repositions the portal after a viewport change. While the virtual keyboard is open the
    * portal keeps its size, since the keyboard shrinks the viewport drastically (especially in
    * landscape) and would otherwise collapse its max-height. Instead, only a focused text field
    * inside the portal is kept visible above the keyboard. Layout is recalculated once the
    * keyboard closes.
    */
-  private updatePosition() {
+  private updatePosition(keepPlacement = false) {
     if (!this.anchor || !this.portal) return;
 
     const isPositioned = this.portal.style.visibility === 'visible';
@@ -386,7 +500,7 @@ export class UpmadePortal {
       return;
     }
 
-    this.calculatePosition();
+    this.calculatePosition(keepPlacement);
   }
 
   /**
@@ -429,13 +543,17 @@ export class UpmadePortal {
     }
   }
 
-  private calculatePosition() {
+  private calculatePosition(keepPlacement = false) {
     if (!this.anchor || !this.portal) return;
 
-    const top = this.calculateTop();
+    const top = this.calculateTop(keepPlacement);
     const left = this.calculateLeft();
     this.portal.style.top = `${top}px`;
     this.portal.style.left = `${left}px`;
+    // Content that changes size can grow away from the anchor (e.g. upmade-drilldown-menu keeps its rows in place).
+    if (this.placement) {
+      this.portal.setAttribute('data-upmade-portal-placement', this.placement);
+    }
     this.portal.style.visibility = 'visible';
   }
 

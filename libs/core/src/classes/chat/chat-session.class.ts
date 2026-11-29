@@ -82,6 +82,8 @@ export class UpmadeChatSession {
   private _pendingDetach = false;
   /** Why the running prompt was ended from outside. */
   private _endReason: 'stopped' | 'detached' | null = null;
+  /** Sessions of `forAgent()`, per agent ID. They are bound wherever this session is. */
+  private readonly _agentSessions = new Map<string, UpmadeChatSession>();
   private readonly _listeners = new Map<keyof UpmadeChatSessionEventMap, Set<SessionListener<any>>>();
 
   constructor(options: UpmadeChatSessionOptions) {
@@ -191,6 +193,45 @@ export class UpmadeChatSession {
     this.endRun('stopped');
   }
 
+  /**
+   * A session in which the model acts as `agent`: it has this session's options (transport, system, context, tools,
+   * canvas tools, steps, instant, thinking status, eager tool calls) but its own conversation, which starts empty or
+   * with `options.messages` (used only when the session is created, e.g. to restore it from `messages`).
+   * The same agent always gets the same session, so each agent keeps its conversation; this session's own agent gets
+   * this session. Agents are told apart by ID: for a new instance of an agent (e.g. added again after it was removed),
+   * a new session replaces the earlier one (which is unbound) and continues its conversation. It is bound to
+   * whichever editor this session is bound to, and unbound with it (a running prompt then ends with `'detached'`).
+   * Creating one emits `'agent-session'`; `agentSessions` lists them. The editor uses it to run a prompt sent with
+   * an agent chip.
+   */
+  forAgent(agent: UpmadeAgent, options: { messages?: UpmadeChatMessage[] } = {}): UpmadeChatSession {
+    if (agent === this._options.agent) {
+      return this;
+    }
+    const earlier = this._agentSessions.get(agent.id);
+    if (earlier?.agent === agent) {
+      return earlier;
+    }
+    // A new instance of the agent: the earlier session holds the old one, which acts no more.
+    earlier?._detach();
+    const { messages: _messages, ...parentOptions } = this._options;
+    const session = new UpmadeChatSession({ ...parentOptions, agent, messages: options.messages ?? (earlier ? [...earlier.messages] : []) });
+    this._agentSessions.set(agent.id, session);
+    if (this._core) {
+      session._attach(this._core);
+      if (this._pendingDetach) {
+        session._detachWhenIdle();
+      }
+    }
+    this.emit('agent-session', session);
+    return session;
+  }
+
+  /** The sessions of `forAgent()`, one per agent ID. Subscribe to `'agent-session'` to hear of new ones. */
+  get agentSessions(): readonly UpmadeChatSession[] {
+    return Array.from(this._agentSessions.values());
+  }
+
   /** Subscribes to an event; returns a function that unsubscribes. */
   on<K extends keyof UpmadeChatSessionEventMap>(event: K, listener: SessionListener<K>): () => void {
     let listeners = this._listeners.get(event);
@@ -220,19 +261,35 @@ export class UpmadeChatSession {
   /** Binds the session to an editor core. Working as the user, it registers its actor there. @internal */
   _attach(core: UpmadeCore): void {
     this._pendingDetach = false;
-    if (this._core === core) {
-      return;
+    if (this._core !== core) {
+      this._detach();
+      this._core = core;
+      if (!this._options.agent) {
+        this._userActor = new UpmadeUserActor();
+        this._userActor._attach(core);
+      }
     }
-    this._detach();
-    this._core = core;
-    if (!this._options.agent) {
-      this._userActor = new UpmadeUserActor();
-      this._userActor._attach(core);
-    }
+    this._agentSessions.forEach(session => session._attach(core));
   }
 
-  /** Unbinds the session: a running prompt ends with `'detached'`. @internal */
+  /** Unbinds the session and its `forAgent()` sessions: running prompts end with `'detached'`. @internal */
   _detach(): void {
+    this._agentSessions.forEach(session => session._detach());
+    this.detachSelf();
+  }
+
+  /** Unbinds the session and its `forAgent()` sessions, each once its running prompt ends (right away when idle). @internal */
+  _detachWhenIdle(): void {
+    this._agentSessions.forEach(session => session._detachWhenIdle());
+    if (!this._running) {
+      this.detachSelf();
+      return;
+    }
+    this._pendingDetach = true;
+  }
+
+  private detachSelf(): void {
+    this._pendingDetach = false;
     if (!this._core) {
       return;
     }
@@ -240,15 +297,6 @@ export class UpmadeChatSession {
     this._userActor?._detach();
     this._userActor = null;
     this._core = null;
-  }
-
-  /** Unbinds the session once its running prompt ends (right away when idle). @internal */
-  _detachWhenIdle(): void {
-    if (!this._running) {
-      this._detach();
-      return;
-    }
-    this._pendingDetach = true;
   }
 
   // ─── Loop ───────────────────────────────────────────────────────────────────
@@ -540,8 +588,7 @@ export class UpmadeChatSession {
     const waiters = this._idleWaiters.splice(0);
     waiters.forEach(resolve => resolve());
     if (this._pendingDetach) {
-      this._pendingDetach = false;
-      this._detach();
+      this.detachSelf();
     }
   }
 
@@ -568,9 +615,9 @@ function toUserMessage(input: UpmadeChatInput): UpmadeChatMessage | null {
   return { role: 'user', parts };
 }
 
-/** Tells the model what the prompt refers to. */
+/** Tells the model what the prompt refers to. Agent chips (`agentId`) name who acts, not context: they are left out. */
 function describeChips(chips: UpmadeChatBoxChip[]): string | null {
-  const lines = chips.map(chip => {
+  const lines = chips.filter(chip => !chip.agentId).map(chip => {
     const name = chip.detail ? `${chip.label} › ${chip.detail}` : chip.label;
     const refs = [chip.objectId ? `objectId: ${chip.objectId}` : null, chip.selector ? `element: ${chip.selector}` : null].filter(Boolean);
     return `- ${name}${refs.length > 0 ? ` (${refs.join(', ')})` : ''}`;

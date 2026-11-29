@@ -1,3 +1,4 @@
+import type { UpmadeCursorLabelAction } from './cursor-label.interface';
 import type { UpmadePoint } from './point.interface';
 import type { UpmadeObjectElementState } from './object-element.interface';
 import type { UpmadeAgenticAttachment, UpmadeAgenticTarget } from './agentic-cursor.interface';
@@ -17,15 +18,28 @@ export interface UpmadeAgentOptions {
   color?: string;
   /** URL of an avatar image. Initials of the name are shown when omitted. */
   avatarUrl?: string;
+  /**
+   * Icon shown before the name on the cursor label: SVG markup or an image URL (http(s), `data:image/` or
+   * relative). When omitted, a circle in the agent's `color` is shown. Shared with collaborators, so keep it small (at most 8192 characters).
+   */
+  cursorIcon?: string;
   /** Default speed of moves and actions in screen pixels per second (1200 when omitted). */
   speed?: number;
   /** Whether collaborators see the agent. Defaults to `true`. */
   broadcast?: boolean;
-  /** Status message shown below the cursor label (e.g. "Thinking…"). */
+  /** What the agent is doing (e.g. "Thinking…"), shown in place of its name on the cursor label. */
   status?: string;
+  /**
+   * Buttons after the name or status on the cursor label. Defaults to `[UPMADE_REMOVE_AGENT_CURSOR_ACTION]`: an "X"
+   * that removes the agent. `[]` shows none. Only this editor shows them; collaborators don't.
+   */
+  cursorActions?: UpmadeCursorLabelAction[];
   /** Whether the cursor is visible. Defaults to `true`. */
   visible?: boolean;
-  /** Where the cursor appears when the agent is added. Defaults to the center of the viewport. */
+  /**
+   * Where the cursor appears when the agent is added. Defaults to the center of the engine's `agentHome` (in the
+   * editor: behind the chat box), else the center of the viewport.
+   */
   position?: UpmadeAgenticTarget;
 }
 
@@ -305,6 +319,8 @@ export interface UpmadeAwarenessAgent {
   name: string;
   color: string;
   avatarUrl?: string;
+  /** SVG markup or image URL shown on the cursor label. */
+  cursorIcon?: string;
   status: string | null;
   visible: boolean;
   activeAction: string | null;

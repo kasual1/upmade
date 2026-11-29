@@ -102,6 +102,13 @@ export const IT_LOCALE: UpmadeLocale = {
     'chatBox.stop': 'Interrompi',
     'chatBox.removeChip': 'Rimuovi',
     'chatBox.moreChips': 'altri',
+    'chatBox.menu': 'Aggiungi',
+    'chatBox.menu.image': 'Aggiungi immagine',
+    'chatBox.menu.agent': 'Aggiungi agente',
+    'chatBox.menu.agent.pink': 'Rosa',
+    'chatBox.menu.agent.green': 'Verde',
+    'chatBox.menu.agent.yellow': 'Giallo',
+    'chatBox.menu.back': 'Indietro',
 
     // Utility panel
     'utility.undo': 'Annulla',

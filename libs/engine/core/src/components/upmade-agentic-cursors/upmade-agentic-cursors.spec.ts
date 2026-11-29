@@ -10,7 +10,7 @@ jest.mock('@stencil/core', () => ({
 }));
 
 import { UpmadeAgenticCursors } from './upmade-agentic-cursors';
-import { UpmadeLine } from '@upmade/core';
+import { UpmadeLine, UpmadeViewportOverlayHelper } from '@upmade/core';
 import type { UpmadeAgenticCursor, UpmadeCore } from '@upmade/core';
 
 interface VNode {
@@ -183,6 +183,9 @@ describe('UpmadeAgenticCursors', () => {
     const polygon = byClass(root, 'agentic-selection')[0];
     const element = { setAttribute: jest.fn() };
     (polygon.$attrs$!.ref as (el: unknown) => void)(element);
+    // The labels sit above the selection, so they move with the object too.
+    const labelElement = { style: { transform: '' } };
+    (byClass(root, 'agentic-selection-label')[0].$attrs$!.ref as (el: unknown) => void)(labelElement);
 
     objects.set('a', createObject('a', 10, 0, 10, 5));
     const versionBefore = component.version;
@@ -190,7 +193,78 @@ describe('UpmadeAgenticCursors', () => {
     flushWrites();
 
     expect(element.setAttribute).toHaveBeenCalledWith('points', '25,0 45,0 45,10 25,10');
+    expect(labelElement.style.transform).toBe('translate(25px, 0px)');
     expect(component.version).toBe(versionBefore);
+  });
+
+  it('hides the arrow of an idle agent whose labels sit above its selection, and shows it while it acts', () => {
+    isRotatable.mockReturnValue(false);
+    objects.set('a', createObject('a', 10, 0, 10, 5));
+    const cursor = createCursor({ selectedObjectIds: ['a'], activeAction: 'moveObject' });
+    cursors = [cursor];
+    const classesOf = () => byClass(component.render() as unknown as VNode, 'agentic-cursor')[0].$attrs$!.class.split(' ');
+
+    // Moving the object: the arrow stays visible.
+    expect(classesOf()).not.toContain('is-idle');
+
+    // The move has finished: the arrow hides, through a re-render.
+    cursor.activeAction = null;
+    const versionBefore = component.version;
+    frameListener!();
+    flushWrites();
+    expect(component.version).toBe(versionBefore + 1);
+    expect(classesOf()).toContain('is-idle');
+    expect(byClass(component.render() as unknown as VNode, 'agentic-selection-label')).toHaveLength(1);
+
+    // Queued, gliding or pressing again: visible.
+    for (const busy of [{ queueLength: 1 }, { isMoving: true }, { isPressed: true }]) {
+      Object.assign(cursor, { queueLength: 0, isMoving: false, isPressed: false }, busy);
+      expect(classesOf()).not.toContain('is-idle');
+    }
+
+    // Deselected: the labels are back at the arrow, which shows.
+    Object.assign(cursor, { queueLength: 0, isMoving: false, isPressed: false, selectedObjectIds: [] });
+    expect(classesOf()).not.toContain('is-idle');
+  });
+
+  it('keeps the arrow of an idle agent without a selection', () => {
+    cursors = [createCursor()];
+    const node = byClass(component.render() as unknown as VNode, 'agentic-cursor')[0];
+    expect(node.$attrs$!.class.split(' ')).not.toContain('is-idle');
+  });
+
+  it('keeps the arrow at the cursor and shows the labels above the selection\'s top-left corner while the agent has objects selected', () => {
+    isRotatable.mockReturnValue(false);
+    objects.set('a', createObject('a', 10, 0, 10, 5));
+    objects.set('b', createObject('b', 0, 4, 4, 4));
+    const cursor = createCursor({ selectedObjectIds: ['a', 'b'], position: { x: 40, y: 40 }, status: 'Moving' });
+    cursors = [cursor];
+    const position = UpmadeViewportOverlayHelper.worldToScreen(state, 40, 40);
+
+    let root = component.render() as unknown as VNode;
+    const arrow = byClass(root, 'agentic-cursor')[0];
+    expect(arrow.$attrs$!.style.transform).toBe(`translate(${position.x}px, ${position.y}px)`);
+    expect(byClass(arrow, 'agentic-cursor-labels')).toHaveLength(0);
+    expect(byClass(arrow, 'cursor-arrow')).toHaveLength(1);
+
+    // World (0, 0): the left of b and the top of a.
+    const topLeft = UpmadeViewportOverlayHelper.worldToScreen(state, 0, 0);
+    const label = byClass(root, 'agentic-selection-label')[0];
+    expect(label.$attrs$!.style.transform).toBe(`translate(${topLeft.x}px, ${topLeft.y}px)`);
+    // One label, showing the status in place of the name.
+    expect(byClass(label, 'cursor-label')).toHaveLength(1);
+    expect(byClass(label, 'cursor-label-text')[0].$children$?.[0]).toMatchObject({ $text$: 'Moving' });
+
+    // Deselecting moves the labels back to the arrow, through a re-render.
+    cursor.selectedObjectIds = [];
+    const versionBefore = component.version;
+    frameListener!();
+    flushWrites();
+    expect(component.version).toBe(versionBefore + 1);
+
+    root = component.render() as unknown as VNode;
+    expect(byClass(root, 'agentic-selection-label')).toHaveLength(0);
+    expect(byClass(byClass(root, 'agentic-cursor')[0], 'agentic-cursor-labels')).toHaveLength(1);
   });
 
   it('draws a frame in the write phase, where the engine renders objects, once for both frame loops', () => {
@@ -256,7 +330,8 @@ describe('UpmadeAgenticCursors', () => {
 
     expect(drawn.map(node => node.$key$)).toEqual(['agentic-cursor-agent', 'agentic-cursor-r:7:agent']);
     expect(byClass(root, 'is-remote').length).toBeGreaterThanOrEqual(2); // the cursor and its dashed outline
-    expect(byClass(root, 'agentic-cursor-status-text')[0].$children$?.[0]).toMatchObject({ $text$: 'Remote work' });
+    const texts = byClass(root, 'cursor-label-text').map(node => (node.$children$?.[0] as { $text$?: string } | undefined)?.$text$);
+    expect(texts).toContain('Remote work');
   });
 
   describe('rotation handle', () => {
@@ -313,6 +388,7 @@ describe('UpmadeAgenticCursors', () => {
       const stem = { setAttribute: jest.fn() };
       const knob = { setAttribute: jest.fn() };
       (byClass(root, 'agentic-selection')[0].$attrs$!.ref as (el: unknown) => void)({ setAttribute: jest.fn() });
+      (byClass(root, 'agentic-selection-label')[0].$attrs$!.ref as (el: unknown) => void)({ style: { transform: '' } });
       (stems[0].$attrs$!.ref as (el: unknown) => void)(stem);
       (knobs[0].$attrs$!.ref as (el: unknown) => void)(knob);
 
@@ -388,13 +464,179 @@ describe('UpmadeAgenticCursors', () => {
     });
   });
 
-  it('keeps the status element when the status text changes, so it does not animate in again', () => {
-    cursors = [createCursor({ status: 'One' })];
-    const first = byClass(component.render() as unknown as VNode, 'agentic-cursor-status')[0];
-    cursors = [createCursor({ status: 'Two' })];
-    const second = byClass(component.render() as unknown as VNode, 'agentic-cursor-status')[0];
+  describe('cursor label', () => {
+    const iconsOf = (root: VNode) => byClass(root, 'cursor-label-icon');
 
-    expect(first.$key$).toBe('status');
-    expect(second.$key$).toBe('status');
+    it('shows a circle in the agent\'s color before the name when the cursor has no icon', () => {
+      cursors = [createCursor()];
+      const root = component.render() as unknown as VNode;
+      const [label] = byClass(root, 'cursor-label');
+      const [icon] = iconsOf(root);
+
+      expect(label.$attrs$!.class).toContain('has-dot');
+      expect(label.$attrs$!.class).not.toContain('has-icon');
+      expect(icon.$tag$).toBe('span');
+      expect(icon.$attrs$!.class).toContain('cursor-label-dot');
+      expect(icon.$attrs$!.style).toEqual({ backgroundColor: '#7C3AED' });
+      expect(label.$children$!.map(child => child.$attrs$?.class)).toEqual(['cursor-label-icon cursor-label-dot', 'cursor-label-text']);
+      expect(byClass(root, 'cursor-label-text')[0].$children$?.[0]).toMatchObject({ $text$: 'Agent' });
+    });
+
+    it('shows the circle on the edge indicator of an off-screen agent without an icon', () => {
+      cursors = [createCursor({ position: { x: 5000, y: 10 } })];
+      const [label] = byClass(component.render() as unknown as VNode, 'edge-label');
+      expect(byClass(label, 'cursor-label-dot')[0].$attrs$!.style).toEqual({ backgroundColor: '#7C3AED' });
+    });
+
+    it('draws an SVG icon as an image before the name', () => {
+      cursors = [createCursor({ cursorIcon: '<svg viewBox="0 0 1 1"><rect width="1" height="1"/></svg>' })];
+      const root = component.render() as unknown as VNode;
+      const [label] = byClass(root, 'cursor-label');
+      const [icon] = iconsOf(root);
+
+      expect(label.$attrs$!.class).toContain('has-icon');
+      expect(icon.$tag$).toBe('img');
+      expect(icon.$attrs$!.src).toMatch(/^data:image\/svg\+xml;charset=utf-8,/);
+      expect(label.$children$!.map(child => child.$attrs$?.class)).toEqual(['cursor-label-icon', 'cursor-label-text']);
+    });
+
+    it('shows the icon before the initials of an edge indicator', () => {
+      state.translateX = -5000;
+      cursors = [createCursor({ cursorIcon: '/icons/agent.svg' })];
+      const root = component.render() as unknown as VNode;
+      const [label] = byClass(root, 'edge-label');
+
+      expect(iconsOf(label)[0].$attrs$!.src).toBe('/icons/agent.svg');
+      expect(byClass(label, 'cursor-label-text')[0].$children$?.[0]).toMatchObject({ $text$: 'A' });
+    });
+
+    it('shows the circle instead of icons it cannot draw safely', () => {
+      cursors = [createCursor({ cursorIcon: 'javascript:alert(1)' })];
+      const icons = iconsOf(component.render() as unknown as VNode);
+      expect(icons).toHaveLength(1);
+      expect(icons[0].$tag$).toBe('span');
+      expect(icons[0].$attrs$!.class).toContain('cursor-label-dot');
+    });
+  });
+
+  describe('home (the chat box)', () => {
+    const classesOf = (key: string) =>
+      (flatten(component.render() as unknown as VNode).find(node => node.$key$ === key)!.$attrs$!.class as string).split(' ');
+
+    it('hides a local cursor entirely while it is behind the home, and shows it once it comes out', () => {
+      // The cursor at world (10, 10) is drawn at (25, 20).
+      let homeRect: { left: number; top: number; right: number; bottom: number } | null = { left: 0, top: 0, right: 100, bottom: 100 };
+      (component.core as any).agentManager = { getHomeRect: () => homeRect };
+      const cursor = createCursor();
+      cursors = [cursor];
+      expect(classesOf('agentic-cursor-agent')).toContain('is-behind-home');
+
+      // Out from behind it: a frame re-renders it visible.
+      cursor.position = { x: 200, y: 200 };
+      const versionBefore = component.version;
+      frameListener!();
+      flushWrites();
+      expect(component.version).toBe(versionBefore + 1);
+      expect(classesOf('agentic-cursor-agent')).not.toContain('is-behind-home');
+
+      cursor.position = { x: 10, y: 10 };
+      homeRect = null;
+      expect(classesOf('agentic-cursor-agent')).not.toContain('is-behind-home');
+    });
+
+    it("never hides collaborators' agents behind this editor's home", () => {
+      (component.core as any).agentManager = { getHomeRect: () => ({ left: 0, top: 0, right: 100, bottom: 100 }) };
+      cursors = [];
+      const remote = { ...createCursor(), key: 'r:7:agent', clientId: 7, isRemote: true };
+      (component.core as any).remoteAgentManager = { getAll: () => [remote], onChange: () => () => undefined, onFrame: () => () => undefined };
+      expect(classesOf('agentic-cursor-r:7:agent')).not.toContain('is-behind-home');
+    });
+  });
+
+  describe('label actions', () => {
+    const removeAction = { id: 'remove', icon: 'x', label: 'Remove agent' };
+
+    it('renders the buttons of a local agent after the name, marked as overlay controls', () => {
+      cursors = [createCursor({ cursorActions: [removeAction] })];
+      const [label] = byClass(component.render() as unknown as VNode, 'cursor-label');
+      const buttons = byClass(label, 'cursor-label-action');
+
+      expect(label.$attrs$!.class).toContain('has-actions');
+      expect(buttons).toHaveLength(1);
+      expect(buttons[0].$attrs$!['aria-label']).toBe('Remove agent');
+      expect(buttons[0].$attrs$!['data-upmade-overlay-control']).toBe('');
+      // Name first, then the buttons.
+      expect(label.$children$!.map(child => child.$attrs$?.class)).toEqual(['cursor-label-icon cursor-label-dot', 'cursor-label-text', 'cursor-label-action']);
+    });
+
+    it('removes the agent when the X is clicked and emits cursorLabelAction', () => {
+      const remove = jest.fn();
+      const emitCursorLabelAction = jest.fn();
+      Object.assign(component.core as any, { agentManager: { remove }, engine: { emitCursorLabelAction } });
+      cursors = [createCursor({ cursorActions: [removeAction] })];
+      const [button] = byClass(component.render() as unknown as VNode, 'cursor-label-action');
+      const element = { blur: jest.fn(), getBoundingClientRect: () => ({ x: 1 }) };
+
+      (button.$attrs$!.onClick as (event: unknown) => void)({ currentTarget: element, detail: 1, stopPropagation: jest.fn() });
+
+      expect(remove).toHaveBeenCalledWith('agent');
+      expect(emitCursorLabelAction).toHaveBeenCalledWith({ actionId: 'remove', cursorKind: 'agent', agentId: 'agent', anchorRect: { x: 1 } });
+    });
+
+    it("shows no buttons on collaborators' agents", () => {
+      cursors = [];
+      const remote = { ...createCursor({ cursorActions: [removeAction] }), key: 'r:7:agent', clientId: 7, isRemote: true };
+      (component.core as any).remoteAgentManager = { getAll: () => [remote], onChange: () => () => undefined, onFrame: () => () => undefined };
+      expect(byClass(component.render() as unknown as VNode, 'cursor-label-action')).toHaveLength(0);
+    });
+  });
+
+  describe('status', () => {
+    const labelOf = () => {
+      const root = component.render() as unknown as VNode;
+      const labels = byClass(root, 'cursor-label');
+      expect(labels).toHaveLength(1);
+      const [text] = byClass(labels[0], 'cursor-label-text');
+      return { label: labels[0], text, value: (text.$children$?.[0] as { $text$?: string } | undefined)?.$text$ };
+    };
+
+    it('shows a single label with the name while the agent has no status', () => {
+      cursors = [createCursor()];
+      const { label, value } = labelOf();
+      expect(value).toBe('Agent');
+      expect(label.$attrs$!.class).not.toContain('has-status');
+      expect(byClass(component.render() as unknown as VNode, 'agentic-cursor-status')).toHaveLength(0);
+    });
+
+    it('shows the status in place of the name, and the name again once it is cleared', () => {
+      cursors = [createCursor({ status: 'Thinking…' })];
+      let { label, text, value } = labelOf();
+      expect(value).toBe('Thinking…');
+      expect(label.$attrs$!.class).toContain('has-status');
+      expect(label.$attrs$!.title).toBe('Agent: Thinking…');
+      expect(text.$key$).toBe('status');
+
+      cursors = [createCursor({ status: undefined })];
+      ({ label, text, value } = labelOf());
+      expect(value).toBe('Agent');
+      expect(text.$key$).toBe('name');
+    });
+
+    it('keeps the text element when the status text changes, so it does not fade in again', () => {
+      cursors = [createCursor({ status: 'One' })];
+      const first = labelOf().text;
+      cursors = [createCursor({ status: 'Two' })];
+      const second = labelOf().text;
+
+      expect(first.$key$).toBe('status');
+      expect(second.$key$).toBe('status');
+    });
+
+    it('shows the status of an agent without a name', () => {
+      cursors = [createCursor({ name: undefined, status: 'Working' })];
+      const { label, value } = labelOf();
+      expect(value).toBe('Working');
+      expect(label.$attrs$!.title).toBe('Working');
+    });
   });
 });

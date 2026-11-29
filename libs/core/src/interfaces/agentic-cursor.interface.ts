@@ -1,3 +1,4 @@
+import type { UpmadeCursorLabelAction } from './cursor-label.interface';
 import { UpmadeEasing } from './easing.interface';
 import { UpmadePoint } from './point.interface';
 import type { UpmadeAgenticActionType } from './agentic-action.interface';
@@ -65,9 +66,13 @@ export interface UpmadeAgenticCursorAppearance {
   readonly name: string;
   /** Any CSS color. */
   readonly color: string;
-  /** Status message shown below the label, or `null` for none. */
+  /** SVG markup or image URL shown before the name on the label, or `null` for the default: a circle in `color`. */
+  readonly cursorIcon?: string | null;
+  /** What the agent is doing, shown in place of the name on the label, or `null` for none. */
   readonly status: string | null;
   readonly visible: boolean;
+  /** Buttons after the name or status on the label. */
+  readonly cursorActions?: readonly UpmadeCursorLabelAction[];
 }
 
 /** Options for `agent.moveTo()`. */
@@ -110,8 +115,12 @@ export interface UpmadeAgenticCursor {
   id: string;
   name?: string;
   color: string;
+  /** SVG markup or image URL shown before the name on the label. */
+  cursorIcon?: string;
   status?: string;
   visible: boolean;
+  /** Buttons after the name or status on the label (local agents only). */
+  cursorActions?: readonly UpmadeCursorLabelAction[];
   /** Current position in world coordinates. */
   position: UpmadePoint;
   /** The object the cursor sticks to, or `null` when it is free. */

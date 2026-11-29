@@ -102,6 +102,13 @@ export const NL_LOCALE: UpmadeLocale = {
     'chatBox.stop': 'Stoppen',
     'chatBox.removeChip': 'Verwijderen',
     'chatBox.moreChips': 'meer',
+    'chatBox.menu': 'Toevoegen',
+    'chatBox.menu.image': 'Afbeelding toevoegen',
+    'chatBox.menu.agent': 'Agent toevoegen',
+    'chatBox.menu.agent.pink': 'Roze',
+    'chatBox.menu.agent.green': 'Groen',
+    'chatBox.menu.agent.yellow': 'Geel',
+    'chatBox.menu.back': 'Terug',
 
     // Utility panel
     'utility.undo': 'Ongedaan maken',

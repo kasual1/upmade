@@ -8,7 +8,22 @@
 
   --_cursor-font-family: var(--upmade-agentic-cursor-font-family, var(--upmade-global-agentic-cursor-font-family, var(--upmade-global-font-family, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif)));
   --_cursor-label-font-size: var(--upmade-agentic-cursor-label-font-size, var(--upmade-global-agentic-cursor-label-font-size, 12px));
-  --_cursor-label-text-color: var(--upmade-agentic-cursor-label-text-color, var(--upmade-global-agentic-cursor-label-text-color, #ffffff));
+  --_cursor-label-text-color: var(--upmade-agentic-cursor-label-text-color, var(--upmade-global-agentic-cursor-label-text-color, #0a0a0a));
+  --_cursor-label-background-color: var(--upmade-agentic-cursor-label-background-color, var(--upmade-global-agentic-cursor-label-background-color, #ffffff));
+  --_cursor-label-border-color: var(--upmade-agentic-cursor-label-border-color, var(--upmade-global-agentic-cursor-label-border-color, #e4e4e7));
+  --_cursor-label-border-radius: var(--upmade-agentic-cursor-label-border-radius, var(--upmade-global-agentic-cursor-label-border-radius, 999px));
+  --_cursor-label-box-shadow: var(
+    --upmade-agentic-cursor-label-box-shadow,
+    var(--upmade-global-agentic-cursor-label-box-shadow, 0 1px 2px rgba(16, 16, 24, 0.05), 0 6px 16px rgba(16, 16, 24, 0.07))
+  );
+  --_cursor-label-icon-size: var(--upmade-agentic-cursor-label-icon-size, var(--upmade-global-agentic-cursor-label-icon-size, 18px));
+  --_cursor-label-dot-size: var(--upmade-agentic-cursor-label-dot-size, var(--upmade-global-agentic-cursor-label-dot-size, 8px));
+  --_cursor-label-action-color: var(--upmade-agentic-cursor-label-action-color, var(--upmade-global-agentic-cursor-label-action-color, #71717a));
+  --_cursor-label-action-hover-background-color: var(
+    --upmade-agentic-cursor-label-action-hover-background-color,
+    var(--upmade-global-agentic-cursor-label-action-hover-background-color, #f4f4f5)
+  );
+  --_cursor-label-status-max-width: var(--upmade-agentic-cursor-status-max-width, var(--upmade-global-agentic-cursor-status-max-width, 240px));
   --_ripple-size: var(--upmade-agentic-cursor-ripple-size, var(--upmade-global-agentic-cursor-ripple-size, 28px));
 }
 
@@ -48,6 +63,26 @@
   top: 0;
   left: 0;
   will-change: transform;
+  transition: opacity 150ms ease;
+}
+
+/* Behind the agents' home (the editor's chat box): hidden entirely, so the cursor comes out from behind it. */
+.agentic-cursor.is-behind-home {
+  opacity: 0;
+}
+
+.agentic-cursor.is-behind-home .cursor-label {
+  pointer-events: none;
+}
+
+/*
+ * An idle agent whose labels sit above its selection hides its arrow. The fade waits a moment, so the arrow
+ * doesn't blink between two actions; it shows again as soon as the agent acts.
+ */
+.agentic-cursor.is-idle,
+.agentic-edge-indicator.is-idle {
+  opacity: 0;
+  transition: opacity 200ms ease var(--upmade-agentic-cursor-idle-hide-delay, var(--upmade-global-agentic-cursor-idle-hide-delay, 400ms));
 }
 
 /* Align the arrow tip (path starts at 5,3 in a 24-unit viewBox drawn at 20px) with the cursor position. */
@@ -79,71 +114,18 @@
 
 .agentic-cursor-labels {
   position: absolute;
-  left: 16px;
-  top: 16px;
+  /* Just below and right of the arrow, measured from its tip (the cursor position). */
+  left: 12px;
+  top: 12px;
   display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 4px;
 }
 
 .agentic-cursor-labels .cursor-label {
   position: static;
 }
 
-.agentic-cursor-status {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  /* As wide as the status on one line, up to the max width; longer statuses wrap or clamp inside. */
-  width: max-content;
-  max-width: var(--upmade-agentic-cursor-status-max-width, var(--upmade-global-agentic-cursor-status-max-width, 240px));
-  overflow: hidden;
-  font-family: var(--_cursor-font-family);
-  font-size: var(--upmade-agentic-cursor-status-font-size, var(--upmade-global-agentic-cursor-status-font-size, 12px));
-  line-height: 1.4;
-  color: var(--upmade-agentic-cursor-status-text-color, var(--upmade-global-agentic-cursor-status-text-color, #1f2937));
-  background-color: var(--upmade-agentic-cursor-status-background-color, var(--upmade-global-agentic-cursor-status-background-color, #ffffff));
-  border: 1px solid color-mix(in srgb, var(--agentic-cursor-color) 45%, transparent);
-  border-radius: 999px;
-  padding: 2px 10px 2px 8px;
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.12);
-  user-select: none;
-  animation: agentic-cursor-status-in 180ms ease-out;
-}
-
-.agentic-cursor-status-dot {
-  flex: none;
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background-color: var(--agentic-cursor-color);
-  animation: agentic-cursor-status-pulse 1.2s ease-in-out infinite;
-}
-
 .agentic-edge-indicator .edge-arrow {
   transition: none;
-}
-
-@keyframes agentic-cursor-status-in {
-  from {
-    opacity: 0;
-    transform: translateY(-2px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
-}
-
-@keyframes agentic-cursor-status-pulse {
-  0%,
-  100% {
-    opacity: 1;
-  }
-  50% {
-    opacity: 0.35;
-  }
 }
 
 @keyframes agentic-cursor-ripple {
@@ -158,8 +140,6 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .agentic-cursor-status,
-  .agentic-cursor-status-dot,
   .agentic-cursor-ripple {
     animation: none;
   }
@@ -175,18 +155,21 @@
   }
 }
 
-/* Long statuses wrap up to --upmade-agentic-cursor-status-max-lines lines (1 by default) and end with an ellipsis. */
-.agentic-cursor-status-text {
-  display: -webkit-box;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: var(--upmade-agentic-cursor-status-max-lines, var(--upmade-global-agentic-cursor-status-max-lines, 1));
-  line-clamp: var(--upmade-agentic-cursor-status-max-lines, var(--upmade-global-agentic-cursor-status-max-lines, 1));
-  overflow: hidden;
-  overflow-wrap: anywhere;
-  min-width: 0;
-}
-
 /* Agents of collaborators: dashed outlines, so local and remote work stand apart. */
 .agentic-selection.is-remote {
   stroke-dasharray: 6 4;
+}
+
+/* While the agent has objects selected, its labels sit just above the selection's top-left corner; the arrow stays at the cursor. */
+.agentic-selection-label {
+  position: absolute;
+  top: 0;
+  left: 0;
+  will-change: transform;
+}
+
+.agentic-selection-label .agentic-cursor-labels {
+  left: 0;
+  top: 0;
+  transform: translateY(calc(-100% - var(--upmade-agentic-cursor-selection-label-offset, var(--upmade-global-agentic-cursor-selection-label-offset, 4px))));
 }

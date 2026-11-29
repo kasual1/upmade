@@ -1721,4 +1721,133 @@ describe('UpmadeChatSession', () => {
       await expect(session.send('again')).resolves.toEqual({ status: 'detached' });
     });
   });
+
+  describe('forAgent', () => {
+    it('returns one session per agent with the options, its own conversation and the parent itself for its agent', async () => {
+      const pink = core.agentManager.add(new UpmadeAgent({ id: 'pink', name: 'Pink' }));
+      const green = core.agentManager.add(new UpmadeAgent({ id: 'green', name: 'Green' }));
+      const requests: UpmadeChatRequest[] = [];
+      const script = createScriptedTransport(['Hi.', 'Hi again.']);
+      const options: UpmadeChatSessionOptions = {
+        system: 'Be brief.',
+        context: { board: 'test' },
+        maxSteps: 3,
+        instant: true,
+        thinkingStatus: false,
+        eagerToolCalls: false,
+        canvasTools: { images: false },
+        tools: [placeBoxTool({})],
+        messages: [{ role: 'user', parts: [{ type: 'text', text: 'Earlier' }] }],
+        transport: (request, transportOptions) => {
+          requests.push(request);
+          return script(request, transportOptions);
+        },
+      };
+      const parent = new UpmadeChatSession(options);
+      const child = parent.forAgent(pink);
+
+      expect(parent.forAgent(pink)).toBe(child);
+      expect(parent.forAgent(green)).not.toBe(child);
+      expect(child.agent).toBe(pink);
+      expect(child.mode).toBe('agent');
+      expect(child.messages).toEqual([]);
+      const { messages: _messages, ...copied } = options;
+      expect((child as any)._options).toEqual({ ...copied, agent: pink, messages: [] });
+      expect(child.tools.map(tool => tool.name)).toContain('place_box');
+
+      const agentSession = new UpmadeChatSession({ agent: pink, transport: script });
+      expect(agentSession.forAgent(pink)).toBe(agentSession);
+
+      parent._attach(core);
+      await expect(settle(child.send('Hello'))).resolves.toEqual({ status: 'completed' });
+      expect(child.messages.map(message => message.role)).toEqual(['user', 'assistant']);
+      expect(parent.messages).toHaveLength(1);
+      expect(requests[0]).toMatchObject({ system: 'Be brief.', mode: 'agent', context: { board: 'test' } });
+      expect(requests[0].messages).toHaveLength(1);
+    });
+
+    it('is bound and unbound with its parent', async () => {
+      const agent = core.agentManager.add(new UpmadeAgent({ id: 'pink', name: 'Pink' }));
+      const parent = new UpmadeChatSession({ transport: createScriptedTransport(['slow', 'slow', 'slow'], { delayMs: 20 }) });
+      const early = parent.forAgent(agent);
+      expect(early.isAttached).toBe(false);
+
+      parent._attach(core);
+      expect(early.isAttached).toBe(true);
+      const other = parent.forAgent(core.agentManager.add(new UpmadeAgent({ id: 'green', name: 'Green' })));
+      expect(other.isAttached).toBe(true);
+
+      const running = early.send('hi');
+      parent._detach();
+      await expect(running).resolves.toEqual({ status: 'detached' });
+      expect(early.isAttached).toBe(false);
+      expect(other.isAttached).toBe(false);
+
+      parent._attach(core);
+      expect(early.isAttached).toBe(true);
+      const second = early.send('again');
+      parent._detachWhenIdle();
+      expect(parent.isAttached).toBe(false);
+      expect(early.isAttached).toBe(true);
+      await expect(second).resolves.toEqual({ status: 'completed' });
+      expect(early.isAttached).toBe(false);
+    });
+
+    it('lists its sessions and emits agent-session when it creates one', () => {
+      const parent = new UpmadeChatSession({ transport: createScriptedTransport([]) });
+      const created: UpmadeChatSession[] = [];
+      parent.on('agent-session', session => created.push(session));
+      const pink = parent.forAgent(new UpmadeAgent({ id: 'pink', name: 'Pink' }));
+      parent.forAgent(pink.agent!);
+      const green = parent.forAgent(new UpmadeAgent({ id: 'green', name: 'Green' }), {
+        messages: [{ role: 'user', parts: [{ type: 'text', text: 'Restored' }] }],
+      });
+
+      expect(created).toEqual([pink, green]);
+      expect(parent.agentSessions).toEqual([pink, green]);
+      expect(green.messages).toEqual([{ role: 'user', parts: [{ type: 'text', text: 'Restored' }] }]);
+    });
+
+    it('replaces the session of an earlier instance of the agent, keeping its conversation', async () => {
+      const first = core.agentManager.add(new UpmadeAgent({ id: 'pink', name: 'Pink' }));
+      const parent = new UpmadeChatSession({ transport: createScriptedTransport(['Hi.', 'Hi again.']) });
+      parent._attach(core);
+      const old = parent.forAgent(first);
+      await settle(old.send('Hello'));
+      core.agentManager.remove(first, { immediate: true });
+
+      const second = core.agentManager.add(new UpmadeAgent({ id: 'pink', name: 'Pink' }));
+      const created: UpmadeChatSession[] = [];
+      parent.on('agent-session', session => created.push(session));
+      const replacement = parent.forAgent(second);
+
+      expect(replacement).not.toBe(old);
+      expect(created).toEqual([replacement]);
+      expect(replacement.agent).toBe(second);
+      expect(replacement.messages).toEqual(old.messages);
+      expect(old.isAttached).toBe(false);
+      expect(replacement.isAttached).toBe(true);
+      expect(parent.agentSessions).toEqual([replacement]);
+      expect(parent.forAgent(second)).toBe(replacement);
+      await expect(settle(replacement.send('Again'))).resolves.toEqual({ status: 'completed' });
+      expect(replacement.messages).toHaveLength(4);
+    });
+
+    it('leaves agent chips out of what the prompt refers to', async () => {
+      const session = new UpmadeChatSession({ transport: createScriptedTransport(['ok', 'ok']) });
+      session._attach(core);
+      await settle(session.send({ text: 'Go', chips: [{ id: 'a', label: 'Pink', agentId: 'pink', color: '#FF6AB5' }] }));
+      expect(session.messages[0].parts).toEqual([{ type: 'text', text: 'Go' }]);
+      await settle(
+        session.send({
+          text: 'Again',
+          chips: [
+            { id: 'a', label: 'Pink', agentId: 'pink' },
+            { id: 'c1', label: 'Login form', objectId: 'obj-1' },
+          ],
+        }),
+      );
+      expect(session.messages[2].parts[1]).toEqual({ type: 'text', text: 'The prompt refers to:\n- Login form (objectId: obj-1)' });
+    });
+  });
 });

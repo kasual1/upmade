@@ -4,6 +4,8 @@ export interface IUpmadeMenuItem<T = any> {
   id: string;
   label: string;
   icon?: UpmadeIconName;
+  /** Colour of the icon only, e.g. to tell items apart by colour while their labels stay readable. Defaults to `color`. */
+  iconColor?: string;
   iconTooltip?: string;
   color?: string;
   value?: T;

@@ -94,6 +94,9 @@ import {
   UpmadeResolvedTitlebar,
   normalizeLegacyClassName,
   migrateLegacyStorageKeys,
+  UpmadeCursorLabelAction,
+  UpmadeCursorLabelActionEvent,
+  isOverlayControlEvent,
 } from '@upmade/core';
 import throttle from 'lodash/throttle';
 import { toPng, toSvg } from 'html-to-image';
@@ -216,6 +219,22 @@ export class UpmadeEngine implements UpmadeEngineHost {
   }
 
   /**
+   * What the current user is doing, e.g. `'typing…'` or a message they typed. Collaborators see it in place of the
+   * user's name on the cursor label, like an agent's status; unset or `''` shows the name.
+   */
+  @Prop() userStatus?: string;
+
+  /**
+   * Buttons after the name or status on collaborators' cursor labels, e.g. to follow a user. None by default.
+   * Clicks call the action's `onClick` and emit `cursorLabelAction`.
+   */
+  @Prop() userCursorActions?: UpmadeCursorLabelAction[];
+  @Watch('userStatus')
+  onUserStatusChange(newValue: string | undefined) {
+    this.core.setUserStatus(newValue);
+  }
+
+  /**
    * A chat session bound to this engine: its tools act on this canvas. With an agent, the agent is added here.
    * A session replaced by another one is unbound once its running prompt ends.
    */
@@ -299,6 +318,18 @@ export class UpmadeEngine implements UpmadeEngineHost {
       this.core.store.state.scaleMin = newValue;
     }
   }
+  /**
+   * An element on top of the engine that agents come out from behind when added and go back behind when removed,
+   * e.g. a chat box: added agents appear at its center and fly out to just above it, removed agents fly back there
+   * before they disappear, and cursors are hidden while behind it. The editor sets it to its chat box. Unset, agents
+   * appear at the viewport center and disappear where they are.
+   */
+  @Prop() agentHome?: HTMLElement;
+  @Watch('agentHome')
+  onAgentHomeChange(newValue: HTMLElement | undefined) {
+    this.core.agentManager.setHome(newValue ?? null);
+  }
+
   /** The HTML element to apply cursor styles to. Defaults to `document.body` if not set. */
   @Prop() cursorTarget?: HTMLElement;
   @Watch('cursorTarget')
@@ -460,6 +491,12 @@ export class UpmadeEngine implements UpmadeEngineHost {
    */
   @Event() agentsChange!: EventEmitter<UpmadeAgentsChangeEvent>;
 
+  /**
+   * Emitted when a button on a cursor label is clicked (after the button's own `onClick`), e.g. the "X" that
+   * removes an agent. See `UpmadeAgent.cursorActions` and the `userCursorActions` prop.
+   */
+  @Event() cursorLabelAction!: EventEmitter<UpmadeCursorLabelActionEvent>;
+
   /** Emitted when a button or a menu item in an object titlebar is clicked. */
   @Event() objectTitlebarAction!: EventEmitter<UpmadeObjectTitlebarActionEvent>;
 
@@ -568,8 +605,9 @@ export class UpmadeEngine implements UpmadeEngineHost {
       return;
     }
 
-    // Titlebar controls handle their own clicks and must not start drags or selections.
-    if (this.core.objectTitlebarManager.isControlEvent(ev)) {
+    // Titlebar controls and overlay controls (cursor label buttons) handle their own clicks and must not start
+    // drags or selections.
+    if (this.core.objectTitlebarManager.isControlEvent(ev) || isOverlayControlEvent(ev)) {
       return;
     }
 
@@ -1552,12 +1590,19 @@ export class UpmadeEngine implements UpmadeEngineHost {
   /**
    * Removes an agent: its running action is rolled back, its queued actions resolve with
    * `'agent-removed'`, and its cursor and history are dropped. The agent can be added again.
+   * With an `agentHome` (in the editor: the chat box), the cursor first flies back behind it; the promise
+   * resolves once the agent is gone. `immediate: true` removes it at once.
    * @param agent - The agent or its ID.
+   * @param options - `immediate`: skip the flight home.
    * @returns `false` if the agent was not added.
    */
   @Method()
-  async removeAgent(agent: UpmadeAgent | string): Promise<boolean> {
-    return this.core.agentManager.remove(agent);
+  async removeAgent(agent: UpmadeAgent | string, options: { immediate?: boolean } = {}): Promise<boolean> {
+    const removed = this.core.agentManager.remove(agent, options);
+    if (removed) {
+      await this.core.agentManager.whenRemoved(agent);
+    }
+    return removed;
   }
 
   /**
@@ -2765,6 +2810,7 @@ export class UpmadeEngine implements UpmadeEngineHost {
 
   connectedCallback() {
     this.core.agentManager.setDisposed(false);
+    this.core.agentManager.setHome(this.agentHome ?? null);
     this.bindChatSession();
   }
 
@@ -2832,6 +2878,7 @@ export class UpmadeEngine implements UpmadeEngineHost {
     this.core.localizationManager.setLocale(this.core.localizationManager.resolveActiveLocale(this.locale));
 
     this.core.setUser(this.user);
+    this.core.setUserStatus(this.userStatus);
     this.validateScaleMax(this.scaleMax);
     this.validateScaleMin(this.scaleMin);
     this.core.store.state.lockDrawingScale = this.lockDrawingScale;
@@ -3259,6 +3306,10 @@ export class UpmadeEngine implements UpmadeEngineHost {
 
   emitAwarenessChange(states: Map<number, Record<string, any>>) {
     this.awarenessChange.emit(states);
+  }
+
+  emitCursorLabelAction(detail: UpmadeCursorLabelActionEvent) {
+    this.cursorLabelAction.emit(detail);
   }
 
   emitObjectTitlebarAction(detail: UpmadeObjectTitlebarActionEvent) {
@@ -4706,7 +4757,7 @@ export class UpmadeEngine implements UpmadeEngineHost {
           })()}
         </div>
 
-        {this.core.store.objects?.hasAwareness && <upmade-awareness-cursors core={this.core}></upmade-awareness-cursors>}
+        {this.core.store.objects?.hasAwareness && <upmade-awareness-cursors core={this.core} labelActions={this.userCursorActions}></upmade-awareness-cursors>}
 
         <upmade-agentic-cursors core={this.core}></upmade-agentic-cursors>
 

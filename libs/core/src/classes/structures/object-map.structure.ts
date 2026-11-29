@@ -17,6 +17,7 @@ import { IUpmadeUser } from '../../interfaces/user.interface';
 import { runMigrations } from '../../helpers/migration.helper';
 import { WORKSPACE_MIGRATIONS } from '../../migrations/workspace.migrations';
 import { UpmadeUserColorHelper } from '../../helpers/user-color.helper';
+import { UpmadeViewportOverlayHelper } from '../../helpers/viewport-overlay.helper';
 import { ObjectHelper } from '../../helpers/object.helper';
 import { UpmadeAgentOrigin } from './agent-origin.class';
 import type { UpmadeObjectChangeSource } from '../../interfaces/object-change-event.interface';
@@ -34,6 +35,9 @@ interface UpmadeAgentHistory {
 }
 
 /** Result of an agent undo or redo. */
+
+/** Longest status a user shares with collaborators (like an agent's status). */
+const USER_STATUS_MAX_LENGTH = 200;
 export interface UpmadeAgentHistoryResult {
   /** `'empty'`: nothing to undo/redo. `'conflict'`: the step was fully superseded by other changes and dropped. */
   status: 'done' | 'empty' | 'conflict';
@@ -260,7 +264,19 @@ export class UpmadeObjectMap<T extends UpmadeBaseObject<any>> {
       id: user.id,
       displayName,
       color: user.color || UpmadeUserColorHelper.generateColorFromName(displayName),
+      ...(UpmadeViewportOverlayHelper.getCursorIconSrc(user.cursorIcon) ? { cursorIcon: user.cursorIcon } : {}),
     });
+  }
+
+  /**
+   * Shares what the local user is doing (e.g. `'typing…'`) with collaborators, who see it in place of the user's
+   * name on their cursor label (awareness field `status`). `null` or `''` removes it. Cut to 200 characters.
+   */
+  setLocalStatus(status: string | null): void {
+    if (!this._awareness || this._headless) {
+      return;
+    }
+    this._awareness.setLocalStateField('status', status ? status.slice(0, USER_STATUS_MAX_LENGTH) : null);
   }
 
   /**

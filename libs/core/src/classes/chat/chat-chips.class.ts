@@ -238,7 +238,7 @@ export class UpmadeChatChips {
   }
 }
 
-const CHIP_KEYS: (keyof UpmadeChatBoxChip)[] = ['id', 'label', 'detail', 'hint', 'icon', 'objectId', 'selector', 'source'];
+const CHIP_KEYS: (keyof UpmadeChatBoxChip)[] = ['id', 'label', 'detail', 'hint', 'icon', 'objectId', 'selector', 'source', 'agentId', 'color'];
 
 function areChipsEqual(a: UpmadeChatBoxChip[], b: UpmadeChatBoxChip[]): boolean {
   return a.length === b.length && a.every((chip, index) => CHIP_KEYS.every(key => chip[key] === b[index][key]));

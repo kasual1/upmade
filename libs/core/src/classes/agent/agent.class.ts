@@ -1,3 +1,5 @@
+import type { UpmadeCursorLabelAction } from '../../interfaces/cursor-label.interface';
+import { UPMADE_REMOVE_AGENT_CURSOR_ACTION } from '../../interfaces/cursor-label.interface';
 import type { UpmadeCore } from '../core/core.class';
 import type { IUpmadeUser } from '../../interfaces/user.interface';
 import type { UpmadePoint } from '../../interfaces/point.interface';
@@ -104,6 +106,8 @@ export class UpmadeAgent implements IUpmadeUser {
   private _name: string;
   private _color: string;
   private _avatarUrl?: string;
+  private _cursorIcon: string | null;
+  private _cursorActions: UpmadeCursorLabelAction[];
   private _speed?: number;
   private _broadcast: boolean;
   private _status: string | null;
@@ -123,6 +127,8 @@ export class UpmadeAgent implements IUpmadeUser {
     this._name = options.name;
     this._color = options.color || UpmadeUserColorHelper.generateColorFromName(options.name);
     this._avatarUrl = options.avatarUrl;
+    this._cursorIcon = options.cursorIcon || null;
+    this._cursorActions = options.cursorActions ? [...options.cursorActions] : [UPMADE_REMOVE_AGENT_CURSOR_ACTION];
     this._speed = options.speed;
     this._broadcast = options.broadcast ?? true;
     this._status = options.status || null;
@@ -167,6 +173,32 @@ export class UpmadeAgent implements IUpmadeUser {
   set avatarUrl(url: string | undefined) {
     this._avatarUrl = url;
     this.notifyChange();
+  }
+
+  /**
+   * Icon shown before the name on the cursor label: SVG markup or an image URL. `null` (the default) shows a circle in the agent's color.
+   */
+  get cursorIcon(): string | null {
+    return this._cursorIcon;
+  }
+
+  set cursorIcon(icon: string | null | undefined) {
+    this._cursorIcon = icon || null;
+    this._core?.agenticCursorManager.refresh(this.id);
+    this.notifyChange();
+  }
+
+  /**
+   * Buttons after the name or status on the cursor label. Defaults to `[UPMADE_REMOVE_AGENT_CURSOR_ACTION]`: an "X"
+   * that removes the agent. `[]` shows none. Clicks call the action's `onClick` and emit the engine's `cursorLabelAction`.
+   */
+  get cursorActions(): readonly UpmadeCursorLabelAction[] {
+    return this._cursorActions;
+  }
+
+  set cursorActions(actions: readonly UpmadeCursorLabelAction[] | null | undefined) {
+    this._cursorActions = actions ? [...actions] : [];
+    this._core?.agenticCursorManager.refresh(this.id);
   }
 
   /** Same as `avatarUrl` (`IUpmadeUser`). */
@@ -234,7 +266,7 @@ export class UpmadeAgent implements IUpmadeUser {
 
   // ─── Presence ───────────────────────────────────────────────────────────────
 
-  /** Shows a status message below the cursor label; `null` or `''` hides it. */
+  /** Shows what the agent is doing in place of its name on the cursor label; `null` or `''` shows the name again. */
   setStatus(status: string | null): void {
     this._status = status || null;
     this._core?.agenticCursorManager.refresh(this.id);
@@ -263,6 +295,10 @@ export class UpmadeAgent implements IUpmadeUser {
    */
   async moveTo(target: UpmadeAgenticTarget, options: UpmadeAgenticMoveOptions = {}): Promise<UpmadeAgenticMoveResult> {
     const core = this.requireCore();
+    if (core.agentManager.isLeaving(this.id)) {
+      // On its way home to be removed.
+      return { completed: false };
+    }
     return core.agenticCursorManager.move(this.id, target, { ...options, speed: options.speed ?? this._speed });
   }
 
@@ -284,6 +320,10 @@ export class UpmadeAgent implements IUpmadeUser {
    */
   async perform(action: UpmadeAgenticAction, options: UpmadeAgenticActionOptions = {}): Promise<UpmadeAgenticActionResult> {
     const core = this.requireCore();
+    if (core.agentManager.isLeaving(this.id)) {
+      // On its way home to be removed.
+      return { completed: false, reason: 'agent-removed' };
+    }
     // Decided when the action starts: an action started before a task, or by a task that has ended, never throws.
     const task = this._task;
     if (task?.cancelled) {
@@ -320,7 +360,10 @@ export class UpmadeAgent implements IUpmadeUser {
     return this.perform({ type: 'interactWithElement', target, interaction }, options);
   }
 
-  /** Selects top-level objects for the agent. Never changes the user's selection. */
+  /**
+   * Selects top-level objects for the agent. Never changes the user's selection. The selection lasts while the agent
+   * works on it: an action on anything outside it clears it, and objects an action creates become the selection.
+   */
   select(objectIds: string[], options: { additive?: boolean } & UpmadeAgenticActionOptions = {}): Promise<UpmadeAgenticActionResult> {
     const { additive, ...actionOptions } = options;
     return this.perform({ type: 'select', objectIds, ...(additive !== undefined ? { additive } : {}) }, actionOptions);
@@ -587,15 +630,21 @@ export class UpmadeAgent implements IUpmadeUser {
     return this._core;
   }
 
-  /** Creates the cursor in `core` and starts listening. Throws if the cursor can't be created. @internal */
-  _attach(core: UpmadeCore): void {
+  /**
+   * Creates the cursor in `core` and starts listening. Returns whether the cursor starts behind the home (the chat box).
+   * Throws if the cursor can't be created. @internal
+   */
+  _attach(core: UpmadeCore): boolean {
     // The start position may name an object that is gone, that this editor's document never had (an agent added
     // again, or moved from a removed editor), that has no position, or that can't point at elements for an element
     // target: the cursor then starts at the viewport center.
     const initial = this._initialPosition;
     const start = initial && canStartAt(core, initial) ? core.agenticCursorManager.resolveTarget(initial) : null;
-    const position = start && Number.isFinite(start.x) && Number.isFinite(start.y) ? initial : undefined;
-    // The cursor reads how it looks from the agent, so name, color, status and visibility live only here.
+    // Without a start position of its own, the agent comes out from behind its home (the editor's chat box).
+    const ownStart = start && Number.isFinite(start.x) && Number.isFinite(start.y) ? initial : undefined;
+    const home = ownStart ? null : core.agentManager.getHomePoint();
+    const position = ownStart ?? home ?? undefined;
+    // The cursor reads how it looks from the agent, so name, color, icon, status and visibility live only here.
     const agent = this;
     const cursor = {
       id: this.id,
@@ -605,6 +654,12 @@ export class UpmadeAgent implements IUpmadeUser {
         },
         get color() {
           return agent._color;
+        },
+        get cursorIcon() {
+          return agent._cursorIcon;
+        },
+        get cursorActions() {
+          return agent._cursorActions;
         },
         get status() {
           return agent._status;
@@ -655,6 +710,7 @@ export class UpmadeAgent implements IUpmadeUser {
       }),
     ];
     this.notifyChange();
+    return !!home;
   }
 
   /** Removes the cursor (its running action is rolled back) and stops listening. @internal */
@@ -706,7 +762,7 @@ export class UpmadeAgent implements IUpmadeUser {
     }
     const state = this.state;
     const { position: _position, ...rest } = state;
-    const key = JSON.stringify([rest, this._name, this._color, this._avatarUrl, this._broadcast]);
+    const key = JSON.stringify([rest, this._name, this._color, this._avatarUrl, this._cursorIcon, this._broadcast]);
     if (key === this._lastStateKey) {
       return;
     }

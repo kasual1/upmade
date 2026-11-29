@@ -21,6 +21,7 @@ const INTERNAL_COMPONENTS = [
   'upmade-agentic-cursors',
   'upmade-object-titlebar-layer',
   'upmade-dialog',
+  'upmade-drilldown-menu',
   'upmade-dropdown',
   'upmade-cursor-trail',
   'upmade-export',

@@ -7,20 +7,170 @@
   filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.3));
 }
 
+/* A white pill next to the arrow: an icon (by default a circle in the cursor's color), then the name. */
 .cursor-label {
   position: absolute;
-  left: 16px;
-  top: 16px;
+  /* Just below and right of the arrow: 12px and 12px from its tip, which sits 4.17px and 2.5px inside the arrow's box. */
+  left: 16.17px;
+  top: 14.5px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  box-sizing: border-box;
   white-space: nowrap;
   font-family: var(--_cursor-font-family);
   font-size: var(--_cursor-label-font-size);
-  color: var(--_cursor-label-text-color);
-  padding: 2px 8px;
-  border-radius: 4px;
+  font-weight: 600;
   line-height: 1.4;
-  font-weight: 500;
+  color: var(--_cursor-label-text-color);
+  background-color: var(--_cursor-label-background-color);
+  border: 1px solid var(--_cursor-label-border-color);
+  border-radius: var(--_cursor-label-border-radius);
+  box-shadow: var(--_cursor-label-box-shadow);
+  padding: 3px 10px;
   pointer-events: none;
   user-select: none;
+}
+
+/* The icon sits close to the rounded left end, like an avatar in a chip. */
+.cursor-label.has-icon {
+  padding-left: 4px;
+}
+
+.cursor-label-icon {
+  flex: none;
+  display: block;
+  width: var(--_cursor-label-icon-size);
+  height: var(--_cursor-label-icon-size);
+  object-fit: contain;
+  pointer-events: none;
+}
+
+/* The default icon: a small filled circle in the cursor's color, with the pill's usual padding before it. */
+.cursor-label-dot {
+  width: var(--_cursor-label-dot-size, 8px);
+  height: var(--_cursor-label-dot-size, 8px);
+  border-radius: 50%;
+}
+
+.cursor-label.has-dot {
+  padding-left: 8px;
+}
+
+/*
+ * Buttons after the name or status, e.g. the "X" that removes an agent. They stay collapsed until the label is
+ * hovered (or a button has keyboard focus); a label with buttons takes the pointer for that, other labels never do.
+ * On touch screens, which can't hover, the buttons always show.
+ */
+.cursor-label.has-actions {
+  pointer-events: auto;
+  transition: padding-right 120ms ease;
+}
+
+.cursor-label-action {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 0;
+  height: var(--_cursor-label-action-size, 18px);
+  /* Takes back the label's gap while collapsed. */
+  margin: 0 0 0 -6px;
+  padding: 0;
+  overflow: hidden;
+  border: none;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--_cursor-label-action-color, #71717a);
+  opacity: 0;
+  cursor: pointer;
+  pointer-events: auto;
+  transition: width 120ms ease, margin-left 120ms ease, opacity 120ms ease, background-color 120ms ease, color 120ms ease;
+}
+
+.cursor-label.has-actions:hover,
+.cursor-label.has-actions:focus-within {
+  padding-right: 4px;
+}
+
+.cursor-label.has-actions:hover .cursor-label-action,
+.cursor-label.has-actions:focus-within .cursor-label-action {
+  width: var(--_cursor-label-action-size, 18px);
+  margin-left: 0;
+  opacity: 1;
+}
+
+@media (hover: none) {
+  .cursor-label.has-actions {
+    padding-right: 4px;
+  }
+
+  .cursor-label.has-actions .cursor-label-action {
+    width: var(--_cursor-label-action-size, 18px);
+    margin-left: 0;
+    opacity: 1;
+  }
+}
+
+.cursor-label-action:hover,
+.cursor-label-action:focus-visible {
+  background-color: var(--_cursor-label-action-hover-background-color, #f4f4f5);
+  color: var(--_cursor-label-text-color);
+  outline: none;
+}
+
+.cursor-label-action-icon {
+  display: block;
+  width: 14px;
+  height: 14px;
+  object-fit: contain;
+}
+
+/* A status shows in place of the name: it fades in, a long one ends with an ellipsis, and the default dot pulses. */
+.cursor-label-text {
+  min-width: 0;
+  animation: cursor-label-text-in 160ms ease-out;
+}
+
+.cursor-label.has-status .cursor-label-text {
+  max-width: var(--_cursor-label-status-max-width, 240px);
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.cursor-label.has-status .cursor-label-dot {
+  animation: cursor-label-dot-pulse 1.2s ease-in-out infinite;
+}
+
+@keyframes cursor-label-text-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes cursor-label-dot-pulse {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.35;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cursor-label.has-actions,
+  .cursor-label-action {
+    transition: none;
+  }
+
+  .cursor-label-text,
+  .cursor-label.has-status .cursor-label-dot {
+    animation: none;
+  }
 }
 
 .edge-indicator {
@@ -44,19 +194,11 @@
   transition: opacity 300ms ease;
 }
 
-.edge-label {
-  position: absolute;
-  white-space: nowrap;
-  font-family: var(--_cursor-font-family);
-  font-size: var(--_cursor-label-font-size);
-  color: var(--_cursor-label-text-color);
-  padding: 2px 8px;
-  border-radius: 4px;
-  line-height: 1.4;
-  font-weight: 500;
-  pointer-events: none;
+/* Centered on the indicator (absolute in the flex box); the inline transform moves it into the viewport. */
+.cursor-label.edge-label {
+  left: auto;
+  top: auto;
   opacity: 0;
-  transform-origin: center;
   transition: opacity 150ms ease;
 }
 

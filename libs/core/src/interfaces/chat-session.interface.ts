@@ -2,6 +2,7 @@ import type { UpmadeAgent } from '../classes/agent/agent.class';
 import type { UpmadeAgentTool, UpmadeAgentToolCall, UpmadeAgentToolContext, UpmadeAgentToolSchema, UpmadeAgentToolsOptions, UpmadeCanvasSnapshot, UpmadeObserveOptions } from './agent.interface';
 import type { UpmadeAgenticAction, UpmadeAgenticActionOptions, UpmadeAgenticActionResult } from './agentic-action.interface';
 import type { UpmadeChatBoxChip } from './chat-box.interface';
+import type { UpmadeChatSession } from '../classes/chat/chat-session.class';
 
 /** Version of the chat protocol between an `UpmadeChatSession` and your server. */
 export const UPMADE_CHAT_PROTOCOL_VERSION = 1;
@@ -293,4 +294,9 @@ export interface UpmadeChatSessionEventMap {
   'tool-call': UpmadeChatToolCallUpdate;
   /** A prompt ended. */
   end: UpmadeChatSendResult;
+  /**
+   * `forAgent()` created a session for an agent, e.g. when the editor's agent chip first sends a prompt as that
+   * agent. Its events are its own: subscribe to it to follow its conversation.
+   */
+  'agent-session': UpmadeChatSession;
 }

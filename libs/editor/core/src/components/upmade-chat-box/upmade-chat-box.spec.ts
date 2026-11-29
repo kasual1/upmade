@@ -122,6 +122,16 @@ describe('upmade-chat-box', () => {
       expect(findNode(tree.children[0], byClass('chat-chip'))).toBeNull();
     });
 
+    it('colours the icon of a chip with a colour', () => {
+      const component = new UpmadeChatBox();
+      component.chips = [{ id: 'agent', label: 'Pink', icon: 'bot', color: '#FF6AB5', agentId: 'pink' }];
+      const chip = findNode(component.render(), byKey('agent'));
+
+      expect(chip.props.class).toBe('chat-chip');
+      expect(findNode(chip, byClass('chat-chip-icon')).props.style).toEqual({ color: '#FF6AB5', '--upmade-icon-color': '#FF6AB5' });
+      expect(findNode(chip, byClass('chat-chip-label')).children).toEqual(['Pink']);
+    });
+
     it('renders chips set after creation', () => {
       const component = new UpmadeChatBox();
       component.chips = [pageChip, tipChip];
@@ -143,6 +153,7 @@ describe('upmade-chat-box', () => {
       expect(findNode(tip, byClass('chat-chip-separator'))).toBeNull();
       expect(findNode(tip, byClass('chat-chip-detail'))).toBeNull();
       expect(findNode(tip, byClass('chat-chip-icon'))).toBeNull();
+      expect(findNode(page, byClass('chat-chip-icon')).props.style).toBeUndefined();
 
       component.chips = [];
       expect(findNode(component.render(), byClass('chat-chip'))).toBeNull();
@@ -247,6 +258,140 @@ describe('upmade-chat-box', () => {
       component.disabled = false;
       component.loading = true;
       expect(findNode(component.render(), byClass('chat-chip-remove')).props.disabled).toBe(false);
+    });
+  });
+
+  describe('"+" menu', () => {
+    const menuButton = (component: UpmadeChatBox) =>
+      findNode(component.render(), node => typeof node?.props?.class === 'object' && node.props.class['chat-menu-button']);
+    const menu = (component: UpmadeChatBox) => findNode(component.render(), node => node?.type === 'upmade-drilldown-menu');
+    const open = async (component: UpmadeChatBox) => {
+      const button = menuButton(component);
+      button.props.ref({} as HTMLButtonElement);
+      await button.props.onClick({ stopPropagation: jest.fn() });
+    };
+    const select = (component: UpmadeChatBox, item: any, parent: any = null) =>
+      menu(component).props.onItemSelect({ stopPropagation: jest.fn(), detail: { item, parent } });
+
+    it('shows no "+" without items', () => {
+      const component = new UpmadeChatBox();
+      expect(menuButton(component)).toBeNull();
+    });
+
+    it('opens a drilldown menu of the visible items, with translated labels at every level', async () => {
+      const component = new UpmadeChatBox();
+      component.terms = { 'chatBox.menu': 'Add', 'chatBox.menu.image': 'Add image', 'chatBox.menu.agent': 'Add agent', 'chatBox.menu.back': 'Zurück' } as UpmadeChatBox['terms'];
+      component.menuItems = [
+        { id: 'image', label: 'chatBox.menu.image', icon: 'image', children: [{ id: 'nested', label: 'chatBox.menu.agent' }, { id: 'gone', label: 'Gone', isVisible: false }] },
+        { id: 'hidden', label: 'Hidden', isVisible: async () => false },
+        { id: 'plain', label: 'Plain' },
+      ];
+      const button = menuButton(component);
+      expect(button.props['aria-label']).toBe('Add');
+      expect(button.props['aria-expanded']).toBe('false');
+
+      const anchor = {} as HTMLButtonElement;
+      button.props.ref(anchor);
+      await button.props.onClick({ stopPropagation: jest.fn() });
+
+      expect(component.menuAnchor).toBe(anchor);
+      expect(menu(component).props.items).toEqual([
+        { id: 'image', label: 'Add image', icon: 'image', children: [{ id: 'nested', label: 'Add agent', children: undefined }] },
+        { id: 'plain', label: 'Plain', children: undefined },
+      ]);
+      expect(menu(component).props.backLabel).toBe('Zurück');
+      expect(menuButton(component).props['aria-expanded']).toBe('true');
+    });
+
+    it('never changes the configured items', async () => {
+      const component = new UpmadeChatBox();
+      component.terms = { 'chatBox.menu.image': 'Add image' };
+      const child = { id: 'child', label: 'chatBox.menu.image' };
+      const parent = { id: 'parent', label: 'chatBox.menu.image', children: [child] };
+      component.menuItems = [parent];
+      await open(component);
+
+      const [shownParent] = component.visibleMenuItems;
+      expect(shownParent).not.toBe(parent);
+      expect(shownParent.children[0]).not.toBe(child);
+      expect(parent).toEqual({ id: 'parent', label: 'chatBox.menu.image', children: [child] });
+      expect(child).toEqual({ id: 'child', label: 'chatBox.menu.image' });
+    });
+
+    it('hides items whose visibility check fails, and parents whose children are all hidden', async () => {
+      const component = new UpmadeChatBox();
+      component.menuItems = [
+        {
+          id: 'throws',
+          label: 'Throws',
+          isVisible: () => {
+            throw new Error('nope');
+          },
+        },
+        { id: 'empty', label: 'Empty', children: [{ id: 'a', label: 'A', isVisible: () => false }, { id: 'b', label: 'B', isVisible: async () => Promise.reject(new Error('nope')) }] },
+        { id: 'deep', label: 'Deep', children: [{ id: 'level', label: 'Level', children: [{ id: 'leaf', label: 'Leaf', isVisible: async () => true }] }] },
+      ];
+      await open(component);
+
+      expect(component.visibleMenuItems.map(item => item.id)).toEqual(['deep']);
+      expect(component.visibleMenuItems[0].children[0].children[0].id).toBe('leaf');
+    });
+
+    it('does not open when no item is visible', async () => {
+      const component = new UpmadeChatBox();
+      component.menuItems = [{ id: 'hidden', label: 'Hidden', isVisible: false }];
+      await open(component);
+      expect(component.menuAnchor).toBeNull();
+    });
+
+    it('runs the picked item, emits menuItemSelect with the configured item, and closes', async () => {
+      const component = new UpmadeChatBox();
+      const action = jest.fn();
+      const item = { id: 'image', label: 'chatBox.menu.image', action };
+      component.menuItems = [item];
+      const emit = jest.fn();
+      Object.defineProperty(component, 'menuItemSelect', { value: { emit } });
+      await open(component);
+
+      select(component, component.visibleMenuItems[0]);
+
+      expect(action).toHaveBeenCalledWith(item, null);
+      expect(emit).toHaveBeenCalledWith({ item, parent: null });
+      expect(component.menuAnchor).toBeNull();
+    });
+
+    it('maps a nested pick to the configured item and its configured parent, even with repeated ids', async () => {
+      const component = new UpmadeChatBox();
+      const firstAction = jest.fn();
+      const secondAction = jest.fn();
+      const first = { id: 'same', label: 'First', action: firstAction };
+      const second = { id: 'same', label: 'Second', action: secondAction };
+      const groupA = { id: 'group', label: 'Group A', children: [first] };
+      const groupB = { id: 'group', label: 'Group B', children: [{ id: 'inner', label: 'Inner', children: [second] }] };
+      component.menuItems = [groupA, groupB];
+      const emit = jest.fn();
+      Object.defineProperty(component, 'menuItemSelect', { value: { emit } });
+      await open(component);
+
+      const shownInner = component.visibleMenuItems[1].children[0];
+      select(component, shownInner.children[0], shownInner);
+
+      expect(firstAction).not.toHaveBeenCalled();
+      expect(secondAction).toHaveBeenCalledWith(second, groupB.children[0]);
+      expect(emit).toHaveBeenCalledWith({ item: second, parent: groupB.children[0] });
+      expect(component.menuAnchor).toBeNull();
+    });
+
+    it('gives the drilldown menu new items on every opening, so it starts at the root level', async () => {
+      const component = new UpmadeChatBox();
+      component.menuItems = [{ id: 'group', label: 'Group', children: [{ id: 'leaf', label: 'Leaf' }] }];
+      await open(component);
+      const firstItems = menu(component).props.items;
+
+      await open(component); // closes
+      expect(component.menuAnchor).toBeNull();
+      await open(component);
+      expect(menu(component).props.items).not.toBe(firstItems);
     });
   });
 });

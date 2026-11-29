@@ -1,6 +1,8 @@
 import { Component, Host, Prop, State, h, writeTask } from '@stencil/core';
 import { UpmadeCore, UpmadeAgenticCursor, UpmadeLine, UpmadePoint, UpmadeViewportOverlayHelper } from '@upmade/core';
 import { CursorArrow, CursorLabel, EdgeIndicator } from '../shared/cursor/cursor-visuals';
+import { getSelectionTopLeft } from '../shared/cursor/selection-anchor';
+import { runCursorLabelAction, UpmadeCursorLabelAction } from '@upmade/core';
 
 /** A cursor to draw: a local agent (key = its ID) or a collaborator's agent (key = `r:<client>:<id>`). */
 type DrawnCursor = UpmadeAgenticCursor & { key: string; isRemote?: boolean };
@@ -9,6 +11,10 @@ interface RenderedPosition {
   x: number;
   y: number;
   inViewport: boolean;
+  /** Whether the arrow was hidden: the agent was idle with its labels above its selection. */
+  idle: boolean;
+  /** Whether the cursor was hidden behind the agents' home (the chat box). */
+  behindHome: boolean;
 }
 
 /** Size of the engine's selection handles when `--upmade-selection-handle-size` is not set. */
@@ -17,10 +23,12 @@ const DEFAULT_HANDLE_SIZE_PX = 6;
 /**
  * Renders the cursors of the local agents (`UpmadeAgenticCursorManager`) and of collaborators' agents
  * (`UpmadeRemoteAgentManager`), the outlines of the objects each agent has selected and, like a person's
- * selection of one object, its rotation handle. Everything is keyed by the cursor key, so the same agent ID
+ * selection of one object, its rotation handle. While an agent has objects selected, its labels sit above
+ * the top-left corner of the selection, while the arrow stays at the cursor until the agent is idle (no action,
+ * movement or press); on deselect the labels return to the arrow, which shows again. Everything is keyed by the cursor key, so the same agent ID
  * in two tabs never collides.
  *
- * Structural changes (added/removed cursors, name, color, status, selections) re-render through
+ * Structural changes (added/removed cursors, name, color, icon, status, selections) re-render through
  * Stencil. Per-frame movement of on-screen cursors, outlines and handles is written directly to the
  * elements, in Stencil's write phase: the engine renders objects there too, so an outline is drawn in
  * the same frame as the object state it follows and never runs ahead of the object.
@@ -39,6 +47,10 @@ export class UpmadeAgenticCursors {
 
   private readonly cursorElements = new Map<string, HTMLElement>();
   private readonly renderedPositions = new Map<string, RenderedPosition>();
+  /** Labels shown above a selection, by cursor key. */
+  private readonly selectionLabelElements = new Map<string, HTMLElement>();
+  /** Screen point of each rendered selection label, by cursor key; absent when the labels are at the arrow. */
+  private readonly renderedLabelPositions = new Map<string, UpmadePoint>();
   private readonly selectionElements = new Map<string, SVGPolygonElement>();
   /** Press count whose ripple has played per cursor, so re-created cursor elements don't replay it. */
   private readonly playedPressCounts = new Map<string, number>();
@@ -96,6 +108,7 @@ export class UpmadeAgenticCursors {
     const state = this.core.store.state;
     let needsRender = false;
     const cursorsList = this.getCursors();
+    const homeRect = this.getHomeRect();
 
     // Selection outlines and handles follow their objects (drags, remote changes, pan and zoom).
     const selections = this.collectSelections(cursorsList);
@@ -133,16 +146,37 @@ export class UpmadeAgenticCursors {
     for (const cursor of cursorsList) {
       if (!cursor.visible) continue;
 
+      // Labels above a selection follow the selection, or move back to the arrow on deselect.
+      const label = this.getSelectionLabelPosition(cursor);
+      const renderedLabel = this.renderedLabelPositions.get(cursor.key);
+      if (!label !== !renderedLabel) {
+        needsRender = true;
+      } else if (label && renderedLabel && (label.x !== renderedLabel.x || label.y !== renderedLabel.y)) {
+        const labelElement = this.selectionLabelElements.get(cursor.key);
+        if (labelElement) {
+          labelElement.style.transform = `translate(${label.x}px, ${label.y}px)`;
+          this.renderedLabelPositions.set(cursor.key, label);
+        } else {
+          needsRender = true;
+        }
+      }
+
       const screen = UpmadeViewportOverlayHelper.worldToScreen(state, cursor.position.x, cursor.position.y);
       const inViewport = UpmadeViewportOverlayHelper.isInViewport(state, screen.x, screen.y);
       const previous = this.renderedPositions.get(cursor.key);
+      const idle = !!label && this.isIdle(cursor);
+      const behindHome = this.isBehindHome(cursor, screen, homeRect);
 
+      if (previous && (previous.idle !== idle || previous.behindHome !== behindHome)) {
+        needsRender = true;
+        continue;
+      }
       if (previous && previous.x === screen.x && previous.y === screen.y) continue;
 
       const element = this.cursorElements.get(cursor.key);
       if (inViewport && previous?.inViewport && element) {
         element.style.transform = `translate(${screen.x}px, ${screen.y}px)`;
-        this.renderedPositions.set(cursor.key, { x: screen.x, y: screen.y, inViewport });
+        this.renderedPositions.set(cursor.key, { x: screen.x, y: screen.y, inViewport, idle, behindHome });
       } else {
         needsRender = true;
       }
@@ -163,6 +197,12 @@ export class UpmadeAgenticCursors {
     for (const key of Array.from(this.renderedPositions.keys())) {
       if (!renderedKeys.has(key)) this.renderedPositions.delete(key);
     }
+    const homeRect = this.getHomeRect();
+    const labels = cursors
+      .map(cursor => ({ cursor, position: this.getSelectionLabelPosition(cursor) }))
+      .filter((label): label is { cursor: DrawnCursor; position: UpmadePoint } => !!label.position && this.hasLabels(label.cursor));
+    this.renderedLabelPositions.clear();
+    labels.forEach(label => this.renderedLabelPositions.set(label.cursor.key, label.position));
 
     // Presses made before a cursor was first seen (or while it was hidden) don't ripple later.
     const existingKeys = new Set(all.map(cursor => cursor.key));
@@ -229,16 +269,31 @@ export class UpmadeAgenticCursors {
             ))}
           </svg>
         )}
+        {labels.map(({ cursor, position }) => (
+          <div
+            key={`agentic-selection-label-${cursor.key}`}
+            class={{ 'agentic-selection-label': true, 'is-remote': !!cursor.isRemote }}
+            data-cursor-id={cursor.id}
+            style={{ transform: `translate(${position.x}px, ${position.y}px)`, '--agentic-cursor-color': cursor.color }}
+            ref={el => this.setSelectionLabelElement(cursor.key, el)}
+          >
+            {this.renderLabels(cursor)}
+          </div>
+        ))}
         {cursors.map(cursor => {
           const screen = UpmadeViewportOverlayHelper.worldToScreen(state, cursor.position.x, cursor.position.y);
           const inViewport = UpmadeViewportOverlayHelper.isInViewport(state, screen.x, screen.y);
-          this.renderedPositions.set(cursor.key, { x: screen.x, y: screen.y, inViewport });
+          const labelsAtSelection = this.renderedLabelPositions.has(cursor.key);
+          // With its labels above the selection, an idle agent's arrow hides until it acts again.
+          const idle = labelsAtSelection && this.isIdle(cursor);
+          const behindHome = this.isBehindHome(cursor, screen, homeRect);
+          this.renderedPositions.set(cursor.key, { x: screen.x, y: screen.y, inViewport, idle, behindHome });
 
           if (inViewport) {
-            return this.renderCursor(cursor, screen.x, screen.y);
+            return this.renderCursor(cursor, screen.x, screen.y, labelsAtSelection, idle, behindHome);
           }
           if (this.showEdgeIndicators) {
-            return this.renderEdgeIndicator(cursor, screen.x, screen.y);
+            return this.renderEdgeIndicator(cursor, screen.x, screen.y, idle);
           }
           return null;
         })}
@@ -246,7 +301,64 @@ export class UpmadeAgenticCursors {
     );
   }
 
-  private renderCursor(cursor: DrawnCursor, screenX: number, screenY: number) {
+  /** Screen point of the top-left corner of the agent's selection, where its labels sit; `null` without a selection. */
+  private getSelectionLabelPosition(cursor: DrawnCursor): UpmadePoint | null {
+    const objects = this.core.store.objects;
+    if (!objects || cursor.selectedObjectIds.length === 0) return null;
+    const topLeft = getSelectionTopLeft(cursor.selectedObjectIds.map(id => objects.findById(id)));
+    return topLeft ? UpmadeViewportOverlayHelper.worldToScreen(this.core.store.state, topLeft.x, topLeft.y) : null;
+  }
+
+  /** A button on the label of a local agent was clicked: runs it (by default, the "X" removes the agent). */
+  private handleAction(cursor: DrawnCursor, action: UpmadeCursorLabelAction, button: HTMLElement) {
+    runCursorLabelAction(this.core, action, { actionId: action.id, cursorKind: 'agent', agentId: cursor.id, anchorRect: button.getBoundingClientRect() });
+  }
+
+  private hasLabels(cursor: DrawnCursor): boolean {
+    return !!(cursor.name || cursor.status);
+  }
+
+  /** The label of a cursor (its status while set, else its name), at its arrow or above its selection. */
+  private renderLabels(cursor: DrawnCursor) {
+    if (!this.hasLabels(cursor)) return null;
+    return (
+      <div class="agentic-cursor-labels">
+        {/* One label: the status (e.g. "Thinking…") shows in place of the name while the agent works. */}
+        <CursorLabel
+          text={cursor.name ?? ''}
+          status={cursor.status}
+          icon={cursor.cursorIcon}
+          color={cursor.color}
+          actions={cursor.isRemote ? undefined : cursor.cursorActions}
+          onAction={(action, button) => this.handleAction(cursor, action, button)}
+        />
+      </div>
+    );
+  }
+
+  /** The agents' home (the editor's chat box) in screen coordinates, or `null`. */
+  private getHomeRect() {
+    return this.core.agentManager?.getHomeRect?.() ?? null;
+  }
+
+  /**
+   * Whether a local agent's cursor is behind its home: it is hidden there entirely, label included, so it comes out
+   * from behind the chat box when added and disappears behind it when removed.
+   */
+  private isBehindHome(cursor: DrawnCursor, screen: UpmadePoint, rect: { left: number; top: number; right: number; bottom: number } | null): boolean {
+    return !!rect && !cursor.isRemote && screen.x >= rect.left && screen.x <= rect.right && screen.y >= rect.top && screen.y <= rect.bottom;
+  }
+
+  /** Whether the agent is doing nothing: no running or queued action, no movement and no press. */
+  private isIdle(cursor: DrawnCursor): boolean {
+    return !cursor.isMoving && !cursor.isPressed && !cursor.activeAction && cursor.queueLength === 0;
+  }
+
+  /**
+   * `labelsAtSelection`: the labels are drawn above the agent's selection, so the arrow shows alone.
+   * `idle`: the agent is idle as well, so the arrow is hidden too.
+   */
+  private renderCursor(cursor: DrawnCursor, screenX: number, screenY: number, labelsAtSelection: boolean, idle: boolean, behindHome = false) {
     return (
       <div
         key={`agentic-cursor-${cursor.key}`}
@@ -256,6 +368,9 @@ export class UpmadeAgenticCursors {
           'is-attached': !!cursor.attachedTo,
           'is-pressed': cursor.isPressed,
           'is-remote': !!cursor.isRemote,
+          'is-selecting': labelsAtSelection,
+          'is-idle': idle,
+          'is-behind-home': behindHome,
         }}
         data-cursor-id={cursor.id}
         style={{ transform: `translate(${screenX}px, ${screenY}px)`, '--agentic-cursor-color': cursor.color }}
@@ -270,23 +385,12 @@ export class UpmadeAgenticCursors {
           ></span>
         )}
         <CursorArrow color={cursor.color} />
-        {(cursor.name || cursor.status) && (
-          <div class="agentic-cursor-labels">
-            {cursor.name && <CursorLabel color={cursor.color} text={cursor.name} />}
-            {/* One element for every status: a new text doesn't replay the entry animation. */}
-            {cursor.status && (
-              <span key="status" class="agentic-cursor-status" title={cursor.status}>
-                <span class="agentic-cursor-status-dot"></span>
-                <span class="agentic-cursor-status-text">{cursor.status}</span>
-              </span>
-            )}
-          </div>
-        )}
+        {!labelsAtSelection && this.renderLabels(cursor)}
       </div>
     );
   }
 
-  private renderEdgeIndicator(cursor: DrawnCursor, screenX: number, screenY: number) {
+  private renderEdgeIndicator(cursor: DrawnCursor, screenX: number, screenY: number, idle: boolean) {
     const clamped = UpmadeViewportOverlayHelper.clampToEdge(this.core.store.state, screenX, screenY, this.edgeIndicatorPadding);
     return (
       <EdgeIndicator
@@ -297,7 +401,8 @@ export class UpmadeAgenticCursors {
         edge={clamped.edge}
         color={cursor.color}
         label={cursor.name ? UpmadeViewportOverlayHelper.getInitials(cursor.name) : '•'}
-        classes={{ 'agentic-edge-indicator': true }}
+        icon={cursor.cursorIcon}
+        classes={{ 'agentic-edge-indicator': true, 'is-idle': idle }}
       />
     );
   }
@@ -307,6 +412,14 @@ export class UpmadeAgenticCursors {
       this.cursorElements.set(id, element);
     } else {
       this.cursorElements.delete(id);
+    }
+  }
+
+  private setSelectionLabelElement(key: string, element: HTMLElement | undefined) {
+    if (element) {
+      this.selectionLabelElements.set(key, element);
+    } else {
+      this.selectionLabelElements.delete(key);
     }
   }
 
