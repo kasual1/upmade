@@ -360,7 +360,8 @@
 
 /*
  * The "@" menu opens above the card, over the chips, and looks like the editor's other menus. About eight rows show;
- * the rest scroll. It never takes focus: the input keeps it, and the highlighted row follows the arrow keys.
+ * the rest scroll. Fewer show where the room above the card is short (`--chat-mention-room`, set by the component).
+ * It never takes focus: the input keeps it, and the highlighted row follows the arrow keys.
  */
 .chat-mention-menu {
   position: absolute;
@@ -382,7 +383,7 @@
   display: flex;
   flex-direction: column;
   gap: var(--upmade-menu-gap, 4px);
-  max-height: calc(8 * var(--upmade-menu-item-height, 40px) + 7 * var(--upmade-menu-gap, 4px));
+  max-height: min(calc(8 * var(--upmade-menu-item-height, 40px) + 7 * var(--upmade-menu-gap, 4px)), var(--chat-mention-room, 100vh));
   overflow-y: auto;
   scrollbar-color: var(--upmade-global-scrollbar-thumb-color, #ebebeb) transparent;
   scrollbar-width: thin;

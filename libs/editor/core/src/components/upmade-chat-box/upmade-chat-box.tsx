@@ -11,10 +11,19 @@ import {
   filterMentionItems,
   findMentionTrigger,
   getMentionText,
+  isMentionIntact,
   updateMentionsForEdit,
 } from '@upmade/core';
 
 export type UpmadeChatBoxMode = 'collapsed' | 'expanded';
+
+/**
+ * Whether a key belongs to an input method's composition. Safari fires the Enter that confirms one after
+ * `compositionend`, with `isComposing` unset but key code 229.
+ */
+function isComposingKey(event: KeyboardEvent): boolean {
+  return event.isComposing || event.keyCode === 229;
+}
 
 @Component({
   tag: 'upmade-chat-box',
@@ -27,6 +36,12 @@ export class UpmadeChatBox {
 
   /** Time in ms after the last caret movement before the caret starts blinking again. */
   private static readonly CARET_IDLE_DELAY = 150;
+
+  /** Matches the `@` menu lists at most; typing narrows the rest down. */
+  private static readonly MAX_MENTION_MENU_ITEMS = 50;
+
+  /** Texts whose mentions are remembered for undo and redo. */
+  private static readonly MAX_MENTION_SNAPSHOTS = 100;
 
   /** Current text value of the chat box. */
   @Prop({ mutable: true }) value: string = '';
@@ -156,8 +171,17 @@ export class UpmadeChatBox {
   /** Start of a mention whose menu was closed with Escape; it stays closed until another mention starts. */
   private dismissedMentionStart: number | null = null;
 
-  /** Set while the box inserts a picked mention, whose input must not reopen the menu. */
-  private isInsertingMention = false;
+  /** Set while the box edits mention text itself (picking or removing one), whose input must not reopen the menu. */
+  private isEditingMentionText = false;
+
+  /** The mentions of recent texts, oldest first, so undo and redo bring back the mentions of the text they restore. */
+  private readonly mentionSnapshots = new Map<string, UpmadeChatBoxMention[]>();
+
+  /** The `@` menu's items for the last items and query, so a keystroke filters them once. */
+  private mentionMenuCache?: { items: UpmadeChatBoxMentionItem[]; query: string; result: UpmadeChatBoxMentionItem[] };
+
+  /** The element that clips the `@` menu at the top, found when the menu opens; `null` for the viewport. */
+  private mentionClipElement?: Element | null;
 
   private mentionListRef?: HTMLDivElement;
 
@@ -167,7 +191,7 @@ export class UpmadeChatBox {
   /** Ctrl+I toggles chat focus, unless another editable element owns the keystroke. */
   @Listen('keydown', { target: 'window' })
   handleWindowKeyDown(event: KeyboardEvent): void {
-    if (this.disabled || event.isComposing || !event.ctrlKey || event.shiftKey || event.altKey || event.metaKey || event.key.toLowerCase() !== 'i') {
+    if (this.disabled || isComposingKey(event) || !event.ctrlKey || event.shiftKey || event.altKey || event.metaKey || event.key.toLowerCase() !== 'i') {
       return;
     }
 
@@ -220,7 +244,9 @@ export class UpmadeChatBox {
     }
     // Text set from outside, e.g. cleared after sending: mentions it changed go.
     this.followMentionText(newValue ?? '');
-    this.updateMentionTrigger();
+    if (!this.isEditingMentionText) {
+      this.updateMentionTrigger();
+    }
 
     if (this.isAutoExpanded && !newValue) {
       this.isAutoExpanded = false;
@@ -234,11 +260,16 @@ export class UpmadeChatBox {
   }
 
   @Watch('mentionItems')
-  onMentionItemsChange(): void {
-    const count = this.getVisibleMentionItems().length;
-    if (this.activeMentionIndex >= count) {
-      this.activeMentionIndex = Math.max(0, count - 1);
+  onMentionItemsChange(_items: UpmadeChatBoxMentionItem[], previousItems?: UpmadeChatBoxMentionItem[]): void {
+    const query = this.mentionTrigger?.query;
+    if (query === undefined) {
+      return;
     }
+    // The highlight stays on its item, e.g. when an agent adds an object while the user picks one.
+    const before = this.filterMentionMenuItems(previousItems ?? [], query);
+    const activeId = before[Math.min(this.activeMentionIndex, before.length - 1)]?.id;
+    const index = activeId === undefined ? -1 : this.getVisibleMentionItems().findIndex(item => item.id === activeId);
+    this.activeMentionIndex = Math.max(0, index);
   }
 
   @Watch('mode')
@@ -251,18 +282,66 @@ export class UpmadeChatBox {
   componentDidRender(): void {
     this.expandIfOverflowing();
     this.scheduleCaretUpdate();
+    this.fitMentionMenu();
     this.revealActiveMention();
   }
 
   /** The option scrolled into view last, so the list scrolls only when the highlight moves. */
   private revealedMentionOption?: Element;
 
+  /** Scrolls the highlighted row into the list's view. Only the list scrolls, never the page around the editor. */
   private revealActiveMention(): void {
-    const option = this.mentionListRef?.querySelector('.chat-mention-option.active') ?? undefined;
-    if (option && option !== this.revealedMentionOption) {
-      option.scrollIntoView?.({ block: 'nearest' });
+    const list = this.mentionListRef;
+    const option = list?.isConnected ? (list.querySelector('.chat-mention-option.active') ?? undefined) : undefined;
+    if (list && option && option !== this.revealedMentionOption) {
+      const listRect = list.getBoundingClientRect();
+      const optionRect = option.getBoundingClientRect();
+      if (optionRect.top < listRect.top) {
+        list.scrollTop -= listRect.top - optionRect.top;
+      } else if (optionRect.bottom > listRect.bottom) {
+        list.scrollTop += optionRect.bottom - listRect.bottom;
+      }
     }
     this.revealedMentionOption = option;
+  }
+
+  /**
+   * Keeps the `@` menu in the room above the box, e.g. in a short editor or above a phone's keyboard, so its first
+   * rows, which hold the highlighted one, are never cut off. At least one row shows.
+   */
+  private fitMentionMenu(): void {
+    const list = this.mentionListRef;
+    const menu = list?.parentElement;
+    if (!list?.isConnected || !menu) {
+      this.mentionClipElement = undefined;
+      return;
+    }
+    if (this.mentionClipElement === undefined) {
+      this.mentionClipElement = this.findClippingAncestor();
+    }
+    const clipTop = Math.max(0, this.mentionClipElement?.getBoundingClientRect().top ?? 0, window.visualViewport?.offsetTop ?? 0);
+    const menuRect = menu.getBoundingClientRect();
+    // The menu's bottom stays put above the box; the list gets the room up to the clipping edge, less the menu's padding and border.
+    const room = menuRect.bottom - (menuRect.height - list.getBoundingClientRect().height) - clipTop;
+    const row = (list.firstElementChild as HTMLElement | null)?.offsetHeight ?? 0;
+    list.style.setProperty('--chat-mention-room', `${Math.max(row, Math.floor(room))}px`);
+  }
+
+  /** The nearest ancestor, across shadow roots, that hides what overflows it. */
+  private findClippingAncestor(): Element | null {
+    let node: Element | null = this.host;
+    while (node) {
+      const root = node.getRootNode() as ShadowRoot | Document;
+      node = node.assignedSlot ?? node.parentElement ?? ('host' in root ? root.host : null);
+      if (!node || node === document.documentElement || node === document.body) {
+        return null;
+      }
+      const style = getComputedStyle(node);
+      if (style.overflowX !== 'visible' || style.overflowY !== 'visible') {
+        return node;
+      }
+    }
+    return null;
   }
 
   connectedCallback(): void {
@@ -436,9 +515,14 @@ export class UpmadeChatBox {
     this.shouldRevealCaret = true;
     this.isTyping = true;
     const textarea = event.target as HTMLTextAreaElement;
-    this.followMentionText(textarea.value, textarea.selectionEnd);
+    const inputType = (event as InputEvent).inputType;
+    // Undo and redo can bring back a mention's text; its mention comes back with it.
+    const isHistory = inputType === 'historyUndo' || inputType === 'historyRedo';
+    if (!isHistory || !this.restoreMentions(textarea.value)) {
+      this.followMentionText(textarea.value, isHistory ? undefined : textarea.selectionEnd);
+    }
     this.value = textarea.value;
-    if (!this.isInsertingMention) {
+    if (!this.isEditingMentionText) {
       this.updateMentionTrigger();
     }
     this.expandIfOverflowing();
@@ -506,14 +590,14 @@ export class UpmadeChatBox {
       return;
     }
 
-    if (event.key === 'Escape' && !event.isComposing) {
+    if (event.key === 'Escape' && !isComposingKey(event)) {
       event.preventDefault();
       event.stopPropagation();
       this.textareaRef?.blur();
       return;
     }
 
-    if (event.key === 'Enter' && !event.shiftKey && !event.isComposing) {
+    if (event.key === 'Enter' && !event.shiftKey && !isComposingKey(event)) {
       event.preventDefault();
       this.submit();
     }
@@ -614,11 +698,15 @@ export class UpmadeChatBox {
 
   /**
    * Removes mentions by the id of their item, e.g. because the chip of a mentioned object was closed: their `@label`
-   * leaves the text, with a space next to it so no double space stays. With `keepText`, the text stays as plain words.
+   * leaves the text, with a space next to it so no double space stays. While the box has focus, undo brings them
+   * back. With `keepText`, e.g. for a deleted object, the text stays as plain words, also for undo and redo.
    */
   @Method()
   async removeMentions(ids: string[], options: { keepText?: boolean } = {}): Promise<void> {
     const removing = new Set(ids);
+    if (options.keepText) {
+      this.forgetMentionSnapshots(removing);
+    }
     const removed = this.mentions.filter(mention => removing.has(mention.id));
     if (removed.length === 0) {
       return;
@@ -628,32 +716,46 @@ export class UpmadeChatBox {
       return;
     }
 
+    const textarea = this.textareaRef;
+    const isFocused = !!textarea && this.host.shadowRoot?.activeElement === textarea;
     let text = this.mentionText;
     let mentions = this.mentions.filter(mention => !removing.has(mention.id));
-    const textarea = this.textareaRef;
     let caret = textarea ? textarea.selectionStart : text.length;
-    // From the last to the first, so earlier positions stay valid.
-    for (const mention of [...removed].sort((a, b) => b.start - a.start)) {
-      let start = mention.start;
-      let end = mention.end;
-      if (text[end] === ' ') {
-        end++;
-      } else if (start > 0 && text[start - 1] === ' ') {
-        start--;
+    this.isEditingMentionText = true;
+    try {
+      // From the last to the first, so earlier positions stay valid.
+      for (const mention of [...removed].sort((a, b) => b.start - a.start)) {
+        let start = mention.start;
+        let end = mention.end;
+        if (text[end] === ' ') {
+          end++;
+        } else if (start > 0 && text[start - 1] === ' ') {
+          start--;
+        }
+        caret = caret >= end ? caret - (end - start) : Math.min(caret, start);
+        if (isFocused) {
+          // As an edit, so undo has it; the box follows it like any input.
+          textarea.setSelectionRange(start, end);
+          this.replaceSelection('');
+          text = this.mentionText;
+        } else {
+          const next = text.slice(0, start) + text.slice(end);
+          mentions = updateMentionsForEdit(text, next, mentions, start);
+          text = next;
+        }
       }
-      const next = text.slice(0, start) + text.slice(end);
-      mentions = updateMentionsForEdit(text, next, mentions);
-      caret = caret >= end ? caret - (end - start) : Math.min(caret, start);
-      text = next;
+    } finally {
+      this.isEditingMentionText = false;
     }
 
-    this.mentionText = text;
-    this.setMentions(mentions);
-    this.value = text;
-    if (textarea) {
-      textarea.value = text;
-      if (this.host.shadowRoot?.activeElement === textarea) {
-        textarea.setSelectionRange(caret, caret);
+    if (isFocused) {
+      textarea.setSelectionRange(caret, caret);
+    } else {
+      this.mentionText = text;
+      this.setMentions(mentions);
+      this.value = text;
+      if (textarea) {
+        textarea.value = text;
       }
     }
     this.updateMentionTrigger();
@@ -674,9 +776,46 @@ export class UpmadeChatBox {
   private setMentions(mentions: UpmadeChatBoxMention[]): void {
     const previous = this.mentions;
     this.mentions = mentions;
+    this.rememberMentions();
     const key = (list: UpmadeChatBoxMention[]) => list.map(mention => `${mention.id}\u0000${mention.label}`).join('\u0001');
     if (key(previous) !== key(mentions)) {
       this.mentionsChange.emit(mentions.map(mention => ({ ...mention })));
+    }
+  }
+
+  /** Remembers the mentions of the current text, for undo and redo. */
+  private rememberMentions(): void {
+    const snapshots = this.mentionSnapshots;
+    snapshots.delete(this.mentionText);
+    snapshots.set(
+      this.mentionText,
+      this.mentions.map(mention => ({ ...mention })),
+    );
+    if (snapshots.size > UpmadeChatBox.MAX_MENTION_SNAPSHOTS) {
+      snapshots.delete(snapshots.keys().next().value as string);
+    }
+  }
+
+  /** Brings back the mentions remembered for a text that undo or redo restored. Returns whether there were any. */
+  private restoreMentions(text: string): boolean {
+    const saved = this.mentionSnapshots.get(text);
+    if (!saved) {
+      return false;
+    }
+    this.mentionText = text;
+    this.setMentions(saved.filter(mention => isMentionIntact(text, mention)).map(mention => ({ ...mention })));
+    return true;
+  }
+
+  /** Forgets the remembered mentions of items that went away, so undo cannot bring them back. */
+  private forgetMentionSnapshots(ids: ReadonlySet<string>): void {
+    for (const [text, mentions] of this.mentionSnapshots) {
+      if (mentions.some(mention => ids.has(mention.id))) {
+        this.mentionSnapshots.set(
+          text,
+          mentions.filter(mention => !ids.has(mention.id)),
+        );
+      }
     }
   }
 
@@ -699,6 +838,9 @@ export class UpmadeChatBox {
     }
     this.mentionTrigger = trigger;
     this.activeMentionIndex = 0;
+    if (!trigger) {
+      this.mentionClipElement = undefined;
+    }
     if ((previous?.query ?? null) !== (trigger?.query ?? null)) {
       this.mentionQueryChange.emit(trigger ? trigger.query : null);
     }
@@ -706,12 +848,24 @@ export class UpmadeChatBox {
 
   /** The items the `@` menu shows for what is typed; empty while it is closed. */
   private getVisibleMentionItems(): UpmadeChatBoxMentionItem[] {
-    return this.mentionTrigger ? filterMentionItems(this.mentionItems ?? [], this.mentionTrigger.query) : [];
+    const query = this.mentionTrigger?.query;
+    return query === undefined ? [] : this.filterMentionMenuItems(this.mentionItems ?? [], query);
+  }
+
+  /** The best matches of a query, as many as the menu lists. */
+  private filterMentionMenuItems(items: UpmadeChatBoxMentionItem[], query: string): UpmadeChatBoxMentionItem[] {
+    const cache = this.mentionMenuCache;
+    if (cache?.items === items && cache.query === query) {
+      return cache.result;
+    }
+    const result = filterMentionItems(items, query).slice(0, UpmadeChatBox.MAX_MENTION_MENU_ITEMS);
+    this.mentionMenuCache = { items, query, result };
+    return result;
   }
 
   /** Handles the keys of the `@` menu and of mentions in the text. Returns whether the key was used. */
   private handleMentionKeyDown(event: KeyboardEvent): boolean {
-    if (event.isComposing || event.altKey || event.ctrlKey || event.metaKey) {
+    if (isComposingKey(event) || event.altKey || event.ctrlKey || event.metaKey) {
       return false;
     }
     const items = this.getVisibleMentionItems();
@@ -774,11 +928,11 @@ export class UpmadeChatBox {
     const following = textarea.value[caret];
     const insert = following === undefined || !/\s/.test(following) ? `${text} ` : text;
     textarea.setSelectionRange(trigger.start, caret);
-    this.isInsertingMention = true;
+    this.isEditingMentionText = true;
     try {
       this.replaceSelection(insert);
     } finally {
-      this.isInsertingMention = false;
+      this.isEditingMentionText = false;
     }
     const mention: UpmadeChatBoxMention = { id: item.id, label: item.label, start: trigger.start, end: trigger.start + text.length };
     const mentions = [...this.mentions.filter(other => other.end <= mention.start || other.start >= mention.end), mention].sort((a, b) => a.start - b.start);
@@ -812,16 +966,19 @@ export class UpmadeChatBox {
     }
   }
 
-  /** Starts a mention from the "+" menu: `@` at the end of the text, after a space where needed. */
+  /**
+   * Starts a mention from the "+" menu: `@` where the caret was, after a space where needed. A collapsed box resumes
+   * at the end of the text, as any focus does.
+   */
   private startMention(): void {
     const textarea = this.textareaRef;
     if (!textarea || this.disabled) {
       return;
     }
+    const caret = this.mode === 'collapsed' ? textarea.value.length : textarea.selectionEnd;
     textarea.focus();
-    const end = textarea.value.length;
-    textarea.setSelectionRange(end, end);
-    const before = textarea.value[end - 1];
+    textarea.setSelectionRange(caret, caret);
+    const before = textarea.value[caret - 1];
     this.replaceSelection(before === undefined || /\s/.test(before) ? '@' : ' @');
     this.updateMentionTrigger();
   }

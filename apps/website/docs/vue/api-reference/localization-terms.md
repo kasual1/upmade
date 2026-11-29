@@ -164,6 +164,15 @@ const customLocales: UpmadeLocale[] = [customEnglish]
 | chatBox.stop | Stop |
 | chatBox.removeChip | Remove |
 | chatBox.moreChips | more |
+| chatBox.menu | Add |
+| chatBox.menu.mention | Mention object |
+| chatBox.menu.image | Add image |
+| chatBox.menu.agent | Add agent |
+| chatBox.menu.agent.pink | Pink |
+| chatBox.menu.agent.green | Green |
+| chatBox.menu.agent.yellow | Yellow |
+| chatBox.menu.back | Back |
+| chatBox.mentions | Objects to mention |
 
 ### Utility panel
 

@@ -96,18 +96,18 @@ Which objects can become chips at all is decided by `isReferenceable` of the [`o
 | fromSelection | boolean (optional) | Whether selected objects become chips. Defaults to `true`. |
 | fromElementPicks | boolean (optional) | Whether elements picked inside a selected object become chips in place of the object's chip. Defaults to `true`. |
 | chip | (context: UpmadeChatChipContext) => UpmadeChatChipAppearance \| null (optional) | Changes the `label`, `detail`, `hint` or `icon` of a chip; return `null` to leave the object or element out. Gets the `object`, the picked `element`, the chip's `source`, the object's resolved `title` and whether the object `isPicking`. Must be synchronous. |
-| clearOnSubmit | UpmadeChatChipSource[] (optional) | Sources whose chips are removed after a prompt is sent. Defaults to `['mention']`. |
+| clearOnSubmit | UpmadeChatChipSource[] (optional) | Sources whose chips are removed after a prompt is sent. Defaults to `['mention']`. Mention chips kept this way no longer follow the sent text; they stay until closed or until a later prompt clears them. |
 | mentions | boolean (optional) | Whether typing `@` opens the menu of objects to mention, and whether the "+" menu shows "Mention object". Defaults to `true`. |
 
 ### Mentioning objects
 
-Typing `@` at the start of the text or after a space opens a menu above the chat box with the objects on the active workspace that can be referenced (`objectConfig.isReferenceable`): selected objects first, then those in the viewport, then the rest, each with the title and icon its chip will have. Objects inside a group are not listed on their own; the group is. "Mention object" in the "+" menu starts a mention too.
+Typing `@` at the start of the text or after a space opens a menu above the chat box with the objects on the active workspace that can be referenced (`objectConfig.isReferenceable`): selected objects first, then those in the viewport, then the rest, each with the title and icon its chip will have. Objects inside a group are not listed on their own; the group is. The menu lists the 50 best matches; typing narrows them down. A full-width `＠`, as Japanese and Chinese input methods type it, opens the menu too. "Mention object" in the "+" menu starts a mention where the caret was (at the end of the text while the box is collapsed).
 
 - Typing after `@` filters the menu by title and type ("@pomodoro ti"); it closes when nothing matches, after two spaces in a row, or with Escape, which leaves the text as it is.
 - ↑ and ↓ move the highlight, Enter or Tab picks it, and so does a click. The input keeps focus all along.
-- Picking replaces what was typed with `@` and the title, e.g. `@Pomodoro Timer`, and adds a chip with the source `'mention'`. An object that already has a chip, e.g. because it is selected, gets no second one.
-- The text and the chip stay in step: editing or deleting `@Pomodoro Timer` removes its chip, and Backspace right after it deletes all of it at once. Closing the chip removes the mention from the text, also when the chip is the object's selection chip. Undo takes a picked mention back with its chip.
-- Sending clears the text and, by default, the mention chips. A deleted object's mention stays in the text as plain words.
+- Picking replaces what was typed with `@` and the title, e.g. `@Pomodoro Timer`, and adds a chip with the source `'mention'`. An object that already has a chip, e.g. because it is selected or was added with `addChatChips()`, shows that one and gets no second one; the mention chip takes over once the other chip is gone.
+- The text and the chip stay in step: editing or deleting `@Pomodoro Timer` removes its chip, and Backspace right after it deletes all of it at once. Closing the chip removes the mention from the text, whichever chip shows for the object, and so do `removeChatChips()` and `clearChatChips()`. Undo and redo bring mentions back and take them away again with their chips.
+- Sending clears the text and, by default, the mention chips (see `clearOnSubmit`). A deleted object's mention, and the mentions of objects on another workspace after switching, stay in the text as plain words. Hiding the chat box (`isChatBoxVisible`) discards its text, and with it the mention chips.
 
 `UpmadeChatBoxChip` describes one chip. Its texts are shown verbatim, they are not translated:
 
@@ -130,7 +130,7 @@ These methods read and change the chips:
 getChatChips(): Promise<UpmadeChatBoxChip[]>
 addChatChips(items: (string | UpmadeChatBoxChip)[]): Promise<void> // object IDs or chips of your own; they stay until closed or removed
 removeChatChips(ids: string[]): Promise<void> // as if the user closed them
-clearChatChips(): Promise<void>
+clearChatChips(): Promise<void> // as if the user closed every chip; mentions leave the text
 ```
 
 ### Methods
@@ -1045,7 +1045,7 @@ getRemoteAgents(): Promise<UpmadeRemoteAgentPresence[]>
 | Event | Payload Type | Description |
 |-------|--------------|-------------|
 | cursorLabelAction | UpmadeCursorLabelActionEvent | Emitted when a button on a cursor label is clicked, after the button's `onClick`: the "X" that removes an agent (`actionId: 'remove'`), an agent's `cursorActions`, or `userCursorActions`. `detail` has `actionId`, `cursorKind` (`'agent'` or `'user'`), `agentId` or `userId` and `clientId`, and the button's `anchorRect`. |
-| chatBoxMenuItemSelect | IUpmadeMenuItemSelectEvent | Emitted when an item of the chat box's "+" menu is picked, after its `action` (and, for a default agent item, once its agent chip shows). `detail.item` is the item as configured, e.g. `id: 'image'`, or `'pink'`, `'green'` or `'yellow'` with the `'agent'` item as parent for the defaults, and `detail.parent` its configured parent (`null` on the top level). |
+| chatBoxMenuItemSelect | IUpmadeMenuItemSelectEvent | Emitted when an item of the chat box's "+" menu is picked, after its `action` (for "Mention object", once it has started a mention; for a default agent item, once its agent chip shows). `detail.item` is the item as configured, e.g. `id: 'mention'` or `'image'`, or `'pink'`, `'green'` or `'yellow'` with the `'agent'` item as parent for the defaults, and `detail.parent` its configured parent (`null` on the top level). |
 | objectTitlebarAction | UpmadeObjectTitlebarActionEvent | Emitted when a button in an object titlebar is clicked or a menu item of a titlebar menu is selected, in addition to calling the optional `action` callback of the button or menu item. |
 
 ### Methods

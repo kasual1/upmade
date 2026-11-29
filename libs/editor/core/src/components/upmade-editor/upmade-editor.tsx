@@ -627,8 +627,8 @@ export class UpmadeEditor {
   @Event()
   cursorLabelAction!: EventEmitter<UpmadeCursorLabelActionEvent>;
   /**
-   * Emitted when an item of the chat box's "+" menu is picked, after its `action` (and, for a default agent item,
-   * once its agent chip shows). `detail.item.id` is `'image'`,
+   * Emitted when an item of the chat box's "+" menu is picked, after its `action` (for "Mention object", once it has
+   * started a mention; for a default agent item, once its agent chip shows). `detail.item.id` is `'mention'`, `'image'`,
    * or `'pink'`, `'green'` or `'yellow'` (parent `'agent'`) for the default items; `detail.parent` is the item's parent (`null` on the top level).
    */
   @Event()
@@ -737,8 +737,14 @@ export class UpmadeEditor {
   }
 
   @Watch("activeWorkspace")
-  onActiveWorkspaceChange() {
+  onActiveWorkspaceChange(workspace?: UpmadeWorkspace, previous?: UpmadeWorkspace) {
     this.updateCurrentIsPublic();
+    if (previous && workspace?.id !== previous.id) {
+      // The objects of the previous board are gone: so are their chips, and their mentions become plain text.
+      const chipObjectIds = this.chatChipsState.chips.map((chip) => chip.objectId).filter((id): id is string => !!id);
+      this.forgetChatObjects([...new Set([...chipObjectIds, ...this.chatMentionIds])]);
+      this.mentionObjects.clear();
+    }
   }
 
   @Watch("customFonts")
@@ -1339,7 +1345,10 @@ export class UpmadeEditor {
     this.chatChipsState.remove(ids);
   }
 
-  /** Removes every chip. Selected objects get their chips back when they are selected again. */
+  /**
+   * Removes every chip, as if the user closed them all: selected objects get their chips back when they are selected
+   * again, and the `@Title`s of mentioned objects leave the chat box text.
+   */
   @Method()
   async clearChatChips(): Promise<void> {
     this.chatChipsState.clear();
@@ -1826,19 +1835,32 @@ export class UpmadeEditor {
 
   handleObjectsRemoved(event: CustomEvent<ObjectsRemovedEvent>) {
     event.stopPropagation();
-    const ids = event.detail.objects.map((object) => object.id);
-    this.chatChipsState.removeObjects(ids);
-    // A deleted object's mention stays in the text as plain words.
-    ids.forEach((id) => this.mentionObjects.delete(id));
-    void this.getChatBox()?.removeMentions(ids, { keepText: true });
+    this.forgetChatObjects(event.detail.objects.map((object) => object.id));
     this.scheduleMentionItemsRefresh();
     this.objectsRemoved.emit(event.detail);
   }
 
+  /** Forgets objects that left the board: their chips go, and their mentions stay in the text as plain words. */
+  private forgetChatObjects(ids: string[]): void {
+    if (ids.length === 0) {
+      return;
+    }
+    this.chatChipsState.removeObjects(ids);
+    ids.forEach((id) => this.mentionObjects.delete(id));
+    void this.getChatBox()?.removeMentions(ids, { keepText: true });
+  }
+
   handleObjectsUpdated(event: CustomEvent<ObjectsUpdatedEvent>) {
     event.stopPropagation();
-    // Renames change chip labels; refreshing is cheap and emits nothing when no chip changed.
-    this.chatChipsState.refresh();
+    // Undo and remote changes replace instances, and renames change chip labels: the chips follow both. This emits
+    // nothing when no chip changed.
+    const objects = event.detail.objects.map(({ object }) => object);
+    for (const object of objects) {
+      if (this.mentionObjects.has(object.id)) {
+        this.mentionObjects.set(object.id, object);
+      }
+    }
+    this.chatChipsState.updateObjects(objects);
     this.objectsUpdated.emit(event.detail);
   }
 
@@ -1894,9 +1916,18 @@ export class UpmadeEditor {
   private setChatBoxElement(element: HTMLElement | undefined) {
     // Set from a ref, which runs while rendering: re-render after it, and only for a different element.
     queueMicrotask(() => {
-      if ((element ?? undefined) !== this.chatBoxElement) {
-        this.chatBoxElement = element ?? undefined;
+      const next = element ?? undefined;
+      if (next === this.chatBoxElement) {
+        return;
       }
+      if (this.chatBoxElement) {
+        // The box went away with its text, and with it the text's mentions and an open `@` menu.
+        this.chatMentionIds = [];
+        this.isTypingMention = false;
+        this.mentionItemsRefreshVersion++;
+        this.chatChipsState.setMentions([]);
+      }
+      this.chatBoxElement = next;
     });
   }
 
@@ -1941,8 +1972,10 @@ export class UpmadeEditor {
 
   /** IDs of the selected objects, which the `@` menu offers first. */
   private selectedObjectIds = new Set<string>();
-  /** Objects the `@` menu offered or the text mentions, by ID, to turn mentions into chips. */
-  private readonly mentionObjects = new Map<string, UpmadeBaseObject>();
+  /** Objects the `@` menu offers or the text mentions, by ID, to turn mentions into chips. */
+  private mentionObjects = new Map<string, UpmadeBaseObject>();
+  /** IDs of the objects the chat box text mentions, in text order. */
+  private chatMentionIds: string[] = [];
   /** Whether the user is typing a mention, so the `@` menu's items follow the board. */
   private isTypingMention = false;
   private mentionItemsRefreshQueued = false;
@@ -1963,6 +1996,7 @@ export class UpmadeEditor {
 
   /** Turns the mentions in the text into mention chips, one per mentioned object. */
   private handleMentionsChange(mentions: UpmadeChatBoxMention[]): void {
+    this.chatMentionIds = mentions.map((mention) => mention.id);
     const objects: UpmadeBaseObject[] = [];
     for (const mention of mentions) {
       const object = this.mentionObjects.get(mention.id);
@@ -2016,12 +2050,14 @@ export class UpmadeEditor {
     const ranked = rankMentionCandidates(candidates, this.selectedObjectIds, new Set(inViewport.map((object) => object.id)));
     const translate = (key: UpmadeTermKey) => this.resolvedTerms[key] ?? EN_LOCALE.terms[key] ?? key;
     const items: UpmadeChatBoxMentionItem[] = [];
+    // Only what the menu offers and what the text mentions, so objects of earlier boards are not kept alive.
+    const objects = new Map<string, UpmadeBaseObject>();
     for (const object of ranked as UpmadeBaseObject[]) {
       const chip = this.createChatChip(object, "mention");
       if (!chip) {
         continue;
       }
-      this.mentionObjects.set(object.id, object);
+      objects.set(object.id, object);
       items.push({
         id: object.id,
         label: chip.label,
@@ -2030,7 +2066,17 @@ export class UpmadeEditor {
         keywords: [translate(UPMADE_OBJECT_TYPE_TERMS[object.__class__] ?? "objectType.object")],
       });
     }
-    this.chatMentionItems = items;
+    for (const id of this.chatMentionIds) {
+      const mentioned = this.mentionObjects.get(id);
+      if (mentioned && !objects.has(id)) {
+        objects.set(id, mentioned);
+      }
+    }
+    this.mentionObjects = objects;
+    // The same items keep the same array, so the box does not filter and render them again.
+    if (!areMentionItemsEqual(this.chatMentionItems, items)) {
+      this.chatMentionItems = items;
+    }
   }
 
   /** Builds a chip with the default title, type icon and element name, then applies `chatContext.chip`. */
@@ -2149,6 +2195,8 @@ export class UpmadeEditor {
     const event = this.chatSubmit.emit(text);
     // Also after a prevented submit: the prompt was sent, just not by the editor.
     const chips = this.chatChipsState.chips;
+    // The text goes with the prompt: mention chips that stay no longer follow it.
+    this.chatChipsState.detachMentions();
     this.chatChipsState.clearSources(this.chatContext?.clearOnSubmit ?? ["mention"]);
     if (event?.defaultPrevented) {
       return;
@@ -2961,4 +3009,21 @@ export class UpmadeEditor {
       </Host>
     );
   }
+}
+
+/** Whether two lists of `@` menu items show the same. */
+function areMentionItemsEqual(a: UpmadeChatBoxMentionItem[], b: UpmadeChatBoxMentionItem[]): boolean {
+  return (
+    a.length === b.length &&
+    a.every((item, index) => {
+      const other = b[index];
+      return (
+        item.id === other.id &&
+        item.label === other.label &&
+        item.icon === other.icon &&
+        item.color === other.color &&
+        (item.keywords ?? []).join("\u0000") === (other.keywords ?? []).join("\u0000")
+      );
+    })
+  );
 }

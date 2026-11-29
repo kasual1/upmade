@@ -602,6 +602,149 @@ describe('upmade-chat-box', () => {
       expect(mentions).toHaveBeenLastCalledWith([]);
     });
 
+    it('keeps the mention right after a removed one, with the box focused or not, also with the same label', async () => {
+      for (const focused of [true, false]) {
+        const { component, textarea, type, press, mentions } = setup();
+        component.mentionItems = [...items, { id: 'shape2', label: 'Shape', icon: 'shapes' }] as any;
+        type('@sh');
+        press('Enter');
+        type('@ti');
+        press('Enter');
+        type('@sh');
+        press('ArrowDown');
+        press('Enter');
+        expect(textarea.value).toBe('@Shape @Tim @Shape ');
+        if (!focused) {
+          (component as any).host = { shadowRoot: { activeElement: null } };
+        }
+
+        await component.removeMentions(['shape']);
+
+        expect(textarea.value).toBe('@Tim @Shape ');
+        expect(mentions).toHaveBeenLastCalledWith([
+          { id: 'tim', label: 'Tim', start: 0, end: 4 },
+          { id: 'shape2', label: 'Shape', start: 5, end: 11 },
+        ]);
+      }
+    });
+
+    it('brings a mention back when undo restores its text, and takes it away again on redo', () => {
+      const { component, textarea, type, press, mentions } = setup();
+      const history = (inputType: string, value: string) => {
+        textarea.value = value;
+        textarea.setSelectionRange(value.length, value.length);
+        (component as any).handleInput({ target: textarea, inputType });
+      };
+      type('hi @sh');
+      press('Enter');
+      textarea.setSelectionRange(9, 9);
+      press('Backspace');
+      expect(mentions).toHaveBeenLastCalledWith([]);
+
+      history('historyUndo', 'hi @Shape ');
+      expect(mentions).toHaveBeenLastCalledWith([{ id: 'shape', label: 'Shape', start: 3, end: 9 }]);
+      history('historyRedo', 'hi  ');
+      expect(mentions).toHaveBeenLastCalledWith([]);
+
+      // Undoing the pick goes back to the typed query; redoing it brings the mention back.
+      history('historyUndo', 'hi @Shape ');
+      history('historyUndo', 'hi @sh');
+      expect(mentions).toHaveBeenLastCalledWith([]);
+      history('historyRedo', 'hi @Shape ');
+      expect(mentions).toHaveBeenLastCalledWith([{ id: 'shape', label: 'Shape', start: 3, end: 9 }]);
+    });
+
+    it('does not bring back the mention of a removed item with undo', async () => {
+      const { component, textarea, type, press, mentions } = setup();
+      type('@sh');
+      press('Enter');
+      textarea.setSelectionRange(6, 6);
+      press('Backspace');
+      await component.removeMentions(['shape'], { keepText: true });
+      mentions.mockClear();
+
+      textarea.value = '@Shape ';
+      (component as any).handleInput({ target: textarea, inputType: 'historyUndo' });
+
+      expect(mentions).not.toHaveBeenCalled();
+    });
+
+    it('leaves the Enter that confirms an input method composition alone, also as Safari sends it', () => {
+      const { component, textarea, type, press } = setup();
+      type('@ti');
+      const confirm = press('Enter', { keyCode: 229 });
+      expect(confirm.preventDefault).not.toHaveBeenCalled();
+      expect(textarea.value).toBe('@ti');
+
+      type('zz');
+      press('Enter', { keyCode: 229 });
+      press('Enter', { isComposing: true });
+      expect((component as any).chatSubmit.emit).not.toHaveBeenCalled();
+    });
+
+    it('reports no query for the inserted text while picking, also through the value watcher', () => {
+      const { component, type, press, queries } = setup();
+      // Like Stencil, call the watcher whenever `value` changes.
+      let value = '';
+      Object.defineProperty(component, 'value', {
+        configurable: true,
+        get: () => value,
+        set: (next: string) => {
+          const changed = next !== value;
+          value = next;
+          if (changed) component.onValueChange(next);
+        },
+      });
+      type('@sh');
+      queries.mockClear();
+
+      press('Enter');
+
+      expect(queries.mock.calls).toEqual([[null]]);
+    });
+
+    it('keeps the highlight on its item when the items change while the menu is open', () => {
+      const { component, type, press, options } = setup();
+      type('@');
+      press('ArrowDown');
+      const previous = component.mentionItems;
+      component.mentionItems = [{ id: 'new', label: 'New note' }, ...items] as any;
+
+      component.onMentionItemsChange(component.mentionItems, previous);
+
+      expect(options().find(([, active]) => active)).toEqual(['Tim', true]);
+      // Once its item is gone, the highlight goes back to the first row.
+      const withNew = component.mentionItems;
+      component.mentionItems = items.filter(item => item.id !== 'tim') as any;
+      component.onMentionItemsChange(component.mentionItems, withNew);
+      expect(options()[0]).toEqual(['Pomodoro Timer', true]);
+    });
+
+    it('lists at most 50 matches, which the arrow keys wrap around', () => {
+      const { component, type, press, options } = setup();
+      component.mentionItems = Array.from({ length: 120 }, (_, index) => ({ id: `n${index}`, label: `Note ${index}` }));
+      type('@');
+      expect(options()).toHaveLength(50);
+
+      press('ArrowUp');
+      expect(options()[49]).toEqual(['Note 49', true]);
+    });
+
+    it('starts a mention from the "+" menu where the caret was, or at the end of a collapsed box', () => {
+      const { component, textarea, type, queries } = setup();
+      type('make red');
+      component.mode = 'expanded';
+      textarea.setSelectionRange(4, 4);
+      (component as any).startMention();
+      expect(textarea.value).toBe('make @ red');
+      expect(queries).toHaveBeenLastCalledWith('');
+
+      component.mode = 'collapsed';
+      textarea.setSelectionRange(0, 0);
+      (component as any).startMention();
+      expect(textarea.value).toBe('make @ red @');
+    });
+
     it('forgets the mentions when the text is cleared, e.g. after sending', () => {
       const { component, textarea, type, press, mentions } = setup();
       type('@sh');

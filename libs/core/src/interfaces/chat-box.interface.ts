@@ -7,7 +7,8 @@ import type { UpmadeObjectElementInfo } from './object-element.interface';
  * Where a chat box chip came from.
  * - `selection`: a selected object. Rebuilt whenever the selection changes.
  * - `element`: an element picked inside a selected object. Replaces the object's `selection` chip.
- * - `mention`: an object the user mentioned in the chat box. Cleared after the prompt is sent by default.
+ * - `mention`: an object the user mentioned in the chat box. Follows the text: editing or deleting the `@Title`
+ *   removes the chip, closing the chip removes the `@Title`. Cleared after the prompt is sent by default.
  * - `api`: added with the editor's `addChatChips()`. Stays until it is closed or removed.
  */
 export type UpmadeChatChipSource = 'selection' | 'element' | 'mention' | 'api';
@@ -85,7 +86,10 @@ export interface UpmadeChatContextConfig {
    * or tag name as `detail`.
    */
   chip?: (context: UpmadeChatChipContext) => UpmadeChatChipAppearance | null | undefined;
-  /** Sources whose chips are removed after a prompt is sent. Defaults to `['mention']`. */
+  /**
+   * Sources whose chips are removed after a prompt is sent. Defaults to `['mention']`. Mention chips kept this way
+   * no longer follow the text, which was sent; they stay until they are closed or a later prompt clears them.
+   */
   clearOnSubmit?: UpmadeChatChipSource[];
   /**
    * Whether typing `@` in the chat box opens a menu of the objects on the board to mention, and whether the "+" menu
@@ -131,8 +135,9 @@ export interface UpmadeChatBoxMention {
 }
 
 /**
- * Item of the chat box's "+" menu that starts a mention: it inserts `@` at the caret and opens the `@` menu. Shown by
- * default while the chat box offers mentions.
+ * Item of the chat box's "+" menu that starts a mention: it inserts `@` where the caret was (at the end of the text
+ * when the box is collapsed, as focusing it always resumes there), after a space where needed, and opens the `@`
+ * menu. Shown by default while the chat box offers mentions.
  */
 export const UPMADE_CHAT_BOX_MENU_MENTION_ITEM: Readonly<IUpmadeMenuItem> = Object.freeze({
   id: 'mention',

@@ -482,6 +482,89 @@ describe('UpmadeEditor', () => {
         expect(chatBox.removeMentions).toHaveBeenCalledWith(['a'], { keepText: true });
         expect(component.chatChips).toEqual([]);
       });
+
+      /** Lists `objects` for the `@` menu and mentions them in the text. */
+      const mention = async (...objects: ReturnType<typeof createObject>[]) => {
+        mockEngine.getAllObjects.mockResolvedValue(objects);
+        (component as any).handleMentionQueryChange('');
+        await flush();
+        (component as any).handleMentionQueryChange(null);
+        (component as any).handleMentionsChange(objects.map((object, index) => ({ id: object.id, label: object.name, start: index * 10, end: index * 10 + 6 })));
+      };
+
+      it('keeps mention chips after sending when clearOnSubmit leaves them out, and clears them by default', async () => {
+        const a = createObject('a', { name: 'Alpha' });
+        const b = createObject('b', { name: 'Beta' });
+        (component as any).chatSubmit = { emit: jest.fn(() => ({ defaultPrevented: true })) };
+        component.chatContext = { clearOnSubmit: [] };
+        await mention(a);
+
+        (component as any).handleChatSubmit('@Alpha hi');
+        // The chat box then clears its text, and mentions something else in the next prompt.
+        (component as any).handleMentionsChange([]);
+        expect(component.chatChips.map(chip => chip.id)).toEqual(['a']);
+        await mention(a, b);
+        (component as any).handleMentionsChange([{ id: 'b', label: 'Beta', start: 0, end: 5 }]);
+        expect(component.chatChips.map(chip => chip.id)).toEqual(['a', 'b']);
+
+        component.chatContext = {};
+        (component as any).handleChatSubmit('@Beta');
+        (component as any).handleMentionsChange([]);
+        expect(component.chatChips).toEqual([]);
+      });
+
+      it('drops the mention chips and the open menu when the chat box goes away with its text', async () => {
+        await mention(createObject('a', { name: 'Alpha' }));
+        (component as any).handleMentionQueryChange('');
+
+        (component as any).setChatBoxElement(undefined);
+        await flush();
+
+        expect(component.chatChips).toEqual([]);
+        expect((component as any).isTypingMention).toBe(false);
+        expect(chatBox.removeMentions).not.toHaveBeenCalled();
+      });
+
+      it('follows new instances of mentioned objects, e.g. after an undo or a remote change', async () => {
+        await mention(createObject('a', { name: 'Alpha' }));
+        (component as any).objectsUpdated = { emit: jest.fn() };
+
+        const revived = createObject('a', { name: 'Alpha 2' });
+        component.handleObjectsUpdated({ detail: { objects: [{ object: revived, changedProperties: ['name'] }] }, stopPropagation: jest.fn() } as any);
+        expect(component.chatChips.map(chip => chip.label)).toEqual(['Alpha 2']);
+
+        (component as any).handleMentionsChange([{ id: 'a', label: 'Alpha', start: 0, end: 6 }, { id: 'a', label: 'Alpha', start: 7, end: 13 }]);
+        expect(component.chatChips.map(chip => chip.label)).toEqual(['Alpha 2']);
+      });
+
+      it('turns mentions into plain text and drops the chips of the previous board when the workspace changes', async () => {
+        await mention(createObject('a', { name: 'Alpha' }));
+
+        component.onActiveWorkspaceChange({ id: 'w2' } as any, { id: 'w1' } as any);
+
+        expect(chatBox.removeMentions).toHaveBeenCalledWith(['a'], { keepText: true });
+        expect(component.chatChips).toEqual([]);
+        expect((component as any).mentionObjects.size).toBe(0);
+      });
+
+      it('keeps the same items, and only the listed and mentioned objects, across refreshes', async () => {
+        const a = createObject('a', { name: 'Alpha' });
+        const b = createObject('b', { name: 'Beta' });
+        await mention(a, b);
+        (component as any).handleMentionsChange([{ id: 'a', label: 'Alpha', start: 0, end: 6 }]);
+        mockEngine.getAllObjects.mockResolvedValue([a]);
+        (component as any).handleMentionQueryChange('');
+        await flush();
+        const items = component.chatMentionItems;
+
+        (component as any).objectsChange = { emit: jest.fn() };
+        component.handleObjectsChange({ detail: [a], stopPropagation: jest.fn() } as any);
+        await flush();
+
+        expect(mockEngine.getAllObjects).toHaveBeenCalledTimes(3);
+        expect(component.chatMentionItems).toBe(items);
+        expect([...(component as any).mentionObjects.keys()]).toEqual(['a']);
+      });
     });
 
     describe('with a chat session', () => {

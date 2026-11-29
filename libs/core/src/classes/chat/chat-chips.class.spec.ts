@@ -275,6 +275,94 @@ describe('UpmadeChatChips', () => {
 
       expect(shown()).toEqual([['b', 'mention']]);
       expect(removedMentions).toEqual([]);
+      chips.clear();
+      expect(removedMentions).toEqual([['b']]);
+    });
+
+    it('reports a mention whose api chip was closed and does not bring that chip back as a mention chip', () => {
+      chips.addObjects([a], 'api');
+      chips.setMentions([a]);
+      chips.remove(['a']);
+
+      expect(removedMentions).toEqual([['a']]);
+      expect(shown()).toEqual([]);
+      // The text has no mention of `a` any more once the chat box followed the report.
+      chips.setMentions([b]);
+      expect(shown()).toEqual([['b', 'mention']]);
+    });
+
+    it('keeps an api chip added after the mention when the mention leaves the text', () => {
+      chips.setMentions([a]);
+      chips.addObjects([a], 'api');
+      expect(shown()).toEqual([['a', 'api']]);
+
+      chips.setMentions([]);
+      expect(shown()).toEqual([['a', 'api']]);
+    });
+
+    it('shows the mention chip once a custom chip of the same object is gone', () => {
+      chips.setMentions([a]);
+      chips.addChips([{ id: 'a', label: 'Custom' }], 'api');
+      expect(chips.chips.map(chip => chip.label)).toEqual(['Custom']);
+
+      chips.clearSources(['api']);
+      expect(shown()).toEqual([['a', 'mention']]);
+    });
+
+    describe('after detachMentions', () => {
+      beforeEach(() => {
+        chips.setMentions([a]);
+        chips.detachMentions();
+      });
+
+      it('keeps the mention chips when the text changes', () => {
+        chips.setMentions([]);
+        chips.setMentions([b]);
+
+        expect(shown()).toEqual([
+          ['a', 'mention'],
+          ['b', 'mention'],
+        ]);
+      });
+
+      it('no longer reports them when they are closed, unless the text mentions them again', () => {
+        chips.remove(['a']);
+        expect(removedMentions).toEqual([]);
+
+        chips.setMentions([b]);
+        chips.detachMentions();
+        chips.setMentions([b]);
+        expect(shown()).toEqual([['b', 'mention']]);
+        chips.remove(['b']);
+        expect(removedMentions).toEqual([['b']]);
+        expect(shown()).toEqual([]);
+      });
+
+      it('removes them with the mention source', () => {
+        chips.clearSources(['mention']);
+        expect(shown()).toEqual([]);
+      });
+
+      it('shows one hidden behind a selection chip cleared after sending', () => {
+        chips.setSelection([a]);
+        expect(shown()).toEqual([['a', 'selection']]);
+
+        chips.clearSources(['selection']);
+        expect(shown()).toEqual([['a', 'mention']]);
+      });
+    });
+  });
+
+  describe('updateObjects', () => {
+    it('rebuilds selection and added chips from the new instances', () => {
+      chips.setSelection([a]);
+      chips.setMentions([b]);
+      chips.updateObjects([createObject('a', 'Alpha 2'), createObject('b', 'Beta 2'), createObject('x')]);
+
+      expect(chips.chips.map(chip => [chip.id, chip.label])).toEqual([
+        ['a', 'Alpha 2'],
+        ['b', 'Beta 2'],
+      ]);
     });
   });
 });

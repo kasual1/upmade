@@ -21,6 +21,12 @@ describe('chat mention helpers', () => {
       expect(findMentionTrigger('tab\t@x', 6)).toEqual({ start: 4, query: 'x' });
     });
 
+    it('also starts at a full-width ＠, as Japanese and Chinese input methods type it', () => {
+      expect(findMentionTrigger('＠ti', 3)).toEqual({ start: 0, query: 'ti' });
+      expect(findMentionTrigger('make ＠', 6)).toEqual({ start: 5, query: '' });
+      expect(findMentionTrigger('me＠host', 7)).toBeNull();
+    });
+
     it('follows the caret, not the end of the text', () => {
       expect(findMentionTrigger('make @tim red', 8)).toEqual({ start: 5, query: 'ti' });
       expect(findMentionTrigger('make @tim red', 5)).toBeNull();
@@ -76,6 +82,14 @@ describe('chat mention helpers', () => {
       expect(ids(filterMentionItems(items, 'POMODORO ti'))).toEqual(['timer']);
       expect(ids(filterMentionItems(items, 'cafe'))).toEqual(['cafe']);
       expect(ids(filterMentionItems(items, 'pomodoro  x'))).toEqual([]);
+    });
+
+    it('follows a label that changed on the same item', () => {
+      const item: UpmadeChatBoxMentionItem = { id: 'x', label: 'Before' };
+      expect(ids(filterMentionItems([item], 'bef'))).toEqual(['x']);
+      item.label = 'After';
+      expect(ids(filterMentionItems([item], 'bef'))).toEqual([]);
+      expect(ids(filterMentionItems([item], 'aft'))).toEqual(['x']);
     });
 
     it('stops matching a one-word label once the query has a trailing space', () => {

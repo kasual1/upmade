@@ -13,10 +13,13 @@ export const UPMADE_MENTION_MAX_QUERY_LENGTH = 60;
 
 const WHITESPACE = /\s/;
 
+/** Characters that start a mention: `@`, and the full-width `＠` Japanese and Chinese input methods type. */
+const MENTION_TRIGGERS = new Set(['@', '\uFF20']);
+
 /**
- * Finds the mention the caret is typing: an `@` at the start of the text or after whitespace, followed by the caret
- * on the same line. The query may contain single spaces ("@pomodoro ti"); a space right after the `@`, two spaces in a
- * row, an `@` inside a word (an e-mail address) or an `@` of an existing mention end it.
+ * Finds the mention the caret is typing: an `@` (or a full-width `＠`) at the start of the text or after whitespace,
+ * followed by the caret on the same line. The query may contain single spaces ("@pomodoro ti"); a space right after
+ * the `@`, two spaces in a row, an `@` inside a word (an e-mail address) or an `@` of an existing mention end it.
  */
 export function findMentionTrigger(
   text: string,
@@ -32,7 +35,7 @@ export function findMentionTrigger(
     if (char === '\n' || char === '\r') {
       return null;
     }
-    if (char !== '@') {
+    if (!MENTION_TRIGGERS.has(char)) {
       continue;
     }
     if (index > 0 && !WHITESPACE.test(text[index - 1])) {
@@ -55,19 +58,42 @@ function normalize(value: string): string {
   return value.normalize('NFD').replace(/[̀-ͯ]/g, '').toLocaleLowerCase();
 }
 
+/** An item's label, label words and keywords, normalized for matching. */
+interface UpmadeNormalizedMentionItem {
+  source: string;
+  label: string;
+  words: string[];
+  keywords: string[];
+}
+
+/** Normalized items, so filtering a long list on every keystroke does not normalize each label again. */
+const normalizedItems = new WeakMap<UpmadeChatBoxMentionItem, UpmadeNormalizedMentionItem>();
+
+function getNormalizedItem(item: UpmadeChatBoxMentionItem): UpmadeNormalizedMentionItem {
+  const source = `${item.label ?? ''}\u0000${(item.keywords ?? []).join('\u0000')}`;
+  let normalized = normalizedItems.get(item);
+  // Items are usually rebuilt rather than changed; comparing the source still catches a changed label.
+  if (!normalized || normalized.source !== source) {
+    const label = normalize(item.label ?? '');
+    normalized = { source, label, words: label.split(/\s+/), keywords: (item.keywords ?? []).map(normalize) };
+    normalizedItems.set(item, normalized);
+  }
+  return normalized;
+}
+
 /** How well an item matches; lower is better, `null` is no match. */
 function matchRank(item: UpmadeChatBoxMentionItem, query: string): number | null {
-  const label = normalize(item.label ?? '');
+  const { label, words, keywords } = getNormalizedItem(item);
   if (label.startsWith(query)) {
     return 0;
   }
-  if (label.split(/\s+/).some(word => word.startsWith(query.trimStart()))) {
+  const trimmed = query.trimStart();
+  if (words.some(word => word.startsWith(trimmed))) {
     return 1;
   }
   if (label.includes(query)) {
     return 2;
   }
-  const keywords = (item.keywords ?? []).map(normalize);
   if (keywords.some(keyword => keyword.startsWith(query))) {
     return 3;
   }

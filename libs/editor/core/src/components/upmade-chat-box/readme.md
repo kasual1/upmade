@@ -57,7 +57,8 @@ ellipsis; further chips are summarized as "+N more". The space around them lets 
 ### `removeMentions(ids: string[], options?: { keepText?: boolean; }) => Promise<void>`
 
 Removes mentions by the id of their item, e.g. because the chip of a mentioned object was closed: their `@label`
-leaves the text, with a space next to it so no double space stays. With `keepText`, the text stays as plain words.
+leaves the text, with a space next to it so no double space stays. While the box has focus, undo brings them
+back. With `keepText`, e.g. for a deleted object, the text stays as plain words, also for undo and redo.
 
 #### Parameters
 

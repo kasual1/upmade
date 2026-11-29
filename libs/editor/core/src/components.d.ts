@@ -152,7 +152,7 @@ export namespace Components {
          */
         "placeholder"?: string;
         /**
-          * Removes mentions by the id of their item, e.g. because the chip of a mentioned object was closed: their `@label` leaves the text, with a space next to it so no double space stays. With `keepText`, the text stays as plain words.
+          * Removes mentions by the id of their item, e.g. because the chip of a mentioned object was closed: their `@label` leaves the text, with a space next to it so no double space stays. While the box has focus, undo brings them back. With `keepText`, e.g. for a deleted object, the text stays as plain words, also for undo and redo.
          */
         "removeMentions": (ids: string[], options?: { keepText?: boolean; }) => Promise<void>;
         /**
@@ -368,7 +368,7 @@ export namespace Components {
          */
         "chatSession"?: UpmadeChatSession | null;
         /**
-          * Removes every chip. Selected objects get their chips back when they are selected again.
+          * Removes every chip, as if the user closed them all: selected objects get their chips back when they are selected again, and the `@Title`s of mentioned objects leave the chat box text.
          */
         "clearChatChips": () => Promise<void>;
         /**
@@ -2679,7 +2679,7 @@ declare namespace LocalJSX {
          */
         "onChatBoxAgentChipChange"?: (event: UpmadeEditorCustomEvent<UpmadeChatBoxChip | null>) => void;
         /**
-          * Emitted when an item of the chat box's "+" menu is picked, after its `action` (and, for a default agent item, once its agent chip shows). `detail.item.id` is `'image'`, or `'pink'`, `'green'` or `'yellow'` (parent `'agent'`) for the default items; `detail.parent` is the item's parent (`null` on the top level).
+          * Emitted when an item of the chat box's "+" menu is picked, after its `action` (for "Mention object", once it has started a mention; for a default agent item, once its agent chip shows). `detail.item.id` is `'mention'`, `'image'`, or `'pink'`, `'green'` or `'yellow'` (parent `'agent'`) for the default items; `detail.parent` is the item's parent (`null` on the top level).
          */
         "onChatBoxMenuItemSelect"?: (event: UpmadeEditorCustomEvent<IUpmadeMenuItemSelectEvent>) => void;
         /**

@@ -95,6 +95,62 @@ test.describe('Chat mentions', () => {
     await expect(editorPage.chatChips).toHaveCount(0);
   });
 
+  test('closing the chip of one of two mentions in a row keeps the other mention and its chip', async ({ page }) => {
+    const editorPage = await openModesPage(page);
+
+    await editorPage.typeInChat('@sha');
+    await editorPage.chatInput.press('Enter');
+    await editorPage.chatInput.pressSequentially('@sha');
+    await editorPage.chatInput.press('ArrowDown');
+    await editorPage.chatInput.press('Enter');
+    await expect(editorPage.chatInput).toHaveValue('@Shape @Shape ');
+    await expect(editorPage.chatChips).toHaveCount(2);
+
+    await editorPage.chatChipRemoveButtons.first().click();
+
+    await expect(editorPage.chatInput).toHaveValue('@Shape ');
+    await expect(editorPage.chatChips).toHaveCount(1);
+  });
+
+  test('undo brings back a mention, with its chip, after Backspace or closing the chip deleted it', async ({ page }) => {
+    const editorPage = await openModesPage(page);
+
+    await editorPage.typeInChat('hi @sha');
+    await editorPage.chatInput.press('Enter');
+    await editorPage.chatInput.press('Backspace');
+    await editorPage.chatInput.press('Backspace');
+    await expect(editorPage.chatInput).toHaveValue('hi ');
+    await expect(editorPage.chatChips).toHaveCount(0);
+
+    await editorPage.chatInput.press('ControlOrMeta+z');
+    await expect(editorPage.chatInput).toHaveValue('hi @Shape');
+    await expect(editorPage.chatChips).toHaveCount(1);
+
+    await editorPage.chatInput.press('End');
+    await editorPage.chatInput.pressSequentially(' red');
+    await editorPage.chatChipRemoveButtons.first().click();
+    await expect(editorPage.chatInput).toHaveValue('hi red');
+    await expect(editorPage.chatChips).toHaveCount(0);
+
+    await editorPage.chatInput.press('ControlOrMeta+z');
+    await expect(editorPage.chatInput).toHaveValue('hi @Shape red');
+    await expect(editorPage.chatChips).toHaveCount(1);
+  });
+
+  test('in a short window, the menu shrinks to the room above the box so its first row shows', async ({ page }) => {
+    await page.setViewportSize({ width: 900, height: 260 });
+    const editorPage = await openModesPage(page);
+
+    await editorPage.typeInChat('@');
+    await expect(editorPage.chatMentionOptions).toHaveCount(3);
+
+    const editor = await page.locator('upmade-editor').boundingBox();
+    const first = await editorPage.chatMentionOptions.first().boundingBox();
+    expect(editor && first).toBeTruthy();
+    expect(first!.y).toBeGreaterThanOrEqual(Math.max(0, editor!.y));
+    await expect(editorPage.activeChatMentionOption).toHaveText('Shape');
+  });
+
   test('"Mention object" in the "+" menu types @ and opens the menu', async ({ page }) => {
     const editorPage = await openModesPage(page);
 

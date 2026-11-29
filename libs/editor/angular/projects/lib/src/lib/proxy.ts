@@ -235,8 +235,8 @@ removes an agent. See `UpmadeAgent.cursorActions` and the `userCursorActions` pr
    */
   cursorLabelAction: EventEmitter<UpmadeEditorCustomEvent<IUpmadeEditorUpmadeCursorLabelActionEvent>>;
   /**
-   * Emitted when an item of the chat box's "+" menu is picked, after its `action` (and, for a default agent item,
-once its agent chip shows). `detail.item.id` is `'image'`,
+   * Emitted when an item of the chat box's "+" menu is picked, after its `action` (for "Mention object", once it has
+started a mention; for a default agent item, once its agent chip shows). `detail.item.id` is `'mention'`, `'image'`,
 or `'pink'`, `'green'` or `'yellow'` (parent `'agent'`) for the default items; `detail.parent` is the item's parent (`null` on the top level).
    */
   chatBoxMenuItemSelect: EventEmitter<UpmadeEditorCustomEvent<IUpmadeEditorIUpmadeMenuItemSelectEvent>>;

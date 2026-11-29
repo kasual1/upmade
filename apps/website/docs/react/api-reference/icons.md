@@ -41,6 +41,10 @@ const customSvgIcons: UpmadeSvgIconMap = {
 | shapeTriangle | Triangle shape option |
 | image | Image tool or available image |
 | imageOff | Missing or unavailable image |
+| bot | Add an agent in the chat box |
+| atSign | Mention an object in the chat box |
+| arrowUp | Send a chat prompt |
+| square | Stop a running chat response |
 | chevronDown | Expand menu or dropdown |
 | chevronUp | Collapse menu or dropdown |
 | chevronLeft | Back or previous action |

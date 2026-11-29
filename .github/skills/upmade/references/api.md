@@ -241,7 +241,7 @@ Generated from Stencil docs JSON. For framework bindings, use the matching setup
 | centerAllObjects | centerAllObjects(animate?: boolean) => Promise<boolean> |  |
 | centerObjectInViewport | centerObjectInViewport(object: UpmadeBaseObject) => Promise<UpmadeBaseObject<HTMLElement \| SVGElement>> |  |
 | centerObjects | centerObjects(objects: UpmadeBaseObject[], animate?: boolean) => Promise<boolean> |  |
-| clearChatChips | clearChatChips() => Promise<void> | Removes every chip. Selected objects get their chips back when they are selected again. |
+| clearChatChips | clearChatChips() => Promise<void> | Removes every chip, as if the user closed them all: selected objects get their chips back when they are selected again, and the \`@Title\`s of mentioned objects leave the chat box text. |
 | clearObjectElementHighlights | clearObjectElementHighlights(objectId?: string) => Promise<void> | Removes element highlights. |
 | clearSelection | clearSelection() => Promise<void> |  |
 | closeExportDialog | closeExportDialog() => Promise<void> |  |
@@ -343,7 +343,7 @@ Generated from Stencil docs JSON. For framework bindings, use the matching setup
 | agentsChange | UpmadeAgentsChangeEvent | Emitted when agents are added or removed, or when what the avatar stack shows of them changes (name, color, avatar, status, visibility, activity). Never emitted for plain cursor motion. |
 | awarenessChange | Map<number, Record<string, any>> |  |
 | chatBoxAgentChipChange | UpmadeChatBoxChip | Emitted with the editor's agent chip when the user picks an agent in the chat box's "+" menu (before \`chatBoxMenuItemSelect\`), and with \`null\` when they remove it or send a prompt with it, which clears it. Its \`agentId\` is the agent that prompt is addressed to. Use it to route prompts yourself, without a \`chatSession\` or after \`preventDefault()\` on \`chatSubmit\`. |
-| chatBoxMenuItemSelect | IUpmadeMenuItemSelectEvent | Emitted when an item of the chat box's "+" menu is picked, after its \`action\` (and, for a default agent item, once its agent chip shows). \`detail.item.id\` is \`'image'\`, or \`'pink'\`, \`'green'\` or \`'yellow'\` (parent \`'agent'\`) for the default items; \`detail.parent\` is the item's parent (\`null\` on the top level). |
+| chatBoxMenuItemSelect | IUpmadeMenuItemSelectEvent | Emitted when an item of the chat box's "+" menu is picked, after its \`action\` (for "Mention object", once it has started a mention; for a default agent item, once its agent chip shows). \`detail.item.id\` is \`'mention'\`, \`'image'\`, or \`'pink'\`, \`'green'\` or \`'yellow'\` (parent \`'agent'\`) for the default items; \`detail.parent\` is the item's parent (\`null\` on the top level). |
 | chatChipRemove | UpmadeChatBoxChip | Emitted with the chat box chip whose remove button the user activated. The editor removes the chip unless a listener calls \`preventDefault()\`. |
 | chatChipsChange | UpmadeChatChipsChangeEvent | Emitted whenever the chat box chips change, for any reason. |
 | chatStop | void | Emitted when the user stops the current chat response. The \`chatSession\` and its \`forAgent()\` sessions (e.g. the one for the agent chip's agent) are stopped too. |
