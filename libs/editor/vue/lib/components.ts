@@ -22,6 +22,7 @@ export const UpmadeChatBox: StencilVueComponent<JSX.UpmadeChatBox> = /*@__PURE__
   'loading',
   'terms',
   'chips',
+  'agents',
   'agent',
   'menuItems',
   'agentMentionsEnabled',
@@ -32,7 +33,9 @@ export const UpmadeChatBox: StencilVueComponent<JSX.UpmadeChatBox> = /*@__PURE__
   'chatSubmit',
   'chatStop',
   'modeChange',
-  'chatChipRemove'
+  'chatChipRemove',
+  'agentSelect',
+  'agentRemove'
 ], [
   'menuItemSelect',
   'agentMentionQueryChange',
@@ -40,7 +43,9 @@ export const UpmadeChatBox: StencilVueComponent<JSX.UpmadeChatBox> = /*@__PURE__
   'chatSubmit',
   'chatStop',
   'modeChange',
-  'chatChipRemove'
+  'chatChipRemove',
+  'agentSelect',
+  'agentRemove'
 ]);
 
 

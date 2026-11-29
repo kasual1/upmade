@@ -5,7 +5,7 @@
  * It contains typing information for all components that exist in this project.
  */
 import { HTMLStencilElement, JSXBase } from "@stencil/core/internal";
-import { ActiveWorkspaceChangeEvent, ConfigurableTool, ContextMenuItem, EditorIsReadyEvent, IUpmadeDialogCloseEvent, IUpmadeIsPublicChangeEvent, IUpmadeMasterDetailItem, IUpmadeMasterDetailSelectEvent, IUpmadeMenuItem, IUpmadeMenuItemSelectEvent, IUpmadeMenuItemToggleChildMenuEvent, IUpmadeUser, LineArrowConfig, LocaleCode, LoginEvent, ObjectsAddedEvent, ObjectsRemovedEvent, ObjectsUpdatedEvent, ThemeAwareColor, ThemeName, ToolDisplayValues, UpmadeAgent, UpmadeAgentPresence, UpmadeAgentsChangeEvent, UpmadeAlignment, UpmadeAssetStorageConfig, UpmadeBaseObject, UpmadeBaseTool, UpmadeBrushToolConfig, UpmadeChatBoxAgentMentionItem, UpmadeChatBoxAgentMentionSelectEvent, UpmadeChatBoxChip, UpmadeChatChipsChangeEvent, UpmadeChatContextConfig, UpmadeChatSession, UpmadeCursorLabelAction, UpmadeCursorLabelActionEvent, UpmadeDebugInfo, UpmadeDialogCloseReason, UpmadeFontMap, UpmadeGroup, UpmadeLineToolConfig, UpmadeLocale, UpmadeLoginConfig, UpmadeLoginProvider, UpmadeNotification, UpmadeObjectConfig, UpmadeObjectElementClickEvent, UpmadeObjectElementHighlight, UpmadeObjectElementHoverEvent, UpmadeObjectElementInfo, UpmadeObjectElementPickEvent, UpmadeObjectElementPickingOptions, UpmadeObjectExportFormat, UpmadeObjectTitlebarActionEvent, UpmadeObjectTitlebarConfig, UpmadeRemoteAgentPresence, UpmadeSettingsConfig, UpmadeShapeToolConfig, UpmadeShortcut, UpmadeSvgIconMap, UpmadeSyncConfig, UpmadeTermKey, UpmadeTermVars, UpmadeTextToolConfig, UpmadeTheme, UpmadeTitlebarMenuItem, UpmadeToolbarItem, UpmadeUndoState, UpmadeViewportState, UpmadeWorkspace } from "@upmade/core";
+import { ActiveWorkspaceChangeEvent, ConfigurableTool, ContextMenuItem, EditorIsReadyEvent, IUpmadeDialogCloseEvent, IUpmadeIsPublicChangeEvent, IUpmadeMasterDetailItem, IUpmadeMasterDetailSelectEvent, IUpmadeMenuItem, IUpmadeMenuItemSelectEvent, IUpmadeMenuItemToggleChildMenuEvent, IUpmadeUser, LineArrowConfig, LocaleCode, LoginEvent, ObjectsAddedEvent, ObjectsRemovedEvent, ObjectsUpdatedEvent, ThemeAwareColor, ThemeName, ToolDisplayValues, UpmadeAgent, UpmadeAgentPresence, UpmadeAgentsChangeEvent, UpmadeAlignment, UpmadeAssetStorageConfig, UpmadeBaseObject, UpmadeBaseTool, UpmadeBrushToolConfig, UpmadeChatBoxAgent, UpmadeChatBoxAgentMentionItem, UpmadeChatBoxAgentMentionSelectEvent, UpmadeChatBoxChip, UpmadeChatChipsChangeEvent, UpmadeChatContextConfig, UpmadeChatSession, UpmadeCursorLabelAction, UpmadeCursorLabelActionEvent, UpmadeDebugInfo, UpmadeDialogCloseReason, UpmadeFontMap, UpmadeGroup, UpmadeLineToolConfig, UpmadeLocale, UpmadeLoginConfig, UpmadeLoginProvider, UpmadeNotification, UpmadeObjectConfig, UpmadeObjectElementClickEvent, UpmadeObjectElementHighlight, UpmadeObjectElementHoverEvent, UpmadeObjectElementInfo, UpmadeObjectElementPickEvent, UpmadeObjectElementPickingOptions, UpmadeObjectExportFormat, UpmadeObjectTitlebarActionEvent, UpmadeObjectTitlebarConfig, UpmadeRemoteAgentPresence, UpmadeSettingsConfig, UpmadeShapeToolConfig, UpmadeShortcut, UpmadeSvgIconMap, UpmadeSyncConfig, UpmadeTermKey, UpmadeTermVars, UpmadeTextToolConfig, UpmadeTheme, UpmadeTitlebarMenuItem, UpmadeToolbarItem, UpmadeUndoState, UpmadeViewportState, UpmadeWorkspace } from "@upmade/core";
 import { BrushStyleOption } from "./components/upmade-brush-style/upmade-brush-style";
 import { UpmadeChatBoxMode } from "./components/upmade-chat-box/upmade-chat-box";
 import { DropdownOption } from "./components/upmade-dropdown/upmade-dropdown";
@@ -15,7 +15,7 @@ import { FontOption } from "./components/upmade-font-family/upmade-font-family";
 import { LineEndingType } from "./components/upmade-line-endings/upmade-line-endings";
 import { UpmadePillTab } from "./components/upmade-pill-tabs/upmade-pill-tabs";
 import { ShapeFillType } from "./components/upmade-shape-fill/upmade-shape-fill";
-export { ActiveWorkspaceChangeEvent, ConfigurableTool, ContextMenuItem, EditorIsReadyEvent, IUpmadeDialogCloseEvent, IUpmadeIsPublicChangeEvent, IUpmadeMasterDetailItem, IUpmadeMasterDetailSelectEvent, IUpmadeMenuItem, IUpmadeMenuItemSelectEvent, IUpmadeMenuItemToggleChildMenuEvent, IUpmadeUser, LineArrowConfig, LocaleCode, LoginEvent, ObjectsAddedEvent, ObjectsRemovedEvent, ObjectsUpdatedEvent, ThemeAwareColor, ThemeName, ToolDisplayValues, UpmadeAgent, UpmadeAgentPresence, UpmadeAgentsChangeEvent, UpmadeAlignment, UpmadeAssetStorageConfig, UpmadeBaseObject, UpmadeBaseTool, UpmadeBrushToolConfig, UpmadeChatBoxAgentMentionItem, UpmadeChatBoxAgentMentionSelectEvent, UpmadeChatBoxChip, UpmadeChatChipsChangeEvent, UpmadeChatContextConfig, UpmadeChatSession, UpmadeCursorLabelAction, UpmadeCursorLabelActionEvent, UpmadeDebugInfo, UpmadeDialogCloseReason, UpmadeFontMap, UpmadeGroup, UpmadeLineToolConfig, UpmadeLocale, UpmadeLoginConfig, UpmadeLoginProvider, UpmadeNotification, UpmadeObjectConfig, UpmadeObjectElementClickEvent, UpmadeObjectElementHighlight, UpmadeObjectElementHoverEvent, UpmadeObjectElementInfo, UpmadeObjectElementPickEvent, UpmadeObjectElementPickingOptions, UpmadeObjectExportFormat, UpmadeObjectTitlebarActionEvent, UpmadeObjectTitlebarConfig, UpmadeRemoteAgentPresence, UpmadeSettingsConfig, UpmadeShapeToolConfig, UpmadeShortcut, UpmadeSvgIconMap, UpmadeSyncConfig, UpmadeTermKey, UpmadeTermVars, UpmadeTextToolConfig, UpmadeTheme, UpmadeTitlebarMenuItem, UpmadeToolbarItem, UpmadeUndoState, UpmadeViewportState, UpmadeWorkspace } from "@upmade/core";
+export { ActiveWorkspaceChangeEvent, ConfigurableTool, ContextMenuItem, EditorIsReadyEvent, IUpmadeDialogCloseEvent, IUpmadeIsPublicChangeEvent, IUpmadeMasterDetailItem, IUpmadeMasterDetailSelectEvent, IUpmadeMenuItem, IUpmadeMenuItemSelectEvent, IUpmadeMenuItemToggleChildMenuEvent, IUpmadeUser, LineArrowConfig, LocaleCode, LoginEvent, ObjectsAddedEvent, ObjectsRemovedEvent, ObjectsUpdatedEvent, ThemeAwareColor, ThemeName, ToolDisplayValues, UpmadeAgent, UpmadeAgentPresence, UpmadeAgentsChangeEvent, UpmadeAlignment, UpmadeAssetStorageConfig, UpmadeBaseObject, UpmadeBaseTool, UpmadeBrushToolConfig, UpmadeChatBoxAgent, UpmadeChatBoxAgentMentionItem, UpmadeChatBoxAgentMentionSelectEvent, UpmadeChatBoxChip, UpmadeChatChipsChangeEvent, UpmadeChatContextConfig, UpmadeChatSession, UpmadeCursorLabelAction, UpmadeCursorLabelActionEvent, UpmadeDebugInfo, UpmadeDialogCloseReason, UpmadeFontMap, UpmadeGroup, UpmadeLineToolConfig, UpmadeLocale, UpmadeLoginConfig, UpmadeLoginProvider, UpmadeNotification, UpmadeObjectConfig, UpmadeObjectElementClickEvent, UpmadeObjectElementHighlight, UpmadeObjectElementHoverEvent, UpmadeObjectElementInfo, UpmadeObjectElementPickEvent, UpmadeObjectElementPickingOptions, UpmadeObjectExportFormat, UpmadeObjectTitlebarActionEvent, UpmadeObjectTitlebarConfig, UpmadeRemoteAgentPresence, UpmadeSettingsConfig, UpmadeShapeToolConfig, UpmadeShortcut, UpmadeSvgIconMap, UpmadeSyncConfig, UpmadeTermKey, UpmadeTermVars, UpmadeTextToolConfig, UpmadeTheme, UpmadeTitlebarMenuItem, UpmadeToolbarItem, UpmadeUndoState, UpmadeViewportState, UpmadeWorkspace } from "@upmade/core";
 export { BrushStyleOption } from "./components/upmade-brush-style/upmade-brush-style";
 export { UpmadeChatBoxMode } from "./components/upmade-chat-box/upmade-chat-box";
 export { DropdownOption } from "./components/upmade-dropdown/upmade-dropdown";
@@ -111,14 +111,41 @@ export namespace Components {
          */
         "variant": 'primary' | 'secondary' | 'text';
     }
+    /**
+     * The agents above the chat box, each a circle with a dot in the agent's colour, like the one on its cursor label; its
+     * name is its tooltip. Only the
+     * selected agent opens up into a pill with its name and a remove button. Clicking an agent selects it: the chat box's
+     * prompts go to the selected agent. Nothing shows without agents.
+     */
+    interface UpmadeChatAgents {
+        /**
+          * The agents, in the order they show.
+          * @default []
+         */
+        "agents": UpmadeChatBoxAgent[];
+        /**
+          * Disables the buttons, e.g. while the chat box is disabled.
+          * @default false
+         */
+        "disabled": boolean;
+        /**
+          * The ID of the selected agent, if any.
+         */
+        "selectedId"?: string | null;
+        /**
+          * Resolved localized strings keyed by term key.
+          * @default {}
+         */
+        "terms": Partial<Record<UpmadeTermKey, string>>;
+    }
     interface UpmadeChatBox {
         /**
-          * The agent the next prompt is addressed to: the placeholder reads "Message Pink...", and Backspace in the empty input emits `chatChipRemove` with it. Show it among `chips` too (a chip with an `agentId`), e.g. first.
+          * The agent the next prompt is addressed to, selected among `agents`: the placeholder reads "Message Pink...", and Backspace in the empty input emits `agentSelect` with `null`.
           * @default null
          */
         "agent": UpmadeChatBoxChip | null;
         /**
-          * What the `@` menu offers: agents to mention and, with `children`, entries that open a further level in place, as a drill-down (e.g. "New Agent"). The box filters them by what is typed after `@`, level by level: agents whose names start with it first, then names with a word that does, then names and `keywords` that contain it, then the entries with children that match or have children that do. The input keeps focus all along: ↑ and ↓ move the highlight, which reaches the back row of a level an entry opened, → or Enter opens an entry's children, ← or Enter on the back row goes back, Enter or Tab picks. A menu that is open follows later changes.
+          * What the `@` menu offers: agents to mention and, with `children`, entries that open a further level in place, as a drill-down (e.g. a group of agents). The box filters them by what is typed after `@`, level by level: agents whose names start with it first, then names with a word that does, then names and `keywords` that contain it, then the entries with children that match or have children that do. The input keeps focus all along: ↑ and ↓ move the highlight, which reaches the back row of a level an entry opened, → or Enter opens an entry's children, ← or Enter on the back row goes back, Enter or Tab picks. A menu that is open follows later changes.
           * @default []
          */
         "agentMentionItems": UpmadeChatBoxAgentMentionItem[];
@@ -127,6 +154,11 @@ export namespace Components {
           * @default false
          */
         "agentMentionsEnabled": boolean;
+        /**
+          * The agents shown above the box (top left, above the chips), each a circle with a dot in its colour (as on its cursor label); the selected one (`agent`) opens up into a pill with its name and a remove button. Clicking one emits `agentSelect`, its remove button `agentRemove`.
+          * @default []
+         */
+        "agents": UpmadeChatBoxAgent[];
         /**
           * Chips shown above the box, e.g. the object or element the next prompt refers to. The first three share one row as wide as the box; the rest are summarized as "+N more". The box never changes this array: pass a new array to add, change or remove chips. Each chip's remove button emits `chatChipRemove`.
           * @default []
@@ -366,7 +398,7 @@ export namespace Components {
         "centerObjectInViewport": (object: UpmadeBaseObject) => Promise<UpmadeBaseObject<HTMLElement | SVGElement>>;
         "centerObjects": (objects: UpmadeBaseObject[], animate?: boolean) => Promise<boolean>;
         /**
-          * Items of the chat box's "+" menu, left of the input. An item with `children` drills down: the menu stays open and slides in its children (any depth) with a back button. Defaults to "Objects" and "Agents" (`UPMADE_DEFAULT_CHAT_BOX_MENU_ITEMS`). "Objects" (`UPMADE_CHAT_BOX_MENU_SELECTION_ITEM`) turns chips for the selected objects on or off and shows a check mark while they are on; `chatContext.fromSelection` sets whether they start on. "Agents" opens one child per agent: pink, green and yellow (`UPMADE_CHAT_BOX_MENU_AGENT_ITEMS`). Picking one of these shows an agent chip in its colour, named after the item (ID and `agentId` `upmade-chat-box-agent-<color>`), first among the chips, as the agent the chat box's prompts are addressed to; picking another agent replaces it. Sending a prompt with it adds that agent to the board unless it is there and, with a `chatSession`, runs the prompt as the agent (`chatSession.forAgent(agent)`). The agent stays addressed for the next prompts until the user lets go of it; closing its chip also removes the agent from the board, as the "X" on its cursor does. An item's `action` runs with its parent when it is picked. `[]` hides the "+".
+          * Items of the chat box's "+" menu, left of the input. An item with `children` drills down: the menu stays open and slides in its children (any depth) with a back button. Defaults to "Objects" and "Agents" (`UPMADE_DEFAULT_CHAT_BOX_MENU_ITEMS`). "Objects" (`UPMADE_CHAT_BOX_MENU_SELECTION_ITEM`) turns chips for the selected objects on or off and shows a check mark while they are on; `chatContext.fromSelection` sets whether they start on. "Agents" opens one child per agent: pink, green and yellow (`UPMADE_CHAT_BOX_MENU_AGENT_ITEMS`). Picking one of these adds a new agent of that kind to the agents above the chat box right away, numbered while its name is taken (ID and `agentId` `upmade-chat-box-agent-<color>`, then `-2`, ...), and addresses the chat box's prompts to it; picking another adds that one too and addresses it instead. Sending a prompt to it adds that agent to the board unless it is there and, with a `chatSession`, runs the prompt as the agent (`chatSession.forAgent(agent)`). The agent stays addressed for the next prompts until the user lets go of it (clicking it again, Backspace in the empty input); its remove button above the chat box removes the agent from the board, as the "X" on its cursor does. An item's `action` runs with its parent when it is picked. `[]` hides the "+".
           * @default [...UPMADE_DEFAULT_CHAT_BOX_MENU_ITEMS]
          */
         "chatBoxMenuItems": IUpmadeMenuItem[];
@@ -1244,6 +1276,10 @@ export interface UpmadeButtonCustomEvent<T> extends CustomEvent<T> {
     detail: T;
     target: HTMLUpmadeButtonElement;
 }
+export interface UpmadeChatAgentsCustomEvent<T> extends CustomEvent<T> {
+    detail: T;
+    target: HTMLUpmadeChatAgentsElement;
+}
 export interface UpmadeChatBoxCustomEvent<T> extends CustomEvent<T> {
     detail: T;
     target: HTMLUpmadeChatBoxElement;
@@ -1452,6 +1488,30 @@ declare global {
         prototype: HTMLUpmadeButtonElement;
         new (): HTMLUpmadeButtonElement;
     };
+    interface HTMLUpmadeChatAgentsElementEventMap {
+        "chatAgentSelect": UpmadeChatBoxAgent;
+        "chatAgentRemove": UpmadeChatBoxAgent;
+    }
+    /**
+     * The agents above the chat box, each a circle with a dot in the agent's colour, like the one on its cursor label; its
+     * name is its tooltip. Only the
+     * selected agent opens up into a pill with its name and a remove button. Clicking an agent selects it: the chat box's
+     * prompts go to the selected agent. Nothing shows without agents.
+     */
+    interface HTMLUpmadeChatAgentsElement extends Components.UpmadeChatAgents, HTMLStencilElement {
+        addEventListener<K extends keyof HTMLUpmadeChatAgentsElementEventMap>(type: K, listener: (this: HTMLUpmadeChatAgentsElement, ev: UpmadeChatAgentsCustomEvent<HTMLUpmadeChatAgentsElementEventMap[K]>) => any, options?: boolean | AddEventListenerOptions): void;
+        addEventListener<K extends keyof DocumentEventMap>(type: K, listener: (this: Document, ev: DocumentEventMap[K]) => any, options?: boolean | AddEventListenerOptions): void;
+        addEventListener<K extends keyof HTMLElementEventMap>(type: K, listener: (this: HTMLElement, ev: HTMLElementEventMap[K]) => any, options?: boolean | AddEventListenerOptions): void;
+        addEventListener(type: string, listener: EventListenerOrEventListenerObject, options?: boolean | AddEventListenerOptions): void;
+        removeEventListener<K extends keyof HTMLUpmadeChatAgentsElementEventMap>(type: K, listener: (this: HTMLUpmadeChatAgentsElement, ev: UpmadeChatAgentsCustomEvent<HTMLUpmadeChatAgentsElementEventMap[K]>) => any, options?: boolean | EventListenerOptions): void;
+        removeEventListener<K extends keyof DocumentEventMap>(type: K, listener: (this: Document, ev: DocumentEventMap[K]) => any, options?: boolean | EventListenerOptions): void;
+        removeEventListener<K extends keyof HTMLElementEventMap>(type: K, listener: (this: HTMLElement, ev: HTMLElementEventMap[K]) => any, options?: boolean | EventListenerOptions): void;
+        removeEventListener(type: string, listener: EventListenerOrEventListenerObject, options?: boolean | EventListenerOptions): void;
+    }
+    var HTMLUpmadeChatAgentsElement: {
+        prototype: HTMLUpmadeChatAgentsElement;
+        new (): HTMLUpmadeChatAgentsElement;
+    };
     interface HTMLUpmadeChatBoxElementEventMap {
         "menuItemSelect": IUpmadeMenuItemSelectEvent;
         "agentMentionQueryChange": string | null;
@@ -1460,6 +1520,8 @@ declare global {
         "chatStop": void;
         "modeChange": UpmadeChatBoxMode;
         "chatChipRemove": UpmadeChatBoxChip;
+        "agentSelect": UpmadeChatBoxAgent | null;
+        "agentRemove": UpmadeChatBoxAgent;
     }
     interface HTMLUpmadeChatBoxElement extends Components.UpmadeChatBox, HTMLStencilElement {
         addEventListener<K extends keyof HTMLUpmadeChatBoxElementEventMap>(type: K, listener: (this: HTMLUpmadeChatBoxElement, ev: UpmadeChatBoxCustomEvent<HTMLUpmadeChatBoxElementEventMap[K]>) => any, options?: boolean | AddEventListenerOptions): void;
@@ -2170,6 +2232,7 @@ declare global {
         "upmade-back-to-content": HTMLUpmadeBackToContentElement;
         "upmade-brush-style": HTMLUpmadeBrushStyleElement;
         "upmade-button": HTMLUpmadeButtonElement;
+        "upmade-chat-agents": HTMLUpmadeChatAgentsElement;
         "upmade-chat-box": HTMLUpmadeChatBoxElement;
         "upmade-color": HTMLUpmadeColorElement;
         "upmade-color-palette": HTMLUpmadeColorPaletteElement;
@@ -2306,14 +2369,49 @@ declare namespace LocalJSX {
          */
         "variant"?: 'primary' | 'secondary' | 'text';
     }
+    /**
+     * The agents above the chat box, each a circle with a dot in the agent's colour, like the one on its cursor label; its
+     * name is its tooltip. Only the
+     * selected agent opens up into a pill with its name and a remove button. Clicking an agent selects it: the chat box's
+     * prompts go to the selected agent. Nothing shows without agents.
+     */
+    interface UpmadeChatAgents {
+        /**
+          * The agents, in the order they show.
+          * @default []
+         */
+        "agents"?: UpmadeChatBoxAgent[];
+        /**
+          * Disables the buttons, e.g. while the chat box is disabled.
+          * @default false
+         */
+        "disabled"?: boolean;
+        /**
+          * Emitted with the agent whose remove button the user clicked.
+         */
+        "onChatAgentRemove"?: (event: UpmadeChatAgentsCustomEvent<UpmadeChatBoxAgent>) => void;
+        /**
+          * Emitted with the agent the user clicked.
+         */
+        "onChatAgentSelect"?: (event: UpmadeChatAgentsCustomEvent<UpmadeChatBoxAgent>) => void;
+        /**
+          * The ID of the selected agent, if any.
+         */
+        "selectedId"?: string | null;
+        /**
+          * Resolved localized strings keyed by term key.
+          * @default {}
+         */
+        "terms"?: Partial<Record<UpmadeTermKey, string>>;
+    }
     interface UpmadeChatBox {
         /**
-          * The agent the next prompt is addressed to: the placeholder reads "Message Pink...", and Backspace in the empty input emits `chatChipRemove` with it. Show it among `chips` too (a chip with an `agentId`), e.g. first.
+          * The agent the next prompt is addressed to, selected among `agents`: the placeholder reads "Message Pink...", and Backspace in the empty input emits `agentSelect` with `null`.
           * @default null
          */
         "agent"?: UpmadeChatBoxChip | null;
         /**
-          * What the `@` menu offers: agents to mention and, with `children`, entries that open a further level in place, as a drill-down (e.g. "New Agent"). The box filters them by what is typed after `@`, level by level: agents whose names start with it first, then names with a word that does, then names and `keywords` that contain it, then the entries with children that match or have children that do. The input keeps focus all along: ↑ and ↓ move the highlight, which reaches the back row of a level an entry opened, → or Enter opens an entry's children, ← or Enter on the back row goes back, Enter or Tab picks. A menu that is open follows later changes.
+          * What the `@` menu offers: agents to mention and, with `children`, entries that open a further level in place, as a drill-down (e.g. a group of agents). The box filters them by what is typed after `@`, level by level: agents whose names start with it first, then names with a word that does, then names and `keywords` that contain it, then the entries with children that match or have children that do. The input keeps focus all along: ↑ and ↓ move the highlight, which reaches the back row of a level an entry opened, → or Enter opens an entry's children, ← or Enter on the back row goes back, Enter or Tab picks. A menu that is open follows later changes.
           * @default []
          */
         "agentMentionItems"?: UpmadeChatBoxAgentMentionItem[];
@@ -2322,6 +2420,11 @@ declare namespace LocalJSX {
           * @default false
          */
         "agentMentionsEnabled"?: boolean;
+        /**
+          * The agents shown above the box (top left, above the chips), each a circle with a dot in its colour (as on its cursor label); the selected one (`agent`) opens up into a pill with its name and a remove button. Clicking one emits `agentSelect`, its remove button `agentRemove`.
+          * @default []
+         */
+        "agents"?: UpmadeChatBoxAgent[];
         /**
           * Chips shown above the box, e.g. the object or element the next prompt refers to. The first three share one row as wide as the box; the rest are summarized as "+N more". The box never changes this array: pass a new array to add, change or remove chips. Each chip's remove button emits `chatChipRemove`.
           * @default []
@@ -2348,13 +2451,21 @@ declare namespace LocalJSX {
          */
         "mode"?: UpmadeChatBoxMode;
         /**
-          * Emitted when an agent of the `@` menu is picked, after what was typed for it left the text, with the entry whose level showed it (`null` on the first level), e.g. to tell an agent picked under "New Agent" from one on the board.
+          * Emitted when an agent of the `@` menu is picked, after what was typed for it left the text, with the entry whose level showed it (`null` on the first level), e.g. to tell an agent picked inside a group from one on the first level.
          */
         "onAgentMentionItemSelect"?: (event: UpmadeChatBoxCustomEvent<UpmadeChatBoxAgentMentionSelectEvent>) => void;
         /**
           * Emitted with what is typed after `@` while the caret is in a mention being typed, e.g. `''` right after typing `@`, and with `null` once it is not.
          */
         "onAgentMentionQueryChange"?: (event: UpmadeChatBoxCustomEvent<string | null>) => void;
+        /**
+          * Emitted with an agent of `agents` whose remove button the user clicked.
+         */
+        "onAgentRemove"?: (event: UpmadeChatBoxCustomEvent<UpmadeChatBoxAgent>) => void;
+        /**
+          * Emitted with an agent of `agents` the user clicked, and with `null` when they let go of the selected one with Backspace in the empty input.
+         */
+        "onAgentSelect"?: (event: UpmadeChatBoxCustomEvent<UpmadeChatBoxAgent | null>) => void;
         /**
           * Emitted with the chip whose remove button the user activated. The chip stays until `chips` no longer contains it.
          */
@@ -2575,7 +2686,7 @@ declare namespace LocalJSX {
          */
         "assetStorageConfig"?: UpmadeAssetStorageConfig;
         /**
-          * Items of the chat box's "+" menu, left of the input. An item with `children` drills down: the menu stays open and slides in its children (any depth) with a back button. Defaults to "Objects" and "Agents" (`UPMADE_DEFAULT_CHAT_BOX_MENU_ITEMS`). "Objects" (`UPMADE_CHAT_BOX_MENU_SELECTION_ITEM`) turns chips for the selected objects on or off and shows a check mark while they are on; `chatContext.fromSelection` sets whether they start on. "Agents" opens one child per agent: pink, green and yellow (`UPMADE_CHAT_BOX_MENU_AGENT_ITEMS`). Picking one of these shows an agent chip in its colour, named after the item (ID and `agentId` `upmade-chat-box-agent-<color>`), first among the chips, as the agent the chat box's prompts are addressed to; picking another agent replaces it. Sending a prompt with it adds that agent to the board unless it is there and, with a `chatSession`, runs the prompt as the agent (`chatSession.forAgent(agent)`). The agent stays addressed for the next prompts until the user lets go of it; closing its chip also removes the agent from the board, as the "X" on its cursor does. An item's `action` runs with its parent when it is picked. `[]` hides the "+".
+          * Items of the chat box's "+" menu, left of the input. An item with `children` drills down: the menu stays open and slides in its children (any depth) with a back button. Defaults to "Objects" and "Agents" (`UPMADE_DEFAULT_CHAT_BOX_MENU_ITEMS`). "Objects" (`UPMADE_CHAT_BOX_MENU_SELECTION_ITEM`) turns chips for the selected objects on or off and shows a check mark while they are on; `chatContext.fromSelection` sets whether they start on. "Agents" opens one child per agent: pink, green and yellow (`UPMADE_CHAT_BOX_MENU_AGENT_ITEMS`). Picking one of these adds a new agent of that kind to the agents above the chat box right away, numbered while its name is taken (ID and `agentId` `upmade-chat-box-agent-<color>`, then `-2`, ...), and addresses the chat box's prompts to it; picking another adds that one too and addresses it instead. Sending a prompt to it adds that agent to the board unless it is there and, with a `chatSession`, runs the prompt as the agent (`chatSession.forAgent(agent)`). The agent stays addressed for the next prompts until the user lets go of it (clicking it again, Backspace in the empty input); its remove button above the chat box removes the agent from the board, as the "X" on its cursor does. An item's `action` runs with its parent when it is picked. `[]` hides the "+".
           * @default [...UPMADE_DEFAULT_CHAT_BOX_MENU_ITEMS]
          */
         "chatBoxMenuItems"?: IUpmadeMenuItem[];
@@ -3432,6 +3543,10 @@ declare namespace LocalJSX {
         "disabled": boolean;
         "type": 'button' | 'submit' | 'reset';
     }
+    interface UpmadeChatAgentsAttributes {
+        "selectedId": string | null;
+        "disabled": boolean;
+    }
     interface UpmadeChatBoxAttributes {
         "value": string;
         "mode": UpmadeChatBoxMode;
@@ -3615,6 +3730,7 @@ declare namespace LocalJSX {
         "upmade-back-to-content": Omit<UpmadeBackToContent, keyof UpmadeBackToContentAttributes> & { [K in keyof UpmadeBackToContent & keyof UpmadeBackToContentAttributes]?: UpmadeBackToContent[K] } & { [K in keyof UpmadeBackToContent & keyof UpmadeBackToContentAttributes as `attr:${K}`]?: UpmadeBackToContentAttributes[K] } & { [K in keyof UpmadeBackToContent & keyof UpmadeBackToContentAttributes as `prop:${K}`]?: UpmadeBackToContent[K] };
         "upmade-brush-style": Omit<UpmadeBrushStyle, keyof UpmadeBrushStyleAttributes> & { [K in keyof UpmadeBrushStyle & keyof UpmadeBrushStyleAttributes]?: UpmadeBrushStyle[K] } & { [K in keyof UpmadeBrushStyle & keyof UpmadeBrushStyleAttributes as `attr:${K}`]?: UpmadeBrushStyleAttributes[K] } & { [K in keyof UpmadeBrushStyle & keyof UpmadeBrushStyleAttributes as `prop:${K}`]?: UpmadeBrushStyle[K] };
         "upmade-button": Omit<UpmadeButton, keyof UpmadeButtonAttributes> & { [K in keyof UpmadeButton & keyof UpmadeButtonAttributes]?: UpmadeButton[K] } & { [K in keyof UpmadeButton & keyof UpmadeButtonAttributes as `attr:${K}`]?: UpmadeButtonAttributes[K] } & { [K in keyof UpmadeButton & keyof UpmadeButtonAttributes as `prop:${K}`]?: UpmadeButton[K] };
+        "upmade-chat-agents": Omit<UpmadeChatAgents, keyof UpmadeChatAgentsAttributes> & { [K in keyof UpmadeChatAgents & keyof UpmadeChatAgentsAttributes]?: UpmadeChatAgents[K] } & { [K in keyof UpmadeChatAgents & keyof UpmadeChatAgentsAttributes as `attr:${K}`]?: UpmadeChatAgentsAttributes[K] } & { [K in keyof UpmadeChatAgents & keyof UpmadeChatAgentsAttributes as `prop:${K}`]?: UpmadeChatAgents[K] };
         "upmade-chat-box": Omit<UpmadeChatBox, keyof UpmadeChatBoxAttributes> & { [K in keyof UpmadeChatBox & keyof UpmadeChatBoxAttributes]?: UpmadeChatBox[K] } & { [K in keyof UpmadeChatBox & keyof UpmadeChatBoxAttributes as `attr:${K}`]?: UpmadeChatBoxAttributes[K] } & { [K in keyof UpmadeChatBox & keyof UpmadeChatBoxAttributes as `prop:${K}`]?: UpmadeChatBox[K] };
         "upmade-color": Omit<UpmadeColor, keyof UpmadeColorAttributes> & { [K in keyof UpmadeColor & keyof UpmadeColorAttributes]?: UpmadeColor[K] } & { [K in keyof UpmadeColor & keyof UpmadeColorAttributes as `attr:${K}`]?: UpmadeColorAttributes[K] } & { [K in keyof UpmadeColor & keyof UpmadeColorAttributes as `prop:${K}`]?: UpmadeColor[K] };
         "upmade-color-palette": Omit<UpmadeColorPalette, keyof UpmadeColorPaletteAttributes> & { [K in keyof UpmadeColorPalette & keyof UpmadeColorPaletteAttributes]?: UpmadeColorPalette[K] } & { [K in keyof UpmadeColorPalette & keyof UpmadeColorPaletteAttributes as `attr:${K}`]?: UpmadeColorPaletteAttributes[K] } & { [K in keyof UpmadeColorPalette & keyof UpmadeColorPaletteAttributes as `prop:${K}`]?: UpmadeColorPalette[K] };
@@ -3665,6 +3781,13 @@ declare module "@stencil/core" {
             "upmade-back-to-content": LocalJSX.IntrinsicElements["upmade-back-to-content"] & JSXBase.HTMLAttributes<HTMLUpmadeBackToContentElement>;
             "upmade-brush-style": LocalJSX.IntrinsicElements["upmade-brush-style"] & JSXBase.HTMLAttributes<HTMLUpmadeBrushStyleElement>;
             "upmade-button": LocalJSX.IntrinsicElements["upmade-button"] & JSXBase.HTMLAttributes<HTMLUpmadeButtonElement>;
+            /**
+             * The agents above the chat box, each a circle with a dot in the agent's colour, like the one on its cursor label; its
+             * name is its tooltip. Only the
+             * selected agent opens up into a pill with its name and a remove button. Clicking an agent selects it: the chat box's
+             * prompts go to the selected agent. Nothing shows without agents.
+             */
+            "upmade-chat-agents": LocalJSX.IntrinsicElements["upmade-chat-agents"] & JSXBase.HTMLAttributes<HTMLUpmadeChatAgentsElement>;
             "upmade-chat-box": LocalJSX.IntrinsicElements["upmade-chat-box"] & JSXBase.HTMLAttributes<HTMLUpmadeChatBoxElement>;
             "upmade-color": LocalJSX.IntrinsicElements["upmade-color"] & JSXBase.HTMLAttributes<HTMLUpmadeColorElement>;
             "upmade-color-palette": LocalJSX.IntrinsicElements["upmade-color-palette"] & JSXBase.HTMLAttributes<HTMLUpmadeColorPaletteElement>;

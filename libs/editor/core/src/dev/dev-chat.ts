@@ -1,8 +1,8 @@
 // TEMP: dev-only global script (see `globalScript` in stencil.config.ts). Gives the <upmade-editor> of the dev page
 // a chat session that talks to Gemini directly, instead of going through a chat server. Delete this folder when done.
 //
-// The session works as the user; agents join the board from the chat box ("@" → "New Agent", or "Agents" in the "+"
-// menu), and a prompt sent with an agent's chip runs as that agent.
+// The session works as the user; agents join the board from the chat box ("@", or "Agents" in the "+" menu) with the
+// first prompt sent to them, and a prompt sent to an agent runs as that agent.
 //
 // URL options of the dev page (http://localhost:3333):
 //   ?model=gemini-3.1-pro-preview  another Gemini model (default: GEMINI_MODEL from .env, else gemini-3-flash-preview)

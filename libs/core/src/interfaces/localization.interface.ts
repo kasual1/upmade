@@ -107,6 +107,7 @@ export interface UpmadeTerms {
   'chatBox.placeholder': string;
   'chatBox.agentPlaceholder': string;
   'chatBox.messageAgent': string;
+  'chatBox.removeAgent': string;
   'chatBox.submit': string;
   'chatBox.stop': string;
   'chatBox.removeChip': string;
@@ -119,7 +120,6 @@ export interface UpmadeTerms {
   'chatBox.menu.back': string;
   'chatBox.menu.selection': string;
   'chatBox.agentMentions': string;
-  'chatBox.agentMentions.newAgent': string;
 
   // Utility panel
   'utility.undo': string;

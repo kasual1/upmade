@@ -162,6 +162,7 @@ const customLocales: UpmadeLocale[] = [customEnglish]
 | chatBox.placeholder | Ask the AI... |
 | chatBox.agentPlaceholder | Message {name}... |
 | chatBox.messageAgent | Message |
+| chatBox.removeAgent | Remove agent |
 | chatBox.submit | Send |
 | chatBox.stop | Stop |
 | chatBox.removeChip | Remove |
@@ -174,7 +175,6 @@ const customLocales: UpmadeLocale[] = [customEnglish]
 | chatBox.menu.agent.yellow | Yellow |
 | chatBox.menu.back | Back |
 | chatBox.agentMentions | Agents to mention |
-| chatBox.agentMentions.newAgent | New Agent |
 
 ### Utility panel
 

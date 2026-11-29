@@ -116,11 +116,13 @@ describe('upmade-chat-box', () => {
 
     it('renders an empty, polite chip row before the card', () => {
       const tree = new UpmadeChatBox().render();
+      // Without agents, nothing shows above the chips.
+      const children = tree.children.filter(Boolean);
 
-      expect(tree.children[0].props.class).toBe('chat-chips');
-      expect(tree.children[0].props['aria-live']).toBe('polite');
-      expect(tree.children[1].props.class).toBe('chat-box');
-      expect(findNode(tree.children[0], byClass('chat-chip'))).toBeNull();
+      expect(children[0].props.class).toBe('chat-chips');
+      expect(children[0].props['aria-live']).toBe('polite');
+      expect(children[1].props.class).toBe('chat-box');
+      expect(findNode(children[0], byClass('chat-chip'))).toBeNull();
     });
 
     it('colours the icon of a chip with a colour', () => {
@@ -400,27 +402,50 @@ describe('upmade-chat-box', () => {
     const pink = { id: 'pink', agentId: 'pink', label: 'Pink', icon: 'bot' as const, color: '#FF6AB5' };
     const render = (component: UpmadeChatBox) => component.render();
     const input = (component: UpmadeChatBox) => findNode(render(component), node => node?.type === 'textarea');
-    const chipAgentIds = (component: UpmadeChatBox) =>
-      findNode(render(component), node => node?.props?.class === 'chat-chips').children.flat().filter((chip: any) => chip?.props?.class === 'chat-chip').map((chip: any) => chip.props['data-agent-id']);
 
-    it('addresses the placeholder to the agent, and marks an agent chip among the chips', () => {
+    it('shows the agents above the chips, with the addressed one selected, and addresses the placeholder to it', () => {
       const component = new UpmadeChatBox();
       component.terms = { 'chatBox.agentPlaceholder': 'Nachricht an {name}...' };
       expect(input(component).props.placeholder).toBe('Ask the AI...');
 
+      const agents = [{ id: 'pink', label: 'Pink', color: '#FF6AB5' }, { id: 'green', label: 'Green' }];
+      component.agents = agents;
       component.agent = pink;
-      component.chips = [pink, { id: 'page', label: 'Page' }];
+      component.chips = [{ id: 'page', label: 'Page' }];
+      const children = render(component).children.filter(Boolean);
+      expect(children[0].type).toBe('upmade-chat-agents');
+      expect(children[0].props.agents).toBe(agents);
+      expect(children[0].props.selectedId).toBe('pink');
+      expect(children[1].props.class).toBe('chat-chips');
       expect(input(component).props.placeholder).toBe('Nachricht an Pink...');
-      expect(chipAgentIds(component)).toEqual(['pink', undefined]);
       // An app's own placeholder stays.
       component.placeholder = 'Type here';
       expect(input(component).props.placeholder).toBe('Type here');
     });
 
-    it('lets go of the agent with Backspace in the empty input', () => {
+    it('forwards clicks and removals of its agents as agentSelect and agentRemove', () => {
+      const component = new UpmadeChatBox();
+      const select = jest.fn();
+      const remove = jest.fn();
+      Object.defineProperty(component, 'agentSelect', { value: { emit: select } });
+      Object.defineProperty(component, 'agentRemove', { value: { emit: remove } });
+      const green = { id: 'green', label: 'Green' };
+      component.agents = [green];
+      const bar = findNode(render(component), node => node?.type === 'upmade-chat-agents');
+
+      const clicked = { detail: green, stopPropagation: jest.fn() };
+      bar.props.onChatAgentSelect(clicked);
+      bar.props.onChatAgentRemove({ detail: green, stopPropagation: jest.fn() });
+
+      expect(clicked.stopPropagation).toHaveBeenCalled();
+      expect(select).toHaveBeenCalledWith(green);
+      expect(remove).toHaveBeenCalledWith(green);
+    });
+
+    it('lets go of the selected agent with Backspace in the empty input', () => {
       const component = new UpmadeChatBox();
       const remove = jest.fn();
-      Object.defineProperty(component, 'chatChipRemove', { value: { emit: remove } });
+      Object.defineProperty(component, 'agentSelect', { value: { emit: remove } });
       component.agent = pink;
       (component as any).scheduleCaretUpdate = jest.fn();
 
@@ -434,7 +459,7 @@ describe('upmade-chat-box', () => {
       expect(press('hi').preventDefault).not.toHaveBeenCalled();
       expect(remove).not.toHaveBeenCalled();
       expect(press('').preventDefault).toHaveBeenCalled();
-      expect(remove).toHaveBeenCalledWith(pink);
+      expect(remove).toHaveBeenCalledWith(null);
     });
 
     it('focuses the input on setFocus', async () => {

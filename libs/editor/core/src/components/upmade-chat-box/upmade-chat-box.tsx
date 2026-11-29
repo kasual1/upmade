@@ -2,6 +2,7 @@ import { Component, Element, Event, EventEmitter, h, Host, Listen, Method, Prop,
 import {
   IUpmadeMenuItem,
   IUpmadeMenuItemSelectEvent,
+  UpmadeChatBoxAgent,
   UpmadeChatBoxChip,
   UpmadeChatBoxAgentMentionItem,
   UpmadeChatBoxAgentMentionSelectEvent,
@@ -74,8 +75,15 @@ export class UpmadeChatBox {
   @Prop() chips: UpmadeChatBoxChip[] = [];
 
   /**
-   * The agent the next prompt is addressed to: the placeholder reads "Message Pink...", and Backspace in the empty
-   * input emits `chatChipRemove` with it. Show it among `chips` too (a chip with an `agentId`), e.g. first.
+   * The agents shown above the box (top left, above the chips), each a circle with a dot in its colour (as on its cursor label); the selected
+   * one (`agent`) opens up into a pill with its name and a remove button. Clicking one emits `agentSelect`,
+   * its remove button `agentRemove`.
+   */
+  @Prop() agents: UpmadeChatBoxAgent[] = [];
+
+  /**
+   * The agent the next prompt is addressed to, selected among `agents`: the placeholder reads "Message Pink...", and
+   * Backspace in the empty input emits `agentSelect` with `null`.
    */
   @Prop() agent: UpmadeChatBoxChip | null = null;
 
@@ -96,7 +104,7 @@ export class UpmadeChatBox {
 
   /**
    * What the `@` menu offers: agents to mention and, with `children`, entries that open a further level in place, as a
-   * drill-down (e.g. "New Agent"). The box filters them by what is typed after `@`, level by level: agents whose names
+   * drill-down (e.g. a group of agents). The box filters them by what is typed after `@`, level by level: agents whose names
    * start with it first, then names with a word that does, then names and `keywords` that contain it, then the entries
    * with children that match or have children that do. The input keeps focus all along: ↑ and ↓ move the highlight,
    * which reaches the back row of a level an entry opened, → or Enter opens an entry's children, ← or Enter on the back
@@ -115,7 +123,7 @@ export class UpmadeChatBox {
 
   /**
    * Emitted when an agent of the `@` menu is picked, after what was typed for it left the text, with the entry whose
-   * level showed it (`null` on the first level), e.g. to tell an agent picked under "New Agent" from one on the board.
+   * level showed it (`null` on the first level), e.g. to tell an agent picked inside a group from one on the first level.
    */
   @Event() agentMentionItemSelect!: EventEmitter<UpmadeChatBoxAgentMentionSelectEvent>;
 
@@ -130,6 +138,15 @@ export class UpmadeChatBox {
 
   /** Emitted with the chip whose remove button the user activated. The chip stays until `chips` no longer contains it. */
   @Event() chatChipRemove!: EventEmitter<UpmadeChatBoxChip>;
+
+  /**
+   * Emitted with an agent of `agents` the user clicked, and with `null` when they let go of the selected one with
+   * Backspace in the empty input.
+   */
+  @Event() agentSelect!: EventEmitter<UpmadeChatBoxAgent | null>;
+
+  /** Emitted with an agent of `agents` whose remove button the user clicked. */
+  @Event() agentRemove!: EventEmitter<UpmadeChatBoxAgent>;
 
   private textareaRef?: HTMLTextAreaElement;
 
@@ -697,10 +714,10 @@ export class UpmadeChatBox {
       return;
     }
 
-    // Backspace in the empty input lets go of the agent, like a tag before an empty input.
+    // Backspace in the empty input lets go of the selected agent, which stays among the agents.
     if (event.key === 'Backspace' && this.agent && !this.disabled && !(this.textareaRef?.value ?? this.value) && !isComposingKey(event)) {
       event.preventDefault();
-      this.chatChipRemove.emit(this.agent);
+      this.agentSelect.emit(null);
       return;
     }
 
@@ -745,6 +762,31 @@ export class UpmadeChatBox {
     this.chatChipRemove.emit(chip);
   }
 
+  /** The agents above the box; the input keeps focus while one is pressed. */
+  private renderAgents() {
+    const agents = this.agents ?? [];
+    if (agents.length === 0) {
+      return null;
+    }
+    return (
+      <upmade-chat-agents
+        class="chat-agents"
+        agents={agents}
+        selectedId={this.agent?.agentId ?? this.agent?.id ?? null}
+        disabled={this.disabled}
+        terms={this.terms}
+        onChatAgentSelect={(event: CustomEvent<UpmadeChatBoxAgent>) => {
+          event.stopPropagation();
+          this.agentSelect.emit(event.detail);
+        }}
+        onChatAgentRemove={(event: CustomEvent<UpmadeChatBoxAgent>) => {
+          event.stopPropagation();
+          this.agentRemove.emit(event.detail);
+        }}
+      ></upmade-chat-agents>
+    );
+  }
+
   private renderChips() {
     const removeLabel = this.terms['chatBox.removeChip'] ?? 'Remove';
     const chips = this.chips ?? [];
@@ -757,7 +799,6 @@ export class UpmadeChatBox {
           <div
             key={chip.id}
             class="chat-chip"
-            data-agent-id={chip.agentId}
             role="group"
             aria-label={chip.detail ? `${chip.label}, ${chip.detail}` : chip.label}
             onMouseDown={this.preventFocusChange}
@@ -1119,6 +1160,7 @@ export class UpmadeChatBox {
 
     return (
       <Host>
+        {this.renderAgents()}
         {this.renderChips()}
         <div class="chat-box" aria-busy={this.loading ? 'true' : 'false'}>
           {this.renderAgentMentionMenu()}

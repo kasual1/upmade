@@ -18,6 +18,11 @@
   pointer-events: auto;
 }
 
+/* The agents sit above the chips, at the top left. */
+.chat-agents {
+  margin-bottom: 8px;
+}
+
 /* Chips share one row above the card, no wider than the box; long chips shorten first. */
 .chat-chips {
   display: flex;

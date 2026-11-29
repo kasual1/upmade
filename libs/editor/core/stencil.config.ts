@@ -12,6 +12,7 @@ const INTERNAL_COMPONENTS = [
   'upmade-back-to-content',
   'upmade-brush-style',
   'upmade-button',
+  'upmade-chat-agents',
   'upmade-color',
   'upmade-color-palette',
   'upmade-context-menu',

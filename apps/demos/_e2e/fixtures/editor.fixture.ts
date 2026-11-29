@@ -1162,10 +1162,7 @@ export class EditorPage {
     return this.page.locator('upmade-chat-box .chat-chip');
   }
 
-  /**
-   * The rows of the shown level of the chat box's "@" menu: the agents on the board and "New Agent", or the agents
-   * "New Agent" opened.
-   */
+  /** The rows of the shown level of the chat box's "@" menu: the agents it offers. */
   get chatAgentMentionOptions(): Locator {
     return this.page.locator('upmade-chat-box .chat-agent-mention-menu .drilldown-level.current .drilldown-item');
   }
@@ -1175,19 +1172,24 @@ export class EditorPage {
     return this.page.locator('upmade-chat-box .chat-agent-mention-menu .drilldown-level.current .drilldown-item.active');
   }
 
-  /** The back button of a level the chat box's "@" menu opened, such as "New Agent". */
+  /** The back button of a level the chat box's "@" menu opened, for entries with children. */
   get chatAgentMentionBackButton(): Locator {
     return this.page.locator('upmade-chat-box .chat-agent-mention-menu .drilldown-level.current .drilldown-back');
   }
 
-  /** The chip of the agent the chat box's prompts are addressed to, first among the chips. */
-  get chatAgent(): Locator {
-    return this.page.locator('upmade-chat-box .chat-chip[data-agent-id]');
+  /** The agents above the chat box. */
+  get chatAgents(): Locator {
+    return this.page.locator('upmade-chat-box upmade-chat-agents .agent');
   }
 
-  /** The button that lets go of the addressed agent. */
+  /** The selected agent above the chat box, which the chat box's prompts are addressed to. */
+  get chatAgent(): Locator {
+    return this.page.locator('upmade-chat-box upmade-chat-agents .agent.selected');
+  }
+
+  /** The remove button of the selected agent, which removes it from the board. */
   get chatAgentRemoveButton(): Locator {
-    return this.page.locator('upmade-chat-box .chat-chip[data-agent-id] .chat-chip-remove');
+    return this.page.locator('upmade-chat-box upmade-chat-agents .agent.selected .agent-remove');
   }
 
   /** The remove buttons of the chips above the chat box. */

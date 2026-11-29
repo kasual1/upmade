@@ -100,6 +100,7 @@ export const PL_LOCALE: UpmadeLocale = {
     'chatBox.placeholder': 'Zapytaj AI...',
     'chatBox.agentPlaceholder': 'Wiadomość do {name}...',
     'chatBox.messageAgent': 'Wiadomość',
+    'chatBox.removeAgent': 'Usuń agenta',
     'chatBox.submit': 'Wyślij',
     'chatBox.stop': 'Zatrzymaj',
     'chatBox.removeChip': 'Usuń',
@@ -112,7 +113,6 @@ export const PL_LOCALE: UpmadeLocale = {
     'chatBox.menu.back': 'Wstecz',
     'chatBox.menu.selection': 'Obiekty',
     'chatBox.agentMentions': 'Agenci do wspomnienia',
-    'chatBox.agentMentions.newAgent': 'Nowy agent',
 
     // Utility panel
     'utility.undo': 'Cofnij',

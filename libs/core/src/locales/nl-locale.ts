@@ -100,6 +100,7 @@ export const NL_LOCALE: UpmadeLocale = {
     'chatBox.placeholder': 'Vraag het de AI...',
     'chatBox.agentPlaceholder': 'Bericht aan {name}...',
     'chatBox.messageAgent': 'Bericht',
+    'chatBox.removeAgent': 'Agent verwijderen',
     'chatBox.submit': 'Versturen',
     'chatBox.stop': 'Stoppen',
     'chatBox.removeChip': 'Verwijderen',
@@ -112,7 +113,6 @@ export const NL_LOCALE: UpmadeLocale = {
     'chatBox.menu.back': 'Terug',
     'chatBox.menu.selection': 'Objecten',
     'chatBox.agentMentions': 'Agenten om te vermelden',
-    'chatBox.agentMentions.newAgent': 'Nieuwe agent',
 
     // Utility panel
     'utility.undo': 'Ongedaan maken',

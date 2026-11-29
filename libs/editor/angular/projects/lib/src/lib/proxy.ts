@@ -15,7 +15,7 @@ import { defineCustomElement as defineUpmadeSplitButton } from '@upmade/editor/d
 import { defineCustomElement as defineUpmadeStrokeSize } from '@upmade/editor/dist/components/upmade-stroke-size.js';
 @ProxyCmp({
   defineCustomElementFn: defineUpmadeChatBox,
-  inputs: ['agent', 'agentMentionItems', 'agentMentionsEnabled', 'chips', 'disabled', 'loading', 'menuItems', 'mode', 'placeholder', 'terms', 'value'],
+  inputs: ['agent', 'agentMentionItems', 'agentMentionsEnabled', 'agents', 'chips', 'disabled', 'loading', 'menuItems', 'mode', 'placeholder', 'terms', 'value'],
   methods: ['setFocus']
 })
 @Component({
@@ -23,8 +23,8 @@ import { defineCustomElement as defineUpmadeStrokeSize } from '@upmade/editor/di
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: '<ng-content></ng-content>',
   // eslint-disable-next-line @angular-eslint/no-inputs-metadata-property
-  inputs: ['agent', 'agentMentionItems', 'agentMentionsEnabled', 'chips', 'disabled', 'loading', 'menuItems', 'mode', 'placeholder', 'terms', 'value'],
-  outputs: ['menuItemSelect', 'agentMentionQueryChange', 'agentMentionItemSelect', 'chatSubmit', 'chatStop', 'modeChange', 'chatChipRemove'],
+  inputs: ['agent', 'agentMentionItems', 'agentMentionsEnabled', 'agents', 'chips', 'disabled', 'loading', 'menuItems', 'mode', 'placeholder', 'terms', 'value'],
+  outputs: ['menuItemSelect', 'agentMentionQueryChange', 'agentMentionItemSelect', 'chatSubmit', 'chatStop', 'modeChange', 'chatChipRemove', 'agentSelect', 'agentRemove'],
 })
 export class UpmadeChatBox {
   protected el: HTMLUpmadeChatBoxElement;
@@ -35,6 +35,8 @@ export class UpmadeChatBox {
   @Output() chatStop = new EventEmitter<UpmadeChatBoxCustomEvent<void>>();
   @Output() modeChange = new EventEmitter<UpmadeChatBoxCustomEvent<IUpmadeChatBoxUpmadeChatBoxMode>>();
   @Output() chatChipRemove = new EventEmitter<UpmadeChatBoxCustomEvent<IUpmadeChatBoxUpmadeChatBoxChip>>();
+  @Output() agentSelect = new EventEmitter<UpmadeChatBoxCustomEvent<IUpmadeChatBoxUpmadeChatBoxAgent | null>>();
+  @Output() agentRemove = new EventEmitter<UpmadeChatBoxCustomEvent<IUpmadeChatBoxUpmadeChatBoxAgent>>();
   constructor(c: ChangeDetectorRef, r: ElementRef, protected z: NgZone) {
     c.detach();
     this.el = r.nativeElement;
@@ -47,6 +49,7 @@ import type { IUpmadeMenuItemSelectEvent as IUpmadeChatBoxIUpmadeMenuItemSelectE
 import type { UpmadeChatBoxAgentMentionSelectEvent as IUpmadeChatBoxUpmadeChatBoxAgentMentionSelectEvent } from '@upmade/editor/dist/components';
 import type { UpmadeChatBoxMode as IUpmadeChatBoxUpmadeChatBoxMode } from '@upmade/editor/dist/components';
 import type { UpmadeChatBoxChip as IUpmadeChatBoxUpmadeChatBoxChip } from '@upmade/editor/dist/components';
+import type { UpmadeChatBoxAgent as IUpmadeChatBoxUpmadeChatBoxAgent } from '@upmade/editor/dist/components';
 
 export declare interface UpmadeChatBox extends Components.UpmadeChatBox {
   /**
@@ -60,7 +63,7 @@ export declare interface UpmadeChatBox extends Components.UpmadeChatBox {
   agentMentionQueryChange: EventEmitter<UpmadeChatBoxCustomEvent<string | null>>;
   /**
    * Emitted when an agent of the `@` menu is picked, after what was typed for it left the text, with the entry whose
-level showed it (`null` on the first level), e.g. to tell an agent picked under "New Agent" from one on the board.
+level showed it (`null` on the first level), e.g. to tell an agent picked inside a group from one on the first level.
    */
   agentMentionItemSelect: EventEmitter<UpmadeChatBoxCustomEvent<IUpmadeChatBoxUpmadeChatBoxAgentMentionSelectEvent>>;
   /**
@@ -79,6 +82,15 @@ level showed it (`null` on the first level), e.g. to tell an agent picked under 
    * Emitted with the chip whose remove button the user activated. The chip stays until `chips` no longer contains it.
    */
   chatChipRemove: EventEmitter<UpmadeChatBoxCustomEvent<IUpmadeChatBoxUpmadeChatBoxChip>>;
+  /**
+   * Emitted with an agent of `agents` the user clicked, and with `null` when they let go of the selected one with
+Backspace in the empty input.
+   */
+  agentSelect: EventEmitter<UpmadeChatBoxCustomEvent<IUpmadeChatBoxUpmadeChatBoxAgent | null>>;
+  /**
+   * Emitted with an agent of `agents` whose remove button the user clicked.
+   */
+  agentRemove: EventEmitter<UpmadeChatBoxCustomEvent<IUpmadeChatBoxUpmadeChatBoxAgent>>;
 }
 
 

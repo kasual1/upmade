@@ -93,11 +93,21 @@ export interface UpmadeChatContextConfig {
    */
   clearOnSubmit?: UpmadeChatChipSource[];
   /**
-   * Whether typing `@` in the chat box opens a menu of the agents to address: those on the board, and under "New Agent"
-   * the default agents (`UPMADE_CHAT_BOX_MENU_AGENT_ITEMS`). Picking one takes out what was typed for it and addresses
-   * the prompts to that agent, as picking it under "Agents" in the "+" menu does. Defaults to `true`.
+   * Whether typing `@` in the chat box opens a menu of the default agents (`UPMADE_CHAT_BOX_MENU_AGENT_ITEMS`). Picking
+   * one takes out what was typed for it and addresses the prompts to a new agent of that kind, which joins the board with
+   * the next prompt. Defaults to `true`.
    */
   agentMentions?: boolean;
+}
+
+/** An agent the chat box shows above itself, as a circle with a dot in its colour that opens up into a pill with its name. */
+export interface UpmadeChatBoxAgent {
+  /** The agent's ID. */
+  id: string;
+  /** The agent's name. */
+  label: string;
+  /** The agent's colour, any CSS colour, for its dot and the border of the selected agent. */
+  color?: string;
 }
 
 /** Emitted by the editor whenever its chat box chips change. */
@@ -112,7 +122,7 @@ export interface UpmadeChatChipsChangeEvent {
 
 /**
  * An entry of the chat box's `@` menu: an agent the user can mention, or, with `children`, an entry that opens a level
- * of further entries, such as "New Agent".
+ * of further entries, such as a group of agents.
  */
 export interface UpmadeChatBoxAgentMentionItem {
   /** Unique, stable identifier, e.g. the agent's ID. */
@@ -137,7 +147,7 @@ export interface UpmadeChatBoxAgentMentionItem {
 /** Emitted by the chat box when an entry of its `@` menu is picked: the entry, and the entry it was opened from. */
 export interface UpmadeChatBoxAgentMentionSelectEvent {
   item: UpmadeChatBoxAgentMentionItem;
-  /** The entry whose level showed `item`, e.g. "New Agent"; `null` on the menu's first level. */
+  /** The entry whose level showed `item`, e.g. a group of agents; `null` on the menu's first level. */
   parent: UpmadeChatBoxAgentMentionItem | null;
 }
 

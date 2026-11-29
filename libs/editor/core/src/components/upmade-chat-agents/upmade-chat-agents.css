@@ -1,0 +1,136 @@
+/* Only the agents take pointer input, so the canvas stays usable around them. */
+:host {
+  display: block;
+  pointer-events: none;
+}
+
+.agents {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+/*
+ * An agent: a circle with a dot in its colour, as on its cursor label. Only the selected one opens up into a pill with its name and a remove
+ * button, so switching agents moves the pill. Looks like the chat box's chips.
+ */
+.agent {
+  display: flex;
+  align-items: center;
+  box-sizing: border-box;
+  height: 32px;
+  max-width: 100%;
+  border: var(--upmade-chat-box-border, 1px solid #e4e4e7);
+  border-radius: 999px;
+  background-color: var(--upmade-chat-box-background-color, #ffffff);
+  box-shadow: var(--upmade-chat-box-chip-box-shadow, 0 4px 12px -6px rgba(20, 18, 31, 0.18));
+  color: var(--upmade-chat-box-text-color, #0a0a0a);
+  font-family: var(--upmade-global-font-family, sans-serif);
+  font-size: 13px;
+  white-space: nowrap;
+  overflow: hidden;
+  pointer-events: auto;
+}
+
+.agent.selected {
+  border-color: var(--chat-agent-color, var(--upmade-chat-box-button-background-color, #4a7dff));
+}
+
+.agent-button {
+  display: flex;
+  align-items: center;
+  box-sizing: border-box;
+  min-width: 0;
+  height: 100%;
+  /* With the label hidden, the 8px dot and this padding make the agent a 32px circle. */
+  padding: 0 11px;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: var(--upmade-global-pointer-cursor, pointer);
+  -webkit-tap-highlight-color: transparent;
+}
+
+.agent-button:focus-visible,
+.agent-remove:focus-visible {
+  outline: 2px solid var(--upmade-chat-box-button-background-color, #4a7dff);
+  outline-offset: -2px;
+  border-radius: 999px;
+}
+
+/* The dot of the agent's cursor label: 8px, filled with the agent's colour. */
+.agent-dot {
+  flex-shrink: 0;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background-color: var(--chat-agent-color, var(--upmade-chat-box-chip-muted-text-color, #71717a));
+}
+
+.agent-label {
+  min-width: 0;
+  max-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-weight: 600;
+  opacity: 0;
+  transition:
+    max-width 160ms ease,
+    margin 160ms ease,
+    opacity 160ms ease;
+}
+
+.agent-remove {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 0;
+  height: 24px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--upmade-chat-box-chip-muted-text-color, #71717a);
+  cursor: var(--upmade-global-pointer-cursor, pointer);
+  opacity: 0;
+  visibility: hidden;
+  transition:
+    width 160ms ease,
+    margin 160ms ease,
+    opacity 160ms ease;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.agent-remove:hover:not(:disabled) {
+  color: var(--upmade-chat-box-text-color, #0a0a0a);
+}
+
+.agent.selected .agent-label {
+  max-width: 160px;
+  margin-left: 6px;
+  opacity: 1;
+}
+
+.agent.selected .agent-remove {
+  width: 24px;
+  margin-right: 4px;
+  margin-left: -4px;
+  opacity: 1;
+  visibility: visible;
+}
+
+.agent-button:disabled,
+.agent-remove:disabled {
+  cursor: not-allowed;
+  opacity: 0.5;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .agent-label,
+  .agent-remove {
+    transition: none;
+  }
+}
