@@ -853,6 +853,10 @@ export class UpmadeChatBox {
     let text = original;
     let mentions = this.mentions.filter(mention => !removing.has(mention.id));
     let caret = textarea ? textarea.selectionStart : text.length;
+    // Where the first removal starts and the last one ends in the original text: an `@` and a space or the end, never
+    // inside a character.
+    let firstStart = text.length;
+    let lastEnd = 0;
     // From the last to the first, so earlier positions stay valid.
     for (const mention of [...removed].sort((a, b) => b.start - a.start)) {
       let start = mention.start;
@@ -866,6 +870,8 @@ export class UpmadeChatBox {
       const next = text.slice(0, start) + text.slice(end);
       mentions = updateMentionsForEdit(text, next, mentions, start);
       text = next;
+      firstStart = start;
+      lastEnd = Math.max(lastEnd, end);
     }
 
     if (textarea && this.host.shadowRoot?.activeElement === textarea) {
@@ -873,13 +879,15 @@ export class UpmadeChatBox {
       this.pendingMentionEdit = { text, mentions };
       this.isEditingMentionText = true;
       try {
-        // The part that differs: everything between the common start and the common end of the two texts.
+        // The part that differs, between the common start and the common end of the two texts, but at least the
+        // removals themselves: a common start inside the next mention's title could split an emoji the browser then
+        // deletes whole.
         let prefix = 0;
-        while (prefix < text.length && original[prefix] === text[prefix]) {
+        while (prefix < firstStart && original[prefix] === text[prefix]) {
           prefix++;
         }
         let suffix = 0;
-        while (suffix < text.length - prefix && original[original.length - 1 - suffix] === text[text.length - 1 - suffix]) {
+        while (suffix < text.length - prefix && original.length - suffix > lastEnd && original[original.length - 1 - suffix] === text[text.length - 1 - suffix]) {
           suffix++;
         }
         textarea.setSelectionRange(prefix, original.length - suffix);

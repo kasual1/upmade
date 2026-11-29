@@ -752,6 +752,27 @@ describe('upmade-chat-box', () => {
       expect(mentions).toHaveBeenLastCalledWith([]);
     });
 
+    it('never splits a character when it removes a mention followed by one with a similar title', async () => {
+      const { component, textarea, type, press, mentions } = setup();
+      component.mentionItems = [
+        { id: 'notes', label: '\u{1F4DD} Notes' },
+        { id: 'ideas', label: '\u{1F4A1} Ideas' },
+      ] as any;
+      type('@\u{1F4DD}');
+      press('Enter');
+      type('@\u{1F4A1}');
+      press('Enter');
+      expect(textarea.value).toBe('@\u{1F4DD} Notes @\u{1F4A1} Ideas ');
+      const select = jest.spyOn(textarea, 'setSelectionRange');
+
+      await component.removeMentions(['notes']);
+
+      // From the removed mention's "@" to its space, not from inside the emoji both titles start with.
+      expect(select.mock.calls[0]).toEqual([0, 10]);
+      expect(textarea.value).toBe('@\u{1F4A1} Ideas ');
+      expect(mentions).toHaveBeenLastCalledWith([{ id: 'ideas', label: '\u{1F4A1} Ideas', start: 0, end: 9 }]);
+    });
+
     it('removes several mentions in one edit, so one undo brings them all back', async () => {
       const { component, textarea, type, press, mentions } = setup();
       type('@sh');
