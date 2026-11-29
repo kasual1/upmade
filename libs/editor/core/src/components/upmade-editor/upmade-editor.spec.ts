@@ -606,7 +606,8 @@ describe('UpmadeEditor', () => {
       });
 
       it('removes an agent from the board with its remove button above the chat box, as the "X" on its cursor does', () => {
-        component.agents = [presence('planner', 'Planner', '#123456'), presence('helper', 'Helper', '#654321')];
+        (component as any).agentsChange = { emit: jest.fn() };
+        component.handleAgentsChange({ detail: { agents: [presence('planner', 'Planner', '#123456'), presence('helper', 'Helper', '#654321')] }, stopPropagation: jest.fn() } as any);
         pickAgent({ id: 'planner', label: 'Planner', color: '#123456' });
 
         // Another agent than the addressed one: the addressed one stays.
@@ -615,8 +616,43 @@ describe('UpmadeEditor', () => {
         expect(agentChip().id).toBe('planner');
 
         (component as any).handleChatBoxAgentRemove({ id: 'planner', label: 'Planner' });
-        expect(agentChip()).toBeNull();
         expect(mockEngine.removeAgent).toHaveBeenLastCalledWith('planner');
+      });
+
+      it('selects the next agent above the chat box when the selected one is removed, or the one before it when it was the last', () => {
+        (component as any).agentsChange = { emit: jest.fn() };
+        const items = () => (component as any).getChatAgentMentionItems();
+        const shown = () => (component as any).getChatBoxAgents().map((agent: any) => agent.label);
+        const remove = (label: string) => {
+          const agent = (component as any).getChatBoxAgents().find((candidate: any) => candidate.label === label);
+          (component as any).handleChatBoxAgentRemove(agent);
+        };
+        pickAgent(items()[0]);
+        pickAgent(items()[1]);
+        pickAgent(items()[2]);
+        expect(shown()).toEqual(['Rosa', 'Grün', 'Gelb']);
+
+        // The selected agent goes: the one after it takes over, or the one before it when it was the last.
+        (component as any).handleChatBoxAgentSelect((component as any).getChatBoxAgents()[1]);
+        remove('Grün');
+        expect(agentChip().label).toBe('Gelb');
+        remove('Gelb');
+        expect(agentChip().label).toBe('Rosa');
+        remove('Rosa');
+        expect(agentChip()).toBeNull();
+      });
+
+      it('selects the next agent when the selected one leaves the board otherwise, e.g. with the "X" on its cursor', () => {
+        (component as any).agentsChange = { emit: jest.fn() };
+        const agentsChange = (agents: any[]) => component.handleAgentsChange({ detail: { agents }, stopPropagation: jest.fn() } as any);
+        const planner = presence('planner', 'Planner', '#123456');
+        const helper = presence('helper', 'Helper', '#654321');
+        agentsChange([planner, helper]);
+        pickAgent({ id: 'planner', label: 'Planner', color: '#123456' });
+
+        agentsChange([helper]);
+
+        expect(agentChip()).toEqual({ id: 'helper', agentId: 'helper', label: 'Helper', icon: 'bot', color: '#654321' });
       });
 
       it('shows this editor\'s agents above the chat box, then an agent picked that has not joined yet', () => {
@@ -980,10 +1016,12 @@ describe('UpmadeEditor', () => {
           expect(change).toHaveBeenCalledTimes(1);
           (component as any).handleChatBoxMenuItemSelect({ item: agentItem.children[1], parent: agentItem });
           expect(change).toHaveBeenLastCalledWith(expect.objectContaining({ agentId: 'upmade-chat-box-agent-green' }));
-          const chip = (component as any).getChatBoxAgentChip();
-          (component as any).handleChatBoxAgentRemove({ id: chip.id, label: chip.label });
+          // Removing Green selects Pink, the agent before it; removing Pink then leaves none.
+          (component as any).handleChatBoxAgentRemove({ id: 'upmade-chat-box-agent-green', label: 'Green' });
+          expect(change).toHaveBeenLastCalledWith(expect.objectContaining({ agentId: 'upmade-chat-box-agent-pink' }));
+          (component as any).handleChatBoxAgentRemove({ id: 'upmade-chat-box-agent-pink', label: 'Rosa' });
           expect(change).toHaveBeenLastCalledWith(null);
-          expect(change).toHaveBeenCalledTimes(3);
+          expect(change).toHaveBeenCalledTimes(4);
         });
 
         it('drops the agent session when the chat session changes', async () => {

@@ -104,7 +104,7 @@ Which objects can become chips at all is decided by `isReferenceable` of the [`o
 The agents of this editor on the board show above the chat box, at the top left above the chips, in the order they were added, each as a circle with a dot in its colour, like the one on its cursor label. Only the selected agent opens up into a pill with its name and a remove button on the right; the others show their name as a tooltip.
 
 - Clicking an agent selects it: the chat box's prompts go to it ("Message Pink..."), and it stays selected for the next prompts. Clicking it again, or Backspace in the empty input, lets go of it; it stays on the board.
-- The remove button removes the agent from the board, as the "X" on its cursor does.
+- The remove button removes the agent from the board, as the "X" on its cursor does. When the selected agent goes, whichever way, the agent after it takes over, or the one before it when it was the last.
 - Each agent picked with `@` or in the "+" menu shows there right away, selected, so several can be lined up before any prompt is sent. Each joins the board with the first prompt sent to it; until then, its remove button just takes it away again.
 
 ### Mentioning agents

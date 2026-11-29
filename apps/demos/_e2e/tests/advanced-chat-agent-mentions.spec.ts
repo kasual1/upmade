@@ -99,6 +99,22 @@ test.describe('Chat agent mentions', () => {
     await expect(editorPage.chatAgents.nth(2).locator('.agent-button')).toHaveAttribute('aria-label', 'Yellow');
   });
 
+  test('removing the selected agent selects the next one, or the one before it when it was the last', async ({ page }) => {
+    const editorPage = await openModesPage(page);
+    await mentionNewAgent(editorPage, 'pi');
+    await mentionNewAgent(editorPage, 'gr');
+    await mentionNewAgent(editorPage, 'ye');
+    await editorPage.chatAgents.nth(1).locator('.agent-button').click();
+    await expect(editorPage.chatAgent).toHaveText('Green');
+
+    await editorPage.chatAgentRemoveButton.click();
+    await expect(editorPage.chatAgent).toHaveText('Yellow');
+    await editorPage.chatAgentRemoveButton.click();
+    await expect(editorPage.chatAgent).toHaveText('Pink');
+    await editorPage.chatAgentRemoveButton.click();
+    await expect(editorPage.chatAgents).toHaveCount(0);
+  });
+
   test('a query filters the menu, and a query without matches closes it', async ({ page }) => {
     const editorPage = await openModesPage(page);
 

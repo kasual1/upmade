@@ -2073,6 +2073,8 @@ export class UpmadeEditor {
     event.stopPropagation();
     const addressed = this.chatBoxAgent?.id;
     const wasOnBoard = !!addressed && this.agents.some((agent) => agent.id === addressed);
+    // The agents above the chat box as they were, to find the one after an addressed agent that leaves.
+    const shownBefore = this.getChatBoxAgents();
     this.agents = event.detail.agents;
     // Picked agents that joined the board are on it now, no longer waiting.
     const joined = new Set(this.agents.map((agent) => agent.id));
@@ -2083,7 +2085,9 @@ export class UpmadeEditor {
     // An addressed agent that left the board, e.g. removed with its cursor's "X", is no longer addressed. One picked but
     // not on the board yet stays: it joins with the next prompt.
     if (wasOnBoard && !this.agents.some((agent) => agent.id === addressed)) {
-      this.clearChatBoxAgentChip();
+      // Like the remove button above the chat box: the next agent there takes over.
+      const remaining = new Set(this.getChatBoxAgents().map((agent) => agent.id));
+      this.selectNextChatBoxAgent(addressed, shownBefore, (id) => !remaining.has(id));
     }
     this.agentsChange.emit(event.detail);
   }
@@ -2400,7 +2404,7 @@ export class UpmadeEditor {
   private handleChatBoxAgentRemove(agent: UpmadeChatBoxAgent): void {
     const current = this.getChatBoxAgentChip();
     if ((current?.agentId ?? current?.id) === agent.id) {
-      this.clearChatBoxAgentChip();
+      this.selectNextChatBoxAgent(agent.id, this.getChatBoxAgents());
     }
     if (this.pendingChatBoxAgents.some((pending) => pending.id === agent.id)) {
       this.pendingChatBoxAgents = this.pendingChatBoxAgents.filter((pending) => pending.id !== agent.id);
@@ -2408,6 +2412,22 @@ export class UpmadeEditor {
     }
     if (this.getLocalAgents().some((candidate) => candidate.id === agent.id)) {
       void this.engineRef.removeAgent(agent.id);
+    }
+  }
+
+  /**
+   * The selected agent is going: the one after it above the chat box takes over, or the one before it when it was the
+   * last; with no other agent, none is selected.
+   */
+  private selectNextChatBoxAgent(goingId: string, agents: UpmadeChatBoxAgent[], isLeft: (id: string) => boolean = (id) => id === goingId): void {
+    const index = agents.findIndex((agent) => agent.id === goingId);
+    const after = agents.slice(index + 1).find((agent) => !isLeft(agent.id));
+    const before = agents.slice(0, Math.max(0, index)).reverse().find((agent) => !isLeft(agent.id));
+    const next = after ?? before;
+    if (next) {
+      this.setChatBoxAgent({ id: next.id, name: next.label, color: next.color });
+    } else {
+      this.clearChatBoxAgentChip();
     }
   }
 
