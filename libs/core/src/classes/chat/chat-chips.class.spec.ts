@@ -353,6 +353,16 @@ describe('UpmadeChatChips', () => {
     });
   });
 
+  describe('objects', () => {
+    it('lists the objects of the selection and of added object chips once, hidden ones included', () => {
+      chips.setSelection([a]);
+      chips.setMentions([a, b]);
+      chips.addChips([{ id: 'custom', label: 'Custom', objectId: 'x' }], 'api');
+
+      expect(chips.objects.map(object => object.id)).toEqual(['a', 'b']);
+    });
+  });
+
   describe('updateObjects', () => {
     it('rebuilds selection and added chips from the new instances', () => {
       chips.setSelection([a]);

@@ -1,6 +1,12 @@
 import type { Page } from '@playwright/test';
 import { test, expect, EditorPage } from '../fixtures/editor.fixture';
 
+type EditorElement = HTMLElement & {
+  getChatChips: () => Promise<{ id: string; objectId?: string; source?: string }[]>;
+  findObjects: (predicate: (object: { id: string }) => boolean) => Promise<unknown[]>;
+  selectObjects: (objects: unknown[]) => Promise<void>;
+};
+
 /** The chat sessions page: three unnamed shapes, which the "@" menu lists as "Shape". */
 const openModesPage = async (page: Page) => {
   const editorPage = new EditorPage(page);
@@ -149,6 +155,34 @@ test.describe('Chat mentions', () => {
     expect(editor && first).toBeTruthy();
     expect(first!.y).toBeGreaterThanOrEqual(Math.max(0, editor!.y));
     await expect(editorPage.activeChatMentionOption).toHaveText('Shape');
+  });
+
+  test('a new @ starts on the best match of the board as it is then, e.g. an object selected meanwhile', async ({ page }) => {
+    const editorPage = await openModesPage(page);
+    const chips = () => page.evaluate(() => (document.querySelector('upmade-editor') as EditorElement).getChatChips());
+
+    // Mention the object the menu lists last, to learn which one that is.
+    await editorPage.typeInChat('@');
+    await expect(editorPage.chatMentionOptions).toHaveCount(3);
+    await editorPage.chatInput.press('ArrowUp');
+    await editorPage.chatInput.press('Enter');
+    const [last] = await chips();
+    await editorPage.chatInput.fill('');
+    await expect(editorPage.chatChips).toHaveCount(0);
+
+    // Selected, it ranks first: the next "@" highlights it, and Enter mentions it behind its selection chip.
+    await page.evaluate(async id => {
+      const editor = document.querySelector('upmade-editor') as EditorElement;
+      await editor.selectObjects(await editor.findObjects(object => object.id === id));
+    }, last.objectId);
+    await expect(editorPage.chatChips).toHaveCount(1);
+    await editorPage.typeInChat('@');
+    await expect(editorPage.chatMentionOptions).toHaveCount(3);
+    await editorPage.chatInput.press('Enter');
+
+    await expect(editorPage.chatInput).toHaveValue('@Shape ');
+    await expect(editorPage.chatChips).toHaveCount(1);
+    expect((await chips()).map(chip => [chip.objectId, chip.source])).toEqual([[last.objectId, 'selection']]);
   });
 
   test('"Mention object" in the "+" menu types @ and opens the menu', async ({ page }) => {

@@ -79,6 +79,20 @@ export class UpmadeChatChips {
     return this._chips;
   }
 
+  /** The objects the chips are built from, each once: the selected ones and those of added object chips, hidden or shown. */
+  get objects(): UpmadeBaseObject[] {
+    const objects = new Map<string, UpmadeBaseObject>();
+    for (const object of this._selection) {
+      objects.set(object.id, object);
+    }
+    for (const entry of this._added) {
+      if (entry.kind === 'object' && !objects.has(entry.id)) {
+        objects.set(entry.id, entry.object);
+      }
+    }
+    return [...objects.values()];
+  }
+
   /** Turns the derived sources on or off. Picks are kept, so turning element picks on again shows them. */
   configure({ fromSelection = true, fromElementPicks = true }: { fromSelection?: boolean; fromElementPicks?: boolean }): void {
     this._fromSelection = fromSelection;

@@ -740,10 +740,19 @@ export class UpmadeEditor {
   onActiveWorkspaceChange(workspace?: UpmadeWorkspace, previous?: UpmadeWorkspace) {
     this.updateCurrentIsPublic();
     if (previous && workspace?.id !== previous.id) {
-      // The objects of the previous board are gone: so are their chips, and their mentions become plain text.
-      const chipObjectIds = this.chatChipsState.chips.map((chip) => chip.objectId).filter((id): id is string => !!id);
-      this.forgetChatObjects([...new Set([...chipObjectIds, ...this.chatMentionIds])]);
-      this.mentionObjects.clear();
+      // Objects of another board are gone: so are their chips, and their mentions become plain text. Judged by the
+      // object's own workspace, as the engine may show the new board, and the user use it, before this change arrives.
+      const isElsewhere = (object?: UpmadeBaseObject) => !!object?.workspaceId && object.workspaceId !== workspace?.id;
+      const gone = new Set(this.chatChipsState.objects.filter(isElsewhere).map((object) => object.id));
+      this.chatMentionIds.filter((id) => isElsewhere(this.mentionObjects.get(id))).forEach((id) => gone.add(id));
+      this.forgetChatObjects([...gone]);
+      for (const [id, object] of this.mentionObjects) {
+        if (isElsewhere(object)) {
+          this.mentionObjects.delete(id);
+        }
+      }
+      // An open `@` menu lists the new board.
+      this.scheduleMentionItemsRefresh();
     }
   }
 
@@ -1991,6 +2000,10 @@ export class UpmadeEditor {
     this.isTypingMention = query !== null;
     if (this.isTypingMention && !wasTyping) {
       void this.refreshMentionItems();
+    } else if (!this.isTypingMention && wasTyping) {
+      // The next mention starts from the board as it is then, never from this list's order.
+      this.mentionItemsRefreshVersion++;
+      this.chatMentionItems = [];
     }
   }
 

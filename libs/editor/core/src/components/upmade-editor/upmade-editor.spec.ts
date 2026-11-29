@@ -422,6 +422,7 @@ describe('UpmadeEditor', () => {
         expect(mockEngine.getAllObjects).toHaveBeenCalledTimes(2);
 
         (component as any).handleMentionQueryChange(null);
+        expect(component.chatMentionItems).toEqual([]);
         component.handleObjectsChange({ detail: [], stopPropagation: jest.fn() } as any);
         await flush();
         expect(mockEngine.getAllObjects).toHaveBeenCalledTimes(2);
@@ -538,13 +539,15 @@ describe('UpmadeEditor', () => {
       });
 
       it('turns mentions into plain text and drops the chips of the previous board when the workspace changes', async () => {
-        await mention(createObject('a', { name: 'Alpha' }));
+        // `n` is on the new board already: the engine can show it, and the user mention it, before the change arrives.
+        await mention(createObject('a', { name: 'Alpha', workspaceId: 'w1' }), createObject('n', { name: 'New', workspaceId: 'w2' }));
+        selectObjects([createObject('s', { name: 'Old selection', workspaceId: 'w1' })]);
 
         component.onActiveWorkspaceChange({ id: 'w2' } as any, { id: 'w1' } as any);
 
-        expect(chatBox.removeMentions).toHaveBeenCalledWith(['a'], { keepText: true });
-        expect(component.chatChips).toEqual([]);
-        expect((component as any).mentionObjects.size).toBe(0);
+        expect(chatBox.removeMentions).toHaveBeenCalledWith(['s', 'a'], { keepText: true });
+        expect(component.chatChips.map(chip => [chip.id, chip.source])).toEqual([['n', 'mention']]);
+        expect([...(component as any).mentionObjects.keys()]).toEqual(['n']);
       });
 
       it('keeps the same items, and only the listed and mentioned objects, across refreshes', async () => {

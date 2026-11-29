@@ -654,6 +654,62 @@ describe('upmade-chat-box', () => {
       expect(mentions).toHaveBeenLastCalledWith([{ id: 'shape', label: 'Shape', start: 3, end: 9 }]);
     });
 
+    it('follows the order of undo and redo, so two objects with the same title are never mixed up', async () => {
+      const { component, textarea, type, press, mentions } = setup();
+      component.mentionItems = [...items, { id: 'shape2', label: 'Shape', icon: 'shapes' }] as any;
+      const history = (inputType: string, value: string) => {
+        textarea.value = value;
+        textarea.setSelectionRange(value.length, value.length);
+        (component as any).handleInput({ target: textarea, inputType });
+        return mentions.mock.calls[mentions.mock.calls.length - 1][0].map((mention: any) => mention.id);
+      };
+      type('@sh');
+      press('Enter');
+      await component.removeMentions(['shape']);
+      type('@sh');
+      press('ArrowDown');
+      press('Enter');
+      expect(textarea.value).toBe('@Shape ');
+
+      expect(history('historyUndo', '@sh')).toEqual([]);
+      expect(history('historyUndo', '')).toEqual([]);
+      expect(history('historyUndo', '@Shape ')).toEqual(['shape']);
+      expect(history('historyRedo', '')).toEqual([]);
+      expect(history('historyRedo', '@Shape ')).toEqual(['shape2']);
+
+      // The same text typed again by hand, without a mention, does not hide the earlier mention from undo.
+      textarea.setSelectionRange(6, 6);
+      press('Backspace');
+      expect(textarea.value).toBe(' ');
+      textarea.setSelectionRange(0, 0);
+      type('@Shape');
+      expect(textarea.value).toBe('@Shape ');
+      expect(history('historyUndo', ' ')).toEqual([]);
+      expect(history('historyUndo', '@Shape ')).toEqual(['shape2']);
+    });
+
+    it('removes several mentions in one edit, so one undo brings them all back', async () => {
+      const { component, textarea, type, press, mentions } = setup();
+      type('@sh');
+      press('Enter');
+      type('@ti');
+      press('Enter');
+      type('@sh');
+      press('Enter');
+      const edits = textarea.dispatchEvent.mock.calls.length;
+      const emitted = mentions.mock.calls.length;
+
+      await component.removeMentions(['shape']);
+
+      expect(textarea.value).toBe('@Tim ');
+      expect(textarea.dispatchEvent.mock.calls.length).toBe(edits + 1);
+      expect(mentions.mock.calls.slice(emitted)).toEqual([[[{ id: 'tim', label: 'Tim', start: 0, end: 4 }]]]);
+
+      textarea.value = '@Shape @Tim @Shape ';
+      (component as any).handleInput({ target: textarea, inputType: 'historyUndo' });
+      expect(mentions.mock.calls[mentions.mock.calls.length - 1][0].map((mention: any) => mention.id)).toEqual(['shape', 'tim', 'shape']);
+    });
+
     it('does not bring back the mention of a removed item with undo', async () => {
       const { component, textarea, type, press, mentions } = setup();
       type('@sh');
@@ -718,6 +774,54 @@ describe('upmade-chat-box', () => {
       component.mentionItems = items.filter(item => item.id !== 'tim') as any;
       component.onMentionItemsChange(component.mentionItems, withNew);
       expect(options()[0]).toEqual(['Pomodoro Timer', true]);
+    });
+
+    it('keeps an untouched highlight on the first row when the items re-rank, e.g. on a new "@"', () => {
+      const { component, type, options } = setup();
+      type('@');
+      const previous = component.mentionItems;
+      component.mentionItems = [items[2], items[0], items[1]] as any;
+
+      component.onMentionItemsChange(component.mentionItems, previous);
+
+      expect(options()[0]).toEqual(['Shape', true]);
+    });
+
+    it('scrolls the list to the highlighted row when it moves to another item or row, also after a re-rank', () => {
+      const { component, type, press } = setup();
+      type('@');
+      const option = { getBoundingClientRect: () => ({ top: 300, bottom: 340 }) };
+      const list: any = { isConnected: true, scrollTop: 0, querySelector: () => option, getBoundingClientRect: () => ({ top: 0, bottom: 200 }) };
+      (component as any).mentionListRef = list;
+
+      (component as any).revealActiveMention();
+      expect(list.scrollTop).toBe(140);
+      list.scrollTop = 0;
+      (component as any).revealActiveMention();
+      expect(list.scrollTop).toBe(0);
+
+      // The same item on another row after a re-rank: the element is reused, the row is not.
+      press('ArrowDown');
+      const previous = component.mentionItems;
+      component.mentionItems = [{ id: 'new', label: 'New' }, ...items] as any;
+      component.onMentionItemsChange(component.mentionItems, previous);
+      (component as any).revealActiveMention();
+      expect(list.scrollTop).toBe(140);
+    });
+
+    it('follows the window and the visual viewport only while the menu is open', () => {
+      const { type, press } = setup();
+      const add = jest.spyOn(window, 'addEventListener');
+      const remove = jest.spyOn(window, 'removeEventListener');
+      try {
+        type('@');
+        expect(add).toHaveBeenCalledWith('resize', expect.any(Function));
+        press('Escape');
+        expect(remove).toHaveBeenCalledWith('resize', expect.any(Function));
+      } finally {
+        add.mockRestore();
+        remove.mockRestore();
+      }
     });
 
     it('lists at most 50 matches, which the arrow keys wrap around', () => {
