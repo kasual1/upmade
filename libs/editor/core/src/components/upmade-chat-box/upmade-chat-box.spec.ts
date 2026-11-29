@@ -688,6 +688,70 @@ describe('upmade-chat-box', () => {
       expect(history('historyUndo', '@Shape ')).toEqual(['shape2']);
     });
 
+    it('keeps redo for a picked mention after undo went back to the empty text the box started with', () => {
+      const { component, textarea, type, press, mentions } = setup();
+      const history = (inputType: string, value: string) => {
+        textarea.value = value;
+        textarea.setSelectionRange(value.length, value.length);
+        (component as any).handleInput({ target: textarea, inputType });
+        return mentions.mock.calls.length ? mentions.mock.calls[mentions.mock.calls.length - 1][0].map((mention: any) => mention.id) : [];
+      };
+      type('@sh');
+      press('Enter');
+
+      expect(history('historyUndo', '@sh')).toEqual([]);
+      expect(history('historyUndo', '')).toEqual([]);
+      expect(history('historyRedo', '@sh')).toEqual([]);
+      expect(history('historyRedo', '@Shape ')).toEqual(['shape']);
+
+      // A text from before the history, too: what redo can bring back stays.
+      (component as any).mentionHistory = (component as any).mentionHistory.slice(-1);
+      expect(history('historyUndo', '@sh')).toEqual([]);
+      expect(history('historyRedo', '@Shape ')).toEqual(['shape']);
+    });
+
+    it('keeps redo for other mentions when a deleted object\'s mention turns into words meanwhile', async () => {
+      const { component, textarea, type, press, mentions } = setup();
+      const history = (inputType: string, value: string) => {
+        textarea.value = value;
+        textarea.setSelectionRange(value.length, value.length);
+        (component as any).handleInput({ target: textarea, inputType });
+        return mentions.mock.calls[mentions.mock.calls.length - 1][0].map((mention: any) => mention.id);
+      };
+      type('x @sh');
+      press('Enter');
+      type('@ti');
+      press('Enter');
+      history('historyUndo', 'x @Shape @ti');
+      history('historyUndo', 'x @Shape ');
+
+      await component.removeMentions(['shape'], { keepText: true });
+
+      history('historyRedo', 'x @Shape @ti');
+      expect(history('historyRedo', 'x @Shape @Tim ')).toEqual(['tim']);
+    });
+
+    it('removes mentions written right after one another in one edit', async () => {
+      const { component, textarea, type, press, mentions } = setup();
+      type('@sh');
+      press('Enter');
+      type('@ti');
+      press('Enter');
+      // Delete the space between them, then add text after them.
+      textarea.setSelectionRange(6, 7);
+      type('');
+      textarea.setSelectionRange(textarea.value.length, textarea.value.length);
+      type(' x');
+      expect(textarea.value).toBe('@Shape@Tim  x');
+      const edits = textarea.dispatchEvent.mock.calls.length;
+
+      await component.removeMentions(['shape', 'tim']);
+
+      expect(textarea.value).toBe('x');
+      expect(textarea.dispatchEvent.mock.calls.length).toBe(edits + 1);
+      expect(mentions).toHaveBeenLastCalledWith([]);
+    });
+
     it('removes several mentions in one edit, so one undo brings them all back', async () => {
       const { component, textarea, type, press, mentions } = setup();
       type('@sh');
@@ -762,6 +826,7 @@ describe('upmade-chat-box', () => {
     it('keeps the highlight on its item when the items change while the menu is open', () => {
       const { component, type, press, options } = setup();
       type('@');
+      (component as any).componentDidRender();
       press('ArrowDown');
       const previous = component.mentionItems;
       component.mentionItems = [{ id: 'new', label: 'New note' }, ...items] as any;
@@ -776,7 +841,7 @@ describe('upmade-chat-box', () => {
       expect(options()[0]).toEqual(['Pomodoro Timer', true]);
     });
 
-    it('keeps an untouched highlight on the first row when the items re-rank, e.g. on a new "@"', () => {
+    it('starts on the first row of the first items a new mention or query shows', () => {
       const { component, type, options } = setup();
       type('@');
       const previous = component.mentionItems;
@@ -787,10 +852,24 @@ describe('upmade-chat-box', () => {
       expect(options()[0]).toEqual(['Shape', true]);
     });
 
-    it('scrolls the list to the highlighted row when it moves to another item or row, also after a re-rank', () => {
+    it('keeps an untouched highlight on the item the menu showed when an object is added meanwhile', () => {
+      const { component, type, press, textarea } = setup();
+      type('@');
+      (component as any).componentDidRender();
+      const previous = component.mentionItems;
+      component.mentionItems = [{ id: 'agent-note', label: 'Agent note' }, ...items] as any;
+
+      component.onMentionItemsChange(component.mentionItems, previous);
+      press('Enter');
+
+      expect(textarea.value).toBe('@Pomodoro Timer ');
+    });
+
+    it('scrolls the list to the highlighted row when it moves, or when a re-rank pushes a visible one out of view', () => {
       const { component, type, press } = setup();
       type('@');
-      const option = { getBoundingClientRect: () => ({ top: 300, bottom: 340 }) };
+      let optionTop = 300;
+      const option = { getBoundingClientRect: () => ({ top: optionTop, bottom: optionTop + 40 }) };
       const list: any = { isConnected: true, scrollTop: 0, querySelector: () => option, getBoundingClientRect: () => ({ top: 0, bottom: 200 }) };
       (component as any).mentionListRef = list;
 
@@ -801,12 +880,23 @@ describe('upmade-chat-box', () => {
       expect(list.scrollTop).toBe(0);
 
       // The same item on another row after a re-rank: the element is reused, the row is not.
+      (component as any).componentDidRender();
       press('ArrowDown');
+      optionTop = 100;
       const previous = component.mentionItems;
       component.mentionItems = [{ id: 'new', label: 'New' }, ...items] as any;
       component.onMentionItemsChange(component.mentionItems, previous);
+      optionTop = 300;
       (component as any).revealActiveMention();
       expect(list.scrollTop).toBe(140);
+
+      // A list scrolled away from the highlighted row stays put when the items change.
+      list.scrollTop = 0;
+      const withNew = component.mentionItems;
+      component.mentionItems = [{ id: 'newer', label: 'Newer' }, ...withNew] as any;
+      component.onMentionItemsChange(component.mentionItems, withNew);
+      (component as any).revealActiveMention();
+      expect(list.scrollTop).toBe(0);
     });
 
     it('follows the window and the visual viewport only while the menu is open', () => {

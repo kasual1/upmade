@@ -194,7 +194,7 @@ export class UpmadeChatBox {
    * The box's recent texts with their mentions, oldest first; the last one is the current text. Undo walks back
    * through it and redo forward, so they bring back the mentions the restored text had at that point.
    */
-  private mentionHistory: UpmadeMentionHistoryEntry[] = [];
+  private mentionHistory: UpmadeMentionHistoryEntry[] = [{ text: '', mentions: [] }];
 
   /** Texts undo went back from, the nearest last, for redo. */
   private mentionFuture: UpmadeMentionHistoryEntry[] = [];
@@ -205,8 +205,14 @@ export class UpmadeChatBox {
   /** The text and mentions an edit of the box's own produces, so its input takes the mentions as they are. */
   private pendingMentionEdit?: UpmadeMentionHistoryEntry;
 
-  /** Whether the user moved the `@` menu's highlight since the menu opened; until then it stays on the first row. */
-  private hasMovedMentionHighlight = false;
+  /**
+   * Whether the menu showed items since the mention or its query last changed. Until it did, new items start on the
+   * first row; once the user saw a highlighted row, it stays on its item when the items change.
+   */
+  private hasShownMentionItems = false;
+
+  /** Set when the items change while the highlighted row is out of the list's view, so the list keeps its scroll. */
+  private keepMentionScroll = false;
 
   /** The item and row last scrolled into the list's view, so the list scrolls only when the highlight moves. */
   private revealedMention?: { id: string; index: number };
@@ -304,16 +310,30 @@ export class UpmadeChatBox {
     if (query === undefined) {
       return;
     }
-    if (!this.hasMovedMentionHighlight) {
-      // Untouched, the highlight is on the best match, whichever that is now.
+    // A list the user scrolled away from the highlighted row stays where it is.
+    this.keepMentionScroll = !this.isActiveMentionInView();
+    if (!this.hasShownMentionItems) {
+      // The first items of a mention or query: the best match comes first.
       this.activeMentionIndex = 0;
       return;
     }
-    // Moved, it stays on its item, e.g. when an agent adds an object while the user picks one.
+    // The highlight stays on the item the user saw, e.g. when an agent adds an object while the user picks one.
     const before = this.filterMentionMenuItems(previousItems ?? [], query);
     const activeId = before[Math.min(this.activeMentionIndex, before.length - 1)]?.id;
     const index = activeId === undefined ? -1 : this.getVisibleMentionItems().findIndex(item => item.id === activeId);
     this.activeMentionIndex = Math.max(0, index);
+  }
+
+  /** Whether the highlighted row is within the list's visible area. */
+  private isActiveMentionInView(): boolean {
+    const list = this.mentionListRef;
+    const option = list?.isConnected ? list.querySelector('.chat-mention-option.active') : null;
+    if (!list || !option) {
+      return false;
+    }
+    const listRect = list.getBoundingClientRect();
+    const optionRect = option.getBoundingClientRect();
+    return optionRect.top >= listRect.top && optionRect.bottom <= listRect.bottom;
   }
 
   @Watch('mode')
@@ -328,6 +348,9 @@ export class UpmadeChatBox {
     this.scheduleCaretUpdate();
     this.fitMentionMenu();
     this.revealActiveMention();
+    if (this.getVisibleMentionItems().length > 0) {
+      this.hasShownMentionItems = true;
+    }
   }
 
   /**
@@ -341,7 +364,9 @@ export class UpmadeChatBox {
     const active = items[index];
     const option = list?.isConnected ? list.querySelector('.chat-mention-option.active') : null;
     const revealed = this.revealedMention;
-    if (list && option && active && (force || revealed?.id !== active.id || revealed.index !== index)) {
+    const keepScroll = this.keepMentionScroll && !force;
+    this.keepMentionScroll = false;
+    if (list && option && active && !keepScroll && (force || revealed?.id !== active.id || revealed.index !== index)) {
       const listRect = list.getBoundingClientRect();
       const optionRect = option.getBoundingClientRect();
       if (optionRect.top < listRect.top) {
@@ -432,12 +457,22 @@ export class UpmadeChatBox {
     return null;
   }
 
+  componentWillLoad(): void {
+    // A draft given as `value` has no mentions; undo can go back to it.
+    this.mentionText = this.value ?? '';
+    this.mentionHistory = [{ text: this.mentionText, mentions: [] }];
+  }
+
   connectedCallback(): void {
     document.addEventListener('selectionchange', this.scheduleCaretUpdate);
     if (typeof ResizeObserver !== 'undefined') {
       this.resizeObserver = new ResizeObserver(() => {
         this.expandIfOverflowing();
         this.scheduleCaretUpdate();
+        // A box that grows, e.g. while it expands for a long query, pushes the menu up into less room.
+        if (this.isWatchingMentionRoom) {
+          this.scheduleMentionMenuFit();
+        }
       });
       this.resizeObserver.observe(this.host);
     }
@@ -612,8 +647,10 @@ export class UpmadeChatBox {
     if (pending && pending.text === textarea.value) {
       this.mentionText = pending.text;
       this.setMentions(pending.mentions);
-    } else if (!isHistory || !this.restoreMentions(textarea.value, inputType === 'historyRedo')) {
-      this.followMentionText(textarea.value, isHistory ? undefined : textarea.selectionEnd);
+    } else if (!isHistory) {
+      this.followMentionText(textarea.value, textarea.selectionEnd);
+    } else if (!this.restoreMentions(textarea.value, inputType === 'historyRedo')) {
+      this.followUnknownHistoryText(textarea.value, inputType === 'historyRedo');
     }
     this.value = textarea.value;
     if (!this.isEditingMentionText) {
@@ -816,9 +853,6 @@ export class UpmadeChatBox {
     let text = original;
     let mentions = this.mentions.filter(mention => !removing.has(mention.id));
     let caret = textarea ? textarea.selectionStart : text.length;
-    // The part of the original text the removals touch.
-    let spanStart = text.length;
-    let spanEnd = 0;
     // From the last to the first, so earlier positions stay valid.
     for (const mention of [...removed].sort((a, b) => b.start - a.start)) {
       let start = mention.start;
@@ -832,8 +866,6 @@ export class UpmadeChatBox {
       const next = text.slice(0, start) + text.slice(end);
       mentions = updateMentionsForEdit(text, next, mentions, start);
       text = next;
-      spanStart = Math.min(spanStart, start);
-      spanEnd = Math.max(spanEnd, end);
     }
 
     if (textarea && this.host.shadowRoot?.activeElement === textarea) {
@@ -841,8 +873,17 @@ export class UpmadeChatBox {
       this.pendingMentionEdit = { text, mentions };
       this.isEditingMentionText = true;
       try {
-        textarea.setSelectionRange(spanStart, spanEnd);
-        this.replaceSelection(text.slice(spanStart, text.length - (original.length - spanEnd)));
+        // The part that differs: everything between the common start and the common end of the two texts.
+        let prefix = 0;
+        while (prefix < text.length && original[prefix] === text[prefix]) {
+          prefix++;
+        }
+        let suffix = 0;
+        while (suffix < text.length - prefix && original[original.length - 1 - suffix] === text[text.length - 1 - suffix]) {
+          suffix++;
+        }
+        textarea.setSelectionRange(prefix, original.length - suffix);
+        this.replaceSelection(text.slice(prefix, text.length - suffix));
       } finally {
         this.isEditingMentionText = false;
         this.pendingMentionEdit = undefined;
@@ -894,14 +935,33 @@ export class UpmadeChatBox {
     const entry: UpmadeMentionHistoryEntry = { text: this.mentionText, mentions: this.mentions.map(mention => ({ ...mention })) };
     const history = this.mentionHistory;
     if (history[history.length - 1]?.text === entry.text) {
+      // The same text, e.g. a pick recording its mention or a deleted object's mention turning into words.
       history[history.length - 1] = entry;
-    } else {
-      history.push(entry);
-      if (history.length > UpmadeChatBox.MAX_MENTION_HISTORY) {
-        history.shift();
-      }
+      return;
+    }
+    history.push(entry);
+    if (history.length > UpmadeChatBox.MAX_MENTION_HISTORY) {
+      history.shift();
     }
     this.mentionFuture = [];
+  }
+
+  /**
+   * Follows a text undo or redo restored that the history does not know, e.g. from before its oldest entry, without
+   * losing what redo can still bring back: undo keeps the text it left for redo.
+   */
+  private followUnknownHistoryText(text: string, redo: boolean): void {
+    const history = this.mentionHistory;
+    if (!redo && history.length > 0) {
+      this.mentionFuture.push(history.pop()!);
+    }
+    this.isRestoringMentions = true;
+    try {
+      this.followMentionText(text);
+    } finally {
+      this.isRestoringMentions = false;
+    }
+    history.push({ text, mentions: this.mentions.map(mention => ({ ...mention })) });
   }
 
   /**
@@ -963,7 +1023,7 @@ export class UpmadeChatBox {
     }
     this.mentionTrigger = trigger;
     this.activeMentionIndex = 0;
-    this.hasMovedMentionHighlight = false;
+    this.hasShownMentionItems = false;
     this.watchMentionRoom(!!trigger);
     if (!trigger) {
       this.mentionClipElement = undefined;
@@ -1002,12 +1062,10 @@ export class UpmadeChatBox {
         case 'ArrowDown':
           event.preventDefault();
           this.activeMentionIndex = (active + 1) % items.length;
-          this.hasMovedMentionHighlight = true;
           return true;
         case 'ArrowUp':
           event.preventDefault();
           this.activeMentionIndex = (active - 1 + items.length) % items.length;
-          this.hasMovedMentionHighlight = true;
           return true;
         case 'Enter':
         case 'Tab':
@@ -1137,7 +1195,6 @@ export class UpmadeChatBox {
               onMouseMove={() => {
                 if (this.activeMentionIndex !== index) {
                   this.activeMentionIndex = index;
-                  this.hasMovedMentionHighlight = true;
                 }
               }}
               onClick={() => this.pickMention(item)}

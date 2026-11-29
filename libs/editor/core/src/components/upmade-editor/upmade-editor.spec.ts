@@ -550,6 +550,22 @@ describe('UpmadeEditor', () => {
         expect([...(component as any).mentionObjects.keys()]).toEqual(['n']);
       });
 
+      it('drops the app\'s own chips of objects that are not on the new board', async () => {
+        const objects = { old: createObject('old', { workspaceId: 'w1' }), here: createObject('here', { workspaceId: 'w2' }) };
+        mockEngine.getObjectById.mockImplementation(async (id: string) => objects[id as keyof typeof objects] ?? null);
+        setAppChips([
+          { id: 'custom-old', label: 'Old', objectId: 'old' },
+          { id: 'custom-here', label: 'Here', objectId: 'here' },
+          { id: 'custom-gone', label: 'Gone', objectId: 'gone' },
+          { id: 'note', label: 'No object' },
+        ]);
+
+        component.onActiveWorkspaceChange({ id: 'w2' } as any, { id: 'w1' } as any);
+        await flush();
+
+        expect(component.chatChips.map(chip => chip.id)).toEqual(['custom-here', 'note']);
+      });
+
       it('keeps the same items, and only the listed and mentioned objects, across refreshes', async () => {
         const a = createObject('a', { name: 'Alpha' });
         const b = createObject('b', { name: 'Beta' });

@@ -751,9 +751,32 @@ export class UpmadeEditor {
           this.mentionObjects.delete(id);
         }
       }
+      // The app's own chips only name their object: look it up.
+      const known = new Set(this.chatChipsState.objects.map((object) => object.id));
+      const unknown = this.chatChipsState.chips.map((chip) => chip.objectId).filter((id): id is string => !!id && !known.has(id));
+      if (unknown.length > 0) {
+        void this.forgetChipObjectsElsewhere([...new Set(unknown)], workspace?.id);
+      }
       // An open `@` menu lists the new board.
       this.scheduleMentionItemsRefresh();
     }
+  }
+
+  /** Forgets the chips of objects that are not on the given workspace, or not found at all. */
+  private async forgetChipObjectsElsewhere(ids: string[], workspaceId?: string): Promise<void> {
+    const gone: string[] = [];
+    for (const id of ids) {
+      let object: UpmadeBaseObject | null = null;
+      try {
+        object = await this.engineRef.getObjectById(id);
+      } catch {
+        object = null;
+      }
+      if (!object || (object.workspaceId && object.workspaceId !== workspaceId)) {
+        gone.push(id);
+      }
+    }
+    this.forgetChatObjects(gone);
   }
 
   @Watch("customFonts")
