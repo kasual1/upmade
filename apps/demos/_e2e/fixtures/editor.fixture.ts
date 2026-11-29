@@ -1162,14 +1162,32 @@ export class EditorPage {
     return this.page.locator('upmade-chat-box .chat-chip');
   }
 
-  /** The rows of the chat box's "@" menu, which lists the objects to mention. */
-  get chatMentionOptions(): Locator {
-    return this.page.locator('upmade-chat-box .chat-mention-option');
+  /**
+   * The rows of the shown level of the chat box's "@" menu: the agents on the board and "New Agent", or the agents
+   * "New Agent" opened.
+   */
+  get chatAgentMentionOptions(): Locator {
+    return this.page.locator('upmade-chat-box .chat-agent-mention-menu .drilldown-level.current .drilldown-item');
   }
 
   /** The highlighted row of the chat box's "@" menu. */
-  get activeChatMentionOption(): Locator {
-    return this.page.locator('upmade-chat-box .chat-mention-option.active');
+  get activeChatAgentMentionOption(): Locator {
+    return this.page.locator('upmade-chat-box .chat-agent-mention-menu .drilldown-level.current .drilldown-item.active');
+  }
+
+  /** The back button of a level the chat box's "@" menu opened, such as "New Agent". */
+  get chatAgentMentionBackButton(): Locator {
+    return this.page.locator('upmade-chat-box .chat-agent-mention-menu .drilldown-level.current .drilldown-back');
+  }
+
+  /** The agent the chat box's prompts are addressed to: a pill at the start of the input's bottom row. */
+  get chatAgent(): Locator {
+    return this.page.locator('upmade-chat-box .chat-agent');
+  }
+
+  /** The button that lets go of the addressed agent. */
+  get chatAgentRemoveButton(): Locator {
+    return this.page.locator('upmade-chat-box .chat-agent .chat-agent-remove');
   }
 
   /** The remove buttons of the chips above the chat box. */

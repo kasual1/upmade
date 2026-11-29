@@ -24,6 +24,9 @@ const LEAVE_ANIMATIONS: Record<UpmadeDrilldownDirection, string> = {
  * A menu whose items can have nested children (any depth). Picking an item with children keeps the menu
  * open and slides its children in, with a header to go back; picking any other item emits `itemSelect`.
  * Looks like `upmade-menu` and uses its `--upmade-menu-*` CSS variables.
+ *
+ * With `virtualFocus`, the menu never takes focus, e.g. while an input keeps it for typing: a highlighted row stands in
+ * for the focused one, and the input forwards its keys as `keydown` events dispatched on the menu's element.
  */
 @Component({
   tag: 'upmade-drilldown-menu',
@@ -41,6 +44,19 @@ export class UpmadeDrilldownMenu {
 
   /** Accessible label of the back button of nested levels. */
   @Prop() backLabel: string = 'Back';
+
+  /**
+   * Leaves focus where it is, e.g. in an input the user types into, instead of moving it into the menu. A highlighted
+   * row then stands in for the focused one: the pointer moves it, and so do the keys dispatched on the menu's element
+   * as `keydown` events (↑ and ↓, which reach a nested level's back row too, → or Enter to open an item's children, ← or
+   * Enter on the back row to go back, Enter or Tab to pick). A key the menu used is marked with `preventDefault()`. When
+   * `items` change, the shown level and the highlighted row stay while they are still there. A polite live region
+   * announces the highlighted row.
+   */
+  @Prop({ reflect: true }) virtualFocus: boolean = false;
+
+  /** With `virtualFocus`: when it changes, e.g. with a new filter, the first item of the shown level is highlighted. */
+  @Prop() highlightKey?: string;
 
   /** Emitted when an item without children is picked, with its immediate parent (`null` on the root level). */
   @Event() itemSelect!: EventEmitter<IUpmadeMenuItemSelectEvent>;
@@ -60,6 +76,15 @@ export class UpmadeDrilldownMenu {
    */
   @State() growsUp = false;
 
+  /**
+   * With `virtualFocus`: the index of the highlighted item of the shown level, or `BACK_ROW` for the back row of a
+   * nested level.
+   */
+  @State() highlightIndex = 0;
+
+  /** `highlightIndex` of a nested level's back row, which comes before the level's items. */
+  private static readonly BACK_ROW = -1;
+
   private viewportRef?: HTMLDivElement;
 
   private currentLevelRef?: HTMLDivElement;
@@ -76,8 +101,55 @@ export class UpmadeDrilldownMenu {
   private leavingTimer?: ReturnType<typeof setTimeout>;
 
   @Watch('items')
-  onItemsChange(): void {
+  onItemsChange(_items?: IUpmadeMenuItem[], previousItems?: IUpmadeMenuItem[]): void {
+    if (this.virtualFocus) {
+      this.followItems(previousItems ?? []);
+      return;
+    }
     this.resetToRoot();
+  }
+
+  @Watch('highlightKey')
+  onHighlightKeyChange(): void {
+    this.highlightIndex = this.firstEnabledIndex(this.currentItems);
+  }
+
+  /**
+   * With `virtualFocus`, keeps the shown level and the highlighted item across new items, matched by `id`: a level
+   * whose parent is gone, or has no children left, gives way to the nearest one above it that is still there.
+   */
+  private followItems(previousItems: IUpmadeMenuItem[]): void {
+    const previousLevel = (this.path.length ? this.path[this.path.length - 1].children : previousItems) ?? [];
+    const wasOnBack = this.highlightIndex === UpmadeDrilldownMenu.BACK_ROW;
+    const highlightedId = previousLevel[this.highlightIndex]?.id;
+    const previousPathLength = this.path.length;
+    const path: IUpmadeMenuItem[] = [];
+    let level = this.items ?? [];
+    for (const parent of this.path) {
+      const next = level.find(item => item.id === parent.id && this.hasChildren(item));
+      if (!next) {
+        break;
+      }
+      path.push(next);
+      level = next.children;
+    }
+    if (path.length !== this.path.length) {
+      clearTimeout(this.leavingTimer);
+      this.leaving = null;
+      this.direction = null;
+      this.scrollTops.length = path.length;
+    }
+    this.path = path;
+    // The back row stays highlighted while its level is still shown.
+    if (wasOnBack && path.length > 0 && path.length === previousPathLength) {
+      return;
+    }
+    const index = level.findIndex(item => item.id === highlightedId && !item.isDisabled);
+    this.highlightIndex = index >= 0 ? index : this.firstEnabledIndex(level);
+  }
+
+  private firstEnabledIndex(items: IUpmadeMenuItem[]): number {
+    return Math.max(0, items.findIndex(item => !item.isDisabled));
   }
 
   /** Shows the root level again, without animation. */
@@ -93,7 +165,28 @@ export class UpmadeDrilldownMenu {
   componentDidRender(): void {
     this.sizeCurrentLevel();
     this.restoreScroll();
-    this.applyPendingFocus();
+    if (this.virtualFocus) {
+      this.pendingFocusIndex = null;
+      this.revealHighlight();
+    } else {
+      this.applyPendingFocus();
+    }
+  }
+
+  /** Scrolls the highlighted row into the shown level's view, scrolling only the level. */
+  private revealHighlight(): void {
+    const level = this.currentLevelRef;
+    const row = level?.querySelector<HTMLElement>('.drilldown-item.active, .drilldown-back.active');
+    if (!level || !row) {
+      return;
+    }
+    const levelRect = level.getBoundingClientRect();
+    const rowRect = row.getBoundingClientRect();
+    if (rowRect.top < levelRect.top) {
+      level.scrollTop -= levelRect.top - rowRect.top;
+    } else if (rowRect.bottom > levelRect.bottom) {
+      level.scrollTop += rowRect.bottom - levelRect.bottom;
+    }
   }
 
   private resetToRoot(): void {
@@ -146,6 +239,9 @@ export class UpmadeDrilldownMenu {
     this.direction = direction;
     this.path = path;
     this.pendingFocusIndex = focusIndex;
+    if (this.virtualFocus) {
+      this.highlightIndex = focusIndex >= 0 ? focusIndex : this.firstEnabledIndex(this.currentItems);
+    }
   }
 
   /** The level's transform and opacity right now, mid-animation included. */
@@ -329,18 +425,76 @@ export class UpmadeDrilldownMenu {
     next?.focus();
   };
 
+  /**
+   * With `virtualFocus`, handles a key the input forwarded: moves the highlight, opens or leaves a level, or picks the
+   * highlighted item. Marks a key it used with `preventDefault()`.
+   */
+  private handleVirtualKeyDown = (event: KeyboardEvent): void => {
+    if (!this.virtualFocus || event.defaultPrevented) {
+      return;
+    }
+    const items = this.currentItems;
+    const back = UpmadeDrilldownMenu.BACK_ROW;
+    // The rows the highlight moves through: a nested level's back row first, then the enabled items.
+    const rows = [...(this.path.length > 0 ? [back] : []), ...items.map((item, index) => (item.isDisabled ? null : index)).filter((index): index is number => index !== null)];
+    const isOnBack = this.highlightIndex === back && this.path.length > 0;
+    const highlighted = isOnBack ? undefined : items[this.highlightIndex];
+    const position = rows.indexOf(this.highlightIndex);
+    switch (event.key) {
+      case 'ArrowDown':
+        if (rows.length === 0) return;
+        this.highlightIndex = rows[(position + 1) % rows.length];
+        break;
+      case 'ArrowUp':
+        if (rows.length === 0) return;
+        this.highlightIndex = rows[position <= 0 ? rows.length - 1 : position - 1];
+        break;
+      case 'ArrowRight':
+        if (!highlighted || highlighted.isDisabled || !this.hasChildren(highlighted)) return;
+        this.openChildren(highlighted);
+        break;
+      case 'ArrowLeft':
+        if (this.path.length === 0) return;
+        this.goBack();
+        break;
+      case 'Enter':
+      case 'Tab':
+        if (event.shiftKey) return;
+        if (isOnBack) {
+          this.goBack();
+          break;
+        }
+        if (!highlighted || highlighted.isDisabled) return;
+        this.activate(highlighted);
+        break;
+      default:
+        return;
+    }
+    event.preventDefault();
+  };
+
+  /** Keeps the focus where it is while the pointer presses a row, with `virtualFocus`. */
+  private keepFocus = (event: MouseEvent): void => {
+    event.preventDefault();
+  };
+
   private renderItem(item: IUpmadeMenuItem, index: number, isCurrent: boolean) {
     const hasChildren = this.hasChildren(item);
     const isDisabled = !!item.isDisabled;
+    const isVirtual = this.virtualFocus;
+    const isHighlighted = isVirtual && isCurrent && index === this.highlightIndex && !isDisabled;
+    // A checkbox item (`isChecked` set) keeps room for its check mark, so the menu does not change width as it toggles.
+    const isCheckbox = !hasChildren && item.isChecked !== undefined;
     return (
       <button
         key={`${index}-${item.id}`}
         type="button"
-        role="menuitem"
-        class={{ 'drilldown-item': true, disabled: isDisabled, selected: !!item.isSelected, 'has-children': hasChildren }}
+        role={isCheckbox ? 'menuitemcheckbox' : 'menuitem'}
+        aria-checked={isCheckbox ? String(!!item.isChecked) : null}
+        class={{ 'drilldown-item': true, disabled: isDisabled, selected: !!item.isSelected, 'has-children': hasChildren, active: isHighlighted }}
         data-index={String(index)}
         data-testid={`menu-item-${item.id}`}
-        tabIndex={isCurrent && !isDisabled ? 0 : -1}
+        tabIndex={isCurrent && !isDisabled && !isVirtual ? 0 : -1}
         // `disabled` too (also on a leaving level): the portal's focus trap counts every enabled button as
         // focusable, whatever its tabindex or an inert ancestor.
         disabled={isDisabled || !isCurrent}
@@ -348,6 +502,16 @@ export class UpmadeDrilldownMenu {
         aria-haspopup={hasChildren ? 'menu' : null}
         aria-expanded={hasChildren ? 'false' : null}
         onClick={isCurrent ? () => this.activate(item) : undefined}
+        onMouseDown={isVirtual ? this.keepFocus : undefined}
+        onMouseMove={
+          isVirtual && isCurrent && !isDisabled
+            ? () => {
+                if (this.highlightIndex !== index) {
+                  this.highlightIndex = index;
+                }
+              }
+            : undefined
+        }
       >
         <span class="drilldown-item-content">
           {item.icon && (
@@ -360,6 +524,9 @@ export class UpmadeDrilldownMenu {
           </span>
         </span>
         {hasChildren && <upmade-icon class="drilldown-chevron" name="chevronRight" size={16} aria-hidden="true"></upmade-icon>}
+        {isCheckbox && (
+          <upmade-icon class={{ 'drilldown-check': true, checked: !!item.isChecked }} name="check" size={16} aria-hidden="true"></upmade-icon>
+        )}
       </button>
     );
   }
@@ -395,12 +562,22 @@ export class UpmadeDrilldownMenu {
             <button
               type="button"
               role="menuitem"
-              class="drilldown-back"
+              class={{ 'drilldown-back': true, active: this.virtualFocus && isCurrent && this.highlightIndex === UpmadeDrilldownMenu.BACK_ROW }}
               aria-label={`${this.backLabel}, ${parent.label}`}
               title={this.backLabel}
-              tabIndex={isCurrent ? 0 : -1}
+              tabIndex={isCurrent && !this.virtualFocus ? 0 : -1}
               disabled={!isCurrent}
               onClick={isCurrent ? this.goBack : undefined}
+              onMouseDown={this.virtualFocus ? this.keepFocus : undefined}
+              onMouseMove={
+                this.virtualFocus && isCurrent
+                  ? () => {
+                      if (this.highlightIndex !== UpmadeDrilldownMenu.BACK_ROW) {
+                        this.highlightIndex = UpmadeDrilldownMenu.BACK_ROW;
+                      }
+                    }
+                  : undefined
+              }
             >
               <upmade-icon name="chevronLeft" size={16} aria-hidden="true"></upmade-icon>
               <span class="drilldown-back-label">{parent.label}</span>
@@ -413,8 +590,18 @@ export class UpmadeDrilldownMenu {
   }
 
   render() {
+    const parent = this.path[this.path.length - 1];
+    let announcement = '';
+    if (this.virtualFocus) {
+      const highlighted = this.currentItems[this.highlightIndex];
+      if (this.highlightIndex === UpmadeDrilldownMenu.BACK_ROW && parent) {
+        announcement = `${this.backLabel}, ${parent.label}`;
+      } else if (highlighted && !highlighted.isDisabled) {
+        announcement = highlighted.label;
+      }
+    }
     return (
-      <Host onClick={(event: MouseEvent) => event.stopPropagation()}>
+      <Host onClick={(event: MouseEvent) => event.stopPropagation()} onKeyDown={this.handleVirtualKeyDown}>
         <div
           class={{ 'drilldown-viewport': true, animating: !!this.leaving, 'grows-up': this.growsUp }}
           ref={el => (this.viewportRef = el)}
@@ -423,6 +610,12 @@ export class UpmadeDrilldownMenu {
           {this.leaving && this.renderLevel(this.leaving.path, false)}
           {this.renderLevel(this.path, true)}
         </div>
+        {this.virtualFocus && (
+          // The focus stays outside the menu, so the highlighted row is announced instead.
+          <div class="drilldown-live" aria-live="polite" aria-atomic="true">
+            {announcement}
+          </div>
+        )}
       </Host>
     );
   }

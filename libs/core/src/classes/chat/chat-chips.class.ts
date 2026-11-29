@@ -3,7 +3,7 @@ import type { UpmadeObjectElementInfo } from '../../interfaces/object-element.in
 import type { UpmadeChatBoxChip, UpmadeChatChipSource, UpmadeChatChipsChangeEvent } from '../../interfaces/chat-box.interface';
 
 /** Chips added on request rather than derived from the selection. */
-export type UpmadeAddedChatChipSource = Extract<UpmadeChatChipSource, 'mention' | 'api'>;
+export type UpmadeAddedChatChipSource = Extract<UpmadeChatChipSource, 'api'>;
 
 export interface UpmadeChatChipsOptions {
   /**
@@ -13,31 +13,16 @@ export interface UpmadeChatChipsOptions {
   createChip: (object: UpmadeBaseObject, source: UpmadeChatChipSource, element?: UpmadeObjectElementInfo) => UpmadeChatBoxChip | null;
   /** Called after the chips changed. */
   onChange?: (event: UpmadeChatChipsChangeEvent) => void;
-  /**
-   * Called with the ids of mentioned objects (see `setMentions()`) whose chip `remove()` or `clear()` took away,
-   * whichever chip showed for the object, e.g. because the user closed it, so the mentions can leave the text as well.
-   * Not called by `setMentions()`, `detachMentions()`, `clearSources()` or `removeObjects()`.
-   */
-  onMentionsRemove?: (objectIds: string[]) => void;
 }
 
-/**
- * An added chip: one for an object, rebuilt like the derived chips, or a custom one kept as it is. A mention chip
- * follows the text that mentions its object until it is `detached`, e.g. because the text was sent.
- */
+/** An added chip: one for an object, rebuilt like the derived chips, or a custom one kept as it is. */
 type UpmadeAddedChatChip =
-  | { kind: 'object'; object: UpmadeBaseObject; source: UpmadeAddedChatChipSource; id: string; detached?: boolean }
+  | { kind: 'object'; object: UpmadeBaseObject; source: UpmadeAddedChatChipSource; id: string }
   | { kind: 'custom'; chip: UpmadeChatBoxChip };
 
 const getEntryId = (entry: UpmadeAddedChatChip): string => (entry.kind === 'object' ? entry.id : entry.chip.id);
 
 const getEntrySource = (entry: UpmadeAddedChatChip): UpmadeChatChipSource | undefined => (entry.kind === 'object' ? entry.source : entry.chip.source);
-
-const isMentionEntry = (entry: UpmadeAddedChatChip): boolean => entry.kind === 'object' && entry.source === 'mention';
-
-/** A mention chip that still follows the text. */
-const isFollowingMentionEntry = (entry: UpmadeAddedChatChip): entry is Extract<UpmadeAddedChatChip, { kind: 'object' }> =>
-  entry.kind === 'object' && entry.source === 'mention' && !entry.detached;
 
 /** Separates the object id from the selector in the id of an element chip. */
 const ELEMENT_CHIP_ID_SEPARATOR = ' > ';
@@ -49,7 +34,7 @@ export function getElementChatChipId(objectId: string, selector: string): string
 
 /**
  * The chips above the chat box: one for every selected object, one for every element picked inside a selected
- * object in place of the object's own chip, followed by chips added for mentions or through the API.
+ * object in place of the object's own chip, followed by chips added through the API.
  *
  * Selection and element chips are derived and rebuilt whenever the selection or the picks change. Closing one
  * hides it until its object is selected again; closing the last element chip of an object brings back the
@@ -65,8 +50,6 @@ export class UpmadeChatChips {
   /** Ids of derived chips the user closed, forgotten when their object is deselected. */
   private readonly _dismissed = new Set<string>();
   private _added: UpmadeAddedChatChip[] = [];
-  /** Ids of the objects the text mentions, whichever chip shows for them. */
-  private _mentionIds = new Set<string>();
   private _fromSelection = true;
   private _fromElementPicks = true;
 
@@ -136,9 +119,9 @@ export class UpmadeChatChips {
     this.refresh();
   }
 
-  /** Adds chips for objects. Objects that already have an added chip keep it; mention chips don't count here. */
+  /** Adds chips for objects. Objects that already have an added chip keep it. */
   addObjects(objects: UpmadeBaseObject[], source: UpmadeAddedChatChipSource): void {
-    const existing = new Set(this._added.filter(entry => source === 'mention' || !isMentionEntry(entry)).map(getEntryId));
+    const existing = new Set(this._added.map(getEntryId));
     for (const object of objects) {
       if (!existing.has(object.id)) {
         existing.add(object.id);
@@ -148,11 +131,11 @@ export class UpmadeChatChips {
     this.refresh();
   }
 
-  /** Adds custom chips, shown as they are. A chip with the id of an added chip (other than a mention chip) replaces it. */
+  /** Adds custom chips, shown as they are. A chip with the id of an added chip replaces it. */
   addChips(chips: UpmadeChatBoxChip[], source: UpmadeAddedChatChipSource): void {
     for (const chip of chips) {
       const entry: UpmadeAddedChatChip = { kind: 'custom', chip: { ...chip, source } };
-      const index = this._added.findIndex(added => !isMentionEntry(added) && getEntryId(added) === chip.id);
+      const index = this._added.findIndex(added => getEntryId(added) === chip.id);
       if (index >= 0) {
         this._added[index] = entry;
       } else {
@@ -162,45 +145,7 @@ export class UpmadeChatChips {
     this.refresh();
   }
 
-  /**
-   * Sets the objects the text mentions, e.g. in the chat box, with a mention chip for each. Mention chips that stay
-   * keep their place. An object that has another chip, such as its selection chip or a chip added through the API,
-   * shows that one; its mention chip takes over once the other chip is gone. Closing whichever chip shows for a
-   * mentioned object reports it to `onMentionsRemove`.
-   */
-  setMentions(objects: UpmadeBaseObject[]): void {
-    const wanted = new Map(objects.map(object => [object.id, object]));
-    this._mentionIds = new Set(wanted.keys());
-    const kept: UpmadeAddedChatChip[] = [];
-    const following = new Set<string>();
-    for (const entry of this._added) {
-      if (!isFollowingMentionEntry(entry)) {
-        kept.push(entry);
-      } else if (wanted.has(entry.id) && !following.has(entry.id)) {
-        following.add(entry.id);
-        kept.push({ ...entry, object: wanted.get(entry.id)! });
-      }
-    }
-    for (const [id, object] of wanted) {
-      if (!following.has(id)) {
-        kept.push({ kind: 'object', object, source: 'mention', id });
-      }
-    }
-    this._added = kept;
-    this.refresh();
-  }
-
-  /**
-   * Keeps the mention chips but stops them following the text, e.g. because the text was sent and goes away:
-   * `setMentions()` leaves them alone, and closing them no longer reports them. `clearSources(['mention'])` still
-   * removes them.
-   */
-  detachMentions(): void {
-    this._mentionIds = new Set();
-    this._added = this._added.map(entry => (isFollowingMentionEntry(entry) ? { ...entry, detached: true } : entry));
-  }
-
-  /** Removes chips by id, the way closing them does. Mentioned objects whose chip goes are reported to `onMentionsRemove`. */
+  /** Removes chips by id, the way closing them does. */
   remove(ids: string[]): void {
     const removing = new Set(ids);
     for (const chip of this._chips) {
@@ -210,7 +155,6 @@ export class UpmadeChatChips {
     }
     this._added = this._added.filter(entry => !removing.has(getEntryId(entry)));
     this.refresh();
-    this.notifyMentionsRemoved(ids.filter(id => this._mentionIds.has(id)));
   }
 
   /** Hides a selection or element chip until its object is selected again; added chips are left alone. */
@@ -224,18 +168,7 @@ export class UpmadeChatChips {
     }
   }
 
-  private notifyMentionsRemoved(ids: string[]): void {
-    if (ids.length === 0) {
-      return;
-    }
-    ids.forEach(id => this._mentionIds.delete(id));
-    this._options.onMentionsRemove?.(ids);
-  }
-
-  /**
-   * Removes every chip. Selected objects get their chips back when they are selected again. Every mentioned object
-   * is reported to `onMentionsRemove`.
-   */
+  /** Removes every chip. Selected objects get their chips back when they are selected again. */
   clear(): void {
     for (const object of this._selection) {
       this._dismissed.add(object.id);
@@ -246,13 +179,12 @@ export class UpmadeChatChips {
     this._picks.clear();
     this._added = [];
     this.refresh();
-    this.notifyMentionsRemoved([...this._mentionIds]);
   }
 
   /**
    * Removes the chips of the given sources, e.g. after a prompt was sent: selection and element chips are hidden as
    * if closed, added chips of those sources go, also when hidden behind another chip of their object. Chips of other
-   * sources stay, and nothing is reported to `onMentionsRemove`.
+   * sources stay.
    */
   clearSources(sources: readonly UpmadeChatChipSource[]): void {
     for (const chip of this._chips) {
@@ -267,12 +199,11 @@ export class UpmadeChatChips {
     this.refresh();
   }
 
-  /** Forgets objects that were deleted, with their picks, added chips and mentions. */
+  /** Forgets objects that were deleted, with their picks and added chips. */
   removeObjects(objectIds: string[]): void {
     const removed = new Set(objectIds);
     for (const objectId of objectIds) {
       this._picks.delete(objectId);
-      this._mentionIds.delete(objectId);
     }
     this._selection = this._selection.filter(object => !removed.has(object.id));
     this._added = this._added.filter(entry => (entry.kind === 'object' ? !removed.has(entry.object.id) : !entry.chip.objectId || !removed.has(entry.chip.objectId)));
@@ -292,12 +223,7 @@ export class UpmadeChatChips {
     const derived = this._fromSelection ? this._selection.flatMap(object => this.createDerivedChips(object)) : [];
     const chips = [...derived.filter(chip => !this._dismissed.has(chip.id))];
     const ids = new Set(chips.map(chip => chip.id));
-    // A mention chip waits behind another added chip of its object, wherever that one was added.
-    const otherAddedIds = new Set(this._added.filter(entry => !isMentionEntry(entry)).map(getEntryId));
     for (const entry of this._added) {
-      if (isMentionEntry(entry) && otherAddedIds.has(getEntryId(entry))) {
-        continue;
-      }
       const chip = entry.kind === 'object' ? this.createChip(entry.object, entry.source) : entry.chip;
       if (chip && !ids.has(chip.id)) {
         ids.add(chip.id);

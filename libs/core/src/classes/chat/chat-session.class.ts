@@ -177,6 +177,9 @@ export class UpmadeChatSession {
       if (this._userActor) {
         this._userActor.historyGroup = undefined;
       }
+      if (agent && !this._options.keepAgentSelection) {
+        this.releaseAgentSelection(core, agent);
+      }
     }
     if (this._endReason && result.status !== 'error') {
       result = { status: this._endReason };
@@ -186,6 +189,14 @@ export class UpmadeChatSession {
     this.emit('end', result);
     this.resolveIdle();
     return result;
+  }
+
+  /** The agent is done with the prompt: it lets go of what it selected, e.g. the objects it created. */
+  private releaseAgentSelection(core: UpmadeCore, agent: UpmadeAgent): void {
+    const actions = core.agenticActionManager;
+    if (actions.getSelection(agent.id).length > 0) {
+      actions.setSelection(agent.id, []);
+    }
   }
 
   /** Stops the running prompt: the request is aborted and the running action rolled back. */

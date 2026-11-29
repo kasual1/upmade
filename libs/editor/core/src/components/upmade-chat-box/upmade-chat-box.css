@@ -322,6 +322,57 @@
   padding-left: 48px;
 }
 
+/*
+ * The agent the next prompt goes to: a pill in the bottom row, after the "+" (or where it would be). It stays across
+ * prompts until it is changed. Collapsed, the single row's text starts after it (the component measures its width).
+ */
+.chat-agent {
+  position: absolute;
+  left: 10px;
+  bottom: 10px;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  box-sizing: border-box;
+  height: 30px;
+  max-width: calc(100% - 100px);
+  padding: 0 2px 0 8px;
+  border: var(--upmade-chat-box-border, 1px solid #e4e4e7);
+  border-radius: 999px;
+  background-color: var(--upmade-chat-box-background-color, #ffffff);
+  color: var(--upmade-chat-box-text-color, #0a0a0a);
+  font-family: var(--upmade-global-font-family, sans-serif);
+  font-size: 13px;
+  white-space: nowrap;
+}
+
+.has-menu .chat-agent {
+  left: 44px;
+}
+
+.chat-agent-icon,
+.chat-agent-remove {
+  flex-shrink: 0;
+}
+
+.chat-agent-label {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-weight: 600;
+}
+
+.collapsed.has-agent .chat-input,
+.collapsed.has-agent .chat-preview {
+  padding-left: calc(18px + var(--chat-agent-width, 0px));
+}
+
+.collapsed.has-agent.has-menu .chat-input,
+.collapsed.has-agent.has-menu .chat-preview {
+  padding-left: calc(52px + var(--chat-agent-width, 0px));
+}
+
 /* Long text in an unfocused collapsed box stays on one line instead of peeking into the padding. */
 .collapsed .chat-input:not(:focus) {
   white-space: pre;
@@ -359,65 +410,22 @@
 }
 
 /*
- * The "@" menu opens at its "@", over the card, and looks like the editor's other menus: below the line of the "@"
- * where it fits, above it otherwise (the component sets `top`, `bottom` and `left`, and `--chat-mention-room` for the
- * list). About eight rows show; the rest scroll. It never takes focus: the input keeps it, and the highlighted row
- * follows the arrow keys.
+ * The "@" menu opens at its "@", over the card: below the line of the "@" where it fits, above it otherwise (the
+ * component sets `top`, `bottom` and `left`). Its items show in a drill-down menu, which brings the menu's look and
+ * gets its height from the component (`--upmade-portal-max-height`); about eight rows show, the rest scroll. It never
+ * takes focus: the input keeps it, and the highlighted row follows the arrow keys. It stays hidden until the
+ * component has placed it, so it never shows at these defaults first.
  */
-.chat-mention-menu {
+.chat-agent-mention-menu {
   position: absolute;
   left: 0;
   bottom: calc(100% + 8px);
+  visibility: hidden;
   z-index: 3;
-  box-sizing: border-box;
   width: min(320px, 100%);
-  padding: var(--upmade-menu-padding, 8px);
-  border: var(--upmade-menu-border, 1px solid #ebebeb);
-  border-radius: var(--upmade-menu-border-radius, 12px);
-  background-color: var(--upmade-menu-background-color, #ffffff);
-  box-shadow: var(--upmade-menu-box-shadow, 0 0 3px rgba(0, 0, 0, 0.08));
-  font-family: var(--upmade-menu-font-family, var(--upmade-global-font-family, sans-serif));
   pointer-events: auto;
 }
 
-.chat-mention-list {
-  display: flex;
-  flex-direction: column;
-  gap: var(--upmade-menu-gap, 4px);
-  max-height: min(calc(8 * var(--upmade-menu-item-height, 40px) + 7 * var(--upmade-menu-gap, 4px)), var(--chat-mention-room, 100vh));
-  overflow-y: auto;
-  scrollbar-color: var(--upmade-global-scrollbar-thumb-color, #ebebeb) transparent;
-  scrollbar-width: thin;
-}
-
-.chat-mention-option {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  flex-shrink: 0;
-  box-sizing: border-box;
-  height: var(--upmade-menu-item-height, 40px);
-  min-height: var(--upmade-menu-item-min-height, 40px);
-  padding: var(--upmade-menu-item-padding, 8px);
-  border-radius: var(--upmade-menu-item-border-radius, 12px);
-  color: var(--upmade-menu-item-color, #333333);
-  font-size: var(--upmade-menu-item-font-size, 14px);
-  cursor: var(--upmade-global-pointer-cursor, pointer);
-  -webkit-tap-highlight-color: transparent;
-}
-
-.chat-mention-option.active {
-  background-color: var(--upmade-menu-item-overlay-background-color, hsl(0, 0%, 0%, 4.3%));
-}
-
-.chat-mention-icon {
-  --upmade-icon-color: var(--upmade-menu-item-color, #333333);
-  flex-shrink: 0;
-}
-
-.chat-mention-label {
-  min-width: 0;
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
+.chat-agent-mention-menu upmade-drilldown-menu {
+  --upmade-menu-width: 100%;
 }

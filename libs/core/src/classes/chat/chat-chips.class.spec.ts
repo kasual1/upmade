@@ -159,22 +159,22 @@ describe('UpmadeChatChips', () => {
 
   describe('added chips', () => {
     it('keeps added chips after the derived ones across selection changes', () => {
-      chips.addObjects([b], 'mention');
+      chips.addObjects([b], 'api');
       chips.setSelection([a]);
 
       expect(chips.chips.map(chip => [chip.id, chip.source])).toEqual([
         ['a', 'selection'],
-        ['b', 'mention'],
+        ['b', 'api'],
       ]);
     });
 
     it('lets a derived chip take the place of an added chip with the same id', () => {
-      chips.addObjects([a], 'mention');
+      chips.addObjects([a], 'api');
       chips.setSelection([a]);
       expect(chips.chips.map(chip => chip.source)).toEqual(['selection']);
 
       chips.setSelection([]);
-      expect(chips.chips.map(chip => chip.source)).toEqual(['mention']);
+      expect(chips.chips.map(chip => chip.source)).toEqual(['api']);
     });
 
     it('rebuilds added object chips on refresh, e.g. after a rename', () => {
@@ -188,175 +188,18 @@ describe('UpmadeChatChips', () => {
 
     it('clears only the given sources', () => {
       chips.setSelection([a]);
-      chips.addObjects([b], 'mention');
+      chips.addObjects([b], 'api');
       chips.addChips([{ id: 'custom', label: 'Custom' }], 'api');
-      chips.clearSources(['mention']);
+      chips.clearSources(['selection']);
 
-      expect(ids(chips.chips)).toEqual(['a', 'custom']);
-    });
-  });
-
-  describe('mentions', () => {
-    let removedMentions: string[][];
-    const c = createObject('c', 'Gamma');
-
-    beforeEach(() => {
-      removedMentions = [];
-      chips = new UpmadeChatChips({
-        createChip: object => ({ id: 'ignored', label: object.name ?? '' }),
-        onMentionsRemove: objectIds => removedMentions.push(objectIds),
-      });
-    });
-
-    const shown = () => chips.chips.map(chip => [chip.id, chip.source]);
-
-    it('replaces the mention chips, keeping the place of those that stay', () => {
-      chips.setMentions([a, b]);
-      chips.addChips([{ id: 'note', label: 'Note' }], 'api');
-      chips.setMentions([b, c]);
-
-      expect(shown()).toEqual([
-        ['b', 'mention'],
-        ['note', 'api'],
-        ['c', 'mention'],
-      ]);
-      expect(removedMentions).toEqual([]);
-    });
-
-    it('keeps an object that already has an api chip as it is', () => {
-      chips.addObjects([a], 'api');
-      chips.setMentions([a]);
-
-      expect(shown()).toEqual([['a', 'api']]);
-    });
-
-    it('hides a mention behind the selection chip of its object and brings it back on deselection', () => {
-      chips.setMentions([a]);
-      chips.setSelection([a]);
-      expect(shown()).toEqual([['a', 'selection']]);
-
-      chips.setSelection([]);
-      expect(shown()).toEqual([['a', 'mention']]);
-    });
-
-    it('reports mentions that closing or clearing chips took away', () => {
-      chips.setMentions([a, b]);
-      chips.setSelection([c]);
-      chips.remove(['a', 'c']);
-      expect(removedMentions).toEqual([['a']]);
-
-      chips.clear();
-      expect(removedMentions).toEqual([['a'], ['b']]);
-    });
-
-    it('reports a mention whose selection chip was closed', () => {
-      chips.setMentions([a]);
-      chips.setSelection([a]);
-      chips.remove(['a']);
-
-      expect(removedMentions).toEqual([['a']]);
-      expect(shown()).toEqual([]);
-    });
-
-    it('clears mention chips after a prompt silently, without dismissing the selection chip hiding one', () => {
-      chips.setMentions([a, b]);
-      chips.setSelection([a]);
-      chips.clearSources(['mention']);
-
-      expect(shown()).toEqual([['a', 'selection']]);
-      chips.setSelection([]);
-      expect(shown()).toEqual([]);
-      expect(removedMentions).toEqual([]);
-    });
-
-    it('forgets the mentions of deleted objects without reporting them', () => {
-      chips.setMentions([a, b]);
-      chips.removeObjects(['a']);
-
-      expect(shown()).toEqual([['b', 'mention']]);
-      expect(removedMentions).toEqual([]);
-      chips.clear();
-      expect(removedMentions).toEqual([['b']]);
-    });
-
-    it('reports a mention whose api chip was closed and does not bring that chip back as a mention chip', () => {
-      chips.addObjects([a], 'api');
-      chips.setMentions([a]);
-      chips.remove(['a']);
-
-      expect(removedMentions).toEqual([['a']]);
-      expect(shown()).toEqual([]);
-      // The text has no mention of `a` any more once the chat box followed the report.
-      chips.setMentions([b]);
-      expect(shown()).toEqual([['b', 'mention']]);
-    });
-
-    it('keeps an api chip added after the mention when the mention leaves the text', () => {
-      chips.setMentions([a]);
-      chips.addObjects([a], 'api');
-      expect(shown()).toEqual([['a', 'api']]);
-
-      chips.setMentions([]);
-      expect(shown()).toEqual([['a', 'api']]);
-    });
-
-    it('shows the mention chip once a custom chip of the same object is gone', () => {
-      chips.setMentions([a]);
-      chips.addChips([{ id: 'a', label: 'Custom' }], 'api');
-      expect(chips.chips.map(chip => chip.label)).toEqual(['Custom']);
-
-      chips.clearSources(['api']);
-      expect(shown()).toEqual([['a', 'mention']]);
-    });
-
-    describe('after detachMentions', () => {
-      beforeEach(() => {
-        chips.setMentions([a]);
-        chips.detachMentions();
-      });
-
-      it('keeps the mention chips when the text changes', () => {
-        chips.setMentions([]);
-        chips.setMentions([b]);
-
-        expect(shown()).toEqual([
-          ['a', 'mention'],
-          ['b', 'mention'],
-        ]);
-      });
-
-      it('no longer reports them when they are closed, unless the text mentions them again', () => {
-        chips.remove(['a']);
-        expect(removedMentions).toEqual([]);
-
-        chips.setMentions([b]);
-        chips.detachMentions();
-        chips.setMentions([b]);
-        expect(shown()).toEqual([['b', 'mention']]);
-        chips.remove(['b']);
-        expect(removedMentions).toEqual([['b']]);
-        expect(shown()).toEqual([]);
-      });
-
-      it('removes them with the mention source', () => {
-        chips.clearSources(['mention']);
-        expect(shown()).toEqual([]);
-      });
-
-      it('shows one hidden behind a selection chip cleared after sending', () => {
-        chips.setSelection([a]);
-        expect(shown()).toEqual([['a', 'selection']]);
-
-        chips.clearSources(['selection']);
-        expect(shown()).toEqual([['a', 'mention']]);
-      });
+      expect(ids(chips.chips)).toEqual(['b', 'custom']);
     });
   });
 
   describe('objects', () => {
     it('lists the objects of the selection and of added object chips once, hidden ones included', () => {
       chips.setSelection([a]);
-      chips.setMentions([a, b]);
+      chips.addObjects([a, b], 'api');
       chips.addChips([{ id: 'custom', label: 'Custom', objectId: 'x' }], 'api');
 
       expect(chips.objects.map(object => object.id)).toEqual(['a', 'b']);
@@ -366,7 +209,7 @@ describe('UpmadeChatChips', () => {
   describe('updateObjects', () => {
     it('rebuilds selection and added chips from the new instances', () => {
       chips.setSelection([a]);
-      chips.setMentions([b]);
+      chips.addObjects([b], 'api');
       chips.updateObjects([createObject('a', 'Alpha 2'), createObject('b', 'Beta 2'), createObject('x')]);
 
       expect(chips.chips.map(chip => [chip.id, chip.label])).toEqual([

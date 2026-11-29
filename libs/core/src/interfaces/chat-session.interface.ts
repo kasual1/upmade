@@ -223,6 +223,12 @@ export interface UpmadeChatSessionOptions {
   /** Agent mode: the agent's status while the model thinks. `false` keeps the status. Defaults to `'Thinking…'`. */
   thinkingStatus?: string | false;
   /**
+   * Agent mode: keeps the agent's selection once a prompt ends. While a prompt runs, the agent selects what it works on,
+   * e.g. the objects it creates; by default it lets go of that selection when the prompt ends, so nothing it created
+   * stays selected.
+   */
+  keepAgentSelection?: boolean;
+  /**
    * Streamed answers: runs each tool call as soon as its part arrives, while the model is still writing the rest
    * of the answer. Defaults to `true`. `false` runs the calls once the answer has ended, like those of answers
    * that are not streamed, e.g. for a server whose model can take back calls it already sent.

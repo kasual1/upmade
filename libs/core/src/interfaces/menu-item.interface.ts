@@ -12,6 +12,8 @@ export interface IUpmadeMenuItem<T = any> {
   children?: IUpmadeMenuItem[];
   isSelectable?: boolean;
   isSelected?: boolean;
+  /** Makes the item a checkbox in menus that support it, such as the chat box's "+" menu: shows a check mark while `true`. */
+  isChecked?: boolean;
   isEditing?: boolean;
   isDisabled?: boolean;
   isVisible?: boolean | (() => boolean | Promise<boolean>);

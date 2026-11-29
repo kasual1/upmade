@@ -51,6 +51,7 @@ const objectTitlebar: UpmadeObjectTitlebarConfig = {
  * The editor adds them; this only names the page and tells the user how to pick elements.
  */
 const chatContext: UpmadeChatContextConfig = {
+  fromSelection: true,
   chip: ({ object, source, isPicking }) => ({
     label: isIframe(object) ? object.name || object.title : undefined,
     icon: 'cursor',

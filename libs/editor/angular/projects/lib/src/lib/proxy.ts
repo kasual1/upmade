@@ -15,22 +15,22 @@ import { defineCustomElement as defineUpmadeSplitButton } from '@upmade/editor/d
 import { defineCustomElement as defineUpmadeStrokeSize } from '@upmade/editor/dist/components/upmade-stroke-size.js';
 @ProxyCmp({
   defineCustomElementFn: defineUpmadeChatBox,
-  inputs: ['chips', 'disabled', 'loading', 'mentionItems', 'mentionsEnabled', 'menuItems', 'mode', 'placeholder', 'terms', 'value'],
-  methods: ['removeMentions']
+  inputs: ['agent', 'agentMentionItems', 'agentMentionsEnabled', 'chips', 'disabled', 'loading', 'menuItems', 'mode', 'placeholder', 'terms', 'value'],
+  methods: ['setFocus']
 })
 @Component({
   selector: 'upmade-chat-box',
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: '<ng-content></ng-content>',
   // eslint-disable-next-line @angular-eslint/no-inputs-metadata-property
-  inputs: ['chips', 'disabled', 'loading', 'mentionItems', 'mentionsEnabled', 'menuItems', 'mode', 'placeholder', 'terms', 'value'],
-  outputs: ['menuItemSelect', 'mentionQueryChange', 'mentionsChange', 'chatSubmit', 'chatStop', 'modeChange', 'chatChipRemove'],
+  inputs: ['agent', 'agentMentionItems', 'agentMentionsEnabled', 'chips', 'disabled', 'loading', 'menuItems', 'mode', 'placeholder', 'terms', 'value'],
+  outputs: ['menuItemSelect', 'agentMentionQueryChange', 'agentMentionItemSelect', 'chatSubmit', 'chatStop', 'modeChange', 'chatChipRemove'],
 })
 export class UpmadeChatBox {
   protected el: HTMLUpmadeChatBoxElement;
   @Output() menuItemSelect = new EventEmitter<UpmadeChatBoxCustomEvent<IUpmadeChatBoxIUpmadeMenuItemSelectEvent>>();
-  @Output() mentionQueryChange = new EventEmitter<UpmadeChatBoxCustomEvent<string | null>>();
-  @Output() mentionsChange = new EventEmitter<UpmadeChatBoxCustomEvent<IUpmadeChatBoxUpmadeChatBoxMention[]>>();
+  @Output() agentMentionQueryChange = new EventEmitter<UpmadeChatBoxCustomEvent<string | null>>();
+  @Output() agentMentionItemSelect = new EventEmitter<UpmadeChatBoxCustomEvent<IUpmadeChatBoxUpmadeChatBoxAgentMentionSelectEvent>>();
   @Output() chatSubmit = new EventEmitter<UpmadeChatBoxCustomEvent<string>>();
   @Output() chatStop = new EventEmitter<UpmadeChatBoxCustomEvent<void>>();
   @Output() modeChange = new EventEmitter<UpmadeChatBoxCustomEvent<IUpmadeChatBoxUpmadeChatBoxMode>>();
@@ -44,7 +44,7 @@ export class UpmadeChatBox {
 
 import type { UpmadeChatBoxCustomEvent } from '@upmade/editor/dist/components';
 import type { IUpmadeMenuItemSelectEvent as IUpmadeChatBoxIUpmadeMenuItemSelectEvent } from '@upmade/editor/dist/components';
-import type { UpmadeChatBoxMention as IUpmadeChatBoxUpmadeChatBoxMention } from '@upmade/editor/dist/components';
+import type { UpmadeChatBoxAgentMentionSelectEvent as IUpmadeChatBoxUpmadeChatBoxAgentMentionSelectEvent } from '@upmade/editor/dist/components';
 import type { UpmadeChatBoxMode as IUpmadeChatBoxUpmadeChatBoxMode } from '@upmade/editor/dist/components';
 import type { UpmadeChatBoxChip as IUpmadeChatBoxUpmadeChatBoxChip } from '@upmade/editor/dist/components';
 
@@ -57,12 +57,12 @@ export declare interface UpmadeChatBox extends Components.UpmadeChatBox {
    * Emitted with what is typed after `@` while the caret is in a mention being typed, e.g. `''` right after typing
 `@`, and with `null` once it is not.
    */
-  mentionQueryChange: EventEmitter<UpmadeChatBoxCustomEvent<string | null>>;
+  agentMentionQueryChange: EventEmitter<UpmadeChatBoxCustomEvent<string | null>>;
   /**
-   * Emitted with all mentions in the text, in text order, whenever one is added or removed: by picking an item, by
-editing or deleting its text, by `removeMentions()`, or when the text is cleared, e.g. after sending.
+   * Emitted when an agent of the `@` menu is picked, after what was typed for it left the text, with the entry whose
+level showed it (`null` on the first level), e.g. to tell an agent picked under "New Agent" from one on the board.
    */
-  mentionsChange: EventEmitter<UpmadeChatBoxCustomEvent<IUpmadeChatBoxUpmadeChatBoxMention[]>>;
+  agentMentionItemSelect: EventEmitter<UpmadeChatBoxCustomEvent<IUpmadeChatBoxUpmadeChatBoxAgentMentionSelectEvent>>;
   /**
    * Emitted with the current text when the user submits the chat box.
    */
@@ -195,8 +195,7 @@ export declare interface UpmadeEditor extends Components.UpmadeEditor {
    * Emitted with the chat box text when the user submits it. With a `chatSession`, the prompt is sent to it
 unless a listener calls `preventDefault()`. With the agent chip, the agent is added to the board unless it is
 there, and the prompt runs as that agent (`chatSession.forAgent(agent)`); `preventDefault()` stops both.
-`chatBoxAgentChipChange` tells which agent chip (if any) the prompt is sent with; that chip is cleared once the
-prompt is sent (not after `preventDefault()`).
+`chatBoxAgentChipChange` tells which agent chip (if any) the prompt is sent with; it stays for the next prompts.
    */
   chatSubmit: EventEmitter<UpmadeEditorCustomEvent<string>>;
   /**
@@ -205,10 +204,11 @@ one for the agent chip's agent) are stopped too.
    */
   chatStop: EventEmitter<UpmadeEditorCustomEvent<void>>;
   /**
-   * Emitted with the editor's agent chip when the user picks an agent in the chat box's "+" menu (before
-`chatBoxMenuItemSelect`), and with `null` when they remove it or send a prompt with it, which clears it. Its
-`agentId` is the agent that prompt is addressed to. Use it to route prompts yourself, without a `chatSession` or
-after `preventDefault()` on `chatSubmit`.
+   * Emitted with the editor's agent chip whenever the agent the chat box's prompts are addressed to changes: the user
+picked one in the "+" menu (before `chatBoxMenuItemSelect`), mentioned one with `@`, or clicked "Message" on an
+agent's cursor; and with `null` when they let go of it (its remove button, Backspace in the empty input) or the
+agent left the board. The agent stays addressed across prompts. Its `agentId` is the agent the prompts are
+addressed to. Use it to route prompts yourself, without a `chatSession` or after `preventDefault()` on `chatSubmit`.
    */
   chatBoxAgentChipChange: EventEmitter<UpmadeEditorCustomEvent<IUpmadeEditorUpmadeChatBoxChip | null>>;
   /**
@@ -235,9 +235,9 @@ removes an agent. See `UpmadeAgent.cursorActions` and the `userCursorActions` pr
    */
   cursorLabelAction: EventEmitter<UpmadeEditorCustomEvent<IUpmadeEditorUpmadeCursorLabelActionEvent>>;
   /**
-   * Emitted when an item of the chat box's "+" menu is picked, after its `action` (for "Mention object", once it has
-started a mention; for a default agent item, once its agent chip shows). `detail.item.id` is `'mention'`, `'image'`,
-or `'pink'`, `'green'` or `'yellow'` (parent `'agent'`) for the default items; `detail.parent` is the item's parent (`null` on the top level).
+   * Emitted when an item of the chat box's "+" menu is picked, after its `action` (for a default agent item, once its
+agent chip shows; for "Objects", once selection chips were switched on or off). `detail.item.id` is
+`'selection'`, or `'pink'`, `'green'` or `'yellow'` (parent `'agent'`) for the default items; `detail.parent` is the item's parent (`null` on the top level).
    */
   chatBoxMenuItemSelect: EventEmitter<UpmadeEditorCustomEvent<IUpmadeEditorIUpmadeMenuItemSelectEvent>>;
   /**

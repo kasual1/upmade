@@ -13,7 +13,6 @@ jest.mock('@stencil/core', () => ({
 }));
 
 import { UpmadeChatBox } from './upmade-chat-box';
-import { UPMADE_CHAT_BOX_MENU_MENTION_ITEM } from '@upmade/core';
 
 function findNode(node: any, predicate: (value: any) => boolean): any {
   if (!node || typeof node !== 'object') {
@@ -282,9 +281,9 @@ describe('upmade-chat-box', () => {
 
     it('opens a drilldown menu of the visible items, with translated labels at every level', async () => {
       const component = new UpmadeChatBox();
-      component.terms = { 'chatBox.menu': 'Add', 'chatBox.menu.image': 'Add image', 'chatBox.menu.agent': 'Add agent', 'chatBox.menu.back': 'Zurück' } as UpmadeChatBox['terms'];
+      component.terms = { 'chatBox.menu': 'Add', 'chatBox.menu.selection': 'Objects', 'chatBox.menu.agent': 'Agents', 'chatBox.menu.back': 'Zurück' } as UpmadeChatBox['terms'];
       component.menuItems = [
-        { id: 'image', label: 'chatBox.menu.image', icon: 'image', children: [{ id: 'nested', label: 'chatBox.menu.agent' }, { id: 'gone', label: 'Gone', isVisible: false }] },
+        { id: 'image', label: 'chatBox.menu.selection', icon: 'image', children: [{ id: 'nested', label: 'chatBox.menu.agent' }, { id: 'gone', label: 'Gone', isVisible: false }] },
         { id: 'hidden', label: 'Hidden', isVisible: async () => false },
         { id: 'plain', label: 'Plain' },
       ];
@@ -298,7 +297,7 @@ describe('upmade-chat-box', () => {
 
       expect(component.menuAnchor).toBe(anchor);
       expect(menu(component).props.items).toEqual([
-        { id: 'image', label: 'Add image', icon: 'image', children: [{ id: 'nested', label: 'Add agent', children: undefined }] },
+        { id: 'image', label: 'Objects', icon: 'image', children: [{ id: 'nested', label: 'Agents', children: undefined }] },
         { id: 'plain', label: 'Plain', children: undefined },
       ]);
       expect(menu(component).props.backLabel).toBe('Zurück');
@@ -307,17 +306,17 @@ describe('upmade-chat-box', () => {
 
     it('never changes the configured items', async () => {
       const component = new UpmadeChatBox();
-      component.terms = { 'chatBox.menu.image': 'Add image' };
-      const child = { id: 'child', label: 'chatBox.menu.image' };
-      const parent = { id: 'parent', label: 'chatBox.menu.image', children: [child] };
+      component.terms = { 'chatBox.menu.selection': 'Objects' };
+      const child = { id: 'child', label: 'chatBox.menu.selection' };
+      const parent = { id: 'parent', label: 'chatBox.menu.selection', children: [child] };
       component.menuItems = [parent];
       await open(component);
 
       const [shownParent] = component.visibleMenuItems;
       expect(shownParent).not.toBe(parent);
       expect(shownParent.children[0]).not.toBe(child);
-      expect(parent).toEqual({ id: 'parent', label: 'chatBox.menu.image', children: [child] });
-      expect(child).toEqual({ id: 'child', label: 'chatBox.menu.image' });
+      expect(parent).toEqual({ id: 'parent', label: 'chatBox.menu.selection', children: [child] });
+      expect(child).toEqual({ id: 'child', label: 'chatBox.menu.selection' });
     });
 
     it('hides items whose visibility check fails, and parents whose children are all hidden', async () => {
@@ -349,7 +348,7 @@ describe('upmade-chat-box', () => {
     it('runs the picked item, emits menuItemSelect with the configured item, and closes', async () => {
       const component = new UpmadeChatBox();
       const action = jest.fn();
-      const item = { id: 'image', label: 'chatBox.menu.image', action };
+      const item = { id: 'image', label: 'chatBox.menu.selection', action };
       component.menuItems = [item];
       const emit = jest.fn();
       Object.defineProperty(component, 'menuItemSelect', { value: { emit } });
@@ -397,7 +396,60 @@ describe('upmade-chat-box', () => {
     });
   });
 
-  describe('"@" mentions', () => {
+  describe('addressed agent', () => {
+    const pink = { id: 'pink', agentId: 'pink', label: 'Pink', icon: 'bot' as const, color: '#FF6AB5' };
+    const render = (component: UpmadeChatBox) => component.render();
+    const pill = (component: UpmadeChatBox) => findNode(render(component), node => node?.props?.class === 'chat-agent');
+    const input = (component: UpmadeChatBox) => findNode(render(component), node => node?.type === 'textarea');
+
+    it('shows the agent as a pill with a "To" name, in its colour, and addresses the placeholder to it', () => {
+      const component = new UpmadeChatBox();
+      component.terms = { 'chatBox.addressee': 'An {name}', 'chatBox.agentPlaceholder': 'Nachricht an {name}...' };
+      expect(pill(component)).toBeFalsy();
+      expect(input(component).props.placeholder).toBe('Ask the AI...');
+
+      component.agent = pink;
+      expect(pill(component).props['aria-label']).toBe('An Pink');
+      expect(findNode(pill(component), node => node?.props?.class === 'chat-agent-icon').props.style).toEqual({ color: '#FF6AB5', '--upmade-icon-color': '#FF6AB5' });
+      expect(input(component).props.placeholder).toBe('Nachricht an Pink...');
+      // An app's own placeholder stays.
+      component.placeholder = 'Type here';
+      expect(input(component).props.placeholder).toBe('Type here');
+    });
+
+    it('lets go of the agent with its remove button and with Backspace in the empty input', () => {
+      const component = new UpmadeChatBox();
+      const remove = jest.fn();
+      Object.defineProperty(component, 'chatChipRemove', { value: { emit: remove } });
+      component.agent = pink;
+      (component as any).scheduleCaretUpdate = jest.fn();
+
+      findNode(pill(component), node => node?.type === 'button').props.onClick({ currentTarget: null });
+      expect(remove).toHaveBeenLastCalledWith(pink);
+
+      const press = (value: string) => {
+        (component as any).textareaRef = { value, selectionStart: value.length, selectionEnd: value.length };
+        const event = { key: 'Backspace', shiftKey: false, altKey: false, ctrlKey: false, metaKey: false, isComposing: false, preventDefault: jest.fn(), stopPropagation: jest.fn() };
+        (component as any).handleKeyDown(event);
+        return event;
+      };
+      // Text to delete first: Backspace deletes it as usual.
+      expect(press('hi').preventDefault).not.toHaveBeenCalled();
+      expect(remove).toHaveBeenCalledTimes(1);
+      expect(press('').preventDefault).toHaveBeenCalled();
+      expect(remove).toHaveBeenCalledTimes(2);
+    });
+
+    it('focuses the input on setFocus', async () => {
+      const component = new UpmadeChatBox();
+      const focus = jest.fn();
+      (component as any).textareaRef = { focus };
+      await component.setFocus();
+      expect(focus).toHaveBeenCalled();
+    });
+  });
+
+  describe('"@" agent mentions', () => {
     const items = [
       { id: 'timer', label: 'Pomodoro Timer', icon: 'layoutTemplate', keywords: ['Embed'] },
       { id: 'tim', label: 'Tim', icon: 'type', keywords: ['Text'] },
@@ -441,13 +493,57 @@ describe('upmade-chat-box', () => {
       (component as any).host = { shadowRoot: { activeElement: textarea } };
       (component as any).scheduleCaretUpdate = jest.fn();
       (component as any).expandIfOverflowing = jest.fn();
-      component.mentionsEnabled = true;
-      component.mentionItems = items as any;
+      component.agentMentionsEnabled = true;
+      component.agentMentionItems = items as any;
       component.isFocused = true;
-      const mentions = jest.fn();
       const queries = jest.fn();
-      Object.defineProperty(component, 'mentionsChange', { value: { emit: mentions } });
-      Object.defineProperty(component, 'mentionQueryChange', { value: { emit: queries } });
+      const selects = jest.fn();
+      Object.defineProperty(component, 'agentMentionQueryChange', { value: { emit: queries } });
+      Object.defineProperty(component, 'agentMentionItemSelect', { value: { emit: selects } });
+
+      /** The drill-down the menu renders, as its props. */
+      const drilldown = () => findNode(component.render(), node => node?.type === 'upmade-drilldown-menu')?.props;
+      /**
+       * Stands in for the drill-down's element, which handles the keys the box forwards (its own spec covers it): a
+       * highlight that a new `highlightKey` puts on the first item, ↑ and ↓ to move it, Enter and Tab to pick.
+       */
+      const menu = {
+        isConnected: true,
+        index: 0,
+        key: undefined as string | undefined,
+        forwarded: [] as string[],
+        sync() {
+          const props = drilldown();
+          if (props && props.highlightKey !== this.key) {
+            this.key = props.highlightKey;
+            this.index = 0;
+          }
+          return props;
+        },
+        dispatchEvent(event: KeyboardEvent) {
+          this.forwarded.push(event.key);
+          const props = this.sync();
+          const count = props?.items.length ?? 0;
+          switch (event.key) {
+            case 'ArrowDown':
+              this.index = (this.index + 1) % count;
+              break;
+            case 'ArrowUp':
+              this.index = (this.index - 1 + count) % count;
+              break;
+            case 'Enter':
+            case 'Tab':
+              if (event.shiftKey) return true;
+              props.onItemSelect({ detail: { item: props.items[this.index], parent: null }, stopPropagation: jest.fn() });
+              break;
+            default:
+              return true;
+          }
+          event.preventDefault();
+          return false;
+        },
+      };
+      (component as any).agentMentionMenuRef = menu;
       Object.defineProperty(component, 'chatSubmit', { value: { emit: jest.fn() } });
 
       const type = (text: string) => {
@@ -459,12 +555,15 @@ describe('upmade-chat-box', () => {
         (component as any).handleKeyDown(event);
         return event;
       };
+      /** The menu's first level, as labels with whether each is highlighted. */
       const options = () => {
-        const list = findNode(component.render(), node => node?.props?.role === 'listbox');
-        return list ? list.children.flat().map((option: any) => [findNode(option, node => node?.props?.class === 'chat-mention-label').children[0], option.props.class.active]) : [];
+        const props = menu.sync();
+        return props ? props.items.map((item: { label: string }, index: number) => [item.label, index === menu.index]) : [];
       };
+      /** Picks an item of the drill-down as a click does, with the item whose level shows it. */
+      const pick = (item: any, parent: any = null) => drilldown().onItemSelect({ detail: { item, parent }, stopPropagation: jest.fn() });
       const input = () => findNode(component.render(), node => node?.type === 'textarea');
-      return { component, textarea, mentions, queries, type, press, options, input };
+      return { component, textarea, queries, selects, type, press, options, input, drilldown, menu, pick };
     }
 
     it('opens a menu of the matching items after @ and reports the query', () => {
@@ -477,7 +576,6 @@ describe('upmade-chat-box', () => {
         ['Shape', false],
       ]);
       expect(input().props['aria-expanded']).toBe('true');
-      expect(input().props['aria-activedescendant']).toBe('chat-mention-option-0');
 
       type('ti');
       expect(queries).toHaveBeenLastCalledWith('ti');
@@ -487,8 +585,8 @@ describe('upmade-chat-box', () => {
       ]);
     });
 
-    it('moves the highlight with the arrow keys and picks with Enter, replacing the query with @label', () => {
-      const { component, textarea, type, press, mentions, queries, options } = setup();
+    it('moves the highlight with the arrow keys and picks with Enter, taking out what was typed for it', () => {
+      const { component, textarea, type, press, queries, options, selects } = setup();
       type('make @ti');
       press('ArrowDown');
       expect(options()[1]).toEqual(['Pomodoro Timer', true]);
@@ -499,36 +597,124 @@ describe('upmade-chat-box', () => {
       const enter = press('Enter');
 
       expect(enter.preventDefault).toHaveBeenCalled();
-      expect(textarea.value).toBe('make @Pomodoro Timer ');
-      expect(component.value).toBe('make @Pomodoro Timer ');
-      expect(mentions).toHaveBeenLastCalledWith([{ id: 'timer', label: 'Pomodoro Timer', start: 5, end: 20 }]);
+      // The agent is not written into the text: the app addresses the prompt to it instead.
+      expect(textarea.value).toBe('make');
+      expect(component.value).toBe('make');
+      expect(selects).toHaveBeenLastCalledWith({ item: items[0], parent: null });
       expect(queries).toHaveBeenLastCalledWith(null);
       expect(options()).toEqual([]);
       expect((component as any).chatSubmit.emit).not.toHaveBeenCalled();
     });
 
-    it('picks with Tab and a click, and leaves Shift+Enter to the text', () => {
-      const { textarea, type, press, component } = setup();
+    it('picks with Tab and from the drill-down, and leaves Shift+Enter to the text', () => {
+      const { textarea, type, press, drilldown, pick } = setup();
       type('@sh');
       press('Tab');
-      expect(textarea.value).toBe('@Shape ');
+      expect(textarea.value).toBe('');
 
-      type('and @');
+      type('draw it @');
       const shiftEnter = press('Enter', { shiftKey: true });
       expect(shiftEnter.preventDefault).not.toHaveBeenCalled();
 
-      const option = findNode(component.render(), node => node?.props?.role === 'option');
-      option.props.onClick();
-      expect(textarea.value).toBe('@Shape and @Pomodoro Timer ');
+      pick(drilldown().items[0]);
+      expect(textarea.value).toBe('draw it');
     });
 
-    it('keeps a space that follows the caret instead of adding one', () => {
+    it('shows the items in a drill-down that leaves the focus in the input, with entries that open their children', () => {
+      const { component, type, drilldown, input } = setup();
+      component.agentMentionItems = [
+        { id: 'board', label: 'Board agent', icon: 'bot', color: '#123456' },
+        { id: 'new', label: 'New Agent', icon: 'plus', children: [{ id: 'pink', label: 'Pink', icon: 'bot', color: '#FF6AB5' }] },
+      ];
+      component.terms = { 'chatBox.menu.back': 'Zurück', 'chatBox.agentMentions': 'Agenten' };
+      type('@');
+
+      const props = drilldown();
+      expect(props.virtualFocus).toBe(true);
+      expect(props.backLabel).toBe('Zurück');
+      expect(props['aria-label']).toBe('Agenten');
+      expect(props.items).toEqual([
+        { id: 'board', label: 'Board agent', icon: 'bot', iconColor: '#123456', children: undefined },
+        { id: 'new', label: 'New Agent', icon: 'plus', iconColor: undefined, children: [{ id: 'pink', label: 'Pink', icon: 'bot', iconColor: '#FF6AB5', children: undefined }] },
+      ]);
+      // The same items for the same query, so the drill-down keeps its level and highlight across renders.
+      expect(drilldown().items).toBe(props.items);
+      expect(input().props['aria-autocomplete']).toBe('list');
+    });
+
+    it('filters level by level, keeping an entry with children while some of them match', () => {
+      const { component, type, drilldown } = setup();
+      component.agentMentionItems = [
+        { id: 'grace', label: 'Grace' },
+        { id: 'new', label: 'New Agent', children: [{ id: 'pink', label: 'Pink' }, { id: 'green', label: 'Green' }] },
+      ];
+      type('@gr');
+      expect(drilldown().items.map((item: any) => [item.label, item.children?.map((child: any) => child.label)])).toEqual([
+        ['Grace', undefined],
+        ['New Agent', ['Green']],
+      ]);
+
+      type('ee');
+      expect(drilldown().items.map((item: any) => item.label)).toEqual(['New Agent']);
+      type('x');
+      expect(drilldown()).toBeUndefined();
+    });
+
+    it('emits agentMentionItemSelect with the agent and the entry it was picked under, once what was typed left the text', () => {
+      const { component, textarea, type, drilldown, pick, selects } = setup();
+      const pink = { id: 'pink-2', label: 'Pink', mentionLabel: 'Pink 2' };
+      const newAgent = { id: 'new', label: 'New Agent', children: [pink] };
+      component.agentMentionItems = [newAgent];
+      type('ask @pi');
+
+      const [shownNewAgent] = drilldown().items;
+      selects.mockImplementation(() => expect(textarea.value).toBe('ask'));
+      pick(shownNewAgent.children[0], shownNewAgent);
+
+      expect(selects).toHaveBeenCalledWith({ item: pink, parent: newAgent });
+    });
+
+    it('gives each new mention a menu of its own, which starts on its first level, but keeps it while the query changes', () => {
+      const { component, type, press, textarea } = setup();
+      const menuKey = () => findNode(component.render(), node => node?.props?.class === 'chat-agent-mention-menu')?.props?.key;
+      type('@');
+      const first = menuKey();
+      type('t');
+      expect(menuKey()).toBe(first);
+
+      // Closed and opened again before the closed menu ever rendered.
+      press('Escape');
+      textarea.value = '';
+      textarea.setSelectionRange(0, 0);
+      type('@');
+      expect(menuKey()).not.toBe(first);
+    });
+
+    it('forwards the menu keys to the drill-down, leaving the ones it does not use to the input', () => {
+      const { type, press, menu } = setup();
+      type('@');
+      expect(press('ArrowDown').preventDefault).toHaveBeenCalled();
+      // A leaf has no children to open: the caret moves instead.
+      expect(press('ArrowRight').preventDefault).not.toHaveBeenCalled();
+      expect(press('Home').preventDefault).not.toHaveBeenCalled();
+      expect(menu.forwarded).toEqual(['ArrowDown', 'ArrowRight']);
+    });
+
+    it('takes out what was typed with one space next to it, so no double space stays', () => {
       const { textarea, type, press } = setup();
-      type('@t red');
+      type('ask @t to draw');
+      textarea.setSelectionRange(6, 6);
+      (textarea as any).dispatchEvent();
+      press('Enter');
+      expect(textarea.value).toBe('ask to draw');
+
+      textarea.value = '';
+      textarea.setSelectionRange(0, 0);
+      type('@t draw');
       textarea.setSelectionRange(2, 2);
       (textarea as any).dispatchEvent();
       press('Enter');
-      expect(textarea.value).toBe('@Tim red');
+      expect(textarea.value).toBe('draw');
     });
 
     it('closes the menu with Escape without leaving the box, until another mention starts', () => {
@@ -551,263 +737,11 @@ describe('upmade-chat-box', () => {
       type('@zz');
       expect(options()).toEqual([]);
 
-      component.mentionsEnabled = false;
-      (component as any).onMentionsEnabledChange();
+      component.agentMentionsEnabled = false;
+      (component as any).onAgentMentionsEnabledChange();
       expect(queries).toHaveBeenLastCalledWith(null);
       type(' @');
       expect(options()).toEqual([]);
-    });
-
-    it('turns an edited mention back into text, but keeps it when typing after it', () => {
-      const { textarea, type, press, mentions } = setup();
-      type('@sh');
-      press('Enter');
-      type('now');
-      expect(mentions).toHaveBeenCalledTimes(1);
-
-      textarea.setSelectionRange(3, 3);
-      type('x');
-      expect(textarea.value).toBe('@Shxape now');
-      expect(mentions).toHaveBeenLastCalledWith([]);
-    });
-
-    it('deletes a whole mention with Backspace right after it', () => {
-      const { textarea, type, press, mentions } = setup();
-      type('hi @sh');
-      press('Enter');
-      textarea.setSelectionRange(9, 9);
-
-      const backspace = press('Backspace');
-
-      expect(backspace.preventDefault).toHaveBeenCalled();
-      expect(textarea.value).toBe('hi  ');
-      expect(mentions).toHaveBeenLastCalledWith([]);
-    });
-
-    it('removes mentions by id with a space next to them, or keeps their text', async () => {
-      const { component, textarea, type, press, mentions } = setup();
-      type('ask @sh');
-      press('Enter');
-      type('and @ti');
-      press('Enter');
-      expect(textarea.value).toBe('ask @Shape and @Tim ');
-
-      await component.removeMentions(['shape']);
-      expect(textarea.value).toBe('ask and @Tim ');
-      expect(component.value).toBe('ask and @Tim ');
-      expect(mentions).toHaveBeenLastCalledWith([{ id: 'tim', label: 'Tim', start: 8, end: 12 }]);
-
-      await component.removeMentions(['tim'], { keepText: true });
-      expect(textarea.value).toBe('ask and @Tim ');
-      expect(mentions).toHaveBeenLastCalledWith([]);
-    });
-
-    it('keeps the mention right after a removed one, with the box focused or not, also with the same label', async () => {
-      for (const focused of [true, false]) {
-        const { component, textarea, type, press, mentions } = setup();
-        component.mentionItems = [...items, { id: 'shape2', label: 'Shape', icon: 'shapes' }] as any;
-        type('@sh');
-        press('Enter');
-        type('@ti');
-        press('Enter');
-        type('@sh');
-        press('ArrowDown');
-        press('Enter');
-        expect(textarea.value).toBe('@Shape @Tim @Shape ');
-        if (!focused) {
-          (component as any).host = { shadowRoot: { activeElement: null } };
-        }
-
-        await component.removeMentions(['shape']);
-
-        expect(textarea.value).toBe('@Tim @Shape ');
-        expect(mentions).toHaveBeenLastCalledWith([
-          { id: 'tim', label: 'Tim', start: 0, end: 4 },
-          { id: 'shape2', label: 'Shape', start: 5, end: 11 },
-        ]);
-      }
-    });
-
-    it('brings a mention back when undo restores its text, and takes it away again on redo', () => {
-      const { component, textarea, type, press, mentions } = setup();
-      const history = (inputType: string, value: string) => {
-        textarea.value = value;
-        textarea.setSelectionRange(value.length, value.length);
-        (component as any).handleInput({ target: textarea, inputType });
-      };
-      type('hi @sh');
-      press('Enter');
-      textarea.setSelectionRange(9, 9);
-      press('Backspace');
-      expect(mentions).toHaveBeenLastCalledWith([]);
-
-      history('historyUndo', 'hi @Shape ');
-      expect(mentions).toHaveBeenLastCalledWith([{ id: 'shape', label: 'Shape', start: 3, end: 9 }]);
-      history('historyRedo', 'hi  ');
-      expect(mentions).toHaveBeenLastCalledWith([]);
-
-      // Undoing the pick goes back to the typed query; redoing it brings the mention back.
-      history('historyUndo', 'hi @Shape ');
-      history('historyUndo', 'hi @sh');
-      expect(mentions).toHaveBeenLastCalledWith([]);
-      history('historyRedo', 'hi @Shape ');
-      expect(mentions).toHaveBeenLastCalledWith([{ id: 'shape', label: 'Shape', start: 3, end: 9 }]);
-    });
-
-    it('follows the order of undo and redo, so two objects with the same title are never mixed up', async () => {
-      const { component, textarea, type, press, mentions } = setup();
-      component.mentionItems = [...items, { id: 'shape2', label: 'Shape', icon: 'shapes' }] as any;
-      const history = (inputType: string, value: string) => {
-        textarea.value = value;
-        textarea.setSelectionRange(value.length, value.length);
-        (component as any).handleInput({ target: textarea, inputType });
-        return mentions.mock.calls[mentions.mock.calls.length - 1][0].map((mention: any) => mention.id);
-      };
-      type('@sh');
-      press('Enter');
-      await component.removeMentions(['shape']);
-      type('@sh');
-      press('ArrowDown');
-      press('Enter');
-      expect(textarea.value).toBe('@Shape ');
-
-      expect(history('historyUndo', '@sh')).toEqual([]);
-      expect(history('historyUndo', '')).toEqual([]);
-      expect(history('historyUndo', '@Shape ')).toEqual(['shape']);
-      expect(history('historyRedo', '')).toEqual([]);
-      expect(history('historyRedo', '@Shape ')).toEqual(['shape2']);
-
-      // The same text typed again by hand, without a mention, does not hide the earlier mention from undo.
-      textarea.setSelectionRange(6, 6);
-      press('Backspace');
-      expect(textarea.value).toBe(' ');
-      textarea.setSelectionRange(0, 0);
-      type('@Shape');
-      expect(textarea.value).toBe('@Shape ');
-      expect(history('historyUndo', ' ')).toEqual([]);
-      expect(history('historyUndo', '@Shape ')).toEqual(['shape2']);
-    });
-
-    it('keeps redo for a picked mention after undo went back to the empty text the box started with', () => {
-      const { component, textarea, type, press, mentions } = setup();
-      const history = (inputType: string, value: string) => {
-        textarea.value = value;
-        textarea.setSelectionRange(value.length, value.length);
-        (component as any).handleInput({ target: textarea, inputType });
-        return mentions.mock.calls.length ? mentions.mock.calls[mentions.mock.calls.length - 1][0].map((mention: any) => mention.id) : [];
-      };
-      type('@sh');
-      press('Enter');
-
-      expect(history('historyUndo', '@sh')).toEqual([]);
-      expect(history('historyUndo', '')).toEqual([]);
-      expect(history('historyRedo', '@sh')).toEqual([]);
-      expect(history('historyRedo', '@Shape ')).toEqual(['shape']);
-
-      // A text from before the history, too: what redo can bring back stays.
-      (component as any).mentionHistory = (component as any).mentionHistory.slice(-1);
-      expect(history('historyUndo', '@sh')).toEqual([]);
-      expect(history('historyRedo', '@Shape ')).toEqual(['shape']);
-    });
-
-    it('keeps redo for other mentions when a deleted object\'s mention turns into words meanwhile', async () => {
-      const { component, textarea, type, press, mentions } = setup();
-      const history = (inputType: string, value: string) => {
-        textarea.value = value;
-        textarea.setSelectionRange(value.length, value.length);
-        (component as any).handleInput({ target: textarea, inputType });
-        return mentions.mock.calls[mentions.mock.calls.length - 1][0].map((mention: any) => mention.id);
-      };
-      type('x @sh');
-      press('Enter');
-      type('@ti');
-      press('Enter');
-      history('historyUndo', 'x @Shape @ti');
-      history('historyUndo', 'x @Shape ');
-
-      await component.removeMentions(['shape'], { keepText: true });
-
-      history('historyRedo', 'x @Shape @ti');
-      expect(history('historyRedo', 'x @Shape @Tim ')).toEqual(['tim']);
-    });
-
-    it('removes mentions written right after one another in one edit', async () => {
-      const { component, textarea, type, press, mentions } = setup();
-      type('@sh');
-      press('Enter');
-      type('@ti');
-      press('Enter');
-      // Delete the space between them, then add text after them.
-      textarea.setSelectionRange(6, 7);
-      type('');
-      textarea.setSelectionRange(textarea.value.length, textarea.value.length);
-      type(' x');
-      expect(textarea.value).toBe('@Shape@Tim  x');
-      const edits = textarea.dispatchEvent.mock.calls.length;
-
-      await component.removeMentions(['shape', 'tim']);
-
-      expect(textarea.value).toBe('x');
-      expect(textarea.dispatchEvent.mock.calls.length).toBe(edits + 1);
-      expect(mentions).toHaveBeenLastCalledWith([]);
-    });
-
-    it('never splits a character when it removes a mention followed by one with a similar title', async () => {
-      const { component, textarea, type, press, mentions } = setup();
-      component.mentionItems = [
-        { id: 'notes', label: '\u{1F4DD} Notes' },
-        { id: 'ideas', label: '\u{1F4A1} Ideas' },
-      ] as any;
-      type('@\u{1F4DD}');
-      press('Enter');
-      type('@\u{1F4A1}');
-      press('Enter');
-      expect(textarea.value).toBe('@\u{1F4DD} Notes @\u{1F4A1} Ideas ');
-      const select = jest.spyOn(textarea, 'setSelectionRange');
-
-      await component.removeMentions(['notes']);
-
-      // From the removed mention's "@" to its space, not from inside the emoji both titles start with.
-      expect(select.mock.calls[0]).toEqual([0, 10]);
-      expect(textarea.value).toBe('@\u{1F4A1} Ideas ');
-      expect(mentions).toHaveBeenLastCalledWith([{ id: 'ideas', label: '\u{1F4A1} Ideas', start: 0, end: 9 }]);
-    });
-
-    it('removes several mentions in one edit, so one undo brings them all back', async () => {
-      const { component, textarea, type, press, mentions } = setup();
-      type('@sh');
-      press('Enter');
-      type('@ti');
-      press('Enter');
-      type('@sh');
-      press('Enter');
-      const edits = textarea.dispatchEvent.mock.calls.length;
-      const emitted = mentions.mock.calls.length;
-
-      await component.removeMentions(['shape']);
-
-      expect(textarea.value).toBe('@Tim ');
-      expect(textarea.dispatchEvent.mock.calls.length).toBe(edits + 1);
-      expect(mentions.mock.calls.slice(emitted)).toEqual([[[{ id: 'tim', label: 'Tim', start: 0, end: 4 }]]]);
-
-      textarea.value = '@Shape @Tim @Shape ';
-      (component as any).handleInput({ target: textarea, inputType: 'historyUndo' });
-      expect(mentions.mock.calls[mentions.mock.calls.length - 1][0].map((mention: any) => mention.id)).toEqual(['shape', 'tim', 'shape']);
-    });
-
-    it('does not bring back the mention of a removed item with undo', async () => {
-      const { component, textarea, type, press, mentions } = setup();
-      type('@sh');
-      press('Enter');
-      textarea.setSelectionRange(6, 6);
-      press('Backspace');
-      await component.removeMentions(['shape'], { keepText: true });
-      mentions.mockClear();
-
-      textarea.value = '@Shape ';
-      (component as any).handleInput({ target: textarea, inputType: 'historyUndo' });
-
-      expect(mentions).not.toHaveBeenCalled();
     });
 
     it('leaves the Enter that confirms an input method composition alone, also as Safari sends it', () => {
@@ -844,82 +778,6 @@ describe('upmade-chat-box', () => {
       expect(queries.mock.calls).toEqual([[null]]);
     });
 
-    it('keeps the highlight on its item when the items change while the menu is open', () => {
-      const { component, type, press, options } = setup();
-      type('@');
-      (component as any).componentDidRender();
-      press('ArrowDown');
-      const previous = component.mentionItems;
-      component.mentionItems = [{ id: 'new', label: 'New note' }, ...items] as any;
-
-      component.onMentionItemsChange(component.mentionItems, previous);
-
-      expect(options().find(([, active]) => active)).toEqual(['Tim', true]);
-      // Once its item is gone, the highlight goes back to the first row.
-      const withNew = component.mentionItems;
-      component.mentionItems = items.filter(item => item.id !== 'tim') as any;
-      component.onMentionItemsChange(component.mentionItems, withNew);
-      expect(options()[0]).toEqual(['Pomodoro Timer', true]);
-    });
-
-    it('starts on the first row of the first items a new mention or query shows', () => {
-      const { component, type, options } = setup();
-      type('@');
-      const previous = component.mentionItems;
-      component.mentionItems = [items[2], items[0], items[1]] as any;
-
-      component.onMentionItemsChange(component.mentionItems, previous);
-
-      expect(options()[0]).toEqual(['Shape', true]);
-    });
-
-    it('keeps an untouched highlight on the item the menu showed when an object is added meanwhile', () => {
-      const { component, type, press, textarea } = setup();
-      type('@');
-      (component as any).componentDidRender();
-      const previous = component.mentionItems;
-      component.mentionItems = [{ id: 'agent-note', label: 'Agent note' }, ...items] as any;
-
-      component.onMentionItemsChange(component.mentionItems, previous);
-      press('Enter');
-
-      expect(textarea.value).toBe('@Pomodoro Timer ');
-    });
-
-    it('scrolls the list to the highlighted row when it moves, or when a re-rank pushes a visible one out of view', () => {
-      const { component, type, press } = setup();
-      type('@');
-      let optionTop = 300;
-      const option = { getBoundingClientRect: () => ({ top: optionTop, bottom: optionTop + 40 }) };
-      const list: any = { isConnected: true, scrollTop: 0, querySelector: () => option, getBoundingClientRect: () => ({ top: 0, bottom: 200 }) };
-      (component as any).mentionListRef = list;
-
-      (component as any).revealActiveMention();
-      expect(list.scrollTop).toBe(140);
-      list.scrollTop = 0;
-      (component as any).revealActiveMention();
-      expect(list.scrollTop).toBe(0);
-
-      // The same item on another row after a re-rank: the element is reused, the row is not.
-      (component as any).componentDidRender();
-      press('ArrowDown');
-      optionTop = 100;
-      const previous = component.mentionItems;
-      component.mentionItems = [{ id: 'new', label: 'New' }, ...items] as any;
-      component.onMentionItemsChange(component.mentionItems, previous);
-      optionTop = 300;
-      (component as any).revealActiveMention();
-      expect(list.scrollTop).toBe(140);
-
-      // A list scrolled away from the highlighted row stays put when the items change.
-      list.scrollTop = 0;
-      const withNew = component.mentionItems;
-      component.mentionItems = [{ id: 'newer', label: 'Newer' }, ...withNew] as any;
-      component.onMentionItemsChange(component.mentionItems, withNew);
-      (component as any).revealActiveMention();
-      expect(list.scrollTop).toBe(0);
-    });
-
     it('follows the window and the visual viewport only while the menu is open', () => {
       const { type, press } = setup();
       const add = jest.spyOn(window, 'addEventListener');
@@ -937,7 +795,7 @@ describe('upmade-chat-box', () => {
 
     it('lists at most 50 matches, which the arrow keys wrap around', () => {
       const { component, type, press, options } = setup();
-      component.mentionItems = Array.from({ length: 120 }, (_, index) => ({ id: `n${index}`, label: `Note ${index}` }));
+      component.agentMentionItems = Array.from({ length: 120 }, (_, index) => ({ id: `n${index}`, label: `Note ${index}` }));
       type('@');
       expect(options()).toHaveLength(50);
 
@@ -945,49 +803,6 @@ describe('upmade-chat-box', () => {
       expect(options()[49]).toEqual(['Note 49', true]);
     });
 
-    it('starts a mention from the "+" menu where the caret was, or at the end of a collapsed box', () => {
-      const { component, textarea, type, queries } = setup();
-      type('make red');
-      component.mode = 'expanded';
-      textarea.setSelectionRange(4, 4);
-      (component as any).startMention();
-      expect(textarea.value).toBe('make @ red');
-      expect(queries).toHaveBeenLastCalledWith('');
-
-      component.mode = 'collapsed';
-      textarea.setSelectionRange(0, 0);
-      (component as any).startMention();
-      expect(textarea.value).toBe('make @ red @');
-    });
-
-    it('forgets the mentions when the text is cleared, e.g. after sending', () => {
-      const { component, textarea, type, press, mentions } = setup();
-      type('@sh');
-      press('Enter');
-      component.value = '';
-      textarea.value = '';
-      component.onValueChange('');
-
-      expect(mentions).toHaveBeenLastCalledWith([]);
-    });
-
-    it('offers "Mention object" in the "+" menu only with mentions, and starts a mention with it', async () => {
-      const { component, textarea, type, queries } = setup();
-      component.menuItems = [UPMADE_CHAT_BOX_MENU_MENTION_ITEM as any, { id: 'image', label: 'Image' }];
-      Object.defineProperty(component, 'menuItemSelect', { value: { emit: jest.fn() } });
-      component.mentionsEnabled = false;
-      expect((await (component as any).resolveMenuItems()).map((item: any) => item.id)).toEqual(['image']);
-
-      component.mentionsEnabled = true;
-      await (component as any).resolveMenuItems();
-      type('hello');
-      const shown = [...(component as any).configuredMenuItems.keys()].find((item: any) => item.id === 'mention');
-      (component as any).handleMenuItemSelect({ detail: { item: shown, parent: null }, stopPropagation: jest.fn() });
-
-      expect(textarea.value).toBe('hello @');
-      expect(queries).toHaveBeenLastCalledWith('');
-      expect((component as any).menuItemSelect.emit).toHaveBeenCalledWith({ item: UPMADE_CHAT_BOX_MENU_MENTION_ITEM, parent: null });
-    });
   });
 });
 

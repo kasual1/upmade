@@ -160,6 +160,24 @@ describe('upmade-drilldown-menu', () => {
     expect(row('a').getAttribute('tabindex')).toBe('0');
   });
 
+  it('shows an item with isChecked as a checkbox with a check mark only while checked', () => {
+    setItems([
+      { id: 'on', label: 'On', isChecked: true },
+      { id: 'off', label: 'Off', isChecked: false },
+      leafA,
+    ]);
+    expect(row('on').getAttribute('role')).toBe('menuitemcheckbox');
+    expect(row('on').getAttribute('aria-checked')).toBe('true');
+    expect(row('on').querySelector('upmade-icon.drilldown-check').classList.contains('checked')).toBe(true);
+    // An unchecked item keeps its (hidden) check mark, so the menu keeps its width as it toggles.
+    expect(row('off').getAttribute('role')).toBe('menuitemcheckbox');
+    expect(row('off').getAttribute('aria-checked')).toBe('false');
+    expect(row('off').querySelector('upmade-icon.drilldown-check').classList.contains('checked')).toBe(false);
+    expect(row('a').getAttribute('role')).toBe('menuitem');
+    expect(row('a').hasAttribute('aria-checked')).toBe(false);
+    expect(row('a').querySelector('.drilldown-check')).toBeNull();
+  });
+
   it('emits itemSelect with a null parent for a root leaf', async () => {
     await click(row('a'));
     expect(selected).toHaveBeenCalledTimes(1);
@@ -416,6 +434,185 @@ describe('upmade-drilldown-menu', () => {
       await key(row('a'), 'ArrowLeft');
       expect(labels()).toEqual(['Leaf A', 'Group', 'Disabled']);
       expect(selected).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('with virtualFocus', () => {
+    const board: IUpmadeMenuItem = { id: 'board', label: 'Board agent' };
+    const off: IUpmadeMenuItem = { id: 'off', label: 'Off', isDisabled: true };
+    const pink: IUpmadeMenuItem = { id: 'pink', label: 'Pink' };
+    const green: IUpmadeMenuItem = { id: 'green', label: 'Green' };
+    const newAgent: IUpmadeMenuItem = { id: 'new', label: 'New Agent', children: [pink, green] };
+
+    /**
+     * Forwards a key the way an input that keeps focus does, dispatched on the menu's element. The test DOM has no host
+     * element, so this calls the host's `keydown` listener (checked below) directly.
+     */
+    const forward = (keyName: string, init: KeyboardEventInit = {}) => {
+      const event = new KeyboardEvent('keydown', { key: keyName, cancelable: true, ...init });
+      (component as any).handleVirtualKeyDown(event);
+      render();
+      return event;
+    };
+    const highlighted = () => currentLevel().querySelector('.drilldown-item.active')?.getAttribute('data-testid') ?? null;
+    const announced = () => root.querySelector('.drilldown-live')?.textContent ?? null;
+
+    beforeEach(() => {
+      component.virtualFocus = true;
+      setItems([board, off, newAgent]);
+    });
+
+    it('listens on its element for the keys the input forwards', () => {
+      expect((component.render() as any).props.onKeyDown).toBe((component as any).handleVirtualKeyDown);
+    });
+
+    it('never takes the focus: its rows are out of the tab order and pressing one keeps the focus where it is', () => {
+      const focused = spyOnFocus();
+      expect(rows().map(el => el.getAttribute('tabindex'))).toEqual(['-1', '-1', '-1']);
+      const press = new MouseEvent('mousedown', { bubbles: true, cancelable: true });
+      row('board').dispatchEvent(press);
+      expect(press.defaultPrevented).toBe(true);
+
+      forward('ArrowDown');
+      forward('Enter');
+      expect(focused).toEqual([]);
+      expect(backButton().getAttribute('tabindex')).toBe('-1');
+    });
+
+    it('moves the highlight with the forwarded arrow keys past disabled items, and marks only the keys it used', () => {
+      expect(highlighted()).toBe('menu-item-board');
+      expect(announced()).toBe('Board agent');
+
+      expect(forward('ArrowDown').defaultPrevented).toBe(true);
+      expect(highlighted()).toBe('menu-item-new');
+      expect(announced()).toBe('New Agent');
+      forward('ArrowDown');
+      expect(highlighted()).toBe('menu-item-board');
+      forward('ArrowUp');
+      expect(highlighted()).toBe('menu-item-new');
+
+      // Keys it has no use for stay with the input, e.g. to move the caret.
+      expect(forward('ArrowLeft').defaultPrevented).toBe(false);
+      expect(forward('Home').defaultPrevented).toBe(false);
+      expect(forward('Escape').defaultPrevented).toBe(false);
+    });
+
+    it('opens children with ArrowRight or Enter, goes back with ArrowLeft, and picks with Enter or Tab', () => {
+      expect(forward('ArrowRight').defaultPrevented).toBe(false);
+      forward('ArrowDown');
+      forward('Enter');
+      expect(labels()).toEqual(['Pink', 'Green']);
+      expect(highlighted()).toBe('menu-item-pink');
+      expect(selected).not.toHaveBeenCalled();
+
+      forward('ArrowDown');
+      expect(forward('Tab', { shiftKey: true }).defaultPrevented).toBe(false);
+      forward('Tab');
+      expect(selected).toHaveBeenCalledWith({ item: green, parent: newAgent });
+
+      forward('ArrowLeft');
+      expect(labels()).toEqual(['Board agent', 'Off', 'New Agent']);
+      expect(highlighted()).toBe('menu-item-new');
+      forward('ArrowRight');
+      expect(labels()).toEqual(['Pink', 'Green']);
+    });
+
+    it('reaches the back row of a nested level with the arrow keys, and goes back with Enter or Tab on it', () => {
+      const isBackHighlighted = () => backButton().classList.contains('active');
+      forward('ArrowDown');
+      forward('Enter');
+      expect(highlighted()).toBe('menu-item-pink');
+
+      forward('ArrowUp');
+      expect(isBackHighlighted()).toBe(true);
+      expect(highlighted()).toBeNull();
+      expect(announced()).toBe('Zurück, New Agent');
+      // From the back row, ↑ wraps to the last item and ↓ comes back to it.
+      forward('ArrowUp');
+      expect(highlighted()).toBe('menu-item-green');
+      forward('ArrowDown');
+      expect(isBackHighlighted()).toBe(true);
+      expect(forward('ArrowRight').defaultPrevented).toBe(false);
+
+      expect(forward('Enter').defaultPrevented).toBe(true);
+      expect(labels()).toEqual(['Board agent', 'Off', 'New Agent']);
+      expect(highlighted()).toBe('menu-item-new');
+      expect(selected).not.toHaveBeenCalled();
+
+      forward('ArrowRight');
+      forward('ArrowUp');
+      expect(forward('Tab', { shiftKey: true }).defaultPrevented).toBe(false);
+      forward('Tab');
+      expect(labels()).toEqual(['Board agent', 'Off', 'New Agent']);
+      expect(selected).not.toHaveBeenCalled();
+    });
+
+    it('keeps the back row highlighted when the items change, and highlights it under the pointer', () => {
+      forward('ArrowDown');
+      forward('Enter');
+      backButton().dispatchEvent(new MouseEvent('mousemove', { bubbles: true }));
+      render();
+      expect(backButton().classList.contains('active')).toBe(true);
+
+      const before = component.items;
+      component.items = [board, { ...newAgent, children: [green] }];
+      component.onItemsChange(component.items, before);
+      render();
+      expect(labels()).toEqual(['Green']);
+      expect(backButton().classList.contains('active')).toBe(true);
+    });
+
+    it('highlights the row under the pointer', () => {
+      row('new').dispatchEvent(new MouseEvent('mousemove', { bubbles: true }));
+      render();
+      expect(highlighted()).toBe('menu-item-new');
+      // Not a disabled one.
+      row('off').dispatchEvent(new MouseEvent('mousemove', { bubbles: true }));
+      render();
+      expect(highlighted()).toBe('menu-item-new');
+    });
+
+    it('keeps the shown level and the highlighted item when the items change, and goes up once its parent is gone', () => {
+      forward('ArrowDown');
+      forward('Enter');
+      forward('ArrowDown');
+      expect(highlighted()).toBe('menu-item-green');
+
+      const before = component.items;
+      component.items = [board, { ...newAgent, children: [green, pink] }];
+      component.onItemsChange(component.items, before);
+      render();
+      expect(labels()).toEqual(['Green', 'Pink']);
+      expect(highlighted()).toBe('menu-item-green');
+
+      const withNew = component.items;
+      component.items = [board];
+      component.onItemsChange(component.items, withNew);
+      render();
+      expect(labels()).toEqual(['Board agent']);
+      expect(backButton()).toBeNull();
+      expect(highlighted()).toBe('menu-item-board');
+    });
+
+    it('highlights the first item again when highlightKey changes, e.g. for a new filter', () => {
+      forward('ArrowDown');
+      component.highlightKey = 'gr';
+      component.onHighlightKeyChange();
+      render();
+      expect(highlighted()).toBe('menu-item-board');
+    });
+
+    it('scrolls only the shown level to bring the highlighted row into view', () => {
+      const level = currentLevel();
+      level.getBoundingClientRect = () => ({ top: 0, bottom: 100 }) as DOMRect;
+      Object.defineProperty(level, 'scrollTop', { value: 0, writable: true });
+      const active = level.querySelector('.drilldown-item.active') as HTMLElement;
+      active.getBoundingClientRect = () => ({ top: 120, bottom: 160 }) as DOMRect;
+
+      (component as any).currentLevelRef = level;
+      (component as any).revealHighlight();
+
+      expect(level.scrollTop).toBe(60);
     });
   });
 });

@@ -30,7 +30,7 @@ Custom icon names are still supported. Register them through `:customSvgIcons` o
 | image | Image tool or available image |
 | imageOff | Missing or unavailable image |
 | bot | Add an agent in the chat box |
-| atSign | Mention an object in the chat box |
+| atSign | At sign, e.g. for mentions |
 | arrowUp | Send a chat prompt |
 | square | Stop a running chat response |
 | chevronDown | Expand menu or dropdown |

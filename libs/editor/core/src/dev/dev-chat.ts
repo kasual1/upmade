@@ -1,14 +1,16 @@
 // TEMP: dev-only global script (see `globalScript` in stencil.config.ts). Gives the <upmade-editor> of the dev page
 // a chat session that talks to Gemini directly, instead of going through a chat server. Delete this folder when done.
 //
+// The session works as the user; agents join the board from the chat box ("@" → "New Agent", or "Agents" in the "+"
+// menu), and a prompt sent with an agent's chip runs as that agent.
+//
 // URL options of the dev page (http://localhost:3333):
-//   ?mode=user           the model works as the user instead of as an agent with its own cursor (default: agent)
 //   ?model=gemini-3.1-pro-preview  another Gemini model (default: GEMINI_MODEL from .env, else gemini-3-flash-preview)
 //   ?fallback=a,b        models tried when it is overloaded (default: GEMINI_FALLBACK_MODELS from .env, else a lite chain)
-//   ?instant             agent mode: skip the cursor animation
+//   ?instant             agents skip the cursor animation
 //   ?log=0               no request/answer logging in the console
 import { Env } from '@stencil/core';
-import { UPMADE_DEFAULT_OBJECT_TITLEBAR, UpmadeAgent, UpmadeChatSession, UpmadeIframeObject } from '@upmade/core';
+import { UPMADE_DEFAULT_OBJECT_TITLEBAR, UpmadeChatSession, UpmadeIframeObject } from '@upmade/core';
 import { createGeminiTransport } from './gemini-transport';
 
 const SYSTEM = `You draw on a whiteboard. Look at the canvas before you change it. Build anything interactive or \
@@ -31,7 +33,6 @@ export default function setupDevChat() {
     .split(',')
     .map(name => name.trim())
     .filter(Boolean);
-  const mode = params.get('mode') === 'user' ? 'user' : 'agent';
 
   if (!apiKey) {
     console.warn('[dev-chat] GEMINI_API_KEY is not set in the root .env: the chat box cannot reach the model.');
@@ -42,7 +43,6 @@ export default function setupDevChat() {
     system: SYSTEM,
     canvasTools: { iframes: true },
     instant: params.has('instant'),
-    ...(mode === 'agent' ? { agent: new UpmadeAgent({ id: 'assistant', name: 'Assistant', color: '#7C3AED' }) } : {}),
   });
   // Logs the main session and the sessions of the chat box's agent chip (forAgent), which have their own events.
   const log = (target: UpmadeChatSession, who: string) => {
@@ -58,7 +58,7 @@ export default function setupDevChat() {
 
   // For poking at it from the console.
   (window as unknown as { upmadeDevChat: unknown }).upmadeDevChat = session;
-  console.info(`[dev-chat] Gemini ${model} (fallbacks: ${fallbackModels.join(', ') || 'none'}), ${mode} mode. The session is window.upmadeDevChat.`);
+  console.info(`[dev-chat] Gemini ${model} (fallbacks: ${fallbackModels.join(', ') || 'none'}). The session is window.upmadeDevChat.`);
 
   const attach = () => {
     document.querySelectorAll('upmade-editor').forEach(el => {

@@ -230,6 +230,37 @@ upmade-icon {
   line-height: 0;
 }
 
+/* With virtual focus, the highlighted row stands in for the focused one; the pointer moves the highlight, so a hovered
+   row that is not highlighted (while the keys moved it) keeps its plain background. */
+.drilldown-item.active,
+.drilldown-back.active {
+  background-color: var(--upmade-menu-item-overlay-background-color, hsl(0, 0%, 0%, 4.3%));
+}
+
+:host([virtual-focus]) .drilldown-item:hover:not(.active),
+:host([virtual-focus]) .drilldown-back:hover:not(.active) {
+  background-color: transparent;
+}
+
+.drilldown-live {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* The check mark of a checkbox item: always laid out, shown only while the item is checked. */
+.drilldown-check {
+  flex-shrink: 0;
+  visibility: hidden;
+}
+
+.drilldown-check.checked {
+  visibility: visible;
+}
+
 .drilldown-item-label,
 .drilldown-back-label {
   white-space: nowrap;

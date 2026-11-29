@@ -98,19 +98,22 @@ export const NL_LOCALE: UpmadeLocale = {
 
     // Chat box
     'chatBox.placeholder': 'Vraag het de AI...',
+    'chatBox.agentPlaceholder': 'Bericht aan {name}...',
+    'chatBox.addressee': 'Aan {name}',
+    'chatBox.messageAgent': 'Bericht',
     'chatBox.submit': 'Versturen',
     'chatBox.stop': 'Stoppen',
     'chatBox.removeChip': 'Verwijderen',
     'chatBox.moreChips': 'meer',
     'chatBox.menu': 'Toevoegen',
-    'chatBox.menu.image': 'Afbeelding toevoegen',
-    'chatBox.menu.agent': 'Agent toevoegen',
+    'chatBox.menu.agent': 'Agenten',
     'chatBox.menu.agent.pink': 'Roze',
     'chatBox.menu.agent.green': 'Groen',
     'chatBox.menu.agent.yellow': 'Geel',
     'chatBox.menu.back': 'Terug',
-    'chatBox.menu.mention': 'Object vermelden',
-    'chatBox.mentions': 'Objecten om te vermelden',
+    'chatBox.menu.selection': 'Objecten',
+    'chatBox.agentMentions': 'Agenten om te vermelden',
+    'chatBox.agentMentions.newAgent': 'Nieuwe agent',
 
     // Utility panel
     'utility.undo': 'Ongedaan maken',

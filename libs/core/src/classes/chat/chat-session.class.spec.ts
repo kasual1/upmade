@@ -1688,6 +1688,44 @@ describe('UpmadeChatSession', () => {
       expect(JSON.parse(resultsOf(session.messages[2])[0].output)).toMatchObject({ completed: true, objects: [{ createdBy: 'claude' }] });
     });
 
+    it("lets go of the agent's selection, e.g. of the objects it created, once the prompt ends", async () => {
+      const agent = core.agentManager.add(new UpmadeAgent({ id: 'claude', name: 'Claude' }));
+      const selections: string[][] = [];
+      const script = createScriptedTransport([{ toolCalls: [shapeCall(0)] }, 'Done.']);
+      const session = new UpmadeChatSession({
+        agent,
+        instant: true,
+        transport: (request, options) => {
+          selections.push(core.agenticActionManager.getSelection('claude'));
+          return script(request, options);
+        },
+      });
+      session._attach(core);
+
+      await expect(settle(session.send('Draw'))).resolves.toEqual({ status: 'completed' });
+
+      // Selected while the agent worked on it, deselected when it was done.
+      const [created] = JSON.parse(resultsOf(session.messages[2])[0].output).objects;
+      expect(selections[1]).toEqual([created.id]);
+      expect(core.agenticActionManager.getSelection('claude')).toEqual([]);
+    });
+
+    it("keeps the agent's selection after the prompt with keepAgentSelection", async () => {
+      const agent = core.agentManager.add(new UpmadeAgent({ id: 'claude', name: 'Claude' }));
+      const session = new UpmadeChatSession({
+        agent,
+        instant: true,
+        keepAgentSelection: true,
+        transport: createScriptedTransport([{ toolCalls: [shapeCall(0)] }, 'Done.']),
+      });
+      session._attach(core);
+
+      await expect(settle(session.send('Draw'))).resolves.toEqual({ status: 'completed' });
+
+      const [created] = JSON.parse(resultsOf(session.messages[2])[0].output).objects;
+      expect(core.agenticActionManager.getSelection('claude')).toEqual([created.id]);
+    });
+
     it('lets app tools act as the agent', async () => {
       const agent = core.agentManager.add(new UpmadeAgent({ id: 'claude', name: 'Claude' }));
       const seen: { kind?: string } = {};

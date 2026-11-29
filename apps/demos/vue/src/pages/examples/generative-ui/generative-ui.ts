@@ -82,8 +82,12 @@ export function getUiTitle(ui: UpmadeIframeObject): string {
   return ui.name ?? ui.title
 }
 
-/** Chips of selected UIs show the UI's title. The session tells the model which UIs a prompt sent with them is about. */
+/**
+ * Selected UIs get chips from the start ("Objects" in the "+" menu turns this off), showing the UI's title.
+ * The session tells the model which UIs a prompt sent with them is about.
+ */
 export const chatContext: UpmadeChatContextConfig = {
+  fromSelection: true,
   chip: ({ object }) => (isUi(object) ? { label: getUiTitle(object), icon: 'cursor' } : null),
 };
 

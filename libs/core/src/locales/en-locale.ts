@@ -99,19 +99,22 @@ export const EN_LOCALE: UpmadeLocale = {
 
     // Chat box
     'chatBox.placeholder': 'Ask the AI...',
+    'chatBox.agentPlaceholder': 'Message {name}...',
+    'chatBox.addressee': 'To {name}',
+    'chatBox.messageAgent': 'Message',
     'chatBox.submit': 'Send',
     'chatBox.stop': 'Stop',
     'chatBox.removeChip': 'Remove',
     'chatBox.moreChips': 'more',
     'chatBox.menu': 'Add',
-    'chatBox.menu.image': 'Add image',
-    'chatBox.menu.agent': 'Add agent',
+    'chatBox.menu.agent': 'Agents',
     'chatBox.menu.agent.pink': 'Pink',
     'chatBox.menu.agent.green': 'Green',
     'chatBox.menu.agent.yellow': 'Yellow',
     'chatBox.menu.back': 'Back',
-    'chatBox.menu.mention': 'Mention object',
-    'chatBox.mentions': 'Objects to mention',
+    'chatBox.menu.selection': 'Objects',
+    'chatBox.agentMentions': 'Agents to mention',
+    'chatBox.agentMentions.newAgent': 'New Agent',
 
     // Utility panel
     'utility.undo': 'Undo',

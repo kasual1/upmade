@@ -105,19 +105,22 @@ export interface UpmadeTerms {
 
   // Chat box
   'chatBox.placeholder': string;
+  'chatBox.agentPlaceholder': string;
+  'chatBox.addressee': string;
+  'chatBox.messageAgent': string;
   'chatBox.submit': string;
   'chatBox.stop': string;
   'chatBox.removeChip': string;
   'chatBox.moreChips': string;
   'chatBox.menu': string;
-  'chatBox.menu.image': string;
   'chatBox.menu.agent': string;
   'chatBox.menu.agent.pink': string;
   'chatBox.menu.agent.green': string;
   'chatBox.menu.agent.yellow': string;
   'chatBox.menu.back': string;
-  'chatBox.menu.mention': string;
-  'chatBox.mentions': string;
+  'chatBox.menu.selection': string;
+  'chatBox.agentMentions': string;
+  'chatBox.agentMentions.newAgent': string;
 
   // Utility panel
   'utility.undo': string;

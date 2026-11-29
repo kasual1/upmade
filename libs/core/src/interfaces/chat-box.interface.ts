@@ -7,11 +7,9 @@ import type { UpmadeObjectElementInfo } from './object-element.interface';
  * Where a chat box chip came from.
  * - `selection`: a selected object. Rebuilt whenever the selection changes.
  * - `element`: an element picked inside a selected object. Replaces the object's `selection` chip.
- * - `mention`: an object the user mentioned in the chat box. Follows the text: editing or deleting the `@Title`
- *   removes the chip, closing the chip removes the `@Title`. Cleared after the prompt is sent by default.
  * - `api`: added with the editor's `addChatChips()`. Stays until it is closed or removed.
  */
-export type UpmadeChatChipSource = 'selection' | 'element' | 'mention' | 'api';
+export type UpmadeChatChipSource = 'selection' | 'element' | 'api';
 
 /**
  * A chip shown above the chat box, naming what the next prompt refers to, such as the selected object
@@ -66,17 +64,21 @@ export interface UpmadeChatChipContext {
 export type UpmadeChatChipAppearance = Partial<Pick<UpmadeChatBoxChip, 'label' | 'detail' | 'hint' | 'icon'>>;
 
 /**
- * Configures the chips the editor shows above its chat box. Every option has a default, so the editor
- * shows a chip for each selected object without any configuration. Which objects can become chips at all
- * is decided by `objectConfig.isReferenceable`.
+ * Configures the chips the editor shows above its chat box. Every option has a default. Which objects can become
+ * chips at all is decided by `objectConfig.isReferenceable`.
  */
 export interface UpmadeChatContextConfig {
-  /** Whether selected objects become chips. Defaults to `true`. */
+  /**
+   * Whether selected objects become chips when the editor starts, or when this value changes. The user turns this on
+   * and off with "Objects" in the chat box's "+" menu (`UPMADE_CHAT_BOX_MENU_SELECTION_ITEM`). Defaults
+   * to `false`.
+   */
   fromSelection?: boolean;
   /**
    * Whether elements picked inside a selected object become chips, one per element, in place of the
-   * object's chip. A plain pick replaces the picked elements; with Cmd, Ctrl or Shift held, a pick adds the
-   * element or removes it again. Picks are forgotten when the object is deselected. Defaults to `true`.
+   * object's chip, while selected objects become chips (`fromSelection`). A plain pick replaces the picked elements;
+   * with Cmd, Ctrl or Shift held, a pick adds the element or removes it again. Picks are forgotten when the object is
+   * deselected. Defaults to `true`.
    */
   fromElementPicks?: boolean;
   /**
@@ -87,15 +89,15 @@ export interface UpmadeChatContextConfig {
    */
   chip?: (context: UpmadeChatChipContext) => UpmadeChatChipAppearance | null | undefined;
   /**
-   * Sources whose chips are removed after a prompt is sent. Defaults to `['mention']`. Mention chips kept this way
-   * no longer follow the text, which was sent; they stay until they are closed or a later prompt clears them.
+   * Sources whose chips are removed after a prompt is sent, e.g. `['selection', 'element']`. Defaults to `[]`.
    */
   clearOnSubmit?: UpmadeChatChipSource[];
   /**
-   * Whether typing `@` in the chat box opens a menu of the objects on the board to mention, and whether the "+" menu
-   * shows "Mention object". A mentioned object gets a chip, like a selected one. Defaults to `true`.
+   * Whether typing `@` in the chat box opens a menu of the agents to address: those on the board, and under "New Agent"
+   * the default agents (`UPMADE_CHAT_BOX_MENU_AGENT_ITEMS`). Picking one takes out what was typed for it and addresses
+   * the prompts to that agent, as picking it under "Agents" in the "+" menu does. Defaults to `true`.
    */
-  mentions?: boolean;
+  agentMentions?: boolean;
 }
 
 /** Emitted by the editor whenever its chat box chips change. */
@@ -108,48 +110,47 @@ export interface UpmadeChatChipsChangeEvent {
   removed: UpmadeChatBoxChip[];
 }
 
-/** An entry of the chat box's `@` menu: something the user can mention, usually an object on the board. */
-export interface UpmadeChatBoxMentionItem {
-  /** Unique, stable identifier, e.g. the object's id. Mentions refer to their item by it. */
+/**
+ * An entry of the chat box's `@` menu: an agent the user can mention, or, with `children`, an entry that opens a level
+ * of further entries, such as "New Agent".
+ */
+export interface UpmadeChatBoxAgentMentionItem {
+  /** Unique, stable identifier, e.g. the agent's ID. */
   id: string;
-  /** Text shown in the menu and inserted after `@` when the item is picked, e.g. the object's title. */
+  /** Text shown in the menu, e.g. the agent's name. */
   label: string;
-  /** Registered icon shown before the label, e.g. the object's type icon. */
+  /**
+   * The name of the agent the item stands for, where it differs from `label`: e.g. `'Pink 2'` for a new agent the menu
+   * shows as "Pink", since an agent named "Pink" is on the board already.
+   */
+  mentionLabel?: string;
+  /** Registered icon shown before the label, e.g. `'bot'`. */
   icon?: UpmadeIconName;
   /** Colour of the icon, any CSS colour. The theme's icon colour when omitted. */
   color?: string;
-  /** Further words the query matches, not shown, e.g. the localized type label (`'Shape'`). */
+  /** Further words the query matches, not shown, e.g. a localized kind (`'Agent'`). */
   keywords?: string[];
+  /** Entries the item opens in place, sliding in as the next level of the menu; the item itself is not mentioned. */
+  children?: UpmadeChatBoxAgentMentionItem[];
 }
 
-/** A mention in the chat box text: `@` followed by the label of the item it was picked from. */
-export interface UpmadeChatBoxMention {
-  /** The id of the mentioned item. */
-  id: string;
-  /** The label inserted after `@`, as it was when the item was picked. */
-  label: string;
-  /** Index of the `@` in the text. */
-  start: number;
-  /** Index just after the label. */
-  end: number;
+/** Emitted by the chat box when an entry of its `@` menu is picked: the entry, and the entry it was opened from. */
+export interface UpmadeChatBoxAgentMentionSelectEvent {
+  item: UpmadeChatBoxAgentMentionItem;
+  /** The entry whose level showed `item`, e.g. "New Agent"; `null` on the menu's first level. */
+  parent: UpmadeChatBoxAgentMentionItem | null;
 }
 
 /**
- * Item of the chat box's "+" menu that starts a mention: it inserts `@` where the caret was (at the end of the text
- * when the box is collapsed, as focusing it always resumes there), after a space where needed, and opens the `@`
- * menu. Shown by default while the chat box offers mentions.
+ * Item of the chat box's "+" menu that turns chips for the selected objects on or off: while it is checked, every
+ * selected object gets a chip (see `UpmadeChatContextConfig.fromSelection`, which sets whether it starts checked).
+ * Shown by default; the editor shows it checked while the mode is on and emits `chatBoxMenuItemSelect` with this item
+ * after switching the mode.
  */
-export const UPMADE_CHAT_BOX_MENU_MENTION_ITEM: Readonly<IUpmadeMenuItem> = Object.freeze({
-  id: 'mention',
-  label: 'chatBox.menu.mention',
-  icon: 'atSign',
-});
-
-/** Item of the chat box's "+" menu that adds an image. Shown by default; what it does is up to the app (`chatBoxMenuItemSelect`). */
-export const UPMADE_CHAT_BOX_MENU_IMAGE_ITEM: Readonly<IUpmadeMenuItem> = Object.freeze({
-  id: 'image',
-  label: 'chatBox.menu.image',
-  icon: 'image',
+export const UPMADE_CHAT_BOX_MENU_SELECTION_ITEM: Readonly<IUpmadeMenuItem> = Object.freeze({
+  id: 'selection',
+  label: 'chatBox.menu.selection',
+  icon: 'mousePointer',
 });
 
 /**
@@ -178,7 +179,6 @@ export const UPMADE_CHAT_BOX_MENU_AGENT_ITEM: Readonly<IUpmadeMenuItem> = Object
 
 /** The default items of the chat box's "+" menu. */
 export const UPMADE_DEFAULT_CHAT_BOX_MENU_ITEMS: readonly Readonly<IUpmadeMenuItem>[] = Object.freeze([
-  UPMADE_CHAT_BOX_MENU_MENTION_ITEM,
-  UPMADE_CHAT_BOX_MENU_IMAGE_ITEM,
+  UPMADE_CHAT_BOX_MENU_SELECTION_ITEM,
   UPMADE_CHAT_BOX_MENU_AGENT_ITEM,
 ]);

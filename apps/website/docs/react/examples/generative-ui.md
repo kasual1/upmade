@@ -71,7 +71,7 @@ const session = mode ? sessions[mode] : null;
 
 ### Connecting the chat box
 
-`chatSession` binds the session to the chat box: the chat box sends its prompts to the session, shows its progress, and its stop button stops it. The editor shows a chip for every selected UI, since `isReferenceable` in `objectConfig` leaves out everything else, and `chatContext` shows each UI's title on its chip. The session tells the model which objects the chips refer to.
+`chatSession` binds the session to the chat box: the chat box sends its prompts to the session, shows its progress, and its stop button stops it. With `fromSelection: true` in `chatContext`, the editor shows a chip for every selected UI from the start ("Objects" in the chat box's "+" menu turns this off), since `isReferenceable` in `objectConfig` leaves out everything else, and `chatContext` shows each UI's title on its chip. The session tells the model which objects the chips refer to.
 
 ```tsx
 <UpmadeEditor
@@ -92,6 +92,7 @@ const session = mode ? sessions[mode] : null;
 
 ```ts
 export const chatContext: UpmadeChatContextConfig = {
+  fromSelection: true,
   chip: ({ object }) => (isUi(object) ? { label: getUiTitle(object), icon: "cursor" } : null),
 };
 ```

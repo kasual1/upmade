@@ -1,5 +1,5 @@
 ﻿import { UpmadeEditor } from './upmade-editor';
-import { UpmadeBaseObject, UpmadeGroup } from '@upmade/core';
+import { UpmadeBaseObject, UPMADE_CHAT_BOX_MENU_SELECTION_ITEM, UPMADE_CHAT_BOX_MENU_AGENT_ITEMS } from '@upmade/core';
 import { UpmadeWorkspace } from '@upmade/core';
 import { UpmadeFontRegistry } from '@upmade/core';
 import { UpmadeIconRegistry } from '@upmade/core';
@@ -132,14 +132,13 @@ describe('UpmadeEditor', () => {
       expect(mockEngine.getAgents).toHaveBeenCalled();
     });
 
-    it('ships the chat box "+" menu with a mention item, an image item and an agent item with one child per agent', () => {
+    it('ships the chat box "+" menu with a selection item and an agent item with one child per agent', () => {
       expect(component.chatBoxMenuItems.map(item => [item.id, item.label, item.icon])).toEqual([
-        ['mention', 'chatBox.menu.mention', 'atSign'],
-        ['image', 'chatBox.menu.image', 'image'],
+        ['selection', 'chatBox.menu.selection', 'mousePointer'],
         ['agent', 'chatBox.menu.agent', 'bot'],
       ]);
-      // "Add agent" opens one child per agent, its icon in the agent's colour.
-      expect(component.chatBoxMenuItems[2].children.map(item => [item.id, item.label, item.icon, item.iconColor, item.value])).toEqual([
+      // "Agents" opens one child per agent, its icon in the agent's colour.
+      expect(component.chatBoxMenuItems[1].children.map(item => [item.id, item.label, item.icon, item.iconColor, item.value])).toEqual([
         ['pink', 'chatBox.menu.agent.pink', 'bot', '#FF6AB5', '#FF6AB5'],
         ['green', 'chatBox.menu.agent.green', 'bot', '#4ADE80', '#4ADE80'],
         ['yellow', 'chatBox.menu.agent.yellow', 'bot', '#FFD60A', '#FFD60A'],
@@ -154,6 +153,8 @@ describe('UpmadeEditor', () => {
       const agentItem = () => component.chatBoxMenuItems.find(item => item.id === 'agent');
       const child = (id: string) => agentItem().children.find(item => item.id === id);
       const chips = () => (component as any).getRenderedChatBoxChips();
+      /** The agent the chat box's prompts are addressed to, which the chat box shows apart from the chips. */
+      const agent = () => (component as any).getChatBoxAgentChip();
       let emit: jest.Mock;
 
       beforeEach(() => {
@@ -166,36 +167,36 @@ describe('UpmadeEditor', () => {
       it('shows an agent chip for a default agent item, named after it in its colour, without adding the agent, then emits', () => {
         pick(child('green'), agentItem());
 
-        expect(chips()).toEqual([
-          { id: 'upmade-chat-box-agent-green', agentId: 'upmade-chat-box-agent-green', label: 'Grün', icon: 'bot', color: '#4ADE80' },
-        ]);
+        expect(agent()).toEqual({ id: 'upmade-chat-box-agent-green', agentId: 'upmade-chat-box-agent-green', label: 'Grün', icon: 'bot', color: '#4ADE80' });
+        expect(chips()).toEqual([]);
         expect(mockEngine.addAgent).not.toHaveBeenCalled();
         expect(emit).toHaveBeenCalledWith({ item: child('green'), parent: agentItem() });
       });
 
       it('falls back to the colour as name and follows the locale', () => {
         pick(child('pink'));
-        expect(chips()[0].label).toBe('pink');
+        expect(agent().label).toBe('pink');
         component.resolvedTerms = { 'chatBox.menu.agent.pink': 'Rosa' };
-        expect(chips()[0].label).toBe('Rosa');
+        expect(agent().label).toBe('Rosa');
       });
 
       it('replaces the agent chip with another agent and keeps it for the same one', () => {
         pick(child('pink'));
-        const pinkChips = chips();
+        const pink = agent();
         pick(child('pink'));
-        expect(chips()).toBe(pinkChips);
+        expect(agent()).toBe(pink);
         pick(child('yellow'));
-        expect(chips().map((chip: any) => chip.id)).toEqual(['upmade-chat-box-agent-yellow']);
+        expect(agent().id).toBe('upmade-chat-box-agent-yellow');
         expect(emit).toHaveBeenCalledTimes(3);
       });
 
-      it('shows the agent chip before the app chips, without a duplicate of its ID', () => {
+      it('shows the agent apart from the app chips, which leave out a chip of its ID', () => {
         const page = { id: 'page', label: 'Page' };
         const appChips = setAppChips([page, { id: 'upmade-chat-box-agent-green', label: 'Copy' }]);
         expect(chips()).toBe(appChips);
         pick(child('green'));
-        expect(chips().map((chip: any) => chip.label)).toEqual(['Grün', 'Page']);
+        expect(chips().map((chip: any) => chip.label)).toEqual(['Page']);
+        expect(agent().label).toBe('Grün');
       });
 
       it('does nothing special for other items, including copies of the defaults', () => {
@@ -210,7 +211,7 @@ describe('UpmadeEditor', () => {
         (component as any).chatChipRemove = { emit: remove };
         const appChips = setAppChips([{ id: 'page', label: 'Page' }]);
         pick(child('pink'));
-        const event = { detail: chips()[0], stopPropagation: jest.fn() } as any;
+        const event = { detail: agent(), stopPropagation: jest.fn() } as any;
 
         component.handleChatChipRemove(event);
 
@@ -277,11 +278,88 @@ describe('UpmadeEditor', () => {
     let chipsChange: jest.Mock;
     let chipRemove: jest.Mock;
 
+    /** Sets `chatContext` as the editor starts with it. */
+    const startWith = (chatContext: any) => {
+      component.chatContext = chatContext;
+      component.isSelectionChipsOn = chatContext?.fromSelection ?? false;
+      (component as any).configureChatChips();
+    };
+
     beforeEach(() => {
       chipsChange = jest.fn();
       chipRemove = jest.fn(() => ({ defaultPrevented: false }));
       (component as any).chatChipsChange = { emit: chipsChange };
       (component as any).chatChipRemove = { emit: chipRemove };
+      // Selected objects get chips once "Objects" is on, as most of these tests need.
+      startWith({ fromSelection: true });
+    });
+
+    describe('"Objects" in the "+" menu', () => {
+      const shownSelectionItem = () => (component as any).getRenderedChatBoxMenuItems().find((item: any) => item.id === 'selection');
+      const pickSelectionItem = () => (component as any).handleChatBoxMenuItemSelect({ item: shownSelectionItem(), parent: null });
+      let menuSelect: jest.Mock;
+
+      beforeEach(() => {
+        menuSelect = jest.fn();
+        (component as any).chatBoxMenuItemSelect = { emit: menuSelect };
+        startWith(undefined);
+      });
+
+      it('starts off: selected objects get no chips, and the item shows unchecked', () => {
+        selectObjects([createObject('a')]);
+
+        expect(component.chatChips).toEqual([]);
+        expect(shownSelectionItem()).toEqual({ ...UPMADE_CHAT_BOX_MENU_SELECTION_ITEM, isChecked: false });
+        // The configured items stay as they are.
+        expect(component.chatBoxMenuItems).toContain(UPMADE_CHAT_BOX_MENU_SELECTION_ITEM);
+      });
+
+      it('turns chips for the selected objects on and off when picked, and emits the configured item', () => {
+        selectObjects([createObject('a'), createObject('b')]);
+
+        pickSelectionItem();
+        expect(component.chatChips.map(chip => [chip.id, chip.source])).toEqual([
+          ['a', 'selection'],
+          ['b', 'selection'],
+        ]);
+        expect(shownSelectionItem().isChecked).toBe(true);
+        expect(menuSelect).toHaveBeenCalledWith({ item: UPMADE_CHAT_BOX_MENU_SELECTION_ITEM, parent: null });
+
+        pickSelectionItem();
+        expect(component.chatChips).toEqual([]);
+        expect(shownSelectionItem().isChecked).toBe(false);
+        expect(menuSelect).toHaveBeenCalledTimes(2);
+      });
+
+      it('keeps the app\'s chips while it switches', () => {
+        selectObjects([createObject('a')]);
+        (component as any).chatChipsState.addObjects([createObject('m')], 'api');
+
+        pickSelectionItem();
+        pickSelectionItem();
+
+        expect(component.chatChips.map(chip => [chip.id, chip.source])).toEqual([['m', 'api']]);
+      });
+
+      it('follows chatContext.fromSelection, which overrides the user only when it changes', () => {
+        const previous = { fromSelection: true };
+        component.chatContext = previous;
+        component.onChatContextChange(previous, undefined);
+        selectObjects([createObject('a')]);
+        expect(component.chatChips.map(chip => chip.id)).toEqual(['a']);
+
+        // The user turns it off; a new chatContext with the same value keeps that.
+        pickSelectionItem();
+        component.chatContext = { fromSelection: true, agentMentions: true };
+        component.onChatContextChange(component.chatContext, previous);
+        expect(component.chatChips).toEqual([]);
+
+        component.chatContext = { fromSelection: false };
+        component.onChatContextChange(component.chatContext, { fromSelection: true });
+        component.chatContext = { fromSelection: true };
+        component.onChatContextChange(component.chatContext, { fromSelection: false });
+        expect(component.chatChips.map(chip => chip.id)).toEqual(['a']);
+      });
     });
 
     it('shows a chip with the title and type icon for every selected object', () => {
@@ -373,181 +451,185 @@ describe('UpmadeEditor', () => {
       const flush = async () => {
         for (let i = 0; i < 5; i++) await Promise.resolve();
       };
-      let chatBox: { removeMentions: jest.Mock };
+      const PINK = 'upmade-chat-box-agent-pink';
+      const GREEN = 'upmade-chat-box-agent-green';
+      /** An agent picked in the chat box's `@` menu, as `agentMentionItemSelect` reports it. */
+      const pickAgent = (item: { id: string; label: string; mentionLabel?: string; color?: string }, parent: { id: string; label: string } | null = null) =>
+        (component as any).handleAgentMentionItemSelect({ item, parent });
+      const pink = { id: 'upmade-chat-box-agent-pink', label: 'Rosa', color: '#FF6AB5' };
+      const green = { id: 'upmade-chat-box-agent-green', label: 'Grün', color: '#4ADE80' };
+      const agentChip = () => (component as any).getChatBoxAgentChip();
+      const NEW_AGENT = 'upmade-chat-box-new-agent';
+      /** An agent on the board, as the engine reports it; a collaborator's with `isRemote`. */
+      const presence = (id: string, name: string, color: string, isRemote = false) => ({ id, kind: 'agent', name, displayName: name, color, isRemote }) as any;
+      let chatBox: { setFocus: jest.Mock };
+      let agentChipChange: jest.Mock;
 
       beforeEach(() => {
-        chatBox = { removeMentions: jest.fn().mockResolvedValue(undefined) };
+        chatBox = { setFocus: jest.fn().mockResolvedValue(undefined) };
         (component as any).chatBoxElement = chatBox;
-        component.resolvedTerms = { 'objectType.shape': 'Form', 'objectType.group': 'Gruppe' };
+        agentChipChange = jest.fn();
+        Object.defineProperty(component, 'chatBoxAgentChipChange', { value: { emit: agentChipChange }, configurable: true });
+        component.resolvedTerms = { 'chatBox.menu.agent.pink': 'Rosa', 'chatBox.menu.agent.green': 'Grün', 'chatBox.menu.agent.yellow': 'Gelb' };
       });
 
-      const createGroup = (id: string, childIds: string[], props: Record<string, unknown> = {}) => {
-        const group = Object.assign(Object.create(UpmadeGroup.prototype), { id, __class__: 'UpmadeGroup', childIds, ...props });
-        return group as UpmadeGroup;
-      };
+      it('offers only "New Agent" on an empty board, with every default agent under it, named and coloured like its chip', () => {
+        component.resolvedTerms = { ...component.resolvedTerms, 'chatBox.agentMentions.newAgent': 'Neuer Agent' };
 
-      it('offers top-level referenceable objects, selected first, then those in view, labelled like their chips', async () => {
-        const a = createObject('a', { name: 'Alpha', zIndex: 1 });
-        const b = createObject('b', { zIndex: 2 });
-        const child = createObject('child', { name: 'Child' });
-        const group = createGroup('g', ['child'], { name: 'Bundle', zIndex: 3 });
-        const hidden = createObject('hidden', { name: 'Hidden' });
-        const removed = createObject('gone', { name: 'Gone', markedForRemoval: true });
-        mockEngine.getAllObjects.mockResolvedValue([a, b, child, group, hidden, removed]);
-        mockEngine.getObjectsInViewport.mockResolvedValue([b]);
-        component.objectConfig = { isReferenceable: object => object.id !== 'hidden' };
-        selectObjects([a]);
-
-        (component as any).handleMentionQueryChange('');
-        await flush();
-
-        expect(component.chatMentionItems).toEqual([
-          { id: 'a', label: 'Alpha', icon: 'shapes', color: undefined, keywords: ['Form'] },
-          { id: 'b', label: 'Form', icon: 'shapes', color: undefined, keywords: ['Form'] },
-          { id: 'g', label: 'Bundle', icon: 'group', color: undefined, keywords: ['Gruppe'] },
+        expect((component as any).getChatAgentMentionItems()).toEqual([
+          {
+            id: NEW_AGENT,
+            label: 'Neuer Agent',
+            icon: 'plus',
+            children: [
+              { id: PINK, label: 'Rosa', mentionLabel: 'Rosa', icon: 'bot', color: '#FF6AB5' },
+              { id: GREEN, label: 'Grün', mentionLabel: 'Grün', icon: 'bot', color: '#4ADE80' },
+              { id: 'upmade-chat-box-agent-yellow', label: 'Gelb', mentionLabel: 'Gelb', icon: 'bot', color: '#FFD60A' },
+            ],
+          },
         ]);
       });
 
-      it('lists the objects once per mention, then follows board changes while it is typed', async () => {
-        mockEngine.getAllObjects.mockResolvedValue([createObject('a')]);
-        (component as any).handleMentionQueryChange('');
-        (component as any).handleMentionQueryChange('al');
-        await flush();
-        expect(mockEngine.getAllObjects).toHaveBeenCalledTimes(1);
+      it('offers this editor\'s agents first, and under "New Agent" every default agent as a new one, numbered while its name is taken', () => {
+        // A collaborator's agent is not offered, but its name is taken too.
+        component.agents = [presence(PINK, 'Rosa', '#FF6AB5'), presence('planner', 'Planner', '#123456'), presence('theirs', 'Grün', '#4ADE80', true)];
 
-        (component as any).objectsChange = { emit: jest.fn() };
-        component.handleObjectsChange({ detail: [], stopPropagation: jest.fn() } as any);
-        component.handleObjectsChange({ detail: [], stopPropagation: jest.fn() } as any);
-        await flush();
-        expect(mockEngine.getAllObjects).toHaveBeenCalledTimes(2);
+        const items = (component as any).getChatAgentMentionItems();
 
-        (component as any).handleMentionQueryChange(null);
-        expect(component.chatMentionItems).toEqual([]);
-        component.handleObjectsChange({ detail: [], stopPropagation: jest.fn() } as any);
-        await flush();
-        expect(mockEngine.getAllObjects).toHaveBeenCalledTimes(2);
-      });
-
-      it('offers nothing while chatContext.mentions is false', async () => {
-        mockEngine.getAllObjects.mockResolvedValue([createObject('a')]);
-        component.chatContext = { mentions: false };
-        (component as any).handleMentionQueryChange('');
-        await flush();
-
-        expect(component.chatMentionItems).toEqual([]);
-      });
-
-      it('turns the mentions in the text into mention chips', async () => {
-        mockEngine.getAllObjects.mockResolvedValue([createObject('a', { name: 'Alpha' }), createObject('b', { name: 'Beta' })]);
-        (component as any).handleMentionQueryChange('');
-        await flush();
-
-        (component as any).handleMentionsChange([
-          { id: 'b', label: 'Beta', start: 0, end: 5 },
-          { id: 'a', label: 'Alpha', start: 6, end: 12 },
-          { id: 'b', label: 'Beta', start: 13, end: 18 },
+        expect(items.map((item: any) => [item.id, item.label, item.color])).toEqual([
+          [PINK, 'Rosa', '#FF6AB5'],
+          ['planner', 'Planner', '#123456'],
+          [NEW_AGENT, 'New Agent', undefined],
         ]);
-        expect(component.chatChips.map(chip => [chip.id, chip.source])).toEqual([
-          ['b', 'mention'],
-          ['a', 'mention'],
+        expect(items[2].children.map((child: any) => [child.id, child.label, child.mentionLabel])).toEqual([
+          [`${PINK}-2`, 'Rosa', 'Rosa 2'],
+          [GREEN, 'Grün', 'Grün 2'],
+          ['upmade-chat-box-agent-yellow', 'Gelb', 'Gelb'],
         ]);
+        // The same items until the agents or the locale change, so an open menu keeps its level and highlight.
+        expect((component as any).getChatAgentMentionItems()).toBe(items);
 
-        (component as any).handleMentionsChange([{ id: 'a', label: 'Alpha', start: 0, end: 6 }]);
-        expect(component.chatChips.map(chip => chip.id)).toEqual(['a']);
+        // The next free counter, also when an earlier agent left a gap.
+        component.agents = [presence(PINK, 'Rosa', '#FF6AB5'), presence(`${PINK}-2`, 'Rosa 2', '#FF6AB5'), presence(`${PINK}-4`, 'Rosa 4', '#FF6AB5')];
+        const [pink] = (component as any).getChatAgentMentionItems()[3].children;
+        expect([pink.id, pink.mentionLabel]).toEqual([`${PINK}-3`, 'Rosa 3']);
       });
 
-      it('takes a mention out of the text when its chip is closed, also when the chip is a selection chip', async () => {
-        const a = createObject('a', { name: 'Alpha' });
-        mockEngine.getAllObjects.mockResolvedValue([a]);
-        (component as any).handleMentionQueryChange('');
+      it('keeps "New Agent" while every default agent is on the board, and offers nothing while chatContext.agentMentions is false', () => {
+        component.agents = UPMADE_CHAT_BOX_MENU_AGENT_ITEMS.map(item => presence(`upmade-chat-box-agent-${item.id}`, item.id, item.value as string));
+        const items = (component as any).getChatAgentMentionItems();
+        expect(items.map((item: any) => item.id)).toEqual([PINK, GREEN, 'upmade-chat-box-agent-yellow', NEW_AGENT]);
+        expect(items[3].children).toHaveLength(3);
+
+        component.chatContext = { agentMentions: false };
+        expect((component as any).getChatAgentMentionItems()).toEqual([]);
+      });
+
+      it('adds a new agent picked under "New Agent" to the board with its numbered name only once a prompt is sent', async () => {
+        (component as any).chatSubmit = { emit: jest.fn(() => ({ defaultPrevented: false })) };
+        component.agents = [presence(GREEN, 'Grün', '#4ADE80')];
+        const greenTwo = (component as any).getChatAgentMentionItems()[1].children[1];
+        expect([greenTwo.id, greenTwo.mentionLabel]).toEqual([`${GREEN}-2`, 'Grün 2']);
+
+        // Picked: its chip shows; the board stays as it is.
+        pickAgent(greenTwo, { id: NEW_AGENT, label: 'New Agent' });
         await flush();
-        (component as any).handleMentionsChange([{ id: 'a', label: 'Alpha', start: 0, end: 6 }]);
-        selectObjects([a]);
+        expect(mockEngine.addAgent).not.toHaveBeenCalled();
+        expect(agentChip()).toEqual({ id: `${GREEN}-2`, agentId: `${GREEN}-2`, label: 'Grün 2', icon: 'bot', color: '#4ADE80' });
 
-        component.handleChatChipRemove({ detail: component.chatChips[0], stopPropagation: jest.fn() } as any);
-
-        expect(chatBox.removeMentions).toHaveBeenCalledWith(['a']);
-        expect(component.chatChips).toEqual([]);
-      });
-
-      it('keeps the text of a deleted object mention as plain words', async () => {
-        const a = createObject('a', { name: 'Alpha' });
-        mockEngine.getAllObjects.mockResolvedValue([a]);
-        (component as any).handleMentionQueryChange('');
-        await flush();
-        (component as any).handleMentionsChange([{ id: 'a', label: 'Alpha', start: 0, end: 6 }]);
-        (component as any).objectsRemoved = { emit: jest.fn() };
-
-        component.handleObjectsRemoved({ detail: { objects: [a] }, stopPropagation: jest.fn() } as any);
-
-        expect(chatBox.removeMentions).toHaveBeenCalledWith(['a'], { keepText: true });
-        expect(component.chatChips).toEqual([]);
-      });
-
-      /** Lists `objects` for the `@` menu and mentions them in the text. */
-      const mention = async (...objects: ReturnType<typeof createObject>[]) => {
-        mockEngine.getAllObjects.mockResolvedValue(objects);
-        (component as any).handleMentionQueryChange('');
-        await flush();
-        (component as any).handleMentionQueryChange(null);
-        (component as any).handleMentionsChange(objects.map((object, index) => ({ id: object.id, label: object.name, start: index * 10, end: index * 10 + 6 })));
-      };
-
-      it('keeps mention chips after sending when clearOnSubmit leaves them out, and clears them by default', async () => {
-        const a = createObject('a', { name: 'Alpha' });
-        const b = createObject('b', { name: 'Beta' });
-        (component as any).chatSubmit = { emit: jest.fn(() => ({ defaultPrevented: true })) };
-        component.chatContext = { clearOnSubmit: [] };
-        await mention(a);
-
-        (component as any).handleChatSubmit('@Alpha hi');
-        // The chat box then clears its text, and mentions something else in the next prompt.
-        (component as any).handleMentionsChange([]);
-        expect(component.chatChips.map(chip => chip.id)).toEqual(['a']);
-        await mention(a, b);
-        (component as any).handleMentionsChange([{ id: 'b', label: 'Beta', start: 0, end: 5 }]);
-        expect(component.chatChips.map(chip => chip.id)).toEqual(['a', 'b']);
-
-        component.chatContext = {};
-        (component as any).handleChatSubmit('@Beta');
-        (component as any).handleMentionsChange([]);
-        expect(component.chatChips).toEqual([]);
-      });
-
-      it('drops the mention chips and the open menu when the chat box goes away with its text', async () => {
-        await mention(createObject('a', { name: 'Alpha' }));
-        (component as any).handleMentionQueryChange('');
-
-        (component as any).setChatBoxElement(undefined);
+        (component as any).handleChatSubmit('Hello');
         await flush();
 
-        expect(component.chatChips).toEqual([]);
-        expect((component as any).isTypingMention).toBe(false);
-        expect(chatBox.removeMentions).not.toHaveBeenCalled();
+        expect(mockEngine.getAgent).toHaveBeenCalledWith(`${GREEN}-2`);
+        expect(mockEngine.addAgent).toHaveBeenCalledTimes(1);
+        const [agent] = mockEngine.addAgent.mock.calls[0];
+        expect([agent.id, agent.name, agent.color]).toEqual([`${GREEN}-2`, 'Grün 2', '#4ADE80']);
       });
 
-      it('follows new instances of mentioned objects, e.g. after an undo or a remote change', async () => {
-        await mention(createObject('a', { name: 'Alpha' }));
-        (component as any).objectsUpdated = { emit: jest.fn() };
+      it('addresses a new agent picked under "New Agent" with its numbered name', () => {
+        pickAgent({ id: `${PINK}-2`, label: 'Rosa', mentionLabel: 'Rosa 2', color: '#FF6AB5' }, { id: NEW_AGENT, label: 'New Agent' });
 
-        const revived = createObject('a', { name: 'Alpha 2' });
-        component.handleObjectsUpdated({ detail: { objects: [{ object: revived, changedProperties: ['name'] }] }, stopPropagation: jest.fn() } as any);
-        expect(component.chatChips.map(chip => chip.label)).toEqual(['Alpha 2']);
-
-        (component as any).handleMentionsChange([{ id: 'a', label: 'Alpha', start: 0, end: 6 }, { id: 'a', label: 'Alpha', start: 7, end: 13 }]);
-        expect(component.chatChips.map(chip => chip.label)).toEqual(['Alpha 2']);
+        expect(agentChip()).toEqual({ id: `${PINK}-2`, agentId: `${PINK}-2`, label: 'Rosa 2', icon: 'bot', color: '#FF6AB5' });
+        expect(agentChipChange).toHaveBeenCalledTimes(1);
+        expect(agentChipChange).toHaveBeenCalledWith(agentChip());
       });
 
-      it('turns mentions into plain text and drops the chips of the previous board when the workspace changes', async () => {
-        // `n` is on the new board already: the engine can show it, and the user mention it, before the change arrives.
-        await mention(createObject('a', { name: 'Alpha', workspaceId: 'w1' }), createObject('n', { name: 'New', workspaceId: 'w2' }));
-        selectObjects([createObject('s', { name: 'Old selection', workspaceId: 'w1' })]);
+      it('addresses an agent on the board picked in the menu', () => {
+        pickAgent({ id: 'planner', label: 'Planner', color: '#123456' });
 
-        component.onActiveWorkspaceChange({ id: 'w2' } as any, { id: 'w1' } as any);
+        expect(agentChip()).toEqual({ id: 'planner', agentId: 'planner', label: 'Planner', icon: 'bot', color: '#123456' });
+      });
 
-        expect(chatBox.removeMentions).toHaveBeenCalledWith(['s', 'a'], { keepText: true });
-        expect(component.chatChips.map(chip => [chip.id, chip.source])).toEqual([['n', 'mention']]);
-        expect([...(component as any).mentionObjects.keys()]).toEqual(['n']);
+      it('switches to the agent picked last, and stays on the same one when it is picked again', () => {
+        pickAgent(pink);
+        pickAgent(green);
+        expect(agentChip().id).toBe(GREEN);
+        pickAgent(green);
+        expect(agentChipChange).toHaveBeenCalledTimes(2);
+      });
+
+      it('lets go of the agent when its chip is closed', () => {
+        pickAgent(pink);
+
+        component.handleChatChipRemove({ detail: agentChip(), stopPropagation: jest.fn() } as any);
+
+        expect(agentChip()).toBeNull();
+        expect(agentChipChange).toHaveBeenLastCalledWith(null);
+      });
+
+      it('keeps the picked agent addressed after sending', () => {
+        (component as any).chatSubmit = { emit: jest.fn(() => ({ defaultPrevented: false })) };
+        pickAgent(pink);
+
+        (component as any).handleChatSubmit('Hello');
+
+        expect(agentChip().id).toBe(PINK);
+        expect(agentChipChange).toHaveBeenCalledTimes(1);
+      });
+
+      it('lets go of an addressed agent once it leaves the board, but keeps one that has not joined yet', () => {
+        (component as any).agentsChange = { emit: jest.fn() };
+        const agentsChange = (agents: any[]) => component.handleAgentsChange({ detail: { agents }, stopPropagation: jest.fn() } as any);
+        pickAgent(pink);
+        agentsChange([presence('planner', 'Planner', '#123456')]);
+        expect(agentChip().id).toBe(PINK);
+
+        agentsChange([presence(PINK, 'Rosa', '#FF6AB5')]);
+        expect(agentChip().id).toBe(PINK);
+        agentsChange([]);
+        expect(agentChip()).toBeNull();
+        expect(agentChipChange).toHaveBeenLastCalledWith(null);
+      });
+
+      it('addresses an agent and focuses the input when "Message" on its cursor is clicked', () => {
+        (component as any).cursorLabelAction = { emit: jest.fn() };
+        component.isChatBoxVisible = true;
+        component.agents = [presence('planner', 'Planner', '#123456')];
+        const click = (actionId: string, agentId?: string) =>
+          component.handleCursorLabelAction({ detail: { actionId, cursorKind: 'agent', agentId }, stopPropagation: jest.fn() } as any);
+
+        click('remove', 'planner');
+        expect(agentChip()).toBeNull();
+
+        click('upmade-chat-box-message', 'planner');
+        expect(agentChip()).toEqual({ id: 'planner', agentId: 'planner', label: 'Planner', icon: 'bot', color: '#123456' });
+        expect((chatBox as any).setFocus).toHaveBeenCalled();
+        expect((component as any).cursorLabelAction.emit).toHaveBeenCalledTimes(2);
+      });
+
+      it('gives the agents it adds a "Message" button on their cursor, before the one that removes them', async () => {
+        (component as any).chatSubmit = { emit: jest.fn(() => ({ defaultPrevented: false })) };
+        component.resolvedTerms = { ...component.resolvedTerms, 'chatBox.messageAgent': 'Nachricht' };
+        pickAgent(pink);
+
+        (component as any).handleChatSubmit('Hello');
+        await flush();
+
+        const [agent] = mockEngine.addAgent.mock.calls[0];
+        expect(agent.cursorActions.map((action: any) => [action.id, action.icon, action.label])).toEqual([
+          ['upmade-chat-box-message', 'atSign', 'Nachricht'],
+          ['remove', 'x', expect.any(String)],
+        ]);
       });
 
       it('drops the app\'s own chips of objects that are not on the new board', async () => {
@@ -566,23 +648,12 @@ describe('UpmadeEditor', () => {
         expect(component.chatChips.map(chip => chip.id)).toEqual(['custom-here', 'note']);
       });
 
-      it('keeps the same items, and only the listed and mentioned objects, across refreshes', async () => {
-        const a = createObject('a', { name: 'Alpha' });
-        const b = createObject('b', { name: 'Beta' });
-        await mention(a, b);
-        (component as any).handleMentionsChange([{ id: 'a', label: 'Alpha', start: 0, end: 6 }]);
-        mockEngine.getAllObjects.mockResolvedValue([a]);
-        (component as any).handleMentionQueryChange('');
-        await flush();
-        const items = component.chatMentionItems;
+      it('drops the selection chips of the previous board when the workspace changes', () => {
+        selectObjects([createObject('s', { name: 'Old selection', workspaceId: 'w1' }), createObject('n', { workspaceId: 'w2' })]);
 
-        (component as any).objectsChange = { emit: jest.fn() };
-        component.handleObjectsChange({ detail: [a], stopPropagation: jest.fn() } as any);
-        await flush();
+        component.onActiveWorkspaceChange({ id: 'w2' } as any, { id: 'w1' } as any);
 
-        expect(mockEngine.getAllObjects).toHaveBeenCalledTimes(3);
-        expect(component.chatMentionItems).toBe(items);
-        expect([...(component as any).mentionObjects.keys()]).toEqual(['a']);
+        expect(component.chatChips.map(chip => chip.id)).toEqual(['n']);
       });
     });
 
@@ -660,17 +731,21 @@ describe('UpmadeEditor', () => {
         expect(session.send).not.toHaveBeenCalled();
       });
 
-      it('keeps selection chips and clears mention chips after a prompt', async () => {
+      it('keeps the chips after a prompt by default, and clears the sources in clearOnSubmit', async () => {
         const session = createSession();
         component.chatSession = session;
         component.onChatSessionChange();
         (component as any).chatSubmit = { emit: jest.fn(() => ({ defaultPrevented: false })) };
         selectObjects([createObject('a')]);
-        (component as any).chatChipsState.addObjects([createObject('m')], 'mention');
+        (component as any).chatChipsState.addObjects([createObject('m')], 'api');
         expect(component.chatChips.map(chip => chip.id)).toEqual(['a', 'm']);
 
         (component as any).handleChatSubmit('Go');
         expect(session.send.mock.calls[0][0].chips.map((chip: { id: string }) => chip.id)).toEqual(['a', 'm']);
+        expect(component.chatChips.map(chip => chip.id)).toEqual(['a', 'm']);
+
+        component.chatContext = { fromSelection: true, clearOnSubmit: ['api'] };
+        (component as any).handleChatSubmit('Again');
         expect(component.chatChips.map(chip => chip.id)).toEqual(['a']);
       });
 
@@ -737,21 +812,19 @@ describe('UpmadeEditor', () => {
           expect(mockEngine.addAgent.mock.invocationCallOrder[0]).toBeLessThan(agentSession.send.mock.invocationCallOrder[0]);
         });
 
-        it('clears the agent chip once the prompt is sent, so the next prompt goes to the bound session', async () => {
-          const chips = () => (component as any).getRenderedChatBoxChips().map((chip: any) => chip.id);
-          expect(chips()).toEqual(['upmade-chat-box-agent-pink', 'a']);
+        it('keeps the agent addressed after a prompt, so a follow-up goes to it too', async () => {
           (component as any).chatBoxAgentChipChange.emit.mockClear();
 
           (component as any).handleChatSubmit('Draw a cat');
-          expect(chips()).toEqual(['a']);
-          expect((component as any).chatBoxAgentChipChange.emit).toHaveBeenCalledWith(null);
           await flush();
           expect(agentSession.send).toHaveBeenCalledWith({ text: 'Draw a cat', chips: sentChips });
+          expect((component as any).getChatBoxAgentChip()?.id).toBe('upmade-chat-box-agent-pink');
+          expect((component as any).chatBoxAgentChipChange.emit).not.toHaveBeenCalled();
 
           (component as any).handleChatSubmit('And a dog');
           await flush();
-          expect(session.send).toHaveBeenCalledWith({ text: 'And a dog', chips: sentChips });
-          expect(agentSession.send).toHaveBeenCalledTimes(1);
+          expect(agentSession.send).toHaveBeenCalledWith({ text: 'And a dog', chips: sentChips });
+          expect(session.send).not.toHaveBeenCalled();
         });
 
         it('keeps the agent chip when a listener prevents the prompt', async () => {
@@ -793,7 +866,7 @@ describe('UpmadeEditor', () => {
           agentSession.finish();
           expect(component.isChatSessionRunning).toBe(false);
 
-          (component as any).chatBoxAgentItem = null;
+          (component as any).chatBoxAgent = null;
           (component as any).handleChatSubmit('Plain');
           expect(session.send).toHaveBeenCalledWith({ text: 'Plain', chips: sentChips });
           expect(component.isChatSessionRunning).toBe(true);

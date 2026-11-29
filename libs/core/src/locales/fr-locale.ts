@@ -98,19 +98,22 @@ export const FR_LOCALE: UpmadeLocale = {
 
     // Chat box
     'chatBox.placeholder': 'Demandez à l\'IA...',
+    'chatBox.agentPlaceholder': 'Message à {name}...',
+    'chatBox.addressee': 'À {name}',
+    'chatBox.messageAgent': 'Message',
     'chatBox.submit': 'Envoyer',
     'chatBox.stop': 'Arrêter',
     'chatBox.removeChip': 'Retirer',
     'chatBox.moreChips': 'de plus',
     'chatBox.menu': 'Ajouter',
-    'chatBox.menu.image': 'Ajouter une image',
-    'chatBox.menu.agent': 'Ajouter un agent',
+    'chatBox.menu.agent': 'Agents',
     'chatBox.menu.agent.pink': 'Rose',
     'chatBox.menu.agent.green': 'Vert',
     'chatBox.menu.agent.yellow': 'Jaune',
     'chatBox.menu.back': 'Retour',
-    'chatBox.menu.mention': 'Mentionner un objet',
-    'chatBox.mentions': 'Objets à mentionner',
+    'chatBox.menu.selection': 'Objets',
+    'chatBox.agentMentions': 'Agents à mentionner',
+    'chatBox.agentMentions.newAgent': 'Nouvel agent',
 
     // Utility panel
     'utility.undo': 'Annuler',
