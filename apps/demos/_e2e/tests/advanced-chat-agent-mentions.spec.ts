@@ -130,11 +130,9 @@ test.describe('Chat agent mentions', () => {
     await expect(editorPage.chatAgent).toHaveCount(0);
   });
 
-  test('picking an agent on the board addresses it without writing its name, and closing its chip keeps the text', async ({ page }) => {
+  test('picking an agent on the board addresses it without writing its name; closing its chip keeps the text and removes the agent', async ({ page }) => {
     const editorPage = await openModesPage(page);
     await sendToNewAgent(editorPage, 'pi');
-    await editorPage.chatAgentRemoveButton.click();
-    await expect(editorPage.chatAgent).toHaveCount(0);
 
     // Pink is on the board now: the first level lists it, before "New Agent", which can add another Pink.
     await editorPage.typeInChat('ask @pi');
@@ -147,6 +145,8 @@ test.describe('Chat agent mentions', () => {
     await editorPage.chatAgentRemoveButton.click();
     await expect(editorPage.chatAgent).toHaveCount(0);
     await expect(editorPage.chatInput).toHaveValue('ask to draw');
+    // Like the "X" on its cursor, closing its chip removes the agent from the board.
+    await expect.poll(() => isOnBoard(page, 'upmade-chat-box-agent-pink')).toBe(false);
   });
 
   test('the menu opens at its @, over the chat box', async ({ page }) => {
@@ -201,6 +201,7 @@ test.describe('Chat agent mentions', () => {
     await editorPage.chatInput.press('Backspace');
 
     await expect(editorPage.chatAgent).toHaveCount(0);
+    await expect.poll(() => isOnBoard(page, 'upmade-chat-box-agent-pink')).toBe(false);
     await expect(editorPage.chatInput).toHaveAttribute('placeholder', /^(?!Message)/);
   });
 });

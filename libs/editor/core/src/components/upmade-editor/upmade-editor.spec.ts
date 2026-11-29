@@ -567,13 +567,24 @@ describe('UpmadeEditor', () => {
         expect(agentChipChange).toHaveBeenCalledTimes(2);
       });
 
-      it('lets go of the agent when its chip is closed', () => {
+      it('lets go of an agent not on the board yet when its chip is closed, leaving the board alone', () => {
         pickAgent(pink);
 
         component.handleChatChipRemove({ detail: agentChip(), stopPropagation: jest.fn() } as any);
 
         expect(agentChip()).toBeNull();
         expect(agentChipChange).toHaveBeenLastCalledWith(null);
+        expect(mockEngine.removeAgent).not.toHaveBeenCalled();
+      });
+
+      it('removes an agent on the board when its chip is closed, as the "X" on its cursor does', () => {
+        component.agents = [presence('planner', 'Planner', '#123456')];
+        pickAgent({ id: 'planner', label: 'Planner', color: '#123456' });
+
+        component.handleChatChipRemove({ detail: agentChip(), stopPropagation: jest.fn() } as any);
+
+        expect(agentChip()).toBeNull();
+        expect(mockEngine.removeAgent).toHaveBeenCalledWith('planner');
       });
 
       it('keeps the picked agent addressed after sending', () => {

@@ -508,7 +508,8 @@ export class UpmadeEditor {
    * (ID and `agentId` `upmade-chat-box-agent-<color>`), first among the chips, as the agent the chat box's prompts are
    * addressed to; picking another agent replaces it. Sending a prompt with it adds that agent to the board unless
    * it is there and, with a `chatSession`, runs the prompt as the agent (`chatSession.forAgent(agent)`). The agent stays
-   * addressed for the next prompts until the user lets go of it. An item's `action` runs with its parent when it is picked. `[]` hides the "+".
+   * addressed for the next prompts until the user lets go of it; closing its chip also removes the agent from the board,
+   * as the "X" on its cursor does. An item's `action` runs with its parent when it is picked. `[]` hides the "+".
    */
   @Prop() chatBoxMenuItems: IUpmadeMenuItem[] = [...UPMADE_DEFAULT_CHAT_BOX_MENU_ITEMS];
   /** Whether the chat box shows its progress ring and turns its send button into a stop button. */
@@ -2315,8 +2316,13 @@ export class UpmadeEditor {
     event.stopPropagation();
     const agentChip = this.getChatBoxAgentChip();
     if (agentChip && event.detail?.id === agentChip.id) {
-      // The editor's own chip: the app never had it.
+      // The editor's own chip: the app never had it. Closing it lets go of the agent and, when the agent is on the
+      // board, removes it as the "X" on its cursor does (it flies home); one not on the board yet just stays off it.
       this.clearChatBoxAgentChip();
+      const agentId = agentChip.agentId ?? agentChip.id;
+      if (this.getLocalAgents().some((agent) => agent.id === agentId)) {
+        void this.engineRef.removeAgent(agentId);
+      }
       return;
     }
     if (!this.chatChipRemove.emit(event.detail)?.defaultPrevented) {
