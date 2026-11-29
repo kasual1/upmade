@@ -399,33 +399,30 @@ describe('upmade-chat-box', () => {
   describe('addressed agent', () => {
     const pink = { id: 'pink', agentId: 'pink', label: 'Pink', icon: 'bot' as const, color: '#FF6AB5' };
     const render = (component: UpmadeChatBox) => component.render();
-    const pill = (component: UpmadeChatBox) => findNode(render(component), node => node?.props?.class === 'chat-agent');
     const input = (component: UpmadeChatBox) => findNode(render(component), node => node?.type === 'textarea');
+    const chipAgentIds = (component: UpmadeChatBox) =>
+      findNode(render(component), node => node?.props?.class === 'chat-chips').children.flat().filter((chip: any) => chip?.props?.class === 'chat-chip').map((chip: any) => chip.props['data-agent-id']);
 
-    it('shows the agent as a pill with a "To" name, in its colour, and addresses the placeholder to it', () => {
+    it('addresses the placeholder to the agent, and marks an agent chip among the chips', () => {
       const component = new UpmadeChatBox();
-      component.terms = { 'chatBox.addressee': 'An {name}', 'chatBox.agentPlaceholder': 'Nachricht an {name}...' };
-      expect(pill(component)).toBeFalsy();
+      component.terms = { 'chatBox.agentPlaceholder': 'Nachricht an {name}...' };
       expect(input(component).props.placeholder).toBe('Ask the AI...');
 
       component.agent = pink;
-      expect(pill(component).props['aria-label']).toBe('An Pink');
-      expect(findNode(pill(component), node => node?.props?.class === 'chat-agent-icon').props.style).toEqual({ color: '#FF6AB5', '--upmade-icon-color': '#FF6AB5' });
+      component.chips = [pink, { id: 'page', label: 'Page' }];
       expect(input(component).props.placeholder).toBe('Nachricht an Pink...');
+      expect(chipAgentIds(component)).toEqual(['pink', undefined]);
       // An app's own placeholder stays.
       component.placeholder = 'Type here';
       expect(input(component).props.placeholder).toBe('Type here');
     });
 
-    it('lets go of the agent with its remove button and with Backspace in the empty input', () => {
+    it('lets go of the agent with Backspace in the empty input', () => {
       const component = new UpmadeChatBox();
       const remove = jest.fn();
       Object.defineProperty(component, 'chatChipRemove', { value: { emit: remove } });
       component.agent = pink;
       (component as any).scheduleCaretUpdate = jest.fn();
-
-      findNode(pill(component), node => node?.type === 'button').props.onClick({ currentTarget: null });
-      expect(remove).toHaveBeenLastCalledWith(pink);
 
       const press = (value: string) => {
         (component as any).textareaRef = { value, selectionStart: value.length, selectionEnd: value.length };
@@ -435,9 +432,9 @@ describe('upmade-chat-box', () => {
       };
       // Text to delete first: Backspace deletes it as usual.
       expect(press('hi').preventDefault).not.toHaveBeenCalled();
-      expect(remove).toHaveBeenCalledTimes(1);
+      expect(remove).not.toHaveBeenCalled();
       expect(press('').preventDefault).toHaveBeenCalled();
-      expect(remove).toHaveBeenCalledTimes(2);
+      expect(remove).toHaveBeenCalledWith(pink);
     });
 
     it('focuses the input on setFocus', async () => {

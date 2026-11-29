@@ -168,7 +168,7 @@ describe('UpmadeEditor', () => {
         pick(child('green'), agentItem());
 
         expect(agent()).toEqual({ id: 'upmade-chat-box-agent-green', agentId: 'upmade-chat-box-agent-green', label: 'Grün', icon: 'bot', color: '#4ADE80' });
-        expect(chips()).toEqual([]);
+        expect(chips()).toEqual([agent()]);
         expect(mockEngine.addAgent).not.toHaveBeenCalled();
         expect(emit).toHaveBeenCalledWith({ item: child('green'), parent: agentItem() });
       });
@@ -190,13 +190,12 @@ describe('UpmadeEditor', () => {
         expect(emit).toHaveBeenCalledTimes(3);
       });
 
-      it('shows the agent apart from the app chips, which leave out a chip of its ID', () => {
+      it('shows the agent chip before the app chips, without a duplicate of its ID', () => {
         const page = { id: 'page', label: 'Page' };
         const appChips = setAppChips([page, { id: 'upmade-chat-box-agent-green', label: 'Copy' }]);
         expect(chips()).toBe(appChips);
         pick(child('green'));
-        expect(chips().map((chip: any) => chip.label)).toEqual(['Page']);
-        expect(agent().label).toBe('Grün');
+        expect(chips().map((chip: any) => chip.label)).toEqual(['Grün', 'Page']);
       });
 
       it('does nothing special for other items, including copies of the defaults', () => {

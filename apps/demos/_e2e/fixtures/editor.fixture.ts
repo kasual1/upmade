@@ -1180,14 +1180,14 @@ export class EditorPage {
     return this.page.locator('upmade-chat-box .chat-agent-mention-menu .drilldown-level.current .drilldown-back');
   }
 
-  /** The agent the chat box's prompts are addressed to: a pill at the start of the input's bottom row. */
+  /** The chip of the agent the chat box's prompts are addressed to, first among the chips. */
   get chatAgent(): Locator {
-    return this.page.locator('upmade-chat-box .chat-agent');
+    return this.page.locator('upmade-chat-box .chat-chip[data-agent-id]');
   }
 
   /** The button that lets go of the addressed agent. */
   get chatAgentRemoveButton(): Locator {
-    return this.page.locator('upmade-chat-box .chat-agent .chat-agent-remove');
+    return this.page.locator('upmade-chat-box .chat-chip[data-agent-id] .chat-chip-remove');
   }
 
   /** The remove buttons of the chips above the chat box. */

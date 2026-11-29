@@ -505,8 +505,8 @@ export class UpmadeEditor {
    * (`UPMADE_DEFAULT_CHAT_BOX_MENU_ITEMS`). "Objects" (`UPMADE_CHAT_BOX_MENU_SELECTION_ITEM`) turns chips for the selected objects on or off and shows a check mark while
    * they are on; `chatContext.fromSelection` sets whether they start on. "Agents" opens one child per agent: pink, green and yellow
    * (`UPMADE_CHAT_BOX_MENU_AGENT_ITEMS`). Picking one of these shows an agent chip in its colour, named after the item
-   * (ID and `agentId` `upmade-chat-box-agent-<color>`), as the agent the chat box's prompts are addressed to (the chat
-   * box's `agent` pill); picking another agent replaces it. Sending a prompt with it adds that agent to the board unless
+   * (ID and `agentId` `upmade-chat-box-agent-<color>`), first among the chips, as the agent the chat box's prompts are
+   * addressed to; picking another agent replaces it. Sending a prompt with it adds that agent to the board unless
    * it is there and, with a `chatSession`, runs the prompt as the agent (`chatSession.forAgent(agent)`). The agent stays
    * addressed for the next prompts until the user lets go of it. An item's `action` runs with its parent when it is picked. `[]` hides the "+".
    */
@@ -1394,7 +1394,7 @@ export class UpmadeEditor {
     return this.chatBoxAgentChipCache;
   }
 
-  /** The chips the chat box shows: the app's, without one of the agent chip's ID, which shows as the chat box's `agent`. */
+  /** The chips the chat box shows: the editor's agent chip first, then the app's (without one of the same ID). */
   private getRenderedChatBoxChips(): UpmadeChatBoxChip[] {
     const appChips = this.chatChips;
     const agentChip = this.getChatBoxAgentChip();
@@ -1402,7 +1402,7 @@ export class UpmadeEditor {
     if (cached && cached.agentChip === agentChip && cached.appChips === appChips) {
       return cached.chips;
     }
-    const chips = agentChip ? appChips.filter((chip) => chip?.id !== agentChip.id) : appChips;
+    const chips = agentChip ? [agentChip, ...appChips.filter((chip) => chip?.id !== agentChip.id)] : appChips;
     this.renderedChatBoxChipsCache = { agentChip, appChips, chips };
     return chips;
   }
@@ -2142,7 +2142,7 @@ export class UpmadeEditor {
   }
 
   /**
-   * An agent picked in the `@` menu: the chat box's prompts are addressed to it, as its pill shows. A new agent picked
+   * An agent picked in the `@` menu: the chat box's prompts are addressed to it, as its chip shows. A new agent picked
    * under "New Agent" joins the board with the first prompt sent to it (`sendAsChatBoxAgent`), named after its entry,
    * e.g. "Pink 2".
    */

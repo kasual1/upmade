@@ -113,7 +113,7 @@ export namespace Components {
     }
     interface UpmadeChatBox {
         /**
-          * The agent the next prompt is addressed to, shown as a pill at the start of the input's bottom row ("To Pink"), with the placeholder "Message Pink...". It stays until it is changed: its remove button, and Backspace in the empty input, emit `chatChipRemove` with it.
+          * The agent the next prompt is addressed to: the placeholder reads "Message Pink...", and Backspace in the empty input emits `chatChipRemove` with it. Show it among `chips` too (a chip with an `agentId`), e.g. first.
           * @default null
          */
         "agent": UpmadeChatBoxChip | null;
@@ -366,7 +366,7 @@ export namespace Components {
         "centerObjectInViewport": (object: UpmadeBaseObject) => Promise<UpmadeBaseObject<HTMLElement | SVGElement>>;
         "centerObjects": (objects: UpmadeBaseObject[], animate?: boolean) => Promise<boolean>;
         /**
-          * Items of the chat box's "+" menu, left of the input. An item with `children` drills down: the menu stays open and slides in its children (any depth) with a back button. Defaults to "Objects" and "Agents" (`UPMADE_DEFAULT_CHAT_BOX_MENU_ITEMS`). "Objects" (`UPMADE_CHAT_BOX_MENU_SELECTION_ITEM`) turns chips for the selected objects on or off and shows a check mark while they are on; `chatContext.fromSelection` sets whether they start on. "Agents" opens one child per agent: pink, green and yellow (`UPMADE_CHAT_BOX_MENU_AGENT_ITEMS`). Picking one of these shows an agent chip in its colour, named after the item (ID and `agentId` `upmade-chat-box-agent-<color>`), as the agent the chat box's prompts are addressed to (the chat box's `agent` pill); picking another agent replaces it. Sending a prompt with it adds that agent to the board unless it is there and, with a `chatSession`, runs the prompt as the agent (`chatSession.forAgent(agent)`). The agent stays addressed for the next prompts until the user lets go of it. An item's `action` runs with its parent when it is picked. `[]` hides the "+".
+          * Items of the chat box's "+" menu, left of the input. An item with `children` drills down: the menu stays open and slides in its children (any depth) with a back button. Defaults to "Objects" and "Agents" (`UPMADE_DEFAULT_CHAT_BOX_MENU_ITEMS`). "Objects" (`UPMADE_CHAT_BOX_MENU_SELECTION_ITEM`) turns chips for the selected objects on or off and shows a check mark while they are on; `chatContext.fromSelection` sets whether they start on. "Agents" opens one child per agent: pink, green and yellow (`UPMADE_CHAT_BOX_MENU_AGENT_ITEMS`). Picking one of these shows an agent chip in its colour, named after the item (ID and `agentId` `upmade-chat-box-agent-<color>`), first among the chips, as the agent the chat box's prompts are addressed to; picking another agent replaces it. Sending a prompt with it adds that agent to the board unless it is there and, with a `chatSession`, runs the prompt as the agent (`chatSession.forAgent(agent)`). The agent stays addressed for the next prompts until the user lets go of it. An item's `action` runs with its parent when it is picked. `[]` hides the "+".
           * @default [...UPMADE_DEFAULT_CHAT_BOX_MENU_ITEMS]
          */
         "chatBoxMenuItems": IUpmadeMenuItem[];
@@ -2308,7 +2308,7 @@ declare namespace LocalJSX {
     }
     interface UpmadeChatBox {
         /**
-          * The agent the next prompt is addressed to, shown as a pill at the start of the input's bottom row ("To Pink"), with the placeholder "Message Pink...". It stays until it is changed: its remove button, and Backspace in the empty input, emit `chatChipRemove` with it.
+          * The agent the next prompt is addressed to: the placeholder reads "Message Pink...", and Backspace in the empty input emits `chatChipRemove` with it. Show it among `chips` too (a chip with an `agentId`), e.g. first.
           * @default null
          */
         "agent"?: UpmadeChatBoxChip | null;
@@ -2575,7 +2575,7 @@ declare namespace LocalJSX {
          */
         "assetStorageConfig"?: UpmadeAssetStorageConfig;
         /**
-          * Items of the chat box's "+" menu, left of the input. An item with `children` drills down: the menu stays open and slides in its children (any depth) with a back button. Defaults to "Objects" and "Agents" (`UPMADE_DEFAULT_CHAT_BOX_MENU_ITEMS`). "Objects" (`UPMADE_CHAT_BOX_MENU_SELECTION_ITEM`) turns chips for the selected objects on or off and shows a check mark while they are on; `chatContext.fromSelection` sets whether they start on. "Agents" opens one child per agent: pink, green and yellow (`UPMADE_CHAT_BOX_MENU_AGENT_ITEMS`). Picking one of these shows an agent chip in its colour, named after the item (ID and `agentId` `upmade-chat-box-agent-<color>`), as the agent the chat box's prompts are addressed to (the chat box's `agent` pill); picking another agent replaces it. Sending a prompt with it adds that agent to the board unless it is there and, with a `chatSession`, runs the prompt as the agent (`chatSession.forAgent(agent)`). The agent stays addressed for the next prompts until the user lets go of it. An item's `action` runs with its parent when it is picked. `[]` hides the "+".
+          * Items of the chat box's "+" menu, left of the input. An item with `children` drills down: the menu stays open and slides in its children (any depth) with a back button. Defaults to "Objects" and "Agents" (`UPMADE_DEFAULT_CHAT_BOX_MENU_ITEMS`). "Objects" (`UPMADE_CHAT_BOX_MENU_SELECTION_ITEM`) turns chips for the selected objects on or off and shows a check mark while they are on; `chatContext.fromSelection` sets whether they start on. "Agents" opens one child per agent: pink, green and yellow (`UPMADE_CHAT_BOX_MENU_AGENT_ITEMS`). Picking one of these shows an agent chip in its colour, named after the item (ID and `agentId` `upmade-chat-box-agent-<color>`), first among the chips, as the agent the chat box's prompts are addressed to; picking another agent replaces it. Sending a prompt with it adds that agent to the board unless it is there and, with a `chatSession`, runs the prompt as the agent (`chatSession.forAgent(agent)`). The agent stays addressed for the next prompts until the user lets go of it. An item's `action` runs with its parent when it is picked. `[]` hides the "+".
           * @default [...UPMADE_DEFAULT_CHAT_BOX_MENU_ITEMS]
          */
         "chatBoxMenuItems"?: IUpmadeMenuItem[];

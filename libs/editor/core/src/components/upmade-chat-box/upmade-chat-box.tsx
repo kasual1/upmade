@@ -74,9 +74,8 @@ export class UpmadeChatBox {
   @Prop() chips: UpmadeChatBoxChip[] = [];
 
   /**
-   * The agent the next prompt is addressed to, shown as a pill at the start of the input's bottom row ("To Pink"), with
-   * the placeholder "Message Pink...". It stays until it is changed: its remove button, and Backspace in the empty input,
-   * emit `chatChipRemove` with it.
+   * The agent the next prompt is addressed to: the placeholder reads "Message Pink...", and Backspace in the empty
+   * input emits `chatChipRemove` with it. Show it among `chips` too (a chip with an `agentId`), e.g. first.
    */
   @Prop() agent: UpmadeChatBoxChip | null = null;
 
@@ -192,9 +191,6 @@ export class UpmadeChatBox {
   /** The side of its `@` line the open menu is on, kept while it fits so the menu does not jump as the list changes. */
   private agentMentionMenuPlacement: 'below' | 'above' | null = null;
 
-  /** The agent pill, measured so the collapsed row's text starts after it. */
-  private agentRef?: HTMLDivElement;
-
   /** The drill-down menu the `@` menu shows its items in; the box forwards the menu's keys to it. */
   private agentMentionMenuRef?: HTMLUpmadeDrilldownMenuElement;
 
@@ -283,7 +279,6 @@ export class UpmadeChatBox {
   }
 
   componentDidRender(): void {
-    this.fitAgentPill();
     this.expandIfOverflowing();
     this.scheduleCaretUpdate();
     this.fitAgentMentionMenu();
@@ -762,6 +757,7 @@ export class UpmadeChatBox {
           <div
             key={chip.id}
             class="chat-chip"
+            data-agent-id={chip.agentId}
             role="group"
             aria-label={chip.detail ? `${chip.label}, ${chip.detail}` : chip.label}
             onMouseDown={this.preventFocusChange}
@@ -808,53 +804,6 @@ export class UpmadeChatBox {
   @Method()
   async setFocus(): Promise<void> {
     this.textareaRef?.focus();
-  }
-
-  /** The agent the next prompt goes to, as a pill in the input's bottom row. */
-  private renderAgent() {
-    const agent = this.agent;
-    if (!agent) {
-      return null;
-    }
-    const removeLabel = this.terms['chatBox.removeChip'] ?? 'Remove';
-    return (
-      <div
-        ref={el => (this.agentRef = el)}
-        key={agent.id}
-        class="chat-agent"
-        role="group"
-        aria-label={(this.terms['chatBox.addressee'] ?? 'To {name}').replace('{name}', agent.label)}
-        onMouseDown={this.preventFocusChange}
-      >
-        <upmade-icon
-          class="chat-agent-icon"
-          name={agent.icon ?? 'bot'}
-          size={14}
-          style={agent.color ? { color: agent.color, '--upmade-icon-color': agent.color } : undefined}
-          aria-hidden="true"
-        ></upmade-icon>
-        <span class="chat-agent-label">{agent.label}</span>
-        <button
-          class="chat-chip-remove chat-agent-remove"
-          type="button"
-          aria-label={removeLabel}
-          title={removeLabel}
-          disabled={this.disabled}
-          onClick={event => this.removeChip(agent, event)}
-        >
-          <upmade-icon name="x" size={14} aria-hidden="true"></upmade-icon>
-        </button>
-      </div>
-    );
-  }
-
-  /** Makes room for the agent pill in the collapsed row: the text starts after it. */
-  private fitAgentPill(): void {
-    const pill = this.agentRef;
-    const container = pill?.parentElement;
-    if (pill?.isConnected && container) {
-      container.style.setProperty('--chat-agent-width', `${pill.offsetWidth}px`);
-    }
   }
 
   private handleButtonClick = (): void => {
@@ -1178,9 +1127,8 @@ export class UpmadeChatBox {
               <rect class="chat-progress-ring" x="1" y="1" pathLength="100" />
             </svg>
           )}
-          <div class={{ 'chat-input-container': true, collapsed: this.mode === 'collapsed', 'has-preview': showPreview, 'has-menu': this.menuItems?.length > 0, 'has-agent': !!this.agent }}>
+          <div class={{ 'chat-input-container': true, collapsed: this.mode === 'collapsed', 'has-preview': showPreview, 'has-menu': this.menuItems?.length > 0 }}>
             {this.renderMenu()}
-            {this.renderAgent()}
             <textarea
               ref={el => (this.textareaRef = el)}
               class={{ 'chat-input': true, scrollable: this.isScrollable }}

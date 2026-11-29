@@ -99,7 +99,6 @@ export const NL_LOCALE: UpmadeLocale = {
     // Chat box
     'chatBox.placeholder': 'Vraag het de AI...',
     'chatBox.agentPlaceholder': 'Bericht aan {name}...',
-    'chatBox.addressee': 'Aan {name}',
     'chatBox.messageAgent': 'Bericht',
     'chatBox.submit': 'Versturen',
     'chatBox.stop': 'Stoppen',

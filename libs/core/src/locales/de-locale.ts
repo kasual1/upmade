@@ -99,7 +99,6 @@ export const DE_LOCALE: UpmadeLocale = {
     // Chat box
     'chatBox.placeholder': 'Frag die KI...',
     'chatBox.agentPlaceholder': 'Nachricht an {name}...',
-    'chatBox.addressee': 'An {name}',
     'chatBox.messageAgent': 'Nachricht',
     'chatBox.submit': 'Senden',
     'chatBox.stop': 'Stoppen',

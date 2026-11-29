@@ -130,7 +130,7 @@ test.describe('Chat agent mentions', () => {
     await expect(editorPage.chatAgent).toHaveCount(0);
   });
 
-  test('picking an agent on the board addresses it without writing its name, and closing the pill keeps the text', async ({ page }) => {
+  test('picking an agent on the board addresses it without writing its name, and closing its chip keeps the text', async ({ page }) => {
     const editorPage = await openModesPage(page);
     await sendToNewAgent(editorPage, 'pi');
     await editorPage.chatAgentRemoveButton.click();
