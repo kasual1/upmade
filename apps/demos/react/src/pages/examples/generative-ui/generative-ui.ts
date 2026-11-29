@@ -2,7 +2,7 @@ import {
   UpmadeChatSession,
   MODEL_IFRAME_CONTENT_SECURITY_POLICY,
   type UpmadeBaseObject,
-  type UpmadeChatBoxChip,
+  type UpmadeChatContextConfig,
   type UpmadeChatTransport,
   type UpmadeIframeContent,
   type UpmadeIframeObject,
@@ -56,6 +56,8 @@ export function withUiFrames(theme: UpmadeTheme): UpmadeTheme {
 export const objectConfig: UpmadeObjectConfig = {
   hasTitlebar: (object) => isUi(object),
   isRotatable: false,
+  // Only UIs get a chat box chip when they are selected.
+  isReferenceable: isUi,
 };
 
 export const objectTitlebar: UpmadeObjectTitlebarConfig = {
@@ -80,10 +82,10 @@ export function getUiTitle(ui: UpmadeIframeObject): string {
   return ui.name ?? ui.title;
 }
 
-/** A chip for each selected UI. The session tells the model which UIs a prompt sent with them is about. */
-export function getUiChips(objects: UpmadeBaseObject[]): UpmadeChatBoxChip[] {
-  return objects.filter(isUi).map((ui) => ({ id: ui.id, objectId: ui.id, label: getUiTitle(ui), icon: "cursor" }));
-}
+/** Chips of selected UIs show the UI's title. The session tells the model which UIs a prompt sent with them is about. */
+export const chatContext: UpmadeChatContextConfig = {
+  chip: ({ object }) => (isUi(object) ? { label: getUiTitle(object), icon: "cursor" } : null),
+};
 
 /** A message for an error that ended a prompt, e.g. a provider that rejected the key. */
 export function getErrorMessage(error: unknown): string {

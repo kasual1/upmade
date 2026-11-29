@@ -3,17 +3,16 @@ import {
   UpmadeEditor,
   UpmadeWorkspace,
   type HTMLUpmadeEditorElement,
-  type UpmadeChatBoxChip,
   type UpmadeObjectTitlebarActionEvent,
 } from "@upmade/react-editor";
 import { reactThemeDark } from "../../../const/react-theme-dark";
 import { reactThemeLight } from "../../../const/react-theme-light";
 import { createBrowserTransport, type Credentials } from "./browser-transport";
 import {
+  chatContext,
   createGenerativeUiSession,
   createUiDocument,
   getErrorMessage,
-  getUiChips,
   getUiTitle,
   isUi,
   objectConfig,
@@ -54,7 +53,6 @@ export function GenerativeUiPage() {
   const [mode, setMode] = useState<RequestMode | null>(null);
   const [keyError, setKeyError] = useState("");
   const [hasUis, setHasUis] = useState(false);
-  const [chips, setChips] = useState<UpmadeChatBoxChip[]>([]);
   const [preview, setPreview] = useState<Preview | null>(null);
   const [workspaces] = useState(() => [new UpmadeWorkspace({ name: "Generative UI", objects: [] })]);
   const session = mode ? sessions[mode] : null;
@@ -117,13 +115,11 @@ export function GenerativeUiPage() {
         objectConfig={objectConfig}
         objectTitlebar={objectTitlebar}
         chatSession={session}
-        chatBoxChips={chips}
+        chatContext={chatContext}
         isChatBoxVisible={mode === "mock" || credentials !== null}
         isToolbarVisible={false}
         isWorkspaceManagerVisible={false}
         onObjectsChange={(event) => setHasUis(event.detail.some(isUi))}
-        onObjectsSelectionChange={(event) => setChips(getUiChips(event.detail))}
-        onChatChipRemove={(event) => setChips((current) => current.filter((chip) => chip.id !== event.detail.id))}
         onObjectTitlebarAction={(event) => void onTitlebarAction(event.detail)}
       />
       <WelcomePanel

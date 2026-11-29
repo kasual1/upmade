@@ -3,8 +3,7 @@ import { UpmadeBaseObject } from '../objects/base-object.class';
 import { UpmadeGroup } from '../objects/group.class';
 import { UpmadeSelectionGroup } from '../objects/selection-group.class';
 import { UpmadeObjectConfig } from '../../interfaces/object-config.interface';
-
-type UpmadeObjectConfigKey = keyof UpmadeObjectConfig;
+import { UpmadeObjectConfigKey, resolveObjectConfigOption } from '../../helpers/object-config.helper';
 
 /**
  * Resolves the engine's `objectConfig` prop for individual objects. The configuration is read
@@ -54,6 +53,11 @@ export class UpmadeObjectConfigManager {
     return this.allowsAll(object, unit => unit.isResizable !== false && this.evaluate('isResizable', unit, true));
   }
 
+  /** Whether the object can be referenced in the chat, e.g. as a chat box chip. Defaults to `true`. */
+  isReferenceable(object: UpmadeBaseObject<any>): boolean {
+    return this.evaluate('isReferenceable', object, true);
+  }
+
   /** Applies a check to an object and everything a transform of it also transforms. */
   private allowsAll(object: UpmadeBaseObject<any>, check: (object: UpmadeBaseObject<any>) => boolean): boolean {
     if (object instanceof UpmadeSelectionGroup) {
@@ -74,27 +78,9 @@ export class UpmadeObjectConfigManager {
     return true;
   }
 
-  /** Resolves one option for one object. Only a synchronous boolean counts; failures are reported once. */
+  /** Resolves one option for one object; failures are reported once. */
   private evaluate(key: UpmadeObjectConfigKey, object: UpmadeBaseObject<any>, fallback: boolean): boolean {
-    const value = this.config?.[key];
-    if (value === undefined) {
-      return fallback;
-    }
-    if (typeof value !== 'function') {
-      return value === true;
-    }
-
-    try {
-      const result: unknown = value(object);
-      if (result && typeof (result as PromiseLike<unknown>).then === 'function') {
-        this.warnOnce(key, 'it must be synchronous; promises are not supported.');
-        return fallback;
-      }
-      return typeof result === 'boolean' ? result : fallback;
-    } catch (error) {
-      this.warnOnce(key, error);
-      return fallback;
-    }
+    return resolveObjectConfigOption(this.config, key, object, fallback, (failedKey, error) => this.warnOnce(failedKey, error));
   }
 
   private warnOnce(key: UpmadeObjectConfigKey, error: unknown): void {

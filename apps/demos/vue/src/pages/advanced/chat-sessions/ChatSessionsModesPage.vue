@@ -4,8 +4,6 @@ import {
   UpmadeChatSession,
   UpmadeEditor,
   UpmadeWorkspace,
-  type UpmadeBaseObject,
-  type UpmadeChatBoxChip,
   type UpmadeChatMessage,
 } from '@upmade/vue-editor'
 import { computed, onBeforeUnmount, ref, shallowRef, watch } from 'vue'
@@ -34,7 +32,6 @@ const sessions: Record<Mode, UpmadeChatSession> = {
 }
 
 const mode = ref<Mode>('user')
-const chips = ref<UpmadeChatBoxChip[]>([])
 const messages = shallowRef<readonly UpmadeChatMessage[]>([])
 const session = computed(() => sessions[mode.value])
 
@@ -78,18 +75,6 @@ onBeforeUnmount(() => {
   unsubscribe = null
 })
 
-function onSelectionChange(event: CustomEvent<UpmadeBaseObject[]>) {
-  chips.value = event.detail.map(object => ({
-    id: object.id,
-    objectId: object.id,
-    label: object.name || object.__class__.replace('Upmade', ''),
-    icon: 'cursor',
-  }))
-}
-
-function onChipRemove(event: CustomEvent<UpmadeChatBoxChip>) {
-  chips.value = chips.value.filter(chip => chip.id !== event.detail.id)
-}
 </script>
 
 <template>
@@ -113,12 +98,9 @@ function onChipRemove(event: CustomEvent<UpmadeChatBoxChip>) {
         :user="USER"
         :isChatBoxVisible="true"
         :chatSession="session"
-        :chatBoxChips="chips"
         :isMoreMenuVisible="false"
         :isWorkspaceManagerVisible="false"
         :style="{ ...editorStyle, minWidth: 0 }"
-        @objectsSelectionChange="onSelectionChange"
-        @chatChipRemove="onChipRemove"
       />
       <ol class="chat-transcript" aria-label="Transcript" :style="transcriptStyle">
         <li v-for="(message, index) in messages" :key="index" :data-role="message.role">

@@ -1,7 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, effect, signal, ViewChild } from '@angular/core';
 import {
   UpmadeBaseObject,
-  UpmadeChatBoxChip,
   UpmadeChatSession,
   UpmadeEditor,
   UpmadeObjectTitlebarActionEvent,
@@ -11,10 +10,10 @@ import { angularThemeDark } from '../../../const/angular-theme-dark';
 import { angularThemeLight } from '../../../const/angular-theme-light';
 import { createBrowserTransport, type Credentials } from './browser-transport';
 import {
+  chatContext,
   createGenerativeUiSession,
   createUiDocument,
   getErrorMessage,
-  getUiChips,
   getUiTitle,
   isUi,
   objectConfig,
@@ -44,13 +43,11 @@ import { WelcomePanelComponent } from './welcome-panel.component';
       [objectConfig]="objectConfig"
       [objectTitlebar]="objectTitlebar"
       [chatSession]="session()"
-      [chatBoxChips]="chips()"
+      [chatContext]="chatContext"
       [isChatBoxVisible]="mode() === 'mock' || credentials() !== null"
       [isToolbarVisible]="false"
       [isWorkspaceManagerVisible]="false"
       (objectsChange)="onObjectsChange($event)"
-      (objectsSelectionChange)="onSelectionChange($event)"
-      (chatChipRemove)="onChipRemove($event)"
       (objectTitlebarAction)="onTitlebarAction($event)"
     ></upmade-editor>
 
@@ -95,6 +92,7 @@ export class GenerativeUiComponent {
   readonly workspaces = [new UpmadeWorkspace({ name: 'Generative UI', objects: [] })];
   readonly objectConfig = objectConfig;
   readonly objectTitlebar = objectTitlebar;
+  readonly chatContext = chatContext;
 
   // The key only lives in this component's memory: it is gone when the page reloads.
   readonly credentials = signal<Credentials | null>(null);
@@ -107,7 +105,6 @@ export class GenerativeUiComponent {
   readonly mode = signal<RequestMode | null>(null);
   readonly keyError = signal('');
   readonly hasUis = signal(false);
-  readonly chips = signal<UpmadeChatBoxChip[]>([]);
   readonly preview = signal<{ title: string; document: string } | null>(null);
   readonly session = computed(() => {
     const mode = this.mode();
@@ -162,14 +159,6 @@ export class GenerativeUiComponent {
 
   onObjectsChange(event: CustomEvent<UpmadeBaseObject[]>) {
     this.hasUis.set(event.detail.some(isUi));
-  }
-
-  onSelectionChange(event: CustomEvent<UpmadeBaseObject[]>) {
-    this.chips.set(getUiChips(event.detail));
-  }
-
-  onChipRemove(event: CustomEvent<UpmadeChatBoxChip>) {
-    this.chips.update(chips => chips.filter(chip => chip.id !== event.detail.id));
   }
 
   async onTitlebarAction(event: CustomEvent<UpmadeObjectTitlebarActionEvent>) {

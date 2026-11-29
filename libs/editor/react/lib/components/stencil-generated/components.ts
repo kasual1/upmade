@@ -17,7 +17,7 @@ import { UpmadeShapeFill as UpmadeShapeFillElement, defineCustomElement as defin
 import { UpmadeShareDialog as UpmadeShareDialogElement, defineCustomElement as defineUpmadeShareDialog } from '@upmade/editor/dist/components/upmade-share-dialog.js';
 import { UpmadeSplitButton as UpmadeSplitButtonElement, defineCustomElement as defineUpmadeSplitButton } from '@upmade/editor/dist/components/upmade-split-button.js';
 import { UpmadeStrokeSize as UpmadeStrokeSizeElement, defineCustomElement as defineUpmadeStrokeSize } from '@upmade/editor/dist/components/upmade-stroke-size.js';
-import type { UpmadeChatBoxMode, UpmadeChatBoxChip, UpmadeChatBoxCustomEvent, EditorIsReadyEvent, ActiveWorkspaceChangeEvent, UpmadeBaseObject, ObjectsAddedEvent, ObjectsRemovedEvent, ObjectsUpdatedEvent, UpmadeUndoState, ThemeName, LocaleCode, UpmadeViewportState, LoginEvent, IUpmadeIsPublicChangeEvent, UpmadeAgentsChangeEvent, UpmadeObjectTitlebarActionEvent, UpmadeObjectElementHoverEvent, UpmadeObjectElementClickEvent, UpmadeObjectElementPickEvent, UpmadeEditorCustomEvent, UpmadeSettingsConfig, UpmadeSettingsCustomEvent, ShapeFillType, UpmadeShapeFillCustomEvent, UpmadeShareDialogCustomEvent, IUpmadeMenuItemSelectEvent, IUpmadeMenuItem, IUpmadeMenuItemToggleChildMenuEvent, UpmadeSplitButtonCustomEvent, UpmadeStrokeSizeCustomEvent } from '@upmade/editor';
+import type { UpmadeChatBoxMode, UpmadeChatBoxChip, UpmadeChatBoxCustomEvent, EditorIsReadyEvent, ActiveWorkspaceChangeEvent, UpmadeBaseObject, ObjectsAddedEvent, ObjectsRemovedEvent, ObjectsUpdatedEvent, UpmadeUndoState, ThemeName, LocaleCode, UpmadeViewportState, LoginEvent, IUpmadeIsPublicChangeEvent, UpmadeChatChipsChangeEvent, UpmadeAgentsChangeEvent, UpmadeObjectTitlebarActionEvent, UpmadeObjectElementHoverEvent, UpmadeObjectElementClickEvent, UpmadeObjectElementPickEvent, UpmadeEditorCustomEvent, UpmadeSettingsConfig, UpmadeSettingsCustomEvent, ShapeFillType, UpmadeShapeFillCustomEvent, UpmadeShareDialogCustomEvent, IUpmadeMenuItemSelectEvent, IUpmadeMenuItem, IUpmadeMenuItemToggleChildMenuEvent, UpmadeSplitButtonCustomEvent, UpmadeStrokeSizeCustomEvent } from '@upmade/editor';
 import type { StencilReactComponent, EventName } from '@stencil/react-output-target/runtime';
 
 export type UpmadeChatBoxEvents = {
@@ -60,6 +60,7 @@ export type UpmadeEditorEvents = {
   onChatSubmit: EventName<UpmadeEditorCustomEvent<string>>,
   onChatStop: EventName<UpmadeEditorCustomEvent<void>>,
   onChatChipRemove: EventName<UpmadeEditorCustomEvent<UpmadeChatBoxChip>>,
+  onChatChipsChange: EventName<UpmadeEditorCustomEvent<UpmadeChatChipsChangeEvent>>,
   onAgentsChange: EventName<UpmadeEditorCustomEvent<UpmadeAgentsChangeEvent>>,
   onObjectTitlebarAction: EventName<UpmadeEditorCustomEvent<UpmadeObjectTitlebarActionEvent>>,
   onObjectElementHover: EventName<UpmadeEditorCustomEvent<UpmadeObjectElementHoverEvent>>,
@@ -91,6 +92,7 @@ export const UpmadeEditor: StencilReactComponent<UpmadeEditorElement, UpmadeEdit
       onChatSubmit: 'chatSubmit',
       onChatStop: 'chatStop',
       onChatChipRemove: 'chatChipRemove',
+      onChatChipsChange: 'chatChipsChange',
       onAgentsChange: 'agentsChange',
       onObjectTitlebarAction: 'objectTitlebarAction',
       onObjectElementHover: 'objectElementHover',

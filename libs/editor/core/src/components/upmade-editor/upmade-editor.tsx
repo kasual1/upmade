@@ -104,7 +104,17 @@ import { resolveTextToolAvailableFonts } from "@upmade/core";
 import { UpmadeContextMenuState } from "@upmade/core";
 import { UpmadeObjectExportFormat } from "@upmade/core";
 import { UpmadeSvgIconMap } from "@upmade/core";
-import { UpmadeChatBoxChip } from "@upmade/core";
+import {
+  EN_LOCALE,
+  UPMADE_OBJECT_TYPE_ICONS,
+  UpmadeChatBoxChip,
+  UpmadeChatChips,
+  UpmadeChatChipSource,
+  UpmadeChatChipsChangeEvent,
+  UpmadeChatContextConfig,
+  isObjectReferenceable,
+  resolveObjectTitle,
+} from "@upmade/core";
 import { UpmadeChatSession, isUpmadeChatSession } from "@upmade/core";
 import { UpmadeChatBoxMode } from "../upmade-chat-box/upmade-chat-box";
 
@@ -473,13 +483,22 @@ export class UpmadeEditor {
   /** Whether the chat box shows its progress ring and turns its send button into a stop button. */
   @Prop() isChatBoxLoading: boolean = false;
   /**
-   * Chips shown above the chat box, e.g. the selected object or the element the next prompt refers to.
-   * Up to three share one row as wide as the box; the rest are summarized as "+N more".
-   * Pass a new array to change them. The editor never removes chips itself: update the array when `chatChipRemove` fires.
+   * Configures the chips above the chat box, which name what the next prompt refers to. Without it, every
+   * selected object gets a chip, and elements picked inside a selected object replace its chip with one chip
+   * per element. Which objects can become chips is decided by `objectConfig.isReferenceable`.
    */
-  @Prop() chatBoxChips: UpmadeChatBoxChip[] = [];
+  @Prop() chatContext?: UpmadeChatContextConfig;
+  @Watch("chatContext")
+  onChatContextChange() {
+    this.chatChipsState.configure(this.chatContext ?? {});
+  }
+  @Watch("objectConfig")
+  @Watch("objectTitlebar")
+  onChatChipInputsChange() {
+    this.chatChipsState.refresh();
+  }
   /**
-   * A chat session the chat box sends its prompts to, with `chatBoxChips` as what they refer to. While it runs,
+   * A chat session the chat box sends its prompts to, with the chat box chips as what they refer to. While it runs,
    * the chat box shows its progress and the stop button stops it. Call `preventDefault()` on `chatSubmit` to
    * send a prompt yourself.
    */
@@ -538,8 +557,13 @@ export class UpmadeEditor {
   @Event({ cancelable: true }) chatSubmit!: EventEmitter<string>;
   /** Emitted when the user stops the current chat response. A `chatSession` is stopped too. */
   @Event() chatStop!: EventEmitter<void>;
-  /** Emitted with the chat box chip whose remove button the user activated. The chip stays until `chatBoxChips` no longer contains it. */
-  @Event() chatChipRemove!: EventEmitter<UpmadeChatBoxChip>;
+  /**
+   * Emitted with the chat box chip whose remove button the user activated. The editor removes the chip
+   * unless a listener calls `preventDefault()`.
+   */
+  @Event({ cancelable: true }) chatChipRemove!: EventEmitter<UpmadeChatBoxChip>;
+  /** Emitted whenever the chat box chips change, for any reason. */
+  @Event() chatChipsChange!: EventEmitter<UpmadeChatChipsChangeEvent>;
   /**
    * Emitted when agents are added or removed, or when what the avatar stack shows of them changes
    * (name, color, avatar, status, visibility, activity). Never emitted for plain cursor motion.
@@ -573,6 +597,12 @@ export class UpmadeEditor {
   @State() isBackToContentButtonVisible: boolean = false;
   /** Localized strings for editor-owned UI (e.g. the more menu), resolved from the active locale. */
   @State() resolvedTerms: Partial<Record<UpmadeTermKey, string>> = {};
+  @Watch("resolvedTerms")
+  onResolvedTermsChange() {
+    this.chatChipsState.refresh();
+  }
+  /** The chips above the chat box, mirrored from `chatChipsState` so the box re-renders. */
+  @State() chatChips: UpmadeChatBoxChip[] = [];
   /** Available locales as `{ code, label }` options for the settings language selector. */
   @State() availableLocaleOptions: { code: LocaleCode; label: string }[] = [];
   @State() currentZoomPercent: number = 100;
@@ -1153,7 +1183,53 @@ export class UpmadeEditor {
     enabled: boolean,
     options: UpmadeObjectElementPickingOptions = {},
   ): Promise<void> {
-    return this.engineRef.setObjectElementPicking(objectId, enabled, options);
+    await this.engineRef.setObjectElementPicking(objectId, enabled, options);
+    // Chips can depend on whether their object is picking, see `UpmadeChatChipContext.isPicking`.
+    this.chatChipsState.refresh();
+  }
+
+  /** Returns the chips above the chat box, in the order they are shown. */
+  @Method()
+  async getChatChips(): Promise<UpmadeChatBoxChip[]> {
+    return [...this.chatChipsState.chips];
+  }
+
+  /**
+   * Adds chips above the chat box. Pass an object ID for a chip built like the selection chips, or a chip of
+   * your own. Added chips stay until the user closes them or they are removed with `removeChatChips()`.
+   * IDs of objects that don't exist or can't be referenced are skipped.
+   */
+  @Method()
+  async addChatChips(items: (string | UpmadeChatBoxChip)[]): Promise<void> {
+    const objects: UpmadeBaseObject[] = [];
+    const chips: UpmadeChatBoxChip[] = [];
+    for (const item of items) {
+      if (typeof item !== "string") {
+        chips.push(item);
+        continue;
+      }
+      const object = await this.engineRef.getObjectById(item);
+      if (object) {
+        objects.push(object);
+      }
+    }
+    this.chatChipsState.addObjects(objects, "api");
+    this.chatChipsState.addChips(chips, "api");
+  }
+
+  /**
+   * Removes chips by ID, as if the user closed them: a selection chip stays hidden until its object is
+   * selected again, and the chip of a picked element forgets that element.
+   */
+  @Method()
+  async removeChatChips(ids: string[]): Promise<void> {
+    this.chatChipsState.remove(ids);
+  }
+
+  /** Removes every chip. Selected objects get their chips back when they are selected again. */
+  @Method()
+  async clearChatChips(): Promise<void> {
+    this.chatChipsState.clear();
   }
 
   /**
@@ -1414,6 +1490,7 @@ export class UpmadeEditor {
 
   componentWillLoad() {
     this.subscribeChatSession();
+    this.chatChipsState.configure(this.chatContext ?? {});
     this.registerCustomSvgIcons(this.customSvgIcons);
     this.recomputeMoreMenuItems();
     // Settings saved under a former name live under legacy localStorage keys.
@@ -1635,17 +1712,21 @@ export class UpmadeEditor {
 
   handleObjectsRemoved(event: CustomEvent<ObjectsRemovedEvent>) {
     event.stopPropagation();
+    this.chatChipsState.removeObjects(event.detail.objects.map((object) => object.id));
     this.objectsRemoved.emit(event.detail);
   }
 
   handleObjectsUpdated(event: CustomEvent<ObjectsUpdatedEvent>) {
     event.stopPropagation();
+    // Renames change chip labels; refreshing is cheap and emits nothing when no chip changed.
+    this.chatChipsState.refresh();
     this.objectsUpdated.emit(event.detail);
   }
 
   handleObjectsSelectionChange(event: CustomEvent<UpmadeBaseObject[]>) {
     event.stopPropagation();
     this.objectsSelectionChange.emit(event.detail);
+    this.chatChipsState.setSelection(event.detail);
   }
 
   handleUndoStateChange(event: CustomEvent<UpmadeUndoState>) {
@@ -1709,6 +1790,60 @@ export class UpmadeEditor {
   handleObjectElementPick(event: CustomEvent<UpmadeObjectElementPickEvent>) {
     event.stopPropagation();
     this.objectElementPick.emit(event.detail);
+    const { objectId, element, metaKey, ctrlKey, shiftKey } = event.detail;
+    this.chatChipsState.pickElement(objectId, element, metaKey || ctrlKey || shiftKey);
+  }
+
+  private readonly chatChipsState = new UpmadeChatChips({
+    createChip: (object, source, element) => this.createChatChip(object, source, element),
+    onChange: (event) => {
+      this.chatChips = event.chips;
+      this.chatChipsChange.emit(event);
+    },
+  });
+
+  /** Builds a chip with the default title, type icon and element name, then applies `chatContext.chip`. */
+  private createChatChip(
+    object: UpmadeBaseObject,
+    source: UpmadeChatChipSource,
+    element?: UpmadeObjectElementInfo,
+  ): UpmadeChatBoxChip | null {
+    if (!isObjectReferenceable(this.objectConfig, object, (_, error) => this.warnChatChipOnce("isReferenceable", error))) {
+      return null;
+    }
+    const title = resolveObjectTitle(
+      object,
+      this.objectTitlebar?.title,
+      (key) => this.resolvedTerms[key] ?? EN_LOCALE.terms[key] ?? key,
+      (error) => this.warnChatChipOnce("title", error),
+    );
+    const chip: UpmadeChatBoxChip = {
+      id: object.id,
+      label: title,
+      detail: element ? (element.upmadeId ?? element.tagName) : undefined,
+      icon: UPMADE_OBJECT_TYPE_ICONS[object.__class__],
+    };
+    const resolver = this.chatContext?.chip;
+    if (!resolver) {
+      return chip;
+    }
+    try {
+      const isPicking = ObjectHelper.isUpmadeElementAwareObject(object) && object.isElementPicking;
+      const appearance = resolver({ object, element, source, title, isPicking });
+      return appearance === null ? null : { ...chip, ...appearance };
+    } catch (error) {
+      this.warnChatChipOnce("chip", error);
+      return chip;
+    }
+  }
+
+  private readonly warnedChatChipKeys = new Set<string>();
+
+  private warnChatChipOnce(key: string, error: unknown): void {
+    if (!this.warnedChatChipKeys.has(key)) {
+      this.warnedChatChipKeys.add(key);
+      console.warn(`[UpmadeEditor] Creating a chat box chip failed in \`${key}\`; using its default:`, error);
+    }
   }
 
   private chatSessionSubscription: { session: UpmadeChatSession; unsubscribe: () => void } | null = null;
@@ -1736,11 +1871,12 @@ export class UpmadeEditor {
   private handleChatSubmit(text: string): void {
     const event = this.chatSubmit.emit(text);
     const session = isUpmadeChatSession(this.chatSession) ? this.chatSession : null;
-    if (!session || event?.defaultPrevented) {
-      return;
+    if (session && !event?.defaultPrevented) {
+      void session.send({ text, chips: this.chatChipsState.chips });
+      this.isChatSessionRunning = session.running;
     }
-    void session.send({ text, chips: this.chatBoxChips ?? [] });
-    this.isChatSessionRunning = session.running;
+    // Also after a prevented submit: the prompt was sent, just not by the editor.
+    this.chatChipsState.clearSources(this.chatContext?.clearOnSubmit ?? ["mention"]);
   }
 
   private handleChatStop(): void {
@@ -1752,7 +1888,9 @@ export class UpmadeEditor {
 
   handleChatChipRemove(event: CustomEvent<UpmadeChatBoxChip>) {
     event.stopPropagation();
-    this.chatChipRemove.emit(event.detail);
+    if (!this.chatChipRemove.emit(event.detail).defaultPrevented) {
+      this.chatChipsState.remove([event.detail.id]);
+    }
   }
 
   handleNotificationsChange(event: CustomEvent<UpmadeNotification>) {
@@ -2324,7 +2462,7 @@ export class UpmadeEditor {
               mode={this.chatBoxMode}
               loading={this.isChatBoxLoading || this.isChatSessionRunning}
               terms={this.resolvedTerms}
-              chips={this.chatBoxChips}
+              chips={this.chatChips}
               onChatSubmit={(event) => {
                 event.stopPropagation();
                 this.handleChatSubmit(event.detail);

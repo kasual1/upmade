@@ -152,17 +152,113 @@ describe('UpmadeEditor', () => {
   });
 
   describe('Chat Box', () => {
-    it('re-emits chat chip removals once, stopping the chat box event', () => {
-      const emit = jest.fn();
-      (component as any).chatChipRemove = { emit };
-      const detail = { id: 'a', label: 'Page' };
-      const event = { detail, stopPropagation: jest.fn() } as any;
+    const createObject = (id: string, props: Record<string, unknown> = {}) =>
+      Object.assign(Object.create(UpmadeBaseObject.prototype), { id, __class__: 'UpmadeShape', ...props }) as UpmadeBaseObject;
+
+    const selectObjects = (objects: UpmadeBaseObject[]) => {
+      (component as any).objectsSelectionChange = { emit: jest.fn() };
+      component.handleObjectsSelectionChange({ detail: objects, stopPropagation: jest.fn() } as any);
+    };
+
+    const pickElement = (objectId: string, selector: string, shiftKey = false) => {
+      (component as any).objectElementPick = { emit: jest.fn() };
+      const element = { selector, tagName: 'button', upmadeId: selector.slice(1), classList: [] };
+      component.handleObjectElementPick({ detail: { objectId, element, shiftKey, ctrlKey: false, altKey: false, metaKey: false }, stopPropagation: jest.fn() } as any);
+    };
+
+    let chipsChange: jest.Mock;
+    let chipRemove: jest.Mock;
+
+    beforeEach(() => {
+      chipsChange = jest.fn();
+      chipRemove = jest.fn(() => ({ defaultPrevented: false }));
+      (component as any).chatChipsChange = { emit: chipsChange };
+      (component as any).chatChipRemove = { emit: chipRemove };
+    });
+
+    it('shows a chip with the title and type icon for every selected object', () => {
+      selectObjects([createObject('a', { name: 'Page' }), createObject('b')]);
+
+      expect(component.chatChips).toEqual([
+        { id: 'a', label: 'Page', detail: undefined, icon: 'shapes', objectId: 'a', selector: undefined, source: 'selection' },
+        { id: 'b', label: 'Shape', detail: undefined, icon: 'shapes', objectId: 'b', selector: undefined, source: 'selection' },
+      ]);
+      expect(chipsChange).toHaveBeenCalledTimes(1);
+      expect(chipsChange.mock.calls[0][0].added).toHaveLength(2);
+    });
+
+    it('leaves out objects that objectConfig.isReferenceable rejects', () => {
+      component.objectConfig = { isReferenceable: object => object.id === 'a' };
+      selectObjects([createObject('a'), createObject('b')]);
+
+      expect(component.chatChips.map(chip => chip.id)).toEqual(['a']);
+    });
+
+    it('applies chatContext.chip and lets it leave objects out', () => {
+      component.chatContext = { chip: ({ object, title }) => (object.id === 'b' ? null : { label: `${title}!`, icon: 'cursor' }) };
+      component.onChatContextChange();
+      selectObjects([createObject('a'), createObject('b')]);
+
+      expect(component.chatChips).toEqual([expect.objectContaining({ id: 'a', label: 'Shape!', icon: 'cursor' })]);
+    });
+
+    it('replaces the object chip with element chips for picks in a selected object', () => {
+      selectObjects([createObject('a', { name: 'Page' })]);
+      pickElement('a', '#play');
+      pickElement('a', '#next', true);
+
+      expect(component.chatChips.map(chip => [chip.label, chip.detail, chip.selector, chip.source])).toEqual([
+        ['Page', 'play', '#play', 'element'],
+        ['Page', 'next', '#next', 'element'],
+      ]);
+    });
+
+    it('removes a closed chip and re-emits the removal once, stopping the chat box event', () => {
+      selectObjects([createObject('a')]);
+      const event = { detail: component.chatChips[0], stopPropagation: jest.fn() } as any;
 
       component.handleChatChipRemove(event);
 
       expect(event.stopPropagation).toHaveBeenCalled();
-      expect(emit).toHaveBeenCalledTimes(1);
-      expect(emit).toHaveBeenCalledWith(detail);
+      expect(chipRemove).toHaveBeenCalledTimes(1);
+      expect(chipRemove).toHaveBeenCalledWith(event.detail);
+      expect(component.chatChips).toEqual([]);
+    });
+
+    it('keeps a closed chip when a chatChipRemove listener prevents it', () => {
+      chipRemove.mockReturnValue({ defaultPrevented: true });
+      selectObjects([createObject('a')]);
+
+      component.handleChatChipRemove({ detail: component.chatChips[0], stopPropagation: jest.fn() } as any);
+
+      expect(component.chatChips).toHaveLength(1);
+    });
+
+    it('drops the chips of deleted objects', () => {
+      selectObjects([createObject('a'), createObject('b')]);
+      (component as any).objectsRemoved = { emit: jest.fn() };
+
+      component.handleObjectsRemoved({ detail: { objects: [createObject('a')] }, stopPropagation: jest.fn() } as any);
+
+      expect(component.chatChips.map(chip => chip.id)).toEqual(['b']);
+    });
+
+    it('adds, removes and clears chips through its methods', async () => {
+      mockEngine.getObjectById.mockImplementation((id: string) => Promise.resolve(id === 'c' ? createObject('c') : null));
+      selectObjects([createObject('a')]);
+
+      await component.addChatChips(['c', 'missing', { id: 'note', label: 'Note' }]);
+      expect((await component.getChatChips()).map(chip => [chip.id, chip.source])).toEqual([
+        ['a', 'selection'],
+        ['c', 'api'],
+        ['note', 'api'],
+      ]);
+
+      await component.removeChatChips(['c']);
+      expect(component.chatChips.map(chip => chip.id)).toEqual(['a', 'note']);
+
+      await component.clearChatChips();
+      expect(component.chatChips).toEqual([]);
     });
 
     describe('with a chat session', () => {
@@ -192,8 +288,8 @@ describe('UpmadeEditor', () => {
 
       it('sends the prompt with the chips, tracks running and stops the session', () => {
         const session = createSession();
-        const chips = [{ id: 'a', label: 'Page', objectId: 'obj-1' }];
-        component.chatBoxChips = chips;
+        selectObjects([createObject('obj-1', { name: 'Page' })]);
+        const chips = component.chatChips;
         component.chatSession = session;
         component.onChatSessionChange();
         (component as any).chatSubmit = { emit: jest.fn(() => ({ defaultPrevented: false })) };
@@ -230,6 +326,20 @@ describe('UpmadeEditor', () => {
 
         (component as any).handleChatSubmit('Mine');
         expect(session.send).not.toHaveBeenCalled();
+      });
+
+      it('keeps selection chips and clears mention chips after a prompt', async () => {
+        const session = createSession();
+        component.chatSession = session;
+        component.onChatSessionChange();
+        (component as any).chatSubmit = { emit: jest.fn(() => ({ defaultPrevented: false })) };
+        selectObjects([createObject('a')]);
+        (component as any).chatChipsState.addObjects([createObject('m')], 'mention');
+        expect(component.chatChips.map(chip => chip.id)).toEqual(['a', 'm']);
+
+        (component as any).handleChatSubmit('Go');
+        expect(session.send.mock.calls[0][0].chips.map((chip: { id: string }) => chip.id)).toEqual(['a', 'm']);
+        expect(component.chatChips.map(chip => chip.id)).toEqual(['a']);
       });
 
       it('subscribes once per session and unsubscribes on swap and disconnect', () => {

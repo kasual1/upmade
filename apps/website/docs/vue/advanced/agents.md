@@ -45,7 +45,7 @@ const session = new UpmadeChatSession({
 </template>
 ```
 
-The chat box now sends its prompts to the session, shows its progress, and stops it with its stop button. The model can look at the canvas, create and change shapes, texts, strokes, and connectors, draw images, and pan and zoom the view. Chips in `chatBoxChips` with an `objectId` tell it which objects a prompt is about.
+The chat box now sends its prompts to the session, shows its progress, and stops it with its stop button. The model can look at the canvas, create and change shapes, texts, strokes, and connectors, draw images, and pan and zoom the view. The editor shows a chip for every selected object, which tells it which objects a prompt is about.
 
 | Option | Description |
 |--------|-------------|

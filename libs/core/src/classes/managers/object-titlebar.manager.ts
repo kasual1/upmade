@@ -8,6 +8,7 @@ import {
   UPMADE_TITLEBAR_DEFAULT_HIDE_BELOW_WIDTH,
   UPMADE_TITLEBAR_DEFAULT_OFFSET,
   UpmadeObjectTitlebarHelper,
+  resolveObjectTitle,
 } from '../../helpers/object-titlebar.helper';
 import {
   UpmadeObjectTitlebarConfig,
@@ -34,17 +35,6 @@ export const UPMADE_TITLEBAR_TITLE_INPUT_ATTRIBUTE = 'data-upmade-titlebar-title
 
 const DEFAULT_LEFT_ELEMENTS: UpmadeTitlebarElement[] = [{ id: 'title', type: 'title' }];
 const SECTIONS: UpmadeTitlebarSection[] = ['left', 'center', 'right'];
-
-const OBJECT_TYPE_TERMS: Record<string, UpmadeTermKey> = {
-  UpmadeShape: 'objectType.shape',
-  UpmadeText: 'objectType.text',
-  UpmadeImage: 'objectType.image',
-  UpmadePath: 'objectType.path',
-  UpmadeLine: 'objectType.line',
-  UpmadeGroup: 'objectType.group',
-  UpmadeIframeObject: 'objectType.iframe',
-  UpmadeDynamicObject: 'objectType.dynamic',
-};
 
 /** Icons from the default registry that represent each object type. */
 export const UPMADE_OBJECT_TYPE_ICONS: Record<string, UpmadeIconName> = {
@@ -395,23 +385,7 @@ export class UpmadeObjectTitlebarManager {
 
   /** Resolves an object's title: config resolver, then object name, then a localized type label. */
   resolveTitle(owner: UpmadeBaseObject<any>): string {
-    const resolver = this.config?.title;
-    if (resolver) {
-      try {
-        const title = resolver(owner);
-        if (typeof title === 'string' && title.length > 0) {
-          return title;
-        }
-      } catch (error) {
-        this.warnOnce('title', error);
-      }
-    }
-
-    if (typeof owner.name === 'string' && owner.name.length > 0) {
-      return owner.name;
-    }
-
-    return this.translate(OBJECT_TYPE_TERMS[owner.__class__] ?? 'objectType.object');
+    return resolveObjectTitle(owner, this.config?.title, this.translate, error => this.warnOnce('title', error));
   }
 
   /**

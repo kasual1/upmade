@@ -51,8 +51,8 @@ endSceneBootstrap(): Promise<void>
 
 | Property | Type | Description |
 |----------|------|-------------|
-| chatBoxChips | UpmadeChatBoxChip[] | Chips shown above the chat box, e.g. the selected object or the element the next prompt refers to. Up to three share one row, the rest show as "+N more". The editor never changes them: pass a new array, for example when `chatChipRemove` fires. |
-| chatSession | UpmadeChatSession | A [chat session](./chat-session.md) the chat box sends its prompts to, with `chatBoxChips` as what they refer to. While it runs, the chat box shows its progress and its stop button stops it. |
+| chatContext | UpmadeChatContextConfig | Configures the [chips above the chat box](#chat-box-chips). Without it, every selected object gets a chip. |
+| chatSession | UpmadeChatSession | A [chat session](./chat-session.md) the chat box sends its prompts to, with the chat box chips as what they refer to. While it runs, the chat box shows its progress and its stop button stops it. |
 | chatBoxMode | 'collapsed' \| 'expanded' | Initial chat box mode. A collapsed chat box expands automatically when its text overflows one row. |
 | cursorTarget | HTMLElement | Element used as the cursor target. |
 | customSvgIcons | string | Custom SVG icon definitions. |
@@ -72,9 +72,28 @@ endSceneBootstrap(): Promise<void>
 
 | Event | Payload Type | Description |
 |-------|--------------|-------------|
-| chatChipRemove | UpmadeChatBoxChip | Emitted with the chat box chip whose remove button the user activated. The chip stays until `chatBoxChips` no longer contains it. |
+| chatChipRemove | UpmadeChatBoxChip | Emitted with the chat box chip whose remove button the user activated. The editor removes the chip unless a listener calls `preventDefault()`. |
+| chatChipsChange | UpmadeChatChipsChangeEvent | Emitted whenever the chat box chips change, with all chips (`chips`) and the ones that were `added` and `removed`. |
 | chatStop | void | Emitted when the user stops the current chat response. A bound `chatSession` is stopped too. |
 | chatSubmit | string | Emitted with the chat box text when the user submits it. With a `chatSession`, the prompt is sent to it unless a listener calls `preventDefault()`. While a response runs, Enter keeps the text in the box. |
+
+### Chat box chips
+
+The chips above the chat box name what the next prompt refers to. A bound `chatSession` tells the model about them. The editor manages them by itself:
+
+- Every selected object gets a chip with its title and type icon. The title is the titlebar's `title` resolver, the object's name, or its localized type label.
+- Elements picked inside a selected object (see `setObjectElementPicking`) replace the object's chip with one chip per element. A plain pick replaces the picked elements; with Cmd, Ctrl or Shift held, a pick adds the element or removes it again.
+- Closing a chip removes it. A selection chip stays hidden until its object is selected again; closing the last element chip of an object brings back the object's chip.
+- Chips of deleted objects are removed. After a prompt is sent, chips of the sources in `clearOnSubmit` are removed.
+
+Which objects can become chips at all is decided by `isReferenceable` of the [`objectConfig` prop](../fundamentals/objects.md). `chatContext` (`UpmadeChatContextConfig`) changes the rest:
+
+| Property | Type | Description |
+|----------|------|-------------|
+| fromSelection | boolean (optional) | Whether selected objects become chips. Defaults to `true`. |
+| fromElementPicks | boolean (optional) | Whether elements picked inside a selected object become chips in place of the object's chip. Defaults to `true`. |
+| chip | (context: UpmadeChatChipContext) => UpmadeChatChipAppearance \| null (optional) | Changes the `label`, `detail`, `hint` or `icon` of a chip; return `null` to leave the object or element out. Gets the `object`, the picked `element`, the chip's `source`, the object's resolved `title` and whether the object `isPicking`. Must be synchronous. |
+| clearOnSubmit | UpmadeChatChipSource[] (optional) | Sources whose chips are removed after a prompt is sent. Defaults to `['mention']`. |
 
 `UpmadeChatBoxChip` describes one chip. Its texts are shown verbatim, they are not translated:
 
@@ -87,6 +106,16 @@ endSceneBootstrap(): Promise<void>
 | icon | UpmadeIconName (optional) | Registered icon shown before the label, e.g. `'cursor'`. |
 | objectId | string (optional) | The object the chip refers to. A chat session tells the model about it. Not shown. |
 | selector | string (optional) | CSS selector of the element inside the object the chip refers to. A chat session tells the model about it. Not shown. |
+| source | UpmadeChatChipSource (optional) | Where the chip came from: `'selection'`, `'element'`, `'mention'` or `'api'`. Set by the editor. |
+
+These methods read and change the chips:
+
+```ts
+getChatChips(): Promise<UpmadeChatBoxChip[]>
+addChatChips(items: (string | UpmadeChatBoxChip)[]): Promise<void> // object IDs or chips of your own; they stay until closed or removed
+removeChatChips(ids: string[]): Promise<void> // as if the user closed them
+clearChatChips(): Promise<void>
+```
 
 ### Methods
 
