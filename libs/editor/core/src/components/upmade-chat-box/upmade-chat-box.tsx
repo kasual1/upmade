@@ -53,6 +53,12 @@ export class UpmadeChatBox {
   /** Time in ms after the last caret movement before the caret starts blinking again. */
   private static readonly CARET_IDLE_DELAY = 150;
 
+  /** Distance in px between the `@` menu and the line of its `@`, as between the "+" menu and its button. */
+  private static readonly MENTION_MENU_OFFSET = 4;
+
+  /** Space in px the `@` menu keeps from the edges that clip it. */
+  private static readonly MENTION_MENU_MARGIN = 8;
+
   /** Matches the `@` menu lists at most; typing narrows the rest down. */
   private static readonly MAX_MENTION_MENU_ITEMS = 50;
 
@@ -225,8 +231,11 @@ export class UpmadeChatBox {
   /** The `@` menu's items for the last items and query, so a keystroke filters them once. */
   private mentionMenuCache?: { items: UpmadeChatBoxMentionItem[]; query: string; result: UpmadeChatBoxMentionItem[] };
 
-  /** The element that clips the `@` menu at the top, found when the menu opens; `null` for the viewport. */
+  /** The element that clips the `@` menu, found when the menu opens; `null` for the viewport. */
   private mentionClipElement?: Element | null;
+
+  /** The side of its `@` line the open menu is on, kept while it fits so the menu does not jump as the list changes. */
+  private mentionMenuPlacement: 'below' | 'above' | null = null;
 
   private mentionListRef?: HTMLDivElement;
 
@@ -379,27 +388,89 @@ export class UpmadeChatBox {
   }
 
   /**
-   * Keeps the `@` menu in the room above the box, e.g. in a short editor or above a phone's keyboard, so its first
-   * rows, which hold the highlighted one, are never cut off. At least one row shows.
+   * Places the `@` menu at its `@`, over the box like the "+" menu over its button: below the line of the `@` where the
+   * list fits, above it otherwise, on the side with more room when it fits on neither, where the list scrolls. The
+   * menu stays on its side while the list still fits there. At least one row shows. Returns whether the list's
+   * height changed.
    */
   private fitMentionMenu(): boolean {
     const list = this.mentionListRef;
     const menu = list?.parentElement;
-    if (!list?.isConnected || !menu) {
+    const box = menu?.parentElement;
+    const textarea = this.textareaRef;
+    const trigger = this.mentionTrigger;
+    if (!list?.isConnected || !menu || !box || !textarea || !trigger) {
       this.mentionClipElement = undefined;
+      this.mentionMenuPlacement = null;
       return false;
     }
     if (this.mentionClipElement === undefined) {
       this.mentionClipElement = this.findClippingAncestor();
     }
-    const clipTop = Math.max(0, this.mentionClipElement?.getBoundingClientRect().top ?? 0, window.visualViewport?.offsetTop ?? 0);
-    const menuRect = menu.getBoundingClientRect();
-    // The menu's bottom stays put above the box; the list gets the room up to the clipping edge, less the menu's padding and border.
-    const room = menuRect.bottom - (menuRect.height - list.getBoundingClientRect().height) - clipTop;
-    const row = (list.firstElementChild as HTMLElement | null)?.offsetHeight ?? 0;
+    const anchor = this.measureMentionAnchor(textarea, box, trigger.start);
+    const boxRect = box.getBoundingClientRect();
+    const originY = boxRect.top + box.clientTop;
+    const clip = this.mentionClipElement?.getBoundingClientRect();
+    const viewport = window.visualViewport;
+    const viewTop = viewport?.offsetTop ?? 0;
+    const viewBottom = viewTop + (viewport?.height ?? window.innerHeight);
+    const clipTop = Math.max(clip?.top ?? viewTop, viewTop);
+    const clipBottom = Math.min(clip?.bottom ?? viewBottom, viewBottom);
+
+    const offset = UpmadeChatBox.MENTION_MENU_OFFSET;
+    const margin = UpmadeChatBox.MENTION_MENU_MARGIN;
+    const chrome = menu.offsetHeight - list.offsetHeight;
+    const first = list.firstElementChild as HTMLElement | null;
+    const row = first?.offsetHeight ?? 0;
+    const gap = parseFloat(getComputedStyle(list).rowGap) || 0;
+    // The list's height without the room limit: all its rows, up to eight.
+    const natural = Math.min(list.scrollHeight, 8 * row + 7 * gap);
+    const roomBelow = clipBottom - (originY + anchor.bottom + offset) - margin - chrome;
+    const roomAbove = originY + anchor.top - offset - clipTop - margin - chrome;
+
+    let placement = this.mentionMenuPlacement;
+    const fits = (side: 'below' | 'above') => natural <= (side === 'below' ? roomBelow : roomAbove);
+    if (!placement || !fits(placement)) {
+      placement = fits('below') ? 'below' : fits('above') ? 'above' : roomBelow >= roomAbove ? 'below' : 'above';
+    }
+    this.mentionMenuPlacement = placement;
+
     const height = list.clientHeight;
-    list.style.setProperty('--chat-mention-room', `${Math.max(row, Math.floor(room))}px`);
+    list.style.setProperty('--chat-mention-room', `${Math.max(row, Math.floor(placement === 'below' ? roomBelow : roomAbove))}px`);
+    menu.style.left = `${Math.max(0, Math.min(anchor.left, box.clientWidth - menu.offsetWidth))}px`;
+    if (placement === 'below') {
+      menu.style.top = `${anchor.bottom + offset}px`;
+      menu.style.bottom = 'auto';
+    } else {
+      menu.style.top = 'auto';
+      menu.style.bottom = `${box.clientHeight - anchor.top + offset}px`;
+    }
     return list.clientHeight !== height;
+  }
+
+  /**
+   * Where the `@` of a mention is drawn, relative to the box's padding edge: its left edge and the top and bottom of its
+   * line, kept within the visible part of the input when the text scrolled.
+   */
+  private measureMentionAnchor(textarea: HTMLTextAreaElement, box: HTMLElement, start: number): { left: number; top: number; bottom: number } {
+    const mirror = this.getTextMirror(textarea);
+    const marker = document.createElement('span');
+    marker.textContent = textarea.value[start] ?? '@';
+    mirror.textContent = textarea.value.slice(0, start);
+    mirror.appendChild(marker);
+    // The rest of the text, so the line wraps as in the input.
+    mirror.appendChild(document.createTextNode(textarea.value.slice(start + 1)));
+
+    const inputRect = textarea.getBoundingClientRect();
+    const boxRect = box.getBoundingClientRect();
+    const originX = inputRect.left + textarea.clientLeft - textarea.scrollLeft - boxRect.left - box.clientLeft;
+    const inputTop = inputRect.top + textarea.clientTop - boxRect.top - box.clientTop;
+    const originY = inputTop - textarea.scrollTop;
+    const lineHeight = marker.offsetHeight;
+    const top = Math.min(Math.max(originY + marker.offsetTop, inputTop), inputTop + textarea.clientHeight - lineHeight);
+    const left = originX + marker.offsetLeft;
+    mirror.textContent = '';
+    return { left, top, bottom: top + lineHeight };
   }
 
   /** Fits the menu again once per frame, e.g. while the window resizes or a phone's keyboard opens. */
@@ -634,6 +705,14 @@ export class UpmadeChatBox {
   private get resolvedPlaceholder(): string {
     return this.placeholder ?? this.terms['chatBox.placeholder'] ?? 'Ask the AI...';
   }
+
+  /** The caret, and an open `@` menu with its `@`, follow the text when it scrolls. */
+  private handleInputScroll = (): void => {
+    this.scheduleCaretUpdate();
+    if (this.isWatchingMentionRoom) {
+      this.scheduleMentionMenuFit();
+    }
+  };
 
   private handleInput = (event: Event): void => {
     this.shouldRevealCaret = true;
@@ -1373,7 +1452,7 @@ export class UpmadeChatBox {
               onKeyDown={this.handleKeyDown}
               onFocus={this.handleFocus}
               onBlur={this.handleBlur}
-              onScroll={this.scheduleCaretUpdate}
+              onScroll={this.handleInputScroll}
               onSelect={this.handleSelect}
               onPointerDown={this.handlePointerDown}
               onPointerUp={this.scheduleCaretUpdate}

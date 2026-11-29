@@ -143,6 +143,25 @@ test.describe('Chat mentions', () => {
     await expect(editorPage.chatChips).toHaveCount(1);
   });
 
+  test('the menu opens at its @, over the chat box', async ({ page }) => {
+    const editorPage = await openModesPage(page);
+    const menuBox = () => page.locator('upmade-chat-box .chat-mention-menu').boundingBox();
+
+    await editorPage.typeInChat('@');
+    await expect(editorPage.chatMentionOptions).toHaveCount(3);
+    const atStart = (await menuBox())!;
+    await editorPage.chatInput.fill('');
+    await editorPage.typeInChat('Make the @');
+    await expect(editorPage.chatMentionOptions).toHaveCount(3);
+    const afterWords = (await menuBox())!;
+    const card = (await page.locator('upmade-chat-box .chat-box').boundingBox())!;
+
+    // It moves with the "@", and overlaps the card rather than floating above it.
+    expect(afterWords.x - atStart.x).toBeGreaterThan(40);
+    expect(afterWords.y + afterWords.height).toBeGreaterThan(card.y);
+    expect(afterWords.y + afterWords.height).toBeLessThan(card.y + card.height);
+  });
+
   test('in a short window, the menu shrinks to the room above the box so its first row shows', async ({ page }) => {
     await page.setViewportSize({ width: 900, height: 260 });
     const editorPage = await openModesPage(page);

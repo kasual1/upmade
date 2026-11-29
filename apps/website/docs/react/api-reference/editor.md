@@ -101,7 +101,7 @@ Which objects can become chips at all is decided by `isReferenceable` of the [`o
 
 ### Mentioning objects
 
-Typing `@` at the start of the text or after a space opens a menu above the chat box with the objects on the active workspace that can be referenced (`objectConfig.isReferenceable`): selected objects first, then those in the viewport, then the rest, each with the title and icon its chip will have. Objects inside a group are not listed on their own; the group is. The menu lists the 50 best matches; typing narrows them down. A full-width `＠`, as Japanese and Chinese input methods type it, opens the menu too. "Mention object" in the "+" menu starts a mention where the caret was (at the end of the text while the box is collapsed).
+Typing `@` at the start of the text or after a space opens a menu at the `@`, over the chat box like the "+" menu (below the line of the `@` where it fits, above it otherwise), with the objects on the active workspace that can be referenced (`objectConfig.isReferenceable`): selected objects first, then those in the viewport, then the rest, each with the title and icon its chip will have. Objects inside a group are not listed on their own; the group is. The menu lists the 50 best matches; typing narrows them down. A full-width `＠`, as Japanese and Chinese input methods type it, opens the menu too. "Mention object" in the "+" menu starts a mention where the caret was (at the end of the text while the box is collapsed).
 
 - Typing after `@` filters the menu by title and type ("@pomodoro ti"); it closes when nothing matches, after two spaces in a row, or with Escape, which leaves the text as it is.
 - ↑ and ↓ move the highlight, Enter or Tab picks it, and so does a click. The input keeps focus all along.

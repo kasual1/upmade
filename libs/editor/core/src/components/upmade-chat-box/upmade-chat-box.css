@@ -359,9 +359,10 @@
 }
 
 /*
- * The "@" menu opens above the card, over the chips, and looks like the editor's other menus. About eight rows show;
- * the rest scroll. Fewer show where the room above the card is short (`--chat-mention-room`, set by the component).
- * It never takes focus: the input keeps it, and the highlighted row follows the arrow keys.
+ * The "@" menu opens at its "@", over the card, and looks like the editor's other menus: below the line of the "@"
+ * where it fits, above it otherwise (the component sets `top`, `bottom` and `left`, and `--chat-mention-room` for the
+ * list). About eight rows show; the rest scroll. It never takes focus: the input keeps it, and the highlighted row
+ * follows the arrow keys.
  */
 .chat-mention-menu {
   position: absolute;
