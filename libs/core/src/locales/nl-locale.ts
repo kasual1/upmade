@@ -109,6 +109,8 @@ export const NL_LOCALE: UpmadeLocale = {
     'chatBox.menu.agent.green': 'Groen',
     'chatBox.menu.agent.yellow': 'Geel',
     'chatBox.menu.back': 'Terug',
+    'chatBox.menu.mention': 'Object vermelden',
+    'chatBox.mentions': 'Objecten om te vermelden',
 
     // Utility panel
     'utility.undo': 'Ongedaan maken',

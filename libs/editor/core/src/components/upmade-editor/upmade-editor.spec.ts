@@ -1,5 +1,5 @@
 ﻿import { UpmadeEditor } from './upmade-editor';
-import { UpmadeBaseObject } from '@upmade/core';
+import { UpmadeBaseObject, UpmadeGroup } from '@upmade/core';
 import { UpmadeWorkspace } from '@upmade/core';
 import { UpmadeFontRegistry } from '@upmade/core';
 import { UpmadeIconRegistry } from '@upmade/core';
@@ -132,13 +132,14 @@ describe('UpmadeEditor', () => {
       expect(mockEngine.getAgents).toHaveBeenCalled();
     });
 
-    it('ships the chat box "+" menu with an image item and an agent item with one child per agent', () => {
+    it('ships the chat box "+" menu with a mention item, an image item and an agent item with one child per agent', () => {
       expect(component.chatBoxMenuItems.map(item => [item.id, item.label, item.icon])).toEqual([
+        ['mention', 'chatBox.menu.mention', 'atSign'],
         ['image', 'chatBox.menu.image', 'image'],
         ['agent', 'chatBox.menu.agent', 'bot'],
       ]);
       // "Add agent" opens one child per agent, its icon in the agent's colour.
-      expect(component.chatBoxMenuItems[1].children.map(item => [item.id, item.label, item.icon, item.iconColor, item.value])).toEqual([
+      expect(component.chatBoxMenuItems[2].children.map(item => [item.id, item.label, item.icon, item.iconColor, item.value])).toEqual([
         ['pink', 'chatBox.menu.agent.pink', 'bot', '#FF6AB5', '#FF6AB5'],
         ['green', 'chatBox.menu.agent.green', 'bot', '#4ADE80', '#4ADE80'],
         ['yellow', 'chatBox.menu.agent.yellow', 'bot', '#FFD60A', '#FFD60A'],
@@ -366,6 +367,121 @@ describe('UpmadeEditor', () => {
 
       await component.clearChatChips();
       expect(component.chatChips).toEqual([]);
+    });
+
+    describe('mentions', () => {
+      const flush = async () => {
+        for (let i = 0; i < 5; i++) await Promise.resolve();
+      };
+      let chatBox: { removeMentions: jest.Mock };
+
+      beforeEach(() => {
+        chatBox = { removeMentions: jest.fn().mockResolvedValue(undefined) };
+        (component as any).chatBoxElement = chatBox;
+        component.resolvedTerms = { 'objectType.shape': 'Form', 'objectType.group': 'Gruppe' };
+      });
+
+      const createGroup = (id: string, childIds: string[], props: Record<string, unknown> = {}) => {
+        const group = Object.assign(Object.create(UpmadeGroup.prototype), { id, __class__: 'UpmadeGroup', childIds, ...props });
+        return group as UpmadeGroup;
+      };
+
+      it('offers top-level referenceable objects, selected first, then those in view, labelled like their chips', async () => {
+        const a = createObject('a', { name: 'Alpha', zIndex: 1 });
+        const b = createObject('b', { zIndex: 2 });
+        const child = createObject('child', { name: 'Child' });
+        const group = createGroup('g', ['child'], { name: 'Bundle', zIndex: 3 });
+        const hidden = createObject('hidden', { name: 'Hidden' });
+        const removed = createObject('gone', { name: 'Gone', markedForRemoval: true });
+        mockEngine.getAllObjects.mockResolvedValue([a, b, child, group, hidden, removed]);
+        mockEngine.getObjectsInViewport.mockResolvedValue([b]);
+        component.objectConfig = { isReferenceable: object => object.id !== 'hidden' };
+        selectObjects([a]);
+
+        (component as any).handleMentionQueryChange('');
+        await flush();
+
+        expect(component.chatMentionItems).toEqual([
+          { id: 'a', label: 'Alpha', icon: 'shapes', color: undefined, keywords: ['Form'] },
+          { id: 'b', label: 'Form', icon: 'shapes', color: undefined, keywords: ['Form'] },
+          { id: 'g', label: 'Bundle', icon: 'group', color: undefined, keywords: ['Gruppe'] },
+        ]);
+      });
+
+      it('lists the objects once per mention, then follows board changes while it is typed', async () => {
+        mockEngine.getAllObjects.mockResolvedValue([createObject('a')]);
+        (component as any).handleMentionQueryChange('');
+        (component as any).handleMentionQueryChange('al');
+        await flush();
+        expect(mockEngine.getAllObjects).toHaveBeenCalledTimes(1);
+
+        (component as any).objectsChange = { emit: jest.fn() };
+        component.handleObjectsChange({ detail: [], stopPropagation: jest.fn() } as any);
+        component.handleObjectsChange({ detail: [], stopPropagation: jest.fn() } as any);
+        await flush();
+        expect(mockEngine.getAllObjects).toHaveBeenCalledTimes(2);
+
+        (component as any).handleMentionQueryChange(null);
+        component.handleObjectsChange({ detail: [], stopPropagation: jest.fn() } as any);
+        await flush();
+        expect(mockEngine.getAllObjects).toHaveBeenCalledTimes(2);
+      });
+
+      it('offers nothing while chatContext.mentions is false', async () => {
+        mockEngine.getAllObjects.mockResolvedValue([createObject('a')]);
+        component.chatContext = { mentions: false };
+        (component as any).handleMentionQueryChange('');
+        await flush();
+
+        expect(component.chatMentionItems).toEqual([]);
+      });
+
+      it('turns the mentions in the text into mention chips', async () => {
+        mockEngine.getAllObjects.mockResolvedValue([createObject('a', { name: 'Alpha' }), createObject('b', { name: 'Beta' })]);
+        (component as any).handleMentionQueryChange('');
+        await flush();
+
+        (component as any).handleMentionsChange([
+          { id: 'b', label: 'Beta', start: 0, end: 5 },
+          { id: 'a', label: 'Alpha', start: 6, end: 12 },
+          { id: 'b', label: 'Beta', start: 13, end: 18 },
+        ]);
+        expect(component.chatChips.map(chip => [chip.id, chip.source])).toEqual([
+          ['b', 'mention'],
+          ['a', 'mention'],
+        ]);
+
+        (component as any).handleMentionsChange([{ id: 'a', label: 'Alpha', start: 0, end: 6 }]);
+        expect(component.chatChips.map(chip => chip.id)).toEqual(['a']);
+      });
+
+      it('takes a mention out of the text when its chip is closed, also when the chip is a selection chip', async () => {
+        const a = createObject('a', { name: 'Alpha' });
+        mockEngine.getAllObjects.mockResolvedValue([a]);
+        (component as any).handleMentionQueryChange('');
+        await flush();
+        (component as any).handleMentionsChange([{ id: 'a', label: 'Alpha', start: 0, end: 6 }]);
+        selectObjects([a]);
+
+        component.handleChatChipRemove({ detail: component.chatChips[0], stopPropagation: jest.fn() } as any);
+
+        expect(chatBox.removeMentions).toHaveBeenCalledWith(['a']);
+        expect(component.chatChips).toEqual([]);
+      });
+
+      it('keeps the text of a deleted object mention as plain words', async () => {
+        const a = createObject('a', { name: 'Alpha' });
+        mockEngine.getAllObjects.mockResolvedValue([a]);
+        (component as any).handleMentionQueryChange('');
+        await flush();
+        (component as any).handleMentionsChange([{ id: 'a', label: 'Alpha', start: 0, end: 6 }]);
+        (component as any).objectsRemoved = { emit: jest.fn() };
+
+        component.handleObjectsRemoved({ detail: { objects: [a] }, stopPropagation: jest.fn() } as any);
+
+        expect(chatBox.removeMentions).toHaveBeenCalledWith(['a'], { keepText: true });
+        expect(component.chatChips).toEqual([]);
+      });
     });
 
     describe('with a chat session', () => {

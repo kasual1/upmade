@@ -109,6 +109,8 @@ export const ES_LOCALE: UpmadeLocale = {
     'chatBox.menu.agent.green': 'Verde',
     'chatBox.menu.agent.yellow': 'Amarillo',
     'chatBox.menu.back': 'Atrás',
+    'chatBox.menu.mention': 'Mencionar objeto',
+    'chatBox.mentions': 'Objetos para mencionar',
 
     // Utility panel
     'utility.undo': 'Deshacer',

@@ -1162,6 +1162,33 @@ export class EditorPage {
     return this.page.locator('upmade-chat-box .chat-chip');
   }
 
+  /** The rows of the chat box's "@" menu, which lists the objects to mention. */
+  get chatMentionOptions(): Locator {
+    return this.page.locator('upmade-chat-box .chat-mention-option');
+  }
+
+  /** The highlighted row of the chat box's "@" menu. */
+  get activeChatMentionOption(): Locator {
+    return this.page.locator('upmade-chat-box .chat-mention-option.active');
+  }
+
+  /** The remove buttons of the chips above the chat box. */
+  get chatChipRemoveButtons(): Locator {
+    return this.page.locator('upmade-chat-box .chat-chip-remove');
+  }
+
+  /** Focuses the chat box and types at the caret key by key, like a user, so menus such as "@" react. */
+  async typeInChat(text: string) {
+    await this.chatInput.focus();
+    await this.chatInput.pressSequentially(text);
+  }
+
+  /** Opens the chat box's "+" menu and picks an item by its label. */
+  async pickChatMenuItem(label: string) {
+    await this.page.locator('upmade-chat-box .chat-menu-button').click();
+    await this.page.getByRole('menuitem', { name: label }).click();
+  }
+
   /** Types a prompt and sends it with Enter. */
   async sendChatPrompt(text: string) {
     await this.chatInput.fill(text);

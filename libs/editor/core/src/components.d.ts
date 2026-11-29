@@ -5,7 +5,7 @@
  * It contains typing information for all components that exist in this project.
  */
 import { HTMLStencilElement, JSXBase } from "@stencil/core/internal";
-import { ActiveWorkspaceChangeEvent, ConfigurableTool, ContextMenuItem, EditorIsReadyEvent, IUpmadeDialogCloseEvent, IUpmadeIsPublicChangeEvent, IUpmadeMasterDetailItem, IUpmadeMasterDetailSelectEvent, IUpmadeMenuItem, IUpmadeMenuItemSelectEvent, IUpmadeMenuItemToggleChildMenuEvent, IUpmadeUser, LineArrowConfig, LocaleCode, LoginEvent, ObjectsAddedEvent, ObjectsRemovedEvent, ObjectsUpdatedEvent, ThemeAwareColor, ThemeName, ToolDisplayValues, UpmadeAgent, UpmadeAgentPresence, UpmadeAgentsChangeEvent, UpmadeAlignment, UpmadeAssetStorageConfig, UpmadeBaseObject, UpmadeBaseTool, UpmadeBrushToolConfig, UpmadeChatBoxChip, UpmadeChatChipsChangeEvent, UpmadeChatContextConfig, UpmadeChatSession, UpmadeCursorLabelAction, UpmadeCursorLabelActionEvent, UpmadeDebugInfo, UpmadeDialogCloseReason, UpmadeFontMap, UpmadeGroup, UpmadeLineToolConfig, UpmadeLocale, UpmadeLoginConfig, UpmadeLoginProvider, UpmadeNotification, UpmadeObjectConfig, UpmadeObjectElementClickEvent, UpmadeObjectElementHighlight, UpmadeObjectElementHoverEvent, UpmadeObjectElementInfo, UpmadeObjectElementPickEvent, UpmadeObjectElementPickingOptions, UpmadeObjectExportFormat, UpmadeObjectTitlebarActionEvent, UpmadeObjectTitlebarConfig, UpmadeRemoteAgentPresence, UpmadeSettingsConfig, UpmadeShapeToolConfig, UpmadeShortcut, UpmadeSvgIconMap, UpmadeSyncConfig, UpmadeTermKey, UpmadeTermVars, UpmadeTextToolConfig, UpmadeTheme, UpmadeTitlebarMenuItem, UpmadeToolbarItem, UpmadeUndoState, UpmadeViewportState, UpmadeWorkspace } from "@upmade/core";
+import { ActiveWorkspaceChangeEvent, ConfigurableTool, ContextMenuItem, EditorIsReadyEvent, IUpmadeDialogCloseEvent, IUpmadeIsPublicChangeEvent, IUpmadeMasterDetailItem, IUpmadeMasterDetailSelectEvent, IUpmadeMenuItem, IUpmadeMenuItemSelectEvent, IUpmadeMenuItemToggleChildMenuEvent, IUpmadeUser, LineArrowConfig, LocaleCode, LoginEvent, ObjectsAddedEvent, ObjectsRemovedEvent, ObjectsUpdatedEvent, ThemeAwareColor, ThemeName, ToolDisplayValues, UpmadeAgent, UpmadeAgentPresence, UpmadeAgentsChangeEvent, UpmadeAlignment, UpmadeAssetStorageConfig, UpmadeBaseObject, UpmadeBaseTool, UpmadeBrushToolConfig, UpmadeChatBoxChip, UpmadeChatBoxMention, UpmadeChatBoxMentionItem, UpmadeChatChipsChangeEvent, UpmadeChatContextConfig, UpmadeChatSession, UpmadeCursorLabelAction, UpmadeCursorLabelActionEvent, UpmadeDebugInfo, UpmadeDialogCloseReason, UpmadeFontMap, UpmadeGroup, UpmadeLineToolConfig, UpmadeLocale, UpmadeLoginConfig, UpmadeLoginProvider, UpmadeNotification, UpmadeObjectConfig, UpmadeObjectElementClickEvent, UpmadeObjectElementHighlight, UpmadeObjectElementHoverEvent, UpmadeObjectElementInfo, UpmadeObjectElementPickEvent, UpmadeObjectElementPickingOptions, UpmadeObjectExportFormat, UpmadeObjectTitlebarActionEvent, UpmadeObjectTitlebarConfig, UpmadeRemoteAgentPresence, UpmadeSettingsConfig, UpmadeShapeToolConfig, UpmadeShortcut, UpmadeSvgIconMap, UpmadeSyncConfig, UpmadeTermKey, UpmadeTermVars, UpmadeTextToolConfig, UpmadeTheme, UpmadeTitlebarMenuItem, UpmadeToolbarItem, UpmadeUndoState, UpmadeViewportState, UpmadeWorkspace } from "@upmade/core";
 import { BrushStyleOption } from "./components/upmade-brush-style/upmade-brush-style";
 import { UpmadeChatBoxMode } from "./components/upmade-chat-box/upmade-chat-box";
 import { DropdownOption } from "./components/upmade-dropdown/upmade-dropdown";
@@ -15,7 +15,7 @@ import { FontOption } from "./components/upmade-font-family/upmade-font-family";
 import { LineEndingType } from "./components/upmade-line-endings/upmade-line-endings";
 import { UpmadePillTab } from "./components/upmade-pill-tabs/upmade-pill-tabs";
 import { ShapeFillType } from "./components/upmade-shape-fill/upmade-shape-fill";
-export { ActiveWorkspaceChangeEvent, ConfigurableTool, ContextMenuItem, EditorIsReadyEvent, IUpmadeDialogCloseEvent, IUpmadeIsPublicChangeEvent, IUpmadeMasterDetailItem, IUpmadeMasterDetailSelectEvent, IUpmadeMenuItem, IUpmadeMenuItemSelectEvent, IUpmadeMenuItemToggleChildMenuEvent, IUpmadeUser, LineArrowConfig, LocaleCode, LoginEvent, ObjectsAddedEvent, ObjectsRemovedEvent, ObjectsUpdatedEvent, ThemeAwareColor, ThemeName, ToolDisplayValues, UpmadeAgent, UpmadeAgentPresence, UpmadeAgentsChangeEvent, UpmadeAlignment, UpmadeAssetStorageConfig, UpmadeBaseObject, UpmadeBaseTool, UpmadeBrushToolConfig, UpmadeChatBoxChip, UpmadeChatChipsChangeEvent, UpmadeChatContextConfig, UpmadeChatSession, UpmadeCursorLabelAction, UpmadeCursorLabelActionEvent, UpmadeDebugInfo, UpmadeDialogCloseReason, UpmadeFontMap, UpmadeGroup, UpmadeLineToolConfig, UpmadeLocale, UpmadeLoginConfig, UpmadeLoginProvider, UpmadeNotification, UpmadeObjectConfig, UpmadeObjectElementClickEvent, UpmadeObjectElementHighlight, UpmadeObjectElementHoverEvent, UpmadeObjectElementInfo, UpmadeObjectElementPickEvent, UpmadeObjectElementPickingOptions, UpmadeObjectExportFormat, UpmadeObjectTitlebarActionEvent, UpmadeObjectTitlebarConfig, UpmadeRemoteAgentPresence, UpmadeSettingsConfig, UpmadeShapeToolConfig, UpmadeShortcut, UpmadeSvgIconMap, UpmadeSyncConfig, UpmadeTermKey, UpmadeTermVars, UpmadeTextToolConfig, UpmadeTheme, UpmadeTitlebarMenuItem, UpmadeToolbarItem, UpmadeUndoState, UpmadeViewportState, UpmadeWorkspace } from "@upmade/core";
+export { ActiveWorkspaceChangeEvent, ConfigurableTool, ContextMenuItem, EditorIsReadyEvent, IUpmadeDialogCloseEvent, IUpmadeIsPublicChangeEvent, IUpmadeMasterDetailItem, IUpmadeMasterDetailSelectEvent, IUpmadeMenuItem, IUpmadeMenuItemSelectEvent, IUpmadeMenuItemToggleChildMenuEvent, IUpmadeUser, LineArrowConfig, LocaleCode, LoginEvent, ObjectsAddedEvent, ObjectsRemovedEvent, ObjectsUpdatedEvent, ThemeAwareColor, ThemeName, ToolDisplayValues, UpmadeAgent, UpmadeAgentPresence, UpmadeAgentsChangeEvent, UpmadeAlignment, UpmadeAssetStorageConfig, UpmadeBaseObject, UpmadeBaseTool, UpmadeBrushToolConfig, UpmadeChatBoxChip, UpmadeChatBoxMention, UpmadeChatBoxMentionItem, UpmadeChatChipsChangeEvent, UpmadeChatContextConfig, UpmadeChatSession, UpmadeCursorLabelAction, UpmadeCursorLabelActionEvent, UpmadeDebugInfo, UpmadeDialogCloseReason, UpmadeFontMap, UpmadeGroup, UpmadeLineToolConfig, UpmadeLocale, UpmadeLoginConfig, UpmadeLoginProvider, UpmadeNotification, UpmadeObjectConfig, UpmadeObjectElementClickEvent, UpmadeObjectElementHighlight, UpmadeObjectElementHoverEvent, UpmadeObjectElementInfo, UpmadeObjectElementPickEvent, UpmadeObjectElementPickingOptions, UpmadeObjectExportFormat, UpmadeObjectTitlebarActionEvent, UpmadeObjectTitlebarConfig, UpmadeRemoteAgentPresence, UpmadeSettingsConfig, UpmadeShapeToolConfig, UpmadeShortcut, UpmadeSvgIconMap, UpmadeSyncConfig, UpmadeTermKey, UpmadeTermVars, UpmadeTextToolConfig, UpmadeTheme, UpmadeTitlebarMenuItem, UpmadeToolbarItem, UpmadeUndoState, UpmadeViewportState, UpmadeWorkspace } from "@upmade/core";
 export { BrushStyleOption } from "./components/upmade-brush-style/upmade-brush-style";
 export { UpmadeChatBoxMode } from "./components/upmade-chat-box/upmade-chat-box";
 export { DropdownOption } from "./components/upmade-dropdown/upmade-dropdown";
@@ -128,6 +128,16 @@ export namespace Components {
          */
         "loading": boolean;
         /**
+          * What the `@` menu offers, best first. The box filters them by what is typed after `@`: labels that start with it first, then labels with a word that does, then labels and `keywords` that contain it. Set it when `mentionQueryChange` reports that a mention starts; a menu that is open follows later changes.
+          * @default []
+         */
+        "mentionItems": UpmadeChatBoxMentionItem[];
+        /**
+          * Whether typing `@` at the start of the text or after a space opens a menu of `mentionItems` above the box, and whether the "+" menu shows `UPMADE_CHAT_BOX_MENU_MENTION_ITEM`. Picking an item replaces what was typed with `@` and its label; editing that text afterwards turns it back into plain text.
+          * @default false
+         */
+        "mentionsEnabled": boolean;
+        /**
           * Items of the "+" menu left of the input. The "+" is hidden without items. An item with `children` drills down: the menu stays open and slides in its children (any depth), with a back button. A picked item's `action` runs with its parent, then `menuItemSelect` is emitted. `isVisible` (also a function) hides items at every level, and an item whose children are all hidden is hidden too; a label that is a term key is translated.
           * @default []
          */
@@ -141,6 +151,10 @@ export namespace Components {
           * Placeholder text shown when the chat box is empty. Falls back to the localized term.
          */
         "placeholder"?: string;
+        /**
+          * Removes mentions by the id of their item, e.g. because the chip of a mentioned object was closed: their `@label` leaves the text, with a space next to it so no double space stays. With `keepText`, the text stays as plain words.
+         */
+        "removeMentions": (ids: string[], options?: { keepText?: boolean; }) => Promise<void>;
         /**
           * Resolved localized strings keyed by term key, supplied by the editor.
           * @default {}
@@ -336,7 +350,7 @@ export namespace Components {
         "centerObjectInViewport": (object: UpmadeBaseObject) => Promise<UpmadeBaseObject<HTMLElement | SVGElement>>;
         "centerObjects": (objects: UpmadeBaseObject[], animate?: boolean) => Promise<boolean>;
         /**
-          * Items of the chat box's "+" menu, left of the input. An item with `children` drills down: the menu stays open and slides in its children (any depth) with a back button. Defaults to "Add image" and "Add agent" (`UPMADE_DEFAULT_CHAT_BOX_MENU_ITEMS`); "Add agent" opens one child per agent: pink, green and yellow (`UPMADE_CHAT_BOX_MENU_AGENT_ITEMS`). Picking one of these shows an agent chip in its colour, named after the item (ID and `agentId` `upmade-chat-box-agent-<color>`), first among the chips; picking another agent replaces it. Sending a prompt with it adds that agent to the board unless it is there and, with a `chatSession`, runs the prompt as the agent (`chatSession.forAgent(agent)`); sending clears the chip. "Add image" only emits `chatBoxMenuItemSelect`: the app decides what it does. An item's `action` runs with its parent when it is picked. `[]` hides the "+".
+          * Items of the chat box's "+" menu, left of the input. An item with `children` drills down: the menu stays open and slides in its children (any depth) with a back button. Defaults to "Mention object", "Add image" and "Add agent" (`UPMADE_DEFAULT_CHAT_BOX_MENU_ITEMS`). "Mention object" types `@` into the box, which opens the menu of objects to mention; it is hidden while `chatContext.mentions` is `false`. "Add agent" opens one child per agent: pink, green and yellow (`UPMADE_CHAT_BOX_MENU_AGENT_ITEMS`). Picking one of these shows an agent chip in its colour, named after the item (ID and `agentId` `upmade-chat-box-agent-<color>`), first among the chips; picking another agent replaces it. Sending a prompt with it adds that agent to the board unless it is there and, with a `chatSession`, runs the prompt as the agent (`chatSession.forAgent(agent)`); sending clears the chip. "Add image" only emits `chatBoxMenuItemSelect`: the app decides what it does. An item's `action` runs with its parent when it is picked. `[]` hides the "+".
           * @default [...UPMADE_DEFAULT_CHAT_BOX_MENU_ITEMS]
          */
         "chatBoxMenuItems": IUpmadeMenuItem[];
@@ -1424,6 +1438,8 @@ declare global {
     };
     interface HTMLUpmadeChatBoxElementEventMap {
         "menuItemSelect": IUpmadeMenuItemSelectEvent;
+        "mentionQueryChange": string | null;
+        "mentionsChange": UpmadeChatBoxMention[];
         "chatSubmit": string;
         "chatStop": void;
         "modeChange": UpmadeChatBoxMode;
@@ -2289,6 +2305,16 @@ declare namespace LocalJSX {
          */
         "loading"?: boolean;
         /**
+          * What the `@` menu offers, best first. The box filters them by what is typed after `@`: labels that start with it first, then labels with a word that does, then labels and `keywords` that contain it. Set it when `mentionQueryChange` reports that a mention starts; a menu that is open follows later changes.
+          * @default []
+         */
+        "mentionItems"?: UpmadeChatBoxMentionItem[];
+        /**
+          * Whether typing `@` at the start of the text or after a space opens a menu of `mentionItems` above the box, and whether the "+" menu shows `UPMADE_CHAT_BOX_MENU_MENTION_ITEM`. Picking an item replaces what was typed with `@` and its label; editing that text afterwards turns it back into plain text.
+          * @default false
+         */
+        "mentionsEnabled"?: boolean;
+        /**
           * Items of the "+" menu left of the input. The "+" is hidden without items. An item with `children` drills down: the menu stays open and slides in its children (any depth), with a back button. A picked item's `action` runs with its parent, then `menuItemSelect` is emitted. `isVisible` (also a function) hides items at every level, and an item whose children are all hidden is hidden too; a label that is a term key is translated.
           * @default []
          */
@@ -2310,6 +2336,14 @@ declare namespace LocalJSX {
           * Emitted with the current text when the user submits the chat box.
          */
         "onChatSubmit"?: (event: UpmadeChatBoxCustomEvent<string>) => void;
+        /**
+          * Emitted with what is typed after `@` while the caret is in a mention being typed, e.g. `''` right after typing `@`, and with `null` once it is not.
+         */
+        "onMentionQueryChange"?: (event: UpmadeChatBoxCustomEvent<string | null>) => void;
+        /**
+          * Emitted with all mentions in the text, in text order, whenever one is added or removed: by picking an item, by editing or deleting its text, by `removeMentions()`, or when the text is cleared, e.g. after sending.
+         */
+        "onMentionsChange"?: (event: UpmadeChatBoxCustomEvent<UpmadeChatBoxMention[]>) => void;
         /**
           * Emitted when an item of the "+" menu is picked, after its `action`.
          */
@@ -2507,7 +2541,7 @@ declare namespace LocalJSX {
          */
         "assetStorageConfig"?: UpmadeAssetStorageConfig;
         /**
-          * Items of the chat box's "+" menu, left of the input. An item with `children` drills down: the menu stays open and slides in its children (any depth) with a back button. Defaults to "Add image" and "Add agent" (`UPMADE_DEFAULT_CHAT_BOX_MENU_ITEMS`); "Add agent" opens one child per agent: pink, green and yellow (`UPMADE_CHAT_BOX_MENU_AGENT_ITEMS`). Picking one of these shows an agent chip in its colour, named after the item (ID and `agentId` `upmade-chat-box-agent-<color>`), first among the chips; picking another agent replaces it. Sending a prompt with it adds that agent to the board unless it is there and, with a `chatSession`, runs the prompt as the agent (`chatSession.forAgent(agent)`); sending clears the chip. "Add image" only emits `chatBoxMenuItemSelect`: the app decides what it does. An item's `action` runs with its parent when it is picked. `[]` hides the "+".
+          * Items of the chat box's "+" menu, left of the input. An item with `children` drills down: the menu stays open and slides in its children (any depth) with a back button. Defaults to "Mention object", "Add image" and "Add agent" (`UPMADE_DEFAULT_CHAT_BOX_MENU_ITEMS`). "Mention object" types `@` into the box, which opens the menu of objects to mention; it is hidden while `chatContext.mentions` is `false`. "Add agent" opens one child per agent: pink, green and yellow (`UPMADE_CHAT_BOX_MENU_AGENT_ITEMS`). Picking one of these shows an agent chip in its colour, named after the item (ID and `agentId` `upmade-chat-box-agent-<color>`), first among the chips; picking another agent replaces it. Sending a prompt with it adds that agent to the board unless it is there and, with a `chatSession`, runs the prompt as the agent (`chatSession.forAgent(agent)`); sending clears the chip. "Add image" only emits `chatBoxMenuItemSelect`: the app decides what it does. An item's `action` runs with its parent when it is picked. `[]` hides the "+".
           * @default [...UPMADE_DEFAULT_CHAT_BOX_MENU_ITEMS]
          */
         "chatBoxMenuItems"?: IUpmadeMenuItem[];
@@ -3370,6 +3404,7 @@ declare namespace LocalJSX {
         "placeholder": string;
         "disabled": boolean;
         "loading": boolean;
+        "mentionsEnabled": boolean;
     }
     interface UpmadeColorAttributes {
         "value": string | ThemeAwareColor;

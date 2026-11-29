@@ -232,6 +232,8 @@ export type {
     UpmadeChatChipAppearance,
     UpmadeChatContextConfig,
     UpmadeChatChipsChangeEvent,
+    UpmadeChatBoxMention,
+    UpmadeChatBoxMentionItem,
     UpmadeTitlebarElement,
     UpmadeTitlebarTitle,
     UpmadeTitlebarText,

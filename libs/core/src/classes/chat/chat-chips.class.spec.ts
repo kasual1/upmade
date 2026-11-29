@@ -195,4 +195,86 @@ describe('UpmadeChatChips', () => {
       expect(ids(chips.chips)).toEqual(['a', 'custom']);
     });
   });
+
+  describe('mentions', () => {
+    let removedMentions: string[][];
+    const c = createObject('c', 'Gamma');
+
+    beforeEach(() => {
+      removedMentions = [];
+      chips = new UpmadeChatChips({
+        createChip: object => ({ id: 'ignored', label: object.name ?? '' }),
+        onMentionsRemove: objectIds => removedMentions.push(objectIds),
+      });
+    });
+
+    const shown = () => chips.chips.map(chip => [chip.id, chip.source]);
+
+    it('replaces the mention chips, keeping the place of those that stay', () => {
+      chips.setMentions([a, b]);
+      chips.addChips([{ id: 'note', label: 'Note' }], 'api');
+      chips.setMentions([b, c]);
+
+      expect(shown()).toEqual([
+        ['b', 'mention'],
+        ['note', 'api'],
+        ['c', 'mention'],
+      ]);
+      expect(removedMentions).toEqual([]);
+    });
+
+    it('keeps an object that already has an api chip as it is', () => {
+      chips.addObjects([a], 'api');
+      chips.setMentions([a]);
+
+      expect(shown()).toEqual([['a', 'api']]);
+    });
+
+    it('hides a mention behind the selection chip of its object and brings it back on deselection', () => {
+      chips.setMentions([a]);
+      chips.setSelection([a]);
+      expect(shown()).toEqual([['a', 'selection']]);
+
+      chips.setSelection([]);
+      expect(shown()).toEqual([['a', 'mention']]);
+    });
+
+    it('reports mentions that closing or clearing chips took away', () => {
+      chips.setMentions([a, b]);
+      chips.setSelection([c]);
+      chips.remove(['a', 'c']);
+      expect(removedMentions).toEqual([['a']]);
+
+      chips.clear();
+      expect(removedMentions).toEqual([['a'], ['b']]);
+    });
+
+    it('reports a mention whose selection chip was closed', () => {
+      chips.setMentions([a]);
+      chips.setSelection([a]);
+      chips.remove(['a']);
+
+      expect(removedMentions).toEqual([['a']]);
+      expect(shown()).toEqual([]);
+    });
+
+    it('clears mention chips after a prompt silently, without dismissing the selection chip hiding one', () => {
+      chips.setMentions([a, b]);
+      chips.setSelection([a]);
+      chips.clearSources(['mention']);
+
+      expect(shown()).toEqual([['a', 'selection']]);
+      chips.setSelection([]);
+      expect(shown()).toEqual([]);
+      expect(removedMentions).toEqual([]);
+    });
+
+    it('forgets the mentions of deleted objects without reporting them', () => {
+      chips.setMentions([a, b]);
+      chips.removeObjects(['a']);
+
+      expect(shown()).toEqual([['b', 'mention']]);
+      expect(removedMentions).toEqual([]);
+    });
+  });
 });

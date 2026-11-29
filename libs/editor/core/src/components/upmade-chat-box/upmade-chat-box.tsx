@@ -1,5 +1,18 @@
-import { Component, Element, Event, EventEmitter, h, Host, Listen, Prop, State, Watch } from '@stencil/core';
-import { IUpmadeMenuItem, IUpmadeMenuItemSelectEvent, UpmadeChatBoxChip, UpmadeTermKey } from '@upmade/core';
+import { Component, Element, Event, EventEmitter, h, Host, Listen, Method, Prop, State, Watch } from '@stencil/core';
+import {
+  IUpmadeMenuItem,
+  IUpmadeMenuItemSelectEvent,
+  UPMADE_CHAT_BOX_MENU_MENTION_ITEM,
+  UpmadeChatBoxChip,
+  UpmadeChatBoxMention,
+  UpmadeChatBoxMentionItem,
+  UpmadeMentionTrigger,
+  UpmadeTermKey,
+  filterMentionItems,
+  findMentionTrigger,
+  getMentionText,
+  updateMentionsForEdit,
+} from '@upmade/core';
 
 export type UpmadeChatBoxMode = 'collapsed' | 'expanded';
 
@@ -53,8 +66,34 @@ export class UpmadeChatBox {
    */
   @Prop() menuItems: IUpmadeMenuItem[] = [];
 
+  /**
+   * Whether typing `@` at the start of the text or after a space opens a menu of `mentionItems` above the box, and
+   * whether the "+" menu shows `UPMADE_CHAT_BOX_MENU_MENTION_ITEM`. Picking an item replaces what was typed with
+   * `@` and its label; editing that text afterwards turns it back into plain text.
+   */
+  @Prop() mentionsEnabled: boolean = false;
+
+  /**
+   * What the `@` menu offers, best first. The box filters them by what is typed after `@`: labels that start with it
+   * first, then labels with a word that does, then labels and `keywords` that contain it. Set it when
+   * `mentionQueryChange` reports that a mention starts; a menu that is open follows later changes.
+   */
+  @Prop() mentionItems: UpmadeChatBoxMentionItem[] = [];
+
   /** Emitted when an item of the "+" menu is picked, after its `action`. */
   @Event() menuItemSelect!: EventEmitter<IUpmadeMenuItemSelectEvent>;
+
+  /**
+   * Emitted with what is typed after `@` while the caret is in a mention being typed, e.g. `''` right after typing
+   * `@`, and with `null` once it is not.
+   */
+  @Event() mentionQueryChange!: EventEmitter<string | null>;
+
+  /**
+   * Emitted with all mentions in the text, in text order, whenever one is added or removed: by picking an item, by
+   * editing or deleting its text, by `removeMentions()`, or when the text is cleared, e.g. after sending.
+   */
+  @Event() mentionsChange!: EventEmitter<UpmadeChatBoxMention[]>;
 
   /** Emitted with the current text when the user submits the chat box. */
   @Event() chatSubmit!: EventEmitter<string>;
@@ -101,6 +140,26 @@ export class UpmadeChatBox {
   private menuButtonRef?: HTMLButtonElement;
 
   @State() isScrollable = false;
+
+  /** The mention the caret is typing, while the `@` menu may show. */
+  @State() mentionTrigger: UpmadeMentionTrigger | null = null;
+
+  /** Index of the highlighted item of the `@` menu. */
+  @State() activeMentionIndex = 0;
+
+  /** Mentions in the text, in text order. Kept in step with every edit. */
+  private mentions: UpmadeChatBoxMention[] = [];
+
+  /** The text the mentions were last placed in, to tell what an edit changed. */
+  private mentionText = '';
+
+  /** Start of a mention whose menu was closed with Escape; it stays closed until another mention starts. */
+  private dismissedMentionStart: number | null = null;
+
+  /** Set while the box inserts a picked mention, whose input must not reopen the menu. */
+  private isInsertingMention = false;
+
+  private mentionListRef?: HTMLDivElement;
 
   /** True while the box is expanded only because the text overflowed the collapsed row. */
   private isAutoExpanded = false;
@@ -159,10 +218,26 @@ export class UpmadeChatBox {
     if (this.textareaRef && this.textareaRef.value !== newValue) {
       this.textareaRef.value = newValue ?? '';
     }
+    // Text set from outside, e.g. cleared after sending: mentions it changed go.
+    this.followMentionText(newValue ?? '');
+    this.updateMentionTrigger();
 
     if (this.isAutoExpanded && !newValue) {
       this.isAutoExpanded = false;
       this.mode = 'collapsed';
+    }
+  }
+
+  @Watch('mentionsEnabled')
+  onMentionsEnabledChange(): void {
+    this.updateMentionTrigger();
+  }
+
+  @Watch('mentionItems')
+  onMentionItemsChange(): void {
+    const count = this.getVisibleMentionItems().length;
+    if (this.activeMentionIndex >= count) {
+      this.activeMentionIndex = Math.max(0, count - 1);
     }
   }
 
@@ -176,6 +251,18 @@ export class UpmadeChatBox {
   componentDidRender(): void {
     this.expandIfOverflowing();
     this.scheduleCaretUpdate();
+    this.revealActiveMention();
+  }
+
+  /** The option scrolled into view last, so the list scrolls only when the highlight moves. */
+  private revealedMentionOption?: Element;
+
+  private revealActiveMention(): void {
+    const option = this.mentionListRef?.querySelector('.chat-mention-option.active') ?? undefined;
+    if (option && option !== this.revealedMentionOption) {
+      option.scrollIntoView?.({ block: 'nearest' });
+    }
+    this.revealedMentionOption = option;
   }
 
   connectedCallback(): void {
@@ -208,6 +295,7 @@ export class UpmadeChatBox {
       this.caretFrame = undefined;
       this.updateInputHeight();
       this.updateCaret();
+      this.updateMentionTrigger();
     });
   };
 
@@ -347,7 +435,12 @@ export class UpmadeChatBox {
   private handleInput = (event: Event): void => {
     this.shouldRevealCaret = true;
     this.isTyping = true;
-    this.value = (event.target as HTMLTextAreaElement).value;
+    const textarea = event.target as HTMLTextAreaElement;
+    this.followMentionText(textarea.value, textarea.selectionEnd);
+    this.value = textarea.value;
+    if (!this.isInsertingMention) {
+      this.updateMentionTrigger();
+    }
     this.expandIfOverflowing();
     this.scheduleCaretUpdate();
   };
@@ -392,6 +485,7 @@ export class UpmadeChatBox {
 
   private handleBlur = (): void => {
     this.isFocused = false;
+    this.updateMentionTrigger();
     if (this.isAutoExpanded) {
       this.isAutoExpanded = false;
       this.mode = 'collapsed';
@@ -407,6 +501,10 @@ export class UpmadeChatBox {
     this.shouldRevealCaret = true;
     this.isTyping = true;
     this.scheduleCaretUpdate();
+
+    if (this.handleMentionKeyDown(event)) {
+      return;
+    }
 
     if (event.key === 'Escape' && !event.isComposing) {
       event.preventDefault();
@@ -512,6 +610,268 @@ export class UpmadeChatBox {
     this.submit();
   };
 
+  // ─── "@" mentions ───────────────────────────────────────────────────────────
+
+  /**
+   * Removes mentions by the id of their item, e.g. because the chip of a mentioned object was closed: their `@label`
+   * leaves the text, with a space next to it so no double space stays. With `keepText`, the text stays as plain words.
+   */
+  @Method()
+  async removeMentions(ids: string[], options: { keepText?: boolean } = {}): Promise<void> {
+    const removing = new Set(ids);
+    const removed = this.mentions.filter(mention => removing.has(mention.id));
+    if (removed.length === 0) {
+      return;
+    }
+    if (options.keepText) {
+      this.setMentions(this.mentions.filter(mention => !removing.has(mention.id)));
+      return;
+    }
+
+    let text = this.mentionText;
+    let mentions = this.mentions.filter(mention => !removing.has(mention.id));
+    const textarea = this.textareaRef;
+    let caret = textarea ? textarea.selectionStart : text.length;
+    // From the last to the first, so earlier positions stay valid.
+    for (const mention of [...removed].sort((a, b) => b.start - a.start)) {
+      let start = mention.start;
+      let end = mention.end;
+      if (text[end] === ' ') {
+        end++;
+      } else if (start > 0 && text[start - 1] === ' ') {
+        start--;
+      }
+      const next = text.slice(0, start) + text.slice(end);
+      mentions = updateMentionsForEdit(text, next, mentions);
+      caret = caret >= end ? caret - (end - start) : Math.min(caret, start);
+      text = next;
+    }
+
+    this.mentionText = text;
+    this.setMentions(mentions);
+    this.value = text;
+    if (textarea) {
+      textarea.value = text;
+      if (this.host.shadowRoot?.activeElement === textarea) {
+        textarea.setSelectionRange(caret, caret);
+      }
+    }
+    this.updateMentionTrigger();
+    this.scheduleCaretUpdate();
+  }
+
+  /** Moves the mentions along with a new text; `caret` places the edit exactly. */
+  private followMentionText(text: string, caret?: number): void {
+    if (text === this.mentionText) {
+      return;
+    }
+    const mentions = updateMentionsForEdit(this.mentionText, text, this.mentions, caret);
+    this.mentionText = text;
+    this.setMentions(mentions);
+  }
+
+  /** Stores the mentions and emits `mentionsChange` when one was added or removed (not when they only moved). */
+  private setMentions(mentions: UpmadeChatBoxMention[]): void {
+    const previous = this.mentions;
+    this.mentions = mentions;
+    const key = (list: UpmadeChatBoxMention[]) => list.map(mention => `${mention.id}\u0000${mention.label}`).join('\u0001');
+    if (key(previous) !== key(mentions)) {
+      this.mentionsChange.emit(mentions.map(mention => ({ ...mention })));
+    }
+  }
+
+  /** Finds the mention the caret is typing, unless the box is unfocused, has a selection or offers no mentions. */
+  private updateMentionTrigger(): void {
+    const textarea = this.textareaRef;
+    let trigger: UpmadeMentionTrigger | null = null;
+    if (this.mentionsEnabled && !this.disabled && textarea && this.isFocused && textarea.selectionStart === textarea.selectionEnd) {
+      trigger = findMentionTrigger(textarea.value, textarea.selectionStart, this.mentions);
+    }
+    if (trigger?.start !== this.dismissedMentionStart) {
+      this.dismissedMentionStart = null;
+    } else {
+      trigger = null;
+    }
+
+    const previous = this.mentionTrigger;
+    if (previous?.start === trigger?.start && previous?.query === trigger?.query) {
+      return;
+    }
+    this.mentionTrigger = trigger;
+    this.activeMentionIndex = 0;
+    if ((previous?.query ?? null) !== (trigger?.query ?? null)) {
+      this.mentionQueryChange.emit(trigger ? trigger.query : null);
+    }
+  }
+
+  /** The items the `@` menu shows for what is typed; empty while it is closed. */
+  private getVisibleMentionItems(): UpmadeChatBoxMentionItem[] {
+    return this.mentionTrigger ? filterMentionItems(this.mentionItems ?? [], this.mentionTrigger.query) : [];
+  }
+
+  /** Handles the keys of the `@` menu and of mentions in the text. Returns whether the key was used. */
+  private handleMentionKeyDown(event: KeyboardEvent): boolean {
+    if (event.isComposing || event.altKey || event.ctrlKey || event.metaKey) {
+      return false;
+    }
+    const items = this.getVisibleMentionItems();
+    if (items.length > 0) {
+      const active = Math.min(this.activeMentionIndex, items.length - 1);
+      switch (event.key) {
+        case 'ArrowDown':
+          event.preventDefault();
+          this.activeMentionIndex = (active + 1) % items.length;
+          return true;
+        case 'ArrowUp':
+          event.preventDefault();
+          this.activeMentionIndex = (active - 1 + items.length) % items.length;
+          return true;
+        case 'Enter':
+        case 'Tab':
+          if (event.shiftKey) {
+            return false;
+          }
+          event.preventDefault();
+          this.pickMention(items[active]);
+          return true;
+        case 'Escape':
+          event.preventDefault();
+          event.stopPropagation();
+          this.dismissedMentionStart = this.mentionTrigger?.start ?? null;
+          this.updateMentionTrigger();
+          return true;
+      }
+    }
+    return this.deleteWholeMention(event);
+  }
+
+  /** Backspace right after a mention, or Delete right before it, removes all of it at once, like a token. */
+  private deleteWholeMention(event: KeyboardEvent): boolean {
+    const textarea = this.textareaRef;
+    if (!textarea || (event.key !== 'Backspace' && event.key !== 'Delete') || event.shiftKey || textarea.selectionStart !== textarea.selectionEnd) {
+      return false;
+    }
+    const caret = textarea.selectionStart;
+    const mention = this.mentions.find(candidate => (event.key === 'Backspace' ? candidate.end === caret : candidate.start === caret));
+    if (!mention) {
+      return false;
+    }
+    event.preventDefault();
+    textarea.setSelectionRange(mention.start, mention.end);
+    this.replaceSelection('');
+    return true;
+  }
+
+  /** Replaces what is typed after `@` with the item's `@label` and a space, and records the mention. */
+  private pickMention(item: UpmadeChatBoxMentionItem): void {
+    const textarea = this.textareaRef;
+    const trigger = this.mentionTrigger;
+    if (!textarea || !trigger || !item) {
+      return;
+    }
+    const caret = textarea.selectionStart;
+    const text = getMentionText(item.label);
+    const following = textarea.value[caret];
+    const insert = following === undefined || !/\s/.test(following) ? `${text} ` : text;
+    textarea.setSelectionRange(trigger.start, caret);
+    this.isInsertingMention = true;
+    try {
+      this.replaceSelection(insert);
+    } finally {
+      this.isInsertingMention = false;
+    }
+    const mention: UpmadeChatBoxMention = { id: item.id, label: item.label, start: trigger.start, end: trigger.start + text.length };
+    const mentions = [...this.mentions.filter(other => other.end <= mention.start || other.start >= mention.end), mention].sort((a, b) => a.start - b.start);
+    this.setMentions(mentions);
+    this.updateMentionTrigger();
+  }
+
+  /**
+   * Replaces the selected text as typing would, so the browser's undo history keeps it, and falls back to setting the
+   * text where `insertText` is unavailable. Either way the box follows the edit like any input.
+   */
+  private replaceSelection(text: string): void {
+    const textarea = this.textareaRef;
+    if (!textarea) {
+      return;
+    }
+    if (this.host.shadowRoot?.activeElement !== textarea) {
+      textarea.focus();
+    }
+    const command = text ? 'insertText' : 'delete';
+    let done = false;
+    try {
+      done = typeof document.execCommand === 'function' && document.execCommand(command, false, text);
+    } catch {
+      done = false;
+    }
+    if (!done) {
+      textarea.setRangeText(text, textarea.selectionStart, textarea.selectionEnd, 'end');
+      // `Event` is Stencil's decorator here.
+      textarea.dispatchEvent(new window.Event('input', { bubbles: true }));
+    }
+  }
+
+  /** Starts a mention from the "+" menu: `@` at the end of the text, after a space where needed. */
+  private startMention(): void {
+    const textarea = this.textareaRef;
+    if (!textarea || this.disabled) {
+      return;
+    }
+    textarea.focus();
+    const end = textarea.value.length;
+    textarea.setSelectionRange(end, end);
+    const before = textarea.value[end - 1];
+    this.replaceSelection(before === undefined || /\s/.test(before) ? '@' : ' @');
+    this.updateMentionTrigger();
+  }
+
+  private renderMentionMenu() {
+    const items = this.getVisibleMentionItems();
+    if (items.length === 0) {
+      return null;
+    }
+    const active = Math.min(this.activeMentionIndex, items.length - 1);
+    return (
+      <div class="chat-mention-menu" onMouseDown={this.preventFocusChange}>
+        <div
+          ref={el => (this.mentionListRef = el)}
+          id="chat-mention-list"
+          class="chat-mention-list"
+          role="listbox"
+          aria-label={this.terms['chatBox.mentions'] ?? 'Objects to mention'}
+        >
+          {items.map((item, index) => (
+            <div
+              key={item.id}
+              id={`chat-mention-option-${index}`}
+              class={{ 'chat-mention-option': true, active: index === active }}
+              role="option"
+              aria-selected={index === active ? 'true' : 'false'}
+              onMouseMove={() => {
+                if (this.activeMentionIndex !== index) {
+                  this.activeMentionIndex = index;
+                }
+              }}
+              onClick={() => this.pickMention(item)}
+            >
+              {item.icon && (
+                <upmade-icon
+                  class="chat-mention-icon"
+                  name={item.icon}
+                  size={16}
+                  style={item.color ? { color: item.color, '--upmade-icon-color': item.color } : undefined}
+                  aria-hidden="true"
+                ></upmade-icon>
+              )}
+              <span class="chat-mention-label">{item.label}</span>
+            </div>
+          ))}
+        </div>
+      </div>
+    );
+  }
+
   // ─── "+" menu ───────────────────────────────────────────────────────────────
 
   private toggleMenu = async (event: MouseEvent) => {
@@ -544,6 +904,9 @@ export class UpmadeChatBox {
   private async resolveMenuLevel(levelItems: IUpmadeMenuItem[], configured: Map<IUpmadeMenuItem, IUpmadeMenuItem>): Promise<IUpmadeMenuItem[]> {
     const items = await Promise.all(
       levelItems.map(async (item): Promise<IUpmadeMenuItem | null> => {
+        if (item === UPMADE_CHAT_BOX_MENU_MENTION_ITEM && !this.mentionsEnabled) {
+          return null;
+        }
         let isVisible: boolean;
         try {
           isVisible = (typeof item.isVisible === 'function' ? await item.isVisible() : item.isVisible) !== false;
@@ -576,15 +939,18 @@ export class UpmadeChatBox {
     const { item: shownItem, parent: shownParent } = event.detail;
     const item = this.configuredMenuItems.get(shownItem) ?? shownItem;
     const parent = shownParent ? this.configuredMenuItems.get(shownParent) ?? shownParent : null;
+    this.closeMenu();
     if (!item.isDisabled) {
       try {
         item.action?.(item, parent);
       } catch (error) {
         console.error('[Upmade] A chat box menu action failed:', error);
       }
+      if (item === UPMADE_CHAT_BOX_MENU_MENTION_ITEM) {
+        this.startMention();
+      }
       this.menuItemSelect.emit({ item, parent });
     }
-    this.closeMenu();
   };
 
   private renderMenu() {
@@ -624,11 +990,14 @@ export class UpmadeChatBox {
     // A collapsed, unfocused box previews only the first line, since textareas cannot truncate explicit line breaks.
     const lines = (this.value ?? '').split('\n');
     const showPreview = this.mode === 'collapsed' && !this.isFocused && lines.length > 1;
+    const mentionItemCount = this.getVisibleMentionItems().length;
+    const isMentionMenuOpen = mentionItemCount > 0;
 
     return (
       <Host>
         {this.renderChips()}
         <div class="chat-box" aria-busy={this.loading ? 'true' : 'false'}>
+          {this.renderMentionMenu()}
           {this.loading && (
             <svg class="chat-progress" aria-hidden="true">
               <rect class="chat-progress-ring" x="1" y="1" pathLength="100" />
@@ -642,6 +1011,10 @@ export class UpmadeChatBox {
               value={this.value}
               placeholder={this.resolvedPlaceholder}
               aria-label={this.resolvedPlaceholder}
+              aria-autocomplete={this.mentionsEnabled ? 'list' : undefined}
+              aria-controls={isMentionMenuOpen ? 'chat-mention-list' : undefined}
+              aria-expanded={this.mentionsEnabled ? String(isMentionMenuOpen) : undefined}
+              aria-activedescendant={isMentionMenuOpen ? `chat-mention-option-${Math.min(this.activeMentionIndex, mentionItemCount - 1)}` : undefined}
               disabled={this.disabled}
               rows={this.mode === 'collapsed' ? 1 : 2}
               onInput={this.handleInput}

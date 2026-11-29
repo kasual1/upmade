@@ -13,6 +13,12 @@ export interface UpmadeChatChipsOptions {
   createChip: (object: UpmadeBaseObject, source: UpmadeChatChipSource, element?: UpmadeObjectElementInfo) => UpmadeChatBoxChip | null;
   /** Called after the chips changed. */
   onChange?: (event: UpmadeChatChipsChangeEvent) => void;
+  /**
+   * Called with the ids of mentioned objects whose mention chips `remove()` or `clear()` took away, e.g. because the
+   * user closed the chip, so the mentions can leave the text as well. Not called by `setMentions()`, `clearSources()`
+   * or `removeObjects()`.
+   */
+  onMentionsRemove?: (objectIds: string[]) => void;
 }
 
 /** An added chip: one for an object, rebuilt like the derived chips, or a custom one kept as it is. */
@@ -127,8 +133,36 @@ export class UpmadeChatChips {
     this.refresh();
   }
 
+  /**
+   * Replaces the mention chips with one per object, e.g. for the objects mentioned in the chat box text. Mention
+   * chips that stay keep their place; objects that already have an added chip keep it.
+   */
+  setMentions(objects: UpmadeBaseObject[]): void {
+    const wanted = new Map(objects.map(object => [object.id, object]));
+    const kept: UpmadeAddedChatChip[] = [];
+    for (const entry of this._added) {
+      if (entry.kind !== 'object' || entry.source !== 'mention') {
+        kept.push(entry);
+      } else if (wanted.has(entry.id)) {
+        kept.push({ ...entry, object: wanted.get(entry.id)! });
+      }
+    }
+    const existing = new Set(kept.map(entry => (entry.kind === 'object' ? entry.id : entry.chip.id)));
+    for (const [id, object] of wanted) {
+      if (!existing.has(id)) {
+        kept.push({ kind: 'object', object, source: 'mention', id });
+      }
+    }
+    this._added = kept;
+    this.refresh();
+  }
+
   /** Removes chips by id, the way closing them does. */
   remove(ids: string[]): void {
+    this.removeChips(ids, true);
+  }
+
+  private removeChips(ids: string[], notifyMentions: boolean): void {
     const removing = new Set(ids);
     for (const chip of this._chips) {
       if (!removing.has(chip.id)) {
@@ -142,8 +176,17 @@ export class UpmadeChatChips {
         this._dismissed.add(chip.id);
       }
     }
+    const removedMentions = this._added.filter(entry => entry.kind === 'object' && entry.source === 'mention' && removing.has(entry.id));
     this._added = this._added.filter(entry => !removing.has(entry.kind === 'object' ? entry.id : entry.chip.id));
     this.refresh();
+    this.notifyMentionsRemoved(notifyMentions ? removedMentions : []);
+  }
+
+  private notifyMentionsRemoved(entries: UpmadeAddedChatChip[]): void {
+    const ids = entries.map(entry => (entry.kind === 'object' ? entry.id : entry.chip.id));
+    if (ids.length > 0) {
+      this._options.onMentionsRemove?.(ids);
+    }
   }
 
   /** Removes every chip. Selected objects get their chips back when they are selected again. */
@@ -155,17 +198,28 @@ export class UpmadeChatChips {
       }
     }
     this._picks.clear();
+    const removedMentions = this._added.filter(entry => entry.kind === 'object' && entry.source === 'mention');
     this._added = [];
     this.refresh();
+    this.notifyMentionsRemoved(removedMentions);
   }
 
-  /** Removes the chips of the given sources, e.g. after a prompt was sent. */
+  /**
+   * Removes the chips of the given sources, e.g. after a prompt was sent. Mention chips hidden behind a selection
+   * chip of the same object go too, and mentions are not reported to `onMentionsRemove`: the sent text goes anyway.
+   */
   clearSources(sources: readonly UpmadeChatChipSource[]): void {
-    const ids = this._chips.filter(chip => chip.source && sources.includes(chip.source)).map(chip => chip.id);
-    if (ids.length > 0) {
-      this.remove(ids);
+    const shown = new Set(this._chips.filter(chip => chip.source && sources.includes(chip.source)).map(chip => chip.id));
+    const before = this._added.length;
+    // An entry hidden behind a derived chip of the same object leaves on its own, without dismissing that chip.
+    this._added = this._added.filter(entry => !(entry.kind === 'object' && sources.includes(entry.source) && !shown.has(entry.id)));
+    if (shown.size > 0) {
+      this.removeChips([...shown], false);
+    } else if (this._added.length !== before) {
+      this.refresh();
     }
   }
+
 
   /** Forgets objects that were deleted, with their picks and added chips. */
   removeObjects(objectIds: string[]): void {

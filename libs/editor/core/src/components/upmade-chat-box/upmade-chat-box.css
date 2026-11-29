@@ -357,3 +357,65 @@
     transition: none;
   }
 }
+
+/*
+ * The "@" menu opens above the card, over the chips, and looks like the editor's other menus. About eight rows show;
+ * the rest scroll. It never takes focus: the input keeps it, and the highlighted row follows the arrow keys.
+ */
+.chat-mention-menu {
+  position: absolute;
+  left: 0;
+  bottom: calc(100% + 8px);
+  z-index: 3;
+  box-sizing: border-box;
+  width: min(320px, 100%);
+  padding: var(--upmade-menu-padding, 8px);
+  border: var(--upmade-menu-border, 1px solid #ebebeb);
+  border-radius: var(--upmade-menu-border-radius, 12px);
+  background-color: var(--upmade-menu-background-color, #ffffff);
+  box-shadow: var(--upmade-menu-box-shadow, 0 0 3px rgba(0, 0, 0, 0.08));
+  font-family: var(--upmade-menu-font-family, var(--upmade-global-font-family, sans-serif));
+  pointer-events: auto;
+}
+
+.chat-mention-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--upmade-menu-gap, 4px);
+  max-height: calc(8 * var(--upmade-menu-item-height, 40px) + 7 * var(--upmade-menu-gap, 4px));
+  overflow-y: auto;
+  scrollbar-color: var(--upmade-global-scrollbar-thumb-color, #ebebeb) transparent;
+  scrollbar-width: thin;
+}
+
+.chat-mention-option {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+  box-sizing: border-box;
+  height: var(--upmade-menu-item-height, 40px);
+  min-height: var(--upmade-menu-item-min-height, 40px);
+  padding: var(--upmade-menu-item-padding, 8px);
+  border-radius: var(--upmade-menu-item-border-radius, 12px);
+  color: var(--upmade-menu-item-color, #333333);
+  font-size: var(--upmade-menu-item-font-size, 14px);
+  cursor: var(--upmade-global-pointer-cursor, pointer);
+  -webkit-tap-highlight-color: transparent;
+}
+
+.chat-mention-option.active {
+  background-color: var(--upmade-menu-item-overlay-background-color, hsl(0, 0%, 0%, 4.3%));
+}
+
+.chat-mention-icon {
+  --upmade-icon-color: var(--upmade-menu-item-color, #333333);
+  flex-shrink: 0;
+}
+
+.chat-mention-label {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}

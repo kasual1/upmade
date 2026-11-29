@@ -87,6 +87,11 @@ export interface UpmadeChatContextConfig {
   chip?: (context: UpmadeChatChipContext) => UpmadeChatChipAppearance | null | undefined;
   /** Sources whose chips are removed after a prompt is sent. Defaults to `['mention']`. */
   clearOnSubmit?: UpmadeChatChipSource[];
+  /**
+   * Whether typing `@` in the chat box opens a menu of the objects on the board to mention, and whether the "+" menu
+   * shows "Mention object". A mentioned object gets a chip, like a selected one. Defaults to `true`.
+   */
+  mentions?: boolean;
 }
 
 /** Emitted by the editor whenever its chat box chips change. */
@@ -98,6 +103,42 @@ export interface UpmadeChatChipsChangeEvent {
   /** Chips that are gone. */
   removed: UpmadeChatBoxChip[];
 }
+
+/** An entry of the chat box's `@` menu: something the user can mention, usually an object on the board. */
+export interface UpmadeChatBoxMentionItem {
+  /** Unique, stable identifier, e.g. the object's id. Mentions refer to their item by it. */
+  id: string;
+  /** Text shown in the menu and inserted after `@` when the item is picked, e.g. the object's title. */
+  label: string;
+  /** Registered icon shown before the label, e.g. the object's type icon. */
+  icon?: UpmadeIconName;
+  /** Colour of the icon, any CSS colour. The theme's icon colour when omitted. */
+  color?: string;
+  /** Further words the query matches, not shown, e.g. the localized type label (`'Shape'`). */
+  keywords?: string[];
+}
+
+/** A mention in the chat box text: `@` followed by the label of the item it was picked from. */
+export interface UpmadeChatBoxMention {
+  /** The id of the mentioned item. */
+  id: string;
+  /** The label inserted after `@`, as it was when the item was picked. */
+  label: string;
+  /** Index of the `@` in the text. */
+  start: number;
+  /** Index just after the label. */
+  end: number;
+}
+
+/**
+ * Item of the chat box's "+" menu that starts a mention: it inserts `@` at the caret and opens the `@` menu. Shown by
+ * default while the chat box offers mentions.
+ */
+export const UPMADE_CHAT_BOX_MENU_MENTION_ITEM: Readonly<IUpmadeMenuItem> = Object.freeze({
+  id: 'mention',
+  label: 'chatBox.menu.mention',
+  icon: 'atSign',
+});
 
 /** Item of the chat box's "+" menu that adds an image. Shown by default; what it does is up to the app (`chatBoxMenuItemSelect`). */
 export const UPMADE_CHAT_BOX_MENU_IMAGE_ITEM: Readonly<IUpmadeMenuItem> = Object.freeze({
@@ -132,6 +173,7 @@ export const UPMADE_CHAT_BOX_MENU_AGENT_ITEM: Readonly<IUpmadeMenuItem> = Object
 
 /** The default items of the chat box's "+" menu. */
 export const UPMADE_DEFAULT_CHAT_BOX_MENU_ITEMS: readonly Readonly<IUpmadeMenuItem>[] = Object.freeze([
+  UPMADE_CHAT_BOX_MENU_MENTION_ITEM,
   UPMADE_CHAT_BOX_MENU_IMAGE_ITEM,
   UPMADE_CHAT_BOX_MENU_AGENT_ITEM,
 ]);

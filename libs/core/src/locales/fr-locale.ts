@@ -109,6 +109,8 @@ export const FR_LOCALE: UpmadeLocale = {
     'chatBox.menu.agent.green': 'Vert',
     'chatBox.menu.agent.yellow': 'Jaune',
     'chatBox.menu.back': 'Retour',
+    'chatBox.menu.mention': 'Mentionner un objet',
+    'chatBox.mentions': 'Objets à mentionner',
 
     // Utility panel
     'utility.undo': 'Annuler',

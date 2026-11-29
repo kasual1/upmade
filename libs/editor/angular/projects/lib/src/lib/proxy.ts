@@ -15,19 +15,22 @@ import { defineCustomElement as defineUpmadeSplitButton } from '@upmade/editor/d
 import { defineCustomElement as defineUpmadeStrokeSize } from '@upmade/editor/dist/components/upmade-stroke-size.js';
 @ProxyCmp({
   defineCustomElementFn: defineUpmadeChatBox,
-  inputs: ['chips', 'disabled', 'loading', 'menuItems', 'mode', 'placeholder', 'terms', 'value']
+  inputs: ['chips', 'disabled', 'loading', 'mentionItems', 'mentionsEnabled', 'menuItems', 'mode', 'placeholder', 'terms', 'value'],
+  methods: ['removeMentions']
 })
 @Component({
   selector: 'upmade-chat-box',
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: '<ng-content></ng-content>',
   // eslint-disable-next-line @angular-eslint/no-inputs-metadata-property
-  inputs: ['chips', 'disabled', 'loading', 'menuItems', 'mode', 'placeholder', 'terms', 'value'],
-  outputs: ['menuItemSelect', 'chatSubmit', 'chatStop', 'modeChange', 'chatChipRemove'],
+  inputs: ['chips', 'disabled', 'loading', 'mentionItems', 'mentionsEnabled', 'menuItems', 'mode', 'placeholder', 'terms', 'value'],
+  outputs: ['menuItemSelect', 'mentionQueryChange', 'mentionsChange', 'chatSubmit', 'chatStop', 'modeChange', 'chatChipRemove'],
 })
 export class UpmadeChatBox {
   protected el: HTMLUpmadeChatBoxElement;
   @Output() menuItemSelect = new EventEmitter<UpmadeChatBoxCustomEvent<IUpmadeChatBoxIUpmadeMenuItemSelectEvent>>();
+  @Output() mentionQueryChange = new EventEmitter<UpmadeChatBoxCustomEvent<string | null>>();
+  @Output() mentionsChange = new EventEmitter<UpmadeChatBoxCustomEvent<IUpmadeChatBoxUpmadeChatBoxMention[]>>();
   @Output() chatSubmit = new EventEmitter<UpmadeChatBoxCustomEvent<string>>();
   @Output() chatStop = new EventEmitter<UpmadeChatBoxCustomEvent<void>>();
   @Output() modeChange = new EventEmitter<UpmadeChatBoxCustomEvent<IUpmadeChatBoxUpmadeChatBoxMode>>();
@@ -41,6 +44,7 @@ export class UpmadeChatBox {
 
 import type { UpmadeChatBoxCustomEvent } from '@upmade/editor/dist/components';
 import type { IUpmadeMenuItemSelectEvent as IUpmadeChatBoxIUpmadeMenuItemSelectEvent } from '@upmade/editor/dist/components';
+import type { UpmadeChatBoxMention as IUpmadeChatBoxUpmadeChatBoxMention } from '@upmade/editor/dist/components';
 import type { UpmadeChatBoxMode as IUpmadeChatBoxUpmadeChatBoxMode } from '@upmade/editor/dist/components';
 import type { UpmadeChatBoxChip as IUpmadeChatBoxUpmadeChatBoxChip } from '@upmade/editor/dist/components';
 
@@ -49,6 +53,16 @@ export declare interface UpmadeChatBox extends Components.UpmadeChatBox {
    * Emitted when an item of the "+" menu is picked, after its `action`.
    */
   menuItemSelect: EventEmitter<UpmadeChatBoxCustomEvent<IUpmadeChatBoxIUpmadeMenuItemSelectEvent>>;
+  /**
+   * Emitted with what is typed after `@` while the caret is in a mention being typed, e.g. `''` right after typing
+`@`, and with `null` once it is not.
+   */
+  mentionQueryChange: EventEmitter<UpmadeChatBoxCustomEvent<string | null>>;
+  /**
+   * Emitted with all mentions in the text, in text order, whenever one is added or removed: by picking an item, by
+editing or deleting its text, by `removeMentions()`, or when the text is cleared, e.g. after sending.
+   */
+  mentionsChange: EventEmitter<UpmadeChatBoxCustomEvent<IUpmadeChatBoxUpmadeChatBoxMention[]>>;
   /**
    * Emitted with the current text when the user submits the chat box.
    */

@@ -112,6 +112,10 @@ import { UpmadeSvgIconMap } from "@upmade/core";
 import {
   EN_LOCALE,
   UPMADE_OBJECT_TYPE_ICONS,
+  UPMADE_OBJECT_TYPE_TERMS,
+  UpmadeChatBoxMention,
+  UpmadeChatBoxMentionItem,
+  rankMentionCandidates,
   UpmadeChatBoxChip,
   UpmadeChatChips,
   UpmadeChatChipSource,
@@ -497,8 +501,9 @@ export class UpmadeEditor {
   @Prop() chatBoxMode: UpmadeChatBoxMode = "collapsed";
   /**
    * Items of the chat box's "+" menu, left of the input. An item with `children` drills down: the menu stays open and
-   * slides in its children (any depth) with a back button. Defaults to "Add image" and "Add agent"
-   * (`UPMADE_DEFAULT_CHAT_BOX_MENU_ITEMS`); "Add agent" opens one child per agent: pink, green and yellow
+   * slides in its children (any depth) with a back button. Defaults to "Mention object", "Add image" and "Add agent"
+   * (`UPMADE_DEFAULT_CHAT_BOX_MENU_ITEMS`). "Mention object" types `@` into the box, which opens the menu of objects to
+   * mention; it is hidden while `chatContext.mentions` is `false`. "Add agent" opens one child per agent: pink, green and yellow
    * (`UPMADE_CHAT_BOX_MENU_AGENT_ITEMS`). Picking one of these shows an agent chip in its colour, named after the item
    * (ID and `agentId` `upmade-chat-box-agent-<color>`), first among the chips; picking another agent replaces it.
    * Sending a prompt with it adds that agent to the board unless it is there and, with a `chatSession`, runs the prompt
@@ -518,11 +523,13 @@ export class UpmadeEditor {
   @Watch("chatContext")
   onChatContextChange() {
     this.chatChipsState.configure(this.chatContext ?? {});
+    this.scheduleMentionItemsRefresh();
   }
   @Watch("objectConfig")
   @Watch("objectTitlebar")
   onChatChipInputsChange() {
     this.chatChipsState.refresh();
+    this.scheduleMentionItemsRefresh();
   }
   /**
    * A chat session the chat box sends its prompts to, with the chat box chips as what they refer to. A prompt sent with
@@ -663,6 +670,8 @@ export class UpmadeEditor {
   }
   /** The chips above the chat box, mirrored from `chatChipsState` so the box re-renders. */
   @State() chatChips: UpmadeChatBoxChip[] = [];
+  /** What the chat box's `@` menu offers, ranked; computed while the user types a mention. */
+  @State() chatMentionItems: UpmadeChatBoxMentionItem[] = [];
   /** Available locales as `{ code, label }` options for the settings language selector. */
   @State() availableLocaleOptions: { code: LocaleCode; label: string }[] = [];
   @State() currentZoomPercent: number = 100;
@@ -1807,6 +1816,7 @@ export class UpmadeEditor {
   handleObjectsChange(event: CustomEvent<UpmadeBaseObject[]>) {
     event.stopPropagation();
     this.objectsChange.emit(event.detail);
+    this.scheduleMentionItemsRefresh();
   }
 
   handleObjectsAdded(event: CustomEvent<ObjectsAddedEvent>) {
@@ -1816,7 +1826,12 @@ export class UpmadeEditor {
 
   handleObjectsRemoved(event: CustomEvent<ObjectsRemovedEvent>) {
     event.stopPropagation();
-    this.chatChipsState.removeObjects(event.detail.objects.map((object) => object.id));
+    const ids = event.detail.objects.map((object) => object.id);
+    this.chatChipsState.removeObjects(ids);
+    // A deleted object's mention stays in the text as plain words.
+    ids.forEach((id) => this.mentionObjects.delete(id));
+    void this.getChatBox()?.removeMentions(ids, { keepText: true });
+    this.scheduleMentionItemsRefresh();
     this.objectsRemoved.emit(event.detail);
   }
 
@@ -1830,7 +1845,9 @@ export class UpmadeEditor {
   handleObjectsSelectionChange(event: CustomEvent<UpmadeBaseObject[]>) {
     event.stopPropagation();
     this.objectsSelectionChange.emit(event.detail);
+    this.selectedObjectIds = new Set(event.detail.map((object) => object.id));
     this.chatChipsState.setSelection(event.detail);
+    this.scheduleMentionItemsRefresh();
   }
 
   handleUndoStateChange(event: CustomEvent<UpmadeUndoState>) {
@@ -1918,7 +1935,103 @@ export class UpmadeEditor {
       this.chatChips = event.chips;
       this.chatChipsChange.emit(event);
     },
+    // Closing a mentioned object's chip takes its `@name` out of the text too.
+    onMentionsRemove: (objectIds) => void this.getChatBox()?.removeMentions(objectIds),
   });
+
+  /** IDs of the selected objects, which the `@` menu offers first. */
+  private selectedObjectIds = new Set<string>();
+  /** Objects the `@` menu offered or the text mentions, by ID, to turn mentions into chips. */
+  private readonly mentionObjects = new Map<string, UpmadeBaseObject>();
+  /** Whether the user is typing a mention, so the `@` menu's items follow the board. */
+  private isTypingMention = false;
+  private mentionItemsRefreshQueued = false;
+  private mentionItemsRefreshVersion = 0;
+
+  private getChatBox(): HTMLUpmadeChatBoxElement | undefined {
+    const element = this.chatBoxElement as HTMLUpmadeChatBoxElement | undefined;
+    return typeof element?.removeMentions === "function" ? element : undefined;
+  }
+
+  private handleMentionQueryChange(query: string | null): void {
+    const wasTyping = this.isTypingMention;
+    this.isTypingMention = query !== null;
+    if (this.isTypingMention && !wasTyping) {
+      void this.refreshMentionItems();
+    }
+  }
+
+  /** Turns the mentions in the text into mention chips, one per mentioned object. */
+  private handleMentionsChange(mentions: UpmadeChatBoxMention[]): void {
+    const objects: UpmadeBaseObject[] = [];
+    for (const mention of mentions) {
+      const object = this.mentionObjects.get(mention.id);
+      if (object && !objects.includes(object)) {
+        objects.push(object);
+      }
+    }
+    this.chatChipsState.setMentions(objects);
+  }
+
+  /** Refreshes the `@` menu's items once after the board changed, while the user types a mention. */
+  private scheduleMentionItemsRefresh(): void {
+    if (!this.isTypingMention || this.mentionItemsRefreshQueued) {
+      return;
+    }
+    this.mentionItemsRefreshQueued = true;
+    void Promise.resolve().then(() => {
+      this.mentionItemsRefreshQueued = false;
+      return this.refreshMentionItems();
+    });
+  }
+
+  /**
+   * The objects the `@` menu offers: top-level objects and groups of the active workspace that can be referenced,
+   * selected ones first, then those in the viewport, then the rest, labelled like their chips.
+   */
+  private async refreshMentionItems(): Promise<void> {
+    const version = ++this.mentionItemsRefreshVersion;
+    if (!this.engineRef || this.chatContext?.mentions === false) {
+      return;
+    }
+    let all: UpmadeBaseObject[];
+    let inViewport: UpmadeBaseObject[];
+    try {
+      [all, inViewport] = await Promise.all([this.engineRef.getAllObjects(), this.engineRef.getObjectsInViewport()]);
+    } catch (error) {
+      console.warn("[UpmadeEditor] Listing the objects to mention failed:", error);
+      return;
+    }
+    if (version !== this.mentionItemsRefreshVersion) {
+      return;
+    }
+
+    const childIds = new Set<string>();
+    for (const object of all) {
+      if (object instanceof UpmadeGroup) {
+        object.childIds.forEach((id) => childIds.add(id));
+      }
+    }
+    const candidates = this.getContentObjects(all).filter((object) => !childIds.has(object.id) && !object.markedForRemoval);
+    const ranked = rankMentionCandidates(candidates, this.selectedObjectIds, new Set(inViewport.map((object) => object.id)));
+    const translate = (key: UpmadeTermKey) => this.resolvedTerms[key] ?? EN_LOCALE.terms[key] ?? key;
+    const items: UpmadeChatBoxMentionItem[] = [];
+    for (const object of ranked as UpmadeBaseObject[]) {
+      const chip = this.createChatChip(object, "mention");
+      if (!chip) {
+        continue;
+      }
+      this.mentionObjects.set(object.id, object);
+      items.push({
+        id: object.id,
+        label: chip.label,
+        icon: chip.icon,
+        color: chip.color,
+        keywords: [translate(UPMADE_OBJECT_TYPE_TERMS[object.__class__] ?? "objectType.object")],
+      });
+    }
+    this.chatMentionItems = items;
+  }
 
   /** Builds a chip with the default title, type icon and element name, then applies `chatContext.chip`. */
   private createChatChip(
@@ -2692,6 +2805,16 @@ export class UpmadeEditor {
               onMenuItemSelect={(event) => {
                 event.stopPropagation();
                 this.handleChatBoxMenuItemSelect(event.detail);
+              }}
+              mentionsEnabled={this.chatContext?.mentions !== false}
+              mentionItems={this.chatMentionItems}
+              onMentionQueryChange={(event) => {
+                event.stopPropagation();
+                this.handleMentionQueryChange(event.detail);
+              }}
+              onMentionsChange={(event) => {
+                event.stopPropagation();
+                this.handleMentionsChange(event.detail);
               }}
             ></upmade-chat-box>
           )}
