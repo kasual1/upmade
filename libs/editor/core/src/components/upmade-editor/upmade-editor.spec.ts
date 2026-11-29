@@ -136,9 +136,82 @@ describe('UpmadeEditor', () => {
         ['green', 'chatBox.menu.agent.green', 'bot', '#4ADE80', '#4ADE80'],
         ['yellow', 'chatBox.menu.agent.yellow', 'bot', '#FFD60A', '#FFD60A'],
       ]);
-      // The defaults only emit chatBoxMenuItemSelect: what they do is up to the app.
+      // No actions: the editor turns the default agents into its agent chip (see below), the app decides about the rest.
       const all = component.chatBoxMenuItems.flatMap(item => [item, ...(item.children ?? [])]);
       expect(all.every(item => !item.action)).toBe(true);
+    });
+
+    describe('picking a chat box menu item', () => {
+      const pick = (item: any, parent: any = null) => (component as any).handleChatBoxMenuItemSelect({ item, parent });
+      const agentItem = () => component.chatBoxMenuItems.find(item => item.id === 'agent');
+      const child = (id: string) => agentItem().children.find(item => item.id === id);
+      const chips = () => (component as any).getRenderedChatBoxChips();
+      let emit: jest.Mock;
+
+      beforeEach(() => {
+        emit = jest.fn();
+        Object.defineProperty(component, 'chatBoxMenuItemSelect', { value: { emit }, configurable: true });
+        Object.defineProperty(component, 'chatBoxAgentChipChange', { value: { emit: jest.fn() }, configurable: true });
+        component.resolvedTerms = { 'chatBox.menu.agent.green': 'Grün' };
+      });
+
+      it('shows an agent chip for a default agent item, named after it in its colour, without adding the agent, then emits', () => {
+        pick(child('green'), agentItem());
+
+        expect(chips()).toEqual([
+          { id: 'upmade-chat-box-agent-green', agentId: 'upmade-chat-box-agent-green', label: 'Grün', icon: 'bot', color: '#4ADE80' },
+        ]);
+        expect(mockEngine.addAgent).not.toHaveBeenCalled();
+        expect(emit).toHaveBeenCalledWith({ item: child('green'), parent: agentItem() });
+      });
+
+      it('falls back to the colour as name and follows the locale', () => {
+        pick(child('pink'));
+        expect(chips()[0].label).toBe('pink');
+        component.resolvedTerms = { 'chatBox.menu.agent.pink': 'Rosa' };
+        expect(chips()[0].label).toBe('Rosa');
+      });
+
+      it('replaces the agent chip with another agent and keeps it for the same one', () => {
+        pick(child('pink'));
+        const pinkChips = chips();
+        pick(child('pink'));
+        expect(chips()).toBe(pinkChips);
+        pick(child('yellow'));
+        expect(chips().map((chip: any) => chip.id)).toEqual(['upmade-chat-box-agent-yellow']);
+        expect(emit).toHaveBeenCalledTimes(3);
+      });
+
+      it('shows the agent chip before the app chips, without a duplicate of its ID', () => {
+        const page = { id: 'page', label: 'Page' };
+        component.chatBoxChips = [page, { id: 'upmade-chat-box-agent-green', label: 'Copy' }];
+        expect(chips()).toBe(component.chatBoxChips);
+        pick(child('green'));
+        expect(chips().map((chip: any) => chip.label)).toEqual(['Grün', 'Page']);
+      });
+
+      it('does nothing special for other items, including copies of the defaults', () => {
+        pick(component.chatBoxMenuItems[0]);
+        pick({ ...child('pink') });
+        expect(chips()).toEqual([]);
+        expect(emit).toHaveBeenCalledTimes(2);
+      });
+
+      it('removes the agent chip on its remove button without emitting chatChipRemove', () => {
+        const remove = jest.fn();
+        (component as any).chatChipRemove = { emit: remove };
+        component.chatBoxChips = [{ id: 'page', label: 'Page' }];
+        pick(child('pink'));
+        const event = { detail: chips()[0], stopPropagation: jest.fn() } as any;
+
+        component.handleChatChipRemove(event);
+
+        expect(event.stopPropagation).toHaveBeenCalled();
+        expect(remove).not.toHaveBeenCalled();
+        expect(chips()).toBe(component.chatBoxChips);
+        component.handleChatChipRemove({ detail: component.chatBoxChips[0], stopPropagation: jest.fn() } as any);
+        expect(remove).toHaveBeenCalledWith(component.chatBoxChips[0]);
+      });
     });
 
     it('makes the chat box the home of agents while it shows', async () => {
@@ -194,25 +267,31 @@ describe('UpmadeEditor', () => {
 
     describe('with a chat session', () => {
       const createSession = () => {
-        const listeners = new Set<() => void>();
+        const listeners = new Map<string, Set<(payload?: any) => void>>();
+        const emit = (event: string, payload?: any) => listeners.get(event)?.forEach(listener => listener(payload));
         const session: any = {
           [Symbol.for('upmade.chatSession')]: true,
           running: false,
+          agentSessions: [],
           send: jest.fn(() => {
             session.running = true;
-            listeners.forEach(listener => listener());
+            emit('change');
             return Promise.resolve({ status: 'completed' });
           }),
           stop: jest.fn(),
-          on: jest.fn((_event: string, listener: () => void) => {
-            listeners.add(listener);
-            return () => listeners.delete(listener);
+          on: jest.fn((event: string, listener: (payload?: any) => void) => {
+            if (!listeners.has(event)) listeners.set(event, new Set());
+            listeners.get(event).add(listener);
+            return () => listeners.get(event).delete(listener);
           }),
+          emit,
           finish: () => {
             session.running = false;
-            listeners.forEach(listener => listener());
+            emit('change');
           },
-          listenerCount: () => listeners.size,
+          /** Listeners of `'change'`, or of every event with `'all'`. */
+          listenerCount: (event = 'change') =>
+            event === 'all' ? Array.from(listeners.values()).reduce((sum, set) => sum + set.size, 0) : (listeners.get(event)?.size ?? 0),
         };
         return session;
       };
@@ -244,9 +323,10 @@ describe('UpmadeEditor', () => {
         // Set without the watcher, as Angular does while the element loads.
         component.chatSession = session;
         component.componentWillRender();
-        expect(session.on).toHaveBeenCalledTimes(1);
+        expect(session.listenerCount()).toBe(1);
         component.componentWillRender();
-        expect(session.on).toHaveBeenCalledTimes(1);
+        expect(session.listenerCount()).toBe(1);
+        expect(session.on).toHaveBeenCalledTimes(2); // 'change' and 'agent-session'
       });
 
       it('lets a chatSubmit listener opt out with preventDefault', () => {
@@ -264,16 +344,209 @@ describe('UpmadeEditor', () => {
         component.chatSession = first;
         component.onChatSessionChange();
         component.onChatSessionChange();
-        expect(first.on).toHaveBeenCalledTimes(1);
+        expect(first.on).toHaveBeenCalledTimes(2); // 'change' and 'agent-session'
 
         const second = createSession();
         component.chatSession = second;
         component.onChatSessionChange();
-        expect(first.listenerCount()).toBe(0);
+        expect(first.listenerCount('all')).toBe(0);
         expect(second.listenerCount()).toBe(1);
+        expect(second.listenerCount('agent-session')).toBe(1);
 
         component.disconnectedCallback();
-        expect(second.listenerCount()).toBe(0);
+        expect(second.listenerCount('all')).toBe(0);
+      });
+
+      describe('and the agent chip', () => {
+        const flush = async () => {
+          for (let i = 0; i < 5; i++) await Promise.resolve();
+        };
+        let session: any;
+        let agentSession: any;
+        const appChips = [{ id: 'a', label: 'Page', objectId: 'obj-1' }];
+
+        beforeEach(() => {
+          session = createSession();
+          agentSession = createSession();
+          session.forAgent = jest.fn(() => {
+            if (!session.agentSessions.includes(agentSession)) {
+              session.agentSessions = [agentSession];
+              session.emit('agent-session', agentSession);
+            }
+            return agentSession;
+          });
+          component.chatBoxChips = appChips;
+          component.chatSession = session;
+          component.onChatSessionChange();
+          (component as any).chatSubmit = { emit: jest.fn(() => ({ defaultPrevented: false })) };
+          (component as any).chatStop = { emit: jest.fn() };
+          (component as any).chatBoxMenuItemSelect = { emit: jest.fn() };
+          (component as any).chatBoxAgentChipChange = { emit: jest.fn() };
+          component.resolvedTerms = { 'chatBox.menu.agent.pink': 'Rosa' };
+          const agentItem = component.chatBoxMenuItems.find(item => item.id === 'agent');
+          (component as any).handleChatBoxMenuItemSelect({ item: agentItem.children[0], parent: agentItem });
+        });
+
+        it('adds the missing agent, then runs the prompt as it with only the app chips', async () => {
+          (component as any).handleChatSubmit('Draw a cat');
+          await flush();
+
+          expect((component as any).chatSubmit.emit).toHaveBeenCalledWith('Draw a cat');
+          expect(mockEngine.getAgent).toHaveBeenCalledWith('upmade-chat-box-agent-pink');
+          const [agent] = mockEngine.addAgent.mock.calls[0];
+          expect([agent.id, agent.name, agent.color]).toEqual(['upmade-chat-box-agent-pink', 'Rosa', '#FF6AB5']);
+          expect(session.forAgent).toHaveBeenCalledWith(agent);
+          expect(agentSession.send).toHaveBeenCalledWith({ text: 'Draw a cat', chips: appChips });
+          expect(session.send).not.toHaveBeenCalled();
+          expect(mockEngine.addAgent.mock.invocationCallOrder[0]).toBeLessThan(agentSession.send.mock.invocationCallOrder[0]);
+        });
+
+        it('clears the agent chip once the prompt is sent, so the next prompt goes to the bound session', async () => {
+          const chips = () => (component as any).getRenderedChatBoxChips().map((chip: any) => chip.id);
+          expect(chips()).toEqual(['upmade-chat-box-agent-pink', 'a']);
+          (component as any).chatBoxAgentChipChange.emit.mockClear();
+
+          (component as any).handleChatSubmit('Draw a cat');
+          expect(chips()).toEqual(['a']);
+          expect((component as any).chatBoxAgentChipChange.emit).toHaveBeenCalledWith(null);
+          await flush();
+          expect(agentSession.send).toHaveBeenCalledWith({ text: 'Draw a cat', chips: appChips });
+
+          (component as any).handleChatSubmit('And a dog');
+          await flush();
+          expect(session.send).toHaveBeenCalledWith({ text: 'And a dog', chips: appChips });
+          expect(agentSession.send).toHaveBeenCalledTimes(1);
+        });
+
+        it('keeps the agent chip when a listener prevents the prompt', async () => {
+          (component as any).chatSubmit = { emit: jest.fn(() => ({ defaultPrevented: true })) };
+          (component as any).chatBoxAgentChipChange.emit.mockClear();
+          (component as any).handleChatSubmit('Draw a cat');
+          await flush();
+          expect((component as any).getChatBoxAgentChip()?.id).toBe('upmade-chat-box-agent-pink');
+          expect((component as any).chatBoxAgentChipChange.emit).not.toHaveBeenCalled();
+          expect(mockEngine.addAgent).not.toHaveBeenCalled();
+        });
+
+        it('reuses an agent that is on the board, adding it again so that one on its way home stays', async () => {
+          const onBoard = { id: 'upmade-chat-box-agent-pink' };
+          mockEngine.getAgent.mockResolvedValueOnce(onBoard);
+          (component as any).handleChatSubmit('Again');
+          await flush();
+          expect(mockEngine.addAgent).toHaveBeenCalledTimes(1);
+          expect(mockEngine.addAgent).toHaveBeenCalledWith(onBoard);
+          expect(session.forAgent).toHaveBeenCalledWith(onBoard);
+          expect(agentSession.send).toHaveBeenCalled();
+        });
+
+        it('follows the agent session next to the main session: running state and stop', async () => {
+          (component as any).handleChatSubmit('Draw');
+          await flush();
+          expect(component.isChatSessionRunning).toBe(true);
+          expect(session.listenerCount()).toBe(1);
+          expect(agentSession.listenerCount()).toBe(1);
+          // Rendering keeps the subscriptions.
+          component.componentWillRender();
+          expect(session.listenerCount()).toBe(1);
+          expect(agentSession.listenerCount()).toBe(1);
+
+          (component as any).handleChatStop();
+          expect((component as any).chatStop.emit).toHaveBeenCalled();
+          expect(agentSession.stop).toHaveBeenCalled();
+          expect(session.stop).toHaveBeenCalled();
+          agentSession.finish();
+          expect(component.isChatSessionRunning).toBe(false);
+
+          (component as any).chatBoxAgentItem = null;
+          (component as any).handleChatSubmit('Plain');
+          expect(session.send).toHaveBeenCalledWith({ text: 'Plain', chips: appChips });
+          expect(component.isChatSessionRunning).toBe(true);
+        });
+
+        it('still shows and stops runs of the main session after a prompt went to the agent session', async () => {
+          (component as any).handleChatSubmit('Draw');
+          await flush();
+          agentSession.finish();
+          expect(component.isChatSessionRunning).toBe(false);
+
+          // The app runs the main session itself.
+          session.send({ text: 'From the app' });
+          expect(component.isChatSessionRunning).toBe(true);
+          (component as any).handleChatStop();
+          expect(session.stop).toHaveBeenCalled();
+          session.finish();
+          expect(component.isChatSessionRunning).toBe(false);
+        });
+
+        it('stops following a replaced agent session', async () => {
+          (component as any).handleChatSubmit('Draw');
+          await flush();
+          const replacement = createSession();
+          session.agentSessions = [replacement];
+          session.emit('agent-session', replacement);
+          expect(agentSession.listenerCount()).toBe(0);
+          expect(replacement.listenerCount()).toBe(1);
+          expect(component.isChatSessionRunning).toBe(false);
+        });
+
+        it('emits chatBoxAgentChipChange when the agent chip is picked, replaced and removed', () => {
+          const change = (component as any).chatBoxAgentChipChange.emit;
+          expect(change).toHaveBeenLastCalledWith(expect.objectContaining({ agentId: 'upmade-chat-box-agent-pink', label: 'Rosa' }));
+          const agentItem = component.chatBoxMenuItems.find(item => item.id === 'agent');
+          (component as any).handleChatBoxMenuItemSelect({ item: agentItem.children[0], parent: agentItem });
+          expect(change).toHaveBeenCalledTimes(1);
+          (component as any).handleChatBoxMenuItemSelect({ item: agentItem.children[1], parent: agentItem });
+          expect(change).toHaveBeenLastCalledWith(expect.objectContaining({ agentId: 'upmade-chat-box-agent-green' }));
+          const chip = (component as any).getChatBoxAgentChip();
+          (component as any).chatChipRemove = { emit: jest.fn() };
+          component.handleChatChipRemove({ detail: chip, stopPropagation: jest.fn() } as any);
+          expect(change).toHaveBeenLastCalledWith(null);
+          expect(change).toHaveBeenCalledTimes(3);
+        });
+
+        it('drops the agent session when the chat session changes', async () => {
+          (component as any).handleChatSubmit('Draw');
+          await flush();
+          const next = createSession();
+          component.chatSession = next;
+          component.onChatSessionChange();
+          expect(agentSession.listenerCount()).toBe(0);
+          expect(session.listenerCount('all')).toBe(0);
+          expect(next.listenerCount()).toBe(1);
+          expect(component.isChatSessionRunning).toBe(false);
+          (component as any).handleChatStop();
+          expect(next.stop).toHaveBeenCalled();
+          expect(agentSession.stop).not.toHaveBeenCalled();
+        });
+
+        it('only adds the agent without a chat session', async () => {
+          component.chatSession = null;
+          component.onChatSessionChange();
+          (component as any).handleChatSubmit('Hi');
+          await flush();
+          expect(mockEngine.addAgent).toHaveBeenCalledTimes(1);
+          expect(session.forAgent).not.toHaveBeenCalled();
+        });
+
+        it('does nothing when a chatSubmit listener calls preventDefault', async () => {
+          (component as any).chatSubmit = { emit: jest.fn(() => ({ defaultPrevented: true })) };
+          (component as any).handleChatSubmit('Mine');
+          await flush();
+          expect(mockEngine.getAgent).not.toHaveBeenCalled();
+          expect(mockEngine.addAgent).not.toHaveBeenCalled();
+          expect(agentSession.send).not.toHaveBeenCalled();
+        });
+
+        it('logs and sends nothing when adding the agent fails', async () => {
+          const error = jest.spyOn(console, 'error').mockImplementation(() => {});
+          mockEngine.addAgent.mockRejectedValueOnce(new Error('nope'));
+          (component as any).handleChatSubmit('Hi');
+          await flush();
+          expect(error).toHaveBeenCalled();
+          expect(session.forAgent).not.toHaveBeenCalled();
+          expect(agentSession.send).not.toHaveBeenCalled();
+          error.mockRestore();
+        });
       });
     });
   });

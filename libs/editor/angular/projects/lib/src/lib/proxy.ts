@@ -79,7 +79,7 @@ export declare interface UpmadeChatBox extends Components.UpmadeChatBox {
   template: '<ng-content></ng-content>',
   // eslint-disable-next-line @angular-eslint/no-inputs-metadata-property
   inputs: ['activeUsers', 'activeWorkspaceId', 'assetStorageConfig', 'chatBoxChips', 'chatBoxMenuItems', 'chatBoxMode', 'chatSession', 'cursorTarget', 'customFonts', 'customSvgIcons', 'debugInfo', 'editorId', 'fallbackLocale', 'globalContextMenuItems', 'isAgentAvatarsVisible', 'isChatBoxLoading', 'isChatBoxVisible', 'isMoreMenuVisible', 'isPanningEnabled', 'isToolbarVisible', 'isUtilityPanelVisible', 'isWatermarkVisible', 'isWorkspaceManagerVisible', 'isZoomPanelVisible', 'isZoomingEnabled', 'locale', 'locales', 'lockDrawingScale', 'loginConfig', 'moreMenuItems', 'objectConfig', 'objectContextMenuItems', 'objectTitlebar', 'scaleMax', 'scaleMin', 'syncConfig', 'theme', 'themes', 'toolbarItems', 'user', 'userCursorActions', 'userStatus', 'viewportBoundaryBottom', 'viewportBoundaryLeft', 'viewportBoundaryRight', 'viewportBoundaryTop', 'workspaces'],
-  outputs: ['isReady', 'activeWorkspaceChange', 'objectsChange', 'objectsAdded', 'objectsRemoved', 'objectsUpdated', 'objectsSelectionChange', 'undoStateChange', 'themeChange', 'localeChange', 'viewportChange', 'logout', 'login', 'isPublicChange', 'awarenessChange', 'chatSubmit', 'chatStop', 'chatChipRemove', 'agentsChange', 'objectTitlebarAction', 'cursorLabelAction', 'chatBoxMenuItemSelect', 'objectElementHover', 'objectElementClick', 'objectElementPick'],
+  outputs: ['isReady', 'activeWorkspaceChange', 'objectsChange', 'objectsAdded', 'objectsRemoved', 'objectsUpdated', 'objectsSelectionChange', 'undoStateChange', 'themeChange', 'localeChange', 'viewportChange', 'logout', 'login', 'isPublicChange', 'awarenessChange', 'chatSubmit', 'chatStop', 'chatBoxAgentChipChange', 'chatChipRemove', 'agentsChange', 'objectTitlebarAction', 'cursorLabelAction', 'chatBoxMenuItemSelect', 'objectElementHover', 'objectElementClick', 'objectElementPick'],
 })
 export class UpmadeEditor {
   protected el: HTMLUpmadeEditorElement;
@@ -100,6 +100,7 @@ export class UpmadeEditor {
   @Output() awarenessChange = new EventEmitter<UpmadeEditorCustomEvent<Map<number, Record<string, any>>>>();
   @Output() chatSubmit = new EventEmitter<UpmadeEditorCustomEvent<string>>();
   @Output() chatStop = new EventEmitter<UpmadeEditorCustomEvent<void>>();
+  @Output() chatBoxAgentChipChange = new EventEmitter<UpmadeEditorCustomEvent<IUpmadeEditorUpmadeChatBoxChip | null>>();
   @Output() chatChipRemove = new EventEmitter<UpmadeEditorCustomEvent<IUpmadeEditorUpmadeChatBoxChip>>();
   @Output() agentsChange = new EventEmitter<UpmadeEditorCustomEvent<IUpmadeEditorUpmadeAgentsChangeEvent>>();
   @Output() objectTitlebarAction = new EventEmitter<UpmadeEditorCustomEvent<IUpmadeEditorUpmadeObjectTitlebarActionEvent>>();
@@ -176,13 +177,22 @@ export declare interface UpmadeEditor extends Components.UpmadeEditor {
   awarenessChange: EventEmitter<UpmadeEditorCustomEvent<Map<number, Record<string, any>>>>;
   /**
    * Emitted with the chat box text when the user submits it. With a `chatSession`, the prompt is sent to it
-unless a listener calls `preventDefault()`.
+unless a listener calls `preventDefault()`. With the agent chip, the agent is added to the board unless it is
+there, and the prompt runs as that agent (`chatSession.forAgent(agent)`); `preventDefault()` stops both.
+`chatBoxAgentChipChange` tells which agent chip (if any) the prompt is sent with; that chip is cleared once the prompt is sent.
    */
   chatSubmit: EventEmitter<UpmadeEditorCustomEvent<string>>;
   /**
-   * Emitted when the user stops the current chat response. A `chatSession` is stopped too.
+   * Emitted when the user stops the current chat response. The `chatSession` and its `forAgent()` sessions (e.g. the
+one for the agent chip's agent) are stopped too.
    */
   chatStop: EventEmitter<UpmadeEditorCustomEvent<void>>;
+  /**
+   * Emitted with the editor's agent chip when the user picks an agent in the chat box's "+" menu (before
+`chatBoxMenuItemSelect`), and with `null` when they remove it or send a prompt with it, which clears it. Its `agentId` is the agent that prompt is addressed to. Use it to route prompts yourself, without a `chatSession` or
+after `preventDefault()` on `chatSubmit`.
+   */
+  chatBoxAgentChipChange: EventEmitter<UpmadeEditorCustomEvent<IUpmadeEditorUpmadeChatBoxChip | null>>;
   /**
    * Emitted with the chat box chip whose remove button the user activated. The chip stays until `chatBoxChips` no longer contains it.
    */
@@ -202,7 +212,8 @@ removes an agent. See `UpmadeAgent.cursorActions` and the `userCursorActions` pr
    */
   cursorLabelAction: EventEmitter<UpmadeEditorCustomEvent<IUpmadeEditorUpmadeCursorLabelActionEvent>>;
   /**
-   * Emitted when an item of the chat box's "+" menu is picked, after its `action`. `detail.item.id` is `'image'`,
+   * Emitted when an item of the chat box's "+" menu is picked, after its `action` (and, for a default agent item,
+once its agent chip shows). `detail.item.id` is `'image'`,
 or `'pink'`, `'green'` or `'yellow'` (parent `'agent'`) for the default items; `detail.parent` is the item's parent (`null` on the top level).
    */
   chatBoxMenuItemSelect: EventEmitter<UpmadeEditorCustomEvent<IUpmadeEditorIUpmadeMenuItemSelectEvent>>;

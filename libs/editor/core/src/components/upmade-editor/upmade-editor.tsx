@@ -41,6 +41,7 @@ import {
   UpmadeCursorLabelAction,
   IUpmadeMenuItemSelectEvent,
   UPMADE_DEFAULT_CHAT_BOX_MENU_ITEMS,
+  UPMADE_CHAT_BOX_MENU_AGENT_ITEMS,
   UpmadeCursorLabelActionEvent,
   UpmadeObjectElementClickEvent,
   UpmadeObjectElementHighlight,
@@ -488,8 +489,11 @@ export class UpmadeEditor {
    * Items of the chat box's "+" menu, left of the input. An item with `children` drills down: the menu stays open and
    * slides in its children (any depth) with a back button. Defaults to "Add image" and "Add agent"
    * (`UPMADE_DEFAULT_CHAT_BOX_MENU_ITEMS`); "Add agent" opens one child per agent: pink, green and yellow
-   * (`UPMADE_CHAT_BOX_MENU_AGENT_ITEMS`). The defaults only emit `chatBoxMenuItemSelect`: the app decides what they do.
-   * An item's `action` runs with its parent when it is picked. `[]` hides the "+".
+   * (`UPMADE_CHAT_BOX_MENU_AGENT_ITEMS`). Picking one of these shows an agent chip in its colour, named after the item
+   * (ID and `agentId` `upmade-chat-box-agent-<color>`), first among the chips; picking another agent replaces it.
+   * Sending a prompt with it adds that agent to the board unless it is there and, with a `chatSession`, runs the prompt
+   * as the agent (`chatSession.forAgent(agent)`); sending clears the chip. "Add image" only emits `chatBoxMenuItemSelect`: the app decides what
+   * it does. An item's `action` runs with its parent when it is picked. `[]` hides the "+".
    */
   @Prop() chatBoxMenuItems: IUpmadeMenuItem[] = [...UPMADE_DEFAULT_CHAT_BOX_MENU_ITEMS];
   /** Whether the chat box shows its progress ring and turns its send button into a stop button. */
@@ -498,11 +502,14 @@ export class UpmadeEditor {
    * Chips shown above the chat box, e.g. the selected object or the element the next prompt refers to.
    * Up to three share one row as wide as the box; the rest are summarized as "+N more".
    * Pass a new array to change them. The editor never removes chips itself: update the array when `chatChipRemove` fires.
+   * The editor's own agent chip (picked in the "+" menu) is shown before them; it is not part of this array, and
+   * removing it emits no `chatChipRemove`.
    */
   @Prop() chatBoxChips: UpmadeChatBoxChip[] = [];
   /**
-   * A chat session the chat box sends its prompts to, with `chatBoxChips` as what they refer to. While it runs,
-   * the chat box shows its progress and the stop button stops it. Call `preventDefault()` on `chatSubmit` to
+   * A chat session the chat box sends its prompts to, with `chatBoxChips` as what they refer to. A prompt sent with
+   * the agent chip goes to `forAgent(agent)` instead. While the session or one of its `forAgent()` sessions runs,
+   * the chat box shows its progress and the stop button stops them. Call `preventDefault()` on `chatSubmit` to
    * send a prompt yourself.
    */
   @Prop() chatSession?: UpmadeChatSession | null;
@@ -555,11 +562,24 @@ export class UpmadeEditor {
   @Event() awarenessChange!: EventEmitter<Map<number, Record<string, any>>>;
   /**
    * Emitted with the chat box text when the user submits it. With a `chatSession`, the prompt is sent to it
-   * unless a listener calls `preventDefault()`.
+   * unless a listener calls `preventDefault()`. With the agent chip, the agent is added to the board unless it is
+   * there, and the prompt runs as that agent (`chatSession.forAgent(agent)`); `preventDefault()` stops both.
+   * `chatBoxAgentChipChange` tells which agent chip (if any) the prompt is sent with; that chip is cleared once the
+   * prompt is sent (not after `preventDefault()`).
    */
   @Event({ cancelable: true }) chatSubmit!: EventEmitter<string>;
-  /** Emitted when the user stops the current chat response. A `chatSession` is stopped too. */
+  /**
+   * Emitted when the user stops the current chat response. The `chatSession` and its `forAgent()` sessions (e.g. the
+   * one for the agent chip's agent) are stopped too.
+   */
   @Event() chatStop!: EventEmitter<void>;
+  /**
+   * Emitted with the editor's agent chip when the user picks an agent in the chat box's "+" menu (before
+   * `chatBoxMenuItemSelect`), and with `null` when they remove it or send a prompt with it, which clears it. Its
+   * `agentId` is the agent that prompt is addressed to. Use it to route prompts yourself, without a `chatSession` or
+   * after `preventDefault()` on `chatSubmit`.
+   */
+  @Event() chatBoxAgentChipChange!: EventEmitter<UpmadeChatBoxChip | null>;
   /** Emitted with the chat box chip whose remove button the user activated. The chip stays until `chatBoxChips` no longer contains it. */
   @Event() chatChipRemove!: EventEmitter<UpmadeChatBoxChip>;
   /**
@@ -577,7 +597,8 @@ export class UpmadeEditor {
   @Event()
   cursorLabelAction!: EventEmitter<UpmadeCursorLabelActionEvent>;
   /**
-   * Emitted when an item of the chat box's "+" menu is picked, after its `action`. `detail.item.id` is `'image'`,
+   * Emitted when an item of the chat box's "+" menu is picked, after its `action` (and, for a default agent item,
+   * once its agent chip shows). `detail.item.id` is `'image'`,
    * or `'pink'`, `'green'` or `'yellow'` (parent `'agent'`) for the default items; `detail.parent` is the item's parent (`null` on the top level).
    */
   @Event()
@@ -595,8 +616,12 @@ export class UpmadeEditor {
   @Event()
   objectElementPick!: EventEmitter<UpmadeObjectElementPickEvent>;
   @State() isEngineReady: boolean = false;
-  /** Whether the bound chat session runs a prompt. */
+  /** Whether the bound chat session or one of its `forAgent()` sessions (e.g. the agent chip's) runs a prompt. */
   @State() isChatSessionRunning: boolean = false;
+  /** The default agent item picked in the chat box's "+" menu: shown as the editor's agent chip until removed. */
+  @State() chatBoxAgentItem: IUpmadeMenuItem | null = null;
+  private chatBoxAgentChipCache: UpmadeChatBoxChip | null = null;
+  private renderedChatBoxChipsCache: { agentChip: UpmadeChatBoxChip | null; appChips: UpmadeChatBoxChip[]; chips: UpmadeChatBoxChip[] } | null = null;
   @State() agents: (UpmadeAgentPresence | UpmadeRemoteAgentPresence)[] = [];
   /** The chat box while it shows: agents come out from behind it when added and go back behind it when removed. */
   @State() chatBoxElement?: HTMLElement;
@@ -1141,6 +1166,47 @@ export class UpmadeEditor {
   @Method()
   async addAgent(agent: UpmadeAgent): Promise<UpmadeAgent> {
     return this.engineRef.addAgent(agent);
+  }
+
+  /**
+   * A default "Add agent" child (`UPMADE_CHAT_BOX_MENU_AGENT_ITEMS`) becomes the editor's agent chip, replacing an
+   * earlier one; then the event is emitted. Other items, including copies of the defaults, are the app's.
+   */
+  private handleChatBoxMenuItemSelect(detail: IUpmadeMenuItemSelectEvent): void {
+    if (UPMADE_CHAT_BOX_MENU_AGENT_ITEMS.includes(detail.item) && this.chatBoxAgentItem !== detail.item) {
+      this.chatBoxAgentItem = detail.item;
+      this.chatBoxAgentChipChange.emit(this.getChatBoxAgentChip());
+    }
+    this.chatBoxMenuItemSelect.emit(detail);
+  }
+
+  /** The editor's agent chip, from the picked agent item: named after it in the current locale, in its colour. */
+  private getChatBoxAgentChip(): UpmadeChatBoxChip | null {
+    const item = this.chatBoxAgentItem;
+    if (!item) {
+      return null;
+    }
+    const id = `upmade-chat-box-agent-${item.id}`;
+    const label = this.resolvedTerms[item.label as UpmadeTermKey] ?? item.id;
+    const cached = this.chatBoxAgentChipCache;
+    if (cached?.id === id && cached.label === label && cached.color === item.value) {
+      return cached;
+    }
+    this.chatBoxAgentChipCache = { id, agentId: id, label, icon: "bot", color: item.value };
+    return this.chatBoxAgentChipCache;
+  }
+
+  /** The chips the chat box shows: the editor's agent chip first, then the app's (without one of the same ID). */
+  private getRenderedChatBoxChips(): UpmadeChatBoxChip[] {
+    const appChips = this.chatBoxChips ?? [];
+    const agentChip = this.getChatBoxAgentChip();
+    const cached = this.renderedChatBoxChipsCache;
+    if (cached && cached.agentChip === agentChip && cached.appChips === appChips) {
+      return cached.chips;
+    }
+    const chips = agentChip ? [agentChip, ...appChips.filter((chip) => chip?.id !== agentChip.id)] : appChips;
+    this.renderedChatBoxChipsCache = { agentChip, appChips, chips };
+    return chips;
   }
 
   /**
@@ -1764,48 +1830,139 @@ export class UpmadeEditor {
     this.objectElementPick.emit(event.detail);
   }
 
-  private chatSessionSubscription: { session: UpmadeChatSession; unsubscribe: () => void } | null = null;
+  /**
+   * The bound `chatSession` and its `forAgent()` sessions (e.g. the agent chip's), each with its unsubscribe: the chat
+   * box shows their progress and its stop button stops them.
+   */
+  private chatSessionSubscription: { root: UpmadeChatSession; sessions: Map<UpmadeChatSession, () => void>; unsubscribe: () => void } | null = null;
 
+  private getBoundChatSession(): UpmadeChatSession | null {
+    return isUpmadeChatSession(this.chatSession) ? this.chatSession : null;
+  }
+
+  /** Follows the bound `chatSession` and its agent sessions (a no-op when it already does). */
   private subscribeChatSession(): void {
-    const session = isUpmadeChatSession(this.chatSession) ? this.chatSession : null;
-    if (this.chatSessionSubscription?.session === session) {
+    const root = this.getBoundChatSession();
+    if ((this.chatSessionSubscription?.root ?? null) === root) {
       return;
     }
     this.unsubscribeChatSession();
-    if (session) {
-      const unsubscribe = session.on("change", () => {
-        this.isChatSessionRunning = session.running;
+    if (root) {
+      const sessions = new Map<UpmadeChatSession, () => void>();
+      const subscription = { root, sessions, unsubscribe: () => {} };
+      this.chatSessionSubscription = subscription;
+      const followAgentSessions = () => {
+        const current = new Set<UpmadeChatSession>(root.agentSessions ?? []);
+        // Drop sessions that were replaced (by one for a new instance of their agent).
+        sessions.forEach((unsubscribe, session) => {
+          if (session !== root && !current.has(session)) {
+            unsubscribe();
+            sessions.delete(session);
+          }
+        });
+        current.forEach((session) => this.followChatSession(session));
+      };
+      this.followChatSession(root);
+      followAgentSessions();
+      subscription.unsubscribe = root.on("agent-session", () => {
+        followAgentSessions();
+        this.updateChatSessionRunning();
       });
-      this.chatSessionSubscription = { session, unsubscribe };
     }
-    this.isChatSessionRunning = !!session?.running;
+    this.updateChatSessionRunning();
+  }
+
+  /** Adds a session to the followed ones (e.g. a `forAgent()` session from another bundle copy, which emits no `'agent-session'`). */
+  private followChatSession(session: UpmadeChatSession): void {
+    const sessions = this.chatSessionSubscription?.sessions;
+    if (sessions && !sessions.has(session)) {
+      sessions.set(session, session.on("change", () => this.updateChatSessionRunning()));
+    }
   }
 
   private unsubscribeChatSession(): void {
-    this.chatSessionSubscription?.unsubscribe();
+    const subscription = this.chatSessionSubscription;
     this.chatSessionSubscription = null;
+    if (subscription) {
+      subscription.unsubscribe();
+      subscription.sessions.forEach((unsubscribe) => unsubscribe());
+    }
+  }
+
+  /** The sessions the chat box follows: the bound `chatSession` and its agent sessions. */
+  private getFollowedChatSessions(): UpmadeChatSession[] {
+    return this.chatSessionSubscription ? Array.from(this.chatSessionSubscription.sessions.keys()) : [];
+  }
+
+  private updateChatSessionRunning(): void {
+    this.isChatSessionRunning = this.getFollowedChatSessions().some((session) => session.running);
   }
 
   private handleChatSubmit(text: string): void {
     const event = this.chatSubmit.emit(text);
-    const session = isUpmadeChatSession(this.chatSession) ? this.chatSession : null;
-    if (!session || event?.defaultPrevented) {
+    if (event?.defaultPrevented) {
       return;
     }
+    const agentChip = this.getChatBoxAgentChip();
+    if (agentChip) {
+      // Like a sent text, the chip is used up: the next prompt goes to the bound session unless an agent is picked again.
+      this.clearChatBoxAgentChip();
+      void this.sendAsChatBoxAgent(agentChip, text);
+      return;
+    }
+    const session = this.getBoundChatSession();
+    if (session) {
+      this.sendToChatSession(session, text);
+    }
+  }
+
+  /**
+   * A prompt sent with the agent chip: the agent joins the board (it flies out of the chat box) unless it is there,
+   * then, with a `chatSession`, the prompt runs as that agent in its own conversation (`forAgent`).
+   */
+  private async sendAsChatBoxAgent(chip: UpmadeChatBoxChip, text: string): Promise<void> {
+    const id = chip.agentId ?? chip.id;
+    let agent: UpmadeAgent;
+    try {
+      // Added again even when it is there: an agent on its way home (being removed) then stays.
+      const existing = await this.engineRef.getAgent(id);
+      agent = await this.engineRef.addAgent(existing ?? new UpmadeAgent({ id, name: chip.label, color: chip.color }));
+    } catch (error) {
+      console.error("[Upmade] Adding the agent of the chat box agent chip failed:", error);
+      return;
+    }
+    const root = this.getBoundChatSession();
+    if (root) {
+      this.sendToChatSession(root.forAgent(agent), text);
+    }
+  }
+
+  /** Sends a prompt with the app's chips; the chat box follows the session's progress. */
+  private sendToChatSession(session: UpmadeChatSession, text: string): void {
+    this.followChatSession(session);
     void session.send({ text, chips: this.chatBoxChips ?? [] });
-    this.isChatSessionRunning = session.running;
+    this.updateChatSessionRunning();
   }
 
   private handleChatStop(): void {
     this.chatStop.emit();
-    if (isUpmadeChatSession(this.chatSession)) {
-      this.chatSession.stop();
-    }
+    this.getFollowedChatSessions().forEach((session) => session.stop());
   }
 
   handleChatChipRemove(event: CustomEvent<UpmadeChatBoxChip>) {
     event.stopPropagation();
+    const agentChip = this.getChatBoxAgentChip();
+    if (agentChip && event.detail?.id === agentChip.id) {
+      // The editor's own chip: the app never had it.
+      this.clearChatBoxAgentChip();
+      return;
+    }
     this.chatChipRemove.emit(event.detail);
+  }
+
+  private clearChatBoxAgentChip(): void {
+    this.chatBoxAgentItem = null;
+    this.chatBoxAgentChipChange.emit(null);
   }
 
   handleNotificationsChange(event: CustomEvent<UpmadeNotification>) {
@@ -2382,7 +2539,7 @@ export class UpmadeEditor {
               mode={this.chatBoxMode}
               loading={this.isChatBoxLoading || this.isChatSessionRunning}
               terms={this.resolvedTerms}
-              chips={this.chatBoxChips}
+              chips={this.getRenderedChatBoxChips()}
               onChatSubmit={(event) => {
                 event.stopPropagation();
                 this.handleChatSubmit(event.detail);
@@ -2395,7 +2552,7 @@ export class UpmadeEditor {
               menuItems={this.chatBoxMenuItems}
               onMenuItemSelect={(event) => {
                 event.stopPropagation();
-                this.chatBoxMenuItemSelect.emit(event.detail);
+                this.handleChatBoxMenuItemSelect(event.detail);
               }}
             ></upmade-chat-box>
           )}

@@ -332,12 +332,12 @@ export namespace Components {
         "centerObjectInViewport": (object: UpmadeBaseObject) => Promise<UpmadeBaseObject<HTMLElement | SVGElement>>;
         "centerObjects": (objects: UpmadeBaseObject[], animate?: boolean) => Promise<boolean>;
         /**
-          * Chips shown above the chat box, e.g. the selected object or the element the next prompt refers to. Up to three share one row as wide as the box; the rest are summarized as "+N more". Pass a new array to change them. The editor never removes chips itself: update the array when `chatChipRemove` fires.
+          * Chips shown above the chat box, e.g. the selected object or the element the next prompt refers to. Up to three share one row as wide as the box; the rest are summarized as "+N more". Pass a new array to change them. The editor never removes chips itself: update the array when `chatChipRemove` fires. The editor's own agent chip (picked in the "+" menu) is shown before them; it is not part of this array, and removing it emits no `chatChipRemove`.
           * @default []
          */
         "chatBoxChips": UpmadeChatBoxChip[];
         /**
-          * Items of the chat box's "+" menu, left of the input. An item with `children` drills down: the menu stays open and slides in its children (any depth) with a back button. Defaults to "Add image" and "Add agent" (`UPMADE_DEFAULT_CHAT_BOX_MENU_ITEMS`); "Add agent" opens one child per agent: pink, green and yellow (`UPMADE_CHAT_BOX_MENU_AGENT_ITEMS`). The defaults only emit `chatBoxMenuItemSelect`: the app decides what they do. An item's `action` runs with its parent when it is picked. `[]` hides the "+".
+          * Items of the chat box's "+" menu, left of the input. An item with `children` drills down: the menu stays open and slides in its children (any depth) with a back button. Defaults to "Add image" and "Add agent" (`UPMADE_DEFAULT_CHAT_BOX_MENU_ITEMS`); "Add agent" opens one child per agent: pink, green and yellow (`UPMADE_CHAT_BOX_MENU_AGENT_ITEMS`). Picking one of these shows an agent chip in its colour, named after the item (ID and `agentId` `upmade-chat-box-agent-<color>`), first among the chips; picking another agent replaces it. Sending a prompt with it adds that agent to the board unless it is there and, with a `chatSession`, runs the prompt as the agent (`chatSession.forAgent(agent)`); sending clears the chip. "Add image" only emits `chatBoxMenuItemSelect`: the app decides what it does. An item's `action` runs with its parent when it is picked. `[]` hides the "+".
           * @default [...UPMADE_DEFAULT_CHAT_BOX_MENU_ITEMS]
          */
         "chatBoxMenuItems": IUpmadeMenuItem[];
@@ -347,7 +347,7 @@ export namespace Components {
          */
         "chatBoxMode": UpmadeChatBoxMode1;
         /**
-          * A chat session the chat box sends its prompts to, with `chatBoxChips` as what they refer to. While it runs, the chat box shows its progress and the stop button stops it. Call `preventDefault()` on `chatSubmit` to send a prompt yourself.
+          * A chat session the chat box sends its prompts to, with `chatBoxChips` as what they refer to. A prompt sent with the agent chip goes to `forAgent(agent)` instead. While the session or one of its `forAgent()` sessions runs, the chat box shows its progress and the stop button stops them. Call `preventDefault()` on `chatSubmit` to send a prompt yourself.
          */
         "chatSession"?: UpmadeChatSession | null;
         /**
@@ -1567,6 +1567,7 @@ declare global {
         "awarenessChange": Map<number, Record<string, any>>;
         "chatSubmit": string;
         "chatStop": void;
+        "chatBoxAgentChipChange": UpmadeChatBoxChip | null;
         "chatChipRemove": UpmadeChatBoxChip;
         "agentsChange": UpmadeAgentsChangeEvent;
         "objectTitlebarAction": UpmadeObjectTitlebarActionEvent;
@@ -2490,12 +2491,12 @@ declare namespace LocalJSX {
          */
         "assetStorageConfig"?: UpmadeAssetStorageConfig;
         /**
-          * Chips shown above the chat box, e.g. the selected object or the element the next prompt refers to. Up to three share one row as wide as the box; the rest are summarized as "+N more". Pass a new array to change them. The editor never removes chips itself: update the array when `chatChipRemove` fires.
+          * Chips shown above the chat box, e.g. the selected object or the element the next prompt refers to. Up to three share one row as wide as the box; the rest are summarized as "+N more". Pass a new array to change them. The editor never removes chips itself: update the array when `chatChipRemove` fires. The editor's own agent chip (picked in the "+" menu) is shown before them; it is not part of this array, and removing it emits no `chatChipRemove`.
           * @default []
          */
         "chatBoxChips"?: UpmadeChatBoxChip[];
         /**
-          * Items of the chat box's "+" menu, left of the input. An item with `children` drills down: the menu stays open and slides in its children (any depth) with a back button. Defaults to "Add image" and "Add agent" (`UPMADE_DEFAULT_CHAT_BOX_MENU_ITEMS`); "Add agent" opens one child per agent: pink, green and yellow (`UPMADE_CHAT_BOX_MENU_AGENT_ITEMS`). The defaults only emit `chatBoxMenuItemSelect`: the app decides what they do. An item's `action` runs with its parent when it is picked. `[]` hides the "+".
+          * Items of the chat box's "+" menu, left of the input. An item with `children` drills down: the menu stays open and slides in its children (any depth) with a back button. Defaults to "Add image" and "Add agent" (`UPMADE_DEFAULT_CHAT_BOX_MENU_ITEMS`); "Add agent" opens one child per agent: pink, green and yellow (`UPMADE_CHAT_BOX_MENU_AGENT_ITEMS`). Picking one of these shows an agent chip in its colour, named after the item (ID and `agentId` `upmade-chat-box-agent-<color>`), first among the chips; picking another agent replaces it. Sending a prompt with it adds that agent to the board unless it is there and, with a `chatSession`, runs the prompt as the agent (`chatSession.forAgent(agent)`); sending clears the chip. "Add image" only emits `chatBoxMenuItemSelect`: the app decides what it does. An item's `action` runs with its parent when it is picked. `[]` hides the "+".
           * @default [...UPMADE_DEFAULT_CHAT_BOX_MENU_ITEMS]
          */
         "chatBoxMenuItems"?: IUpmadeMenuItem[];
@@ -2505,7 +2506,7 @@ declare namespace LocalJSX {
          */
         "chatBoxMode"?: UpmadeChatBoxMode1;
         /**
-          * A chat session the chat box sends its prompts to, with `chatBoxChips` as what they refer to. While it runs, the chat box shows its progress and the stop button stops it. Call `preventDefault()` on `chatSubmit` to send a prompt yourself.
+          * A chat session the chat box sends its prompts to, with `chatBoxChips` as what they refer to. A prompt sent with the agent chip goes to `forAgent(agent)` instead. While the session or one of its `forAgent()` sessions runs, the chat box shows its progress and the stop button stops them. Call `preventDefault()` on `chatSubmit` to send a prompt yourself.
          */
         "chatSession"?: UpmadeChatSession | null;
         /**
@@ -2625,7 +2626,11 @@ declare namespace LocalJSX {
         "onAgentsChange"?: (event: UpmadeEditorCustomEvent<UpmadeAgentsChangeEvent>) => void;
         "onAwarenessChange"?: (event: UpmadeEditorCustomEvent<Map<number, Record<string, any>>>) => void;
         /**
-          * Emitted when an item of the chat box's "+" menu is picked, after its `action`. `detail.item.id` is `'image'`, or `'pink'`, `'green'` or `'yellow'` (parent `'agent'`) for the default items; `detail.parent` is the item's parent (`null` on the top level).
+          * Emitted with the editor's agent chip when the user picks an agent in the chat box's "+" menu (before `chatBoxMenuItemSelect`), and with `null` when they remove it or send a prompt with it, which clears it. Its `agentId` is the agent that prompt is addressed to. Use it to route prompts yourself, without a `chatSession` or after `preventDefault()` on `chatSubmit`.
+         */
+        "onChatBoxAgentChipChange"?: (event: UpmadeEditorCustomEvent<UpmadeChatBoxChip | null>) => void;
+        /**
+          * Emitted when an item of the chat box's "+" menu is picked, after its `action` (and, for a default agent item, once its agent chip shows). `detail.item.id` is `'image'`, or `'pink'`, `'green'` or `'yellow'` (parent `'agent'`) for the default items; `detail.parent` is the item's parent (`null` on the top level).
          */
         "onChatBoxMenuItemSelect"?: (event: UpmadeEditorCustomEvent<IUpmadeMenuItemSelectEvent>) => void;
         /**
@@ -2633,11 +2638,11 @@ declare namespace LocalJSX {
          */
         "onChatChipRemove"?: (event: UpmadeEditorCustomEvent<UpmadeChatBoxChip>) => void;
         /**
-          * Emitted when the user stops the current chat response. A `chatSession` is stopped too.
+          * Emitted when the user stops the current chat response. The `chatSession` and its `forAgent()` sessions (e.g. the one for the agent chip's agent) are stopped too.
          */
         "onChatStop"?: (event: UpmadeEditorCustomEvent<void>) => void;
         /**
-          * Emitted with the chat box text when the user submits it. With a `chatSession`, the prompt is sent to it unless a listener calls `preventDefault()`.
+          * Emitted with the chat box text when the user submits it. With a `chatSession`, the prompt is sent to it unless a listener calls `preventDefault()`. With the agent chip, the agent is added to the board unless it is there, and the prompt runs as that agent (`chatSession.forAgent(agent)`); `preventDefault()` stops both. `chatBoxAgentChipChange` tells which agent chip (if any) the prompt is sent with; that chip is cleared once the prompt is sent (not after `preventDefault()`).
          */
         "onChatSubmit"?: (event: UpmadeEditorCustomEvent<string>) => void;
         /**

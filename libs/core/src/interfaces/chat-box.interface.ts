@@ -24,6 +24,14 @@ export interface UpmadeChatBoxChip {
   objectId?: string;
   /** CSS selector of the element inside the object the chip refers to. A chat session tells the model about it. Not shown. */
   selector?: string;
+  /**
+   * Makes this an agent chip: the ID of the agent the prompt is addressed to. The chat box does not interpret it; a chat
+   * session leaves agent chips out of what the prompt refers to. The editor shows its own agent chip when an agent of the
+   * "+" menu is picked, and sending a prompt with it adds that agent to the board and runs the prompt as it.
+   */
+  agentId?: string;
+  /** Colour of the chip's icon, any CSS colour, e.g. an agent's colour. The theme's icon colour when omitted. */
+  color?: string;
 }
 
 /** Item of the chat box's "+" menu that adds an image. Shown by default; what it does is up to the app (`chatBoxMenuItemSelect`). */
@@ -33,7 +41,11 @@ export const UPMADE_CHAT_BOX_MENU_IMAGE_ITEM: Readonly<IUpmadeMenuItem> = Object
   icon: 'image',
 });
 
-/** Children of the chat box's "agent" menu item: one per agent, in the agent's colour (`value`). */
+/**
+ * Children of the chat box's "agent" menu item: one per agent, in the agent's colour (`value`). Picking one makes the
+ * editor show an agent chip for it (ID `upmade-chat-box-agent-<color>`, named after the item); sending a prompt with the
+ * chip adds that agent to the board and, with a `chatSession`, runs the prompt as it.
+ */
 export const UPMADE_CHAT_BOX_MENU_AGENT_ITEMS: readonly Readonly<IUpmadeMenuItem<string>>[] = Object.freeze([
   Object.freeze({ id: 'pink', label: 'chatBox.menu.agent.pink', icon: 'bot', iconColor: '#FF6AB5', value: '#FF6AB5' }),
   Object.freeze({ id: 'green', label: 'chatBox.menu.agent.green', icon: 'bot', iconColor: '#4ADE80', value: '#4ADE80' }),
@@ -42,7 +54,9 @@ export const UPMADE_CHAT_BOX_MENU_AGENT_ITEMS: readonly Readonly<IUpmadeMenuItem
 
 /**
  * Item of the chat box's "+" menu that adds an agent. Shown by default; it opens its children, one per agent (pink,
- * green, yellow). What picking one does is up to the app (`chatBoxMenuItemSelect`, with this item as `parent`).
+ * green, yellow). Picking one makes the editor show an agent chip in that colour (replacing an earlier agent chip),
+ * then emit `chatBoxMenuItemSelect` with this item as `parent`. The agent joins the board once a prompt is sent with
+ * the chip.
  */
 export const UPMADE_CHAT_BOX_MENU_AGENT_ITEM: Readonly<IUpmadeMenuItem> = Object.freeze({
   id: 'agent',

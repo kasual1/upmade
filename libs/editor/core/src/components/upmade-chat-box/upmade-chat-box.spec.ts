@@ -122,6 +122,16 @@ describe('upmade-chat-box', () => {
       expect(findNode(tree.children[0], byClass('chat-chip'))).toBeNull();
     });
 
+    it('colours the icon of a chip with a colour', () => {
+      const component = new UpmadeChatBox();
+      component.chips = [{ id: 'agent', label: 'Pink', icon: 'bot', color: '#FF6AB5', agentId: 'pink' }];
+      const chip = findNode(component.render(), byKey('agent'));
+
+      expect(chip.props.class).toBe('chat-chip');
+      expect(findNode(chip, byClass('chat-chip-icon')).props.style).toEqual({ color: '#FF6AB5', '--upmade-icon-color': '#FF6AB5' });
+      expect(findNode(chip, byClass('chat-chip-label')).children).toEqual(['Pink']);
+    });
+
     it('renders chips set after creation', () => {
       const component = new UpmadeChatBox();
       component.chips = [pageChip, tipChip];
@@ -143,6 +153,7 @@ describe('upmade-chat-box', () => {
       expect(findNode(tip, byClass('chat-chip-separator'))).toBeNull();
       expect(findNode(tip, byClass('chat-chip-detail'))).toBeNull();
       expect(findNode(tip, byClass('chat-chip-icon'))).toBeNull();
+      expect(findNode(page, byClass('chat-chip-icon')).props.style).toBeUndefined();
 
       component.chips = [];
       expect(findNode(component.render(), byClass('chat-chip'))).toBeNull();

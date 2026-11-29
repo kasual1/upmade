@@ -49,6 +49,7 @@ Throws a `TypeError` when `transport` is not a function or `maxSteps` is not a p
 | mode | 'agent' \| 'user' | `'agent'` with an agent, otherwise `'user'`. |
 | agent | UpmadeAgent \| null | The agent the model acts as. |
 | isAttached | boolean | Whether the session is bound to an editor. |
+| agentSessions | readonly UpmadeChatSession[] | The sessions of [`forAgent()`](#foragent), one per agent ID. |
 | tools | UpmadeAgentTool[] | The tools the model gets: the canvas tools of the mode plus your own. |
 
 ## Methods
@@ -69,6 +70,16 @@ Stops the running prompt: the transport's `signal` aborts, the running action is
 
 ```ts
 stop(): void
+```
+
+### forAgent
+
+Returns a session in which the model acts as `agent`: it has this session's options (transport, `system`, `context`, `tools`, `canvasTools`, `maxSteps`, `instant`, `thinkingStatus`, `eagerToolCalls`) but its own conversation, which starts empty or with `options.messages` (used only when the session is created, e.g. to restore a conversation you saved from its `messages`). The same agent always gets the same session, so each agent keeps its conversation; this session's own agent gets this session. Agents are told apart by ID: for a new instance of an agent, for example one added again after it was removed, a new session replaces the earlier one (which is unbound) and continues its conversation. It is bound to the editor this session is bound to and unbound with it. Creating one emits `agent-session`. The editor uses it for prompts sent with the chat box's agent chip.
+
+The sessions have their own events: to follow every conversation, for example to render a transcript or save it, subscribe to each one, also to those that `agent-session` reports.
+
+```ts
+forAgent(agent: UpmadeAgent, options?: { messages?: UpmadeChatMessage[] }): UpmadeChatSession
 ```
 
 ### on
@@ -95,13 +106,15 @@ whenIdle(): Promise<void>
 | message | UpmadeChatMessage | A message was added. |
 | tool-call | UpmadeChatToolCallUpdate | A tool call of a streamed answer made progress: once per input delta while the model writes it. Calls are written and ready before the answer is in `messages`. They run and end before it with eager tool calls, or after it with `eagerToolCalls: false` and for calls that a `message` event added. Throttle what you render from it. See [UpmadeChatToolCallUpdate](#upmadechattoolcallupdate). |
 | end | UpmadeChatSendResult | A prompt ended. |
+| agent-session | UpmadeChatSession | [`forAgent()`](#foragent) created a session for an agent, e.g. when the chat box's agent chip first sends a prompt as that agent. |
 
 ## Binding
 
 The editor binds the session given in `chatSession` and unbinds it when the editor is removed from the page. A session that is replaced finishes its running prompt first. A session belongs to one editor at a time. While the session is bound:
 
 - The chat box sends its prompts to the session, with `chatBoxChips` as chips, unless a `chatSubmit` listener calls `preventDefault()`.
-- The chat box shows its progress while the session runs, and its stop button calls `stop()`.
+- A prompt sent with the agent chip (an agent picked in the chat box's "+" menu) adds that agent to the board unless it is there and goes to `forAgent(agent)` instead, with `chatBoxChips` as chips.
+- The chat box shows its progress while the session or one of its `forAgent()` sessions runs, and its stop button calls their `stop()`.
 - Working as the user, one session runs at a time in the editor. With an agent, one session runs at a time per agent. Others resolve with `status: 'busy'`.
 - A running prompt ends with `status: 'detached'` when the session is unbound, its agent is removed, or the workspace changes.
 
@@ -173,7 +186,7 @@ type UpmadeChatInput =
   | { text: string; chips?: UpmadeChatBoxChip[]; images?: { mediaType: string; data?: string; url?: string }[] };
 ```
 
-Chips are sent as a text part after the prompt that names their labels, `objectId`, and `selector`. Images are sent as `image` parts.
+Chips are sent as a text part after the prompt that names their labels, `objectId`, and `selector`. Agent chips (with `agentId`) are left out. Images are sent as `image` parts.
 
 ### UpmadeChatSendResult
 

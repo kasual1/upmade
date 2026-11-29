@@ -465,7 +465,15 @@ export class UpmadeChatBox {
             aria-label={chip.detail ? `${chip.label}, ${chip.detail}` : chip.label}
             onMouseDown={this.preventFocusChange}
           >
-            {chip.icon && <upmade-icon class="chat-chip-icon" name={chip.icon} size={14} aria-hidden="true"></upmade-icon>}
+            {chip.icon && (
+              <upmade-icon
+                class="chat-chip-icon"
+                name={chip.icon}
+                size={14}
+                style={chip.color ? { color: chip.color, '--upmade-icon-color': chip.color } : undefined}
+                aria-hidden="true"
+              ></upmade-icon>
+            )}
             <span class="chat-chip-label">{chip.label}</span>
             {chip.detail && (
               <span class="chat-chip-separator" aria-hidden="true">

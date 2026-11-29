@@ -44,12 +44,17 @@ export default function setupDevChat() {
     instant: params.has('instant'),
     ...(mode === 'agent' ? { agent: new UpmadeAgent({ id: 'assistant', name: 'Assistant', color: '#7C3AED' }) } : {}),
   });
-  session.on('tool-call', update => {
-    if (update.state === 'done') {
-      console.debug(`[dev-chat] ${update.name}`, update.input, '→', update.result?.isError ? 'ERROR' : 'ok', update.result?.output);
-    }
-  });
-  session.on('end', result => console.info('[dev-chat] prompt ended:', result.status, result.error ?? ''));
+  // Logs the main session and the sessions of the chat box's agent chip (forAgent), which have their own events.
+  const log = (target: UpmadeChatSession, who: string) => {
+    target.on('tool-call', update => {
+      if (update.state === 'done') {
+        console.debug(`[dev-chat]${who} ${update.name}`, update.input, '→', update.result?.isError ? 'ERROR' : 'ok', update.result?.output);
+      }
+    });
+    target.on('end', result => console.info(`[dev-chat]${who} prompt ended:`, result.status, result.error ?? ''));
+  };
+  log(session, '');
+  session.on('agent-session', agentSession => log(agentSession, ` [${agentSession.agent?.name}]`));
 
   // For poking at it from the console.
   (window as unknown as { upmadeDevChat: unknown }).upmadeDevChat = session;
