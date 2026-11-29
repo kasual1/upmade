@@ -23,6 +23,7 @@ export const UpmadeChatBox: StencilVueComponent<JSX.UpmadeChatBox> = /*@__PURE__
   'terms',
   'chips',
   'agents',
+  'busyAgentIds',
   'agent',
   'menuItems',
   'agentMentionsEnabled',

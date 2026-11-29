@@ -61,7 +61,7 @@ endSceneBootstrap(): Promise<void>
 | cursorTarget | HTMLElement | Element used as cursor target. Defaults to editor container if omitted. |
 | customSvgIcons | string | Custom SVG icon definitions. |
 | globalContextMenuItems | ContextMenuItem[] | Context menu items shown on canvas background. |
-| isChatBoxLoading | boolean | Shows the chat box progress ring and turns its send button into a stop button. A bound `chatSession` does this by itself while it runs. |
+| isChatBoxLoading | boolean | Shows the chat box progress ring and turns its send button into a stop button. A bound `chatSession` does this by itself while the agent the chat box addresses works (or, without one, while the session's own prompt runs). |
 | isChatBoxVisible | boolean | Shows the chat box instead of the toolbar. |
 | isMoreMenuVisible | boolean | Controls visibility of the More menu. |
 | isToolbarVisible | boolean | Controls toolbar visibility. |
@@ -79,7 +79,7 @@ endSceneBootstrap(): Promise<void>
 | chatBoxAgentChipChange | UpmadeChatBoxChip \| null | Emitted with the editor's agent chip whenever the agent the chat box's prompts are addressed to changes: the user picked one in the "+" menu (before `chatBoxMenuItemSelect`), mentioned one with `@`, or clicked "Message" on an agent's cursor; and with `null` when they let go of it (its remove button, Backspace in the empty input) or the agent left the board. The agent stays addressed across prompts. Its `agentId` is the agent the prompts are addressed to. Use it to route prompts yourself, without a `chatSession` or after `preventDefault()` on `chatSubmit`. |
 | chatChipRemove | UpmadeChatBoxChip | Emitted with the chat box chip whose remove button the user activated. The editor removes the chip unless a listener calls `preventDefault()`. |
 | chatChipsChange | UpmadeChatChipsChangeEvent | Emitted whenever the chat box chips change, with all chips (`chips`) and the ones that were `added` and `removed`. |
-| chatStop | void | Emitted when the user stops the current chat response. The bound `chatSession` and its `forAgent()` sessions (e.g. the one for the agent chip's agent) are stopped too. |
+| chatStop | void | Emitted when the user stops the current chat response. With a bound `chatSession`, the response of the agent the chat box addresses is stopped (its `forAgent()` session), or without one the session's own; other agents keep working. |
 | chatSubmit | string | Emitted with the chat box text when the user submits it. With a `chatSession`, the prompt is sent to it unless a listener calls `preventDefault()`. With the agent chip, the agent is added to the board unless it is there and the prompt runs as it (`chatSession.forAgent(agent)`); `preventDefault()` stops both. `chatBoxAgentChipChange` tells which agent chip a prompt is sent with; it stays for the next prompts. While a response runs, Enter keeps the text in the box. |
 
 ### Chat box chips
@@ -106,6 +106,7 @@ Which objects can become chips at all is decided by `isReferenceable` of the [`o
 
 The agents of this editor on the board show above the chat box, at the top left above the chips, in the order they were added, each as a circle with a dot in its colour, like the one on its cursor label. Only the selected agent opens up into a pill with its name and a remove button on the right; the others show their name as a tooltip.
 
+- Agents work at once: while one works on a prompt, its dot pulses, as on its cursor label, and selecting another agent lets you send that one a prompt right away. While the selected agent works, the chat box shows its progress and the stop button stops that agent only.
 - Clicking an agent selects it: the chat box's prompts go to it ("Message Pink..."), and it stays selected for the next prompts. Clicking it again, or Backspace in the empty input, lets go of it; it stays on the board.
 - The remove button removes the agent from the board, as the "X" on its cursor does. When the selected agent goes, whichever way, the agent after it takes over, or the one before it when it was the last.
 - Each agent picked with `@` or in the "+" menu shows there right away, selected, so several can be lined up before any prompt is sent. Each joins the board with the first prompt sent to it; until then, its remove button just takes it away again.

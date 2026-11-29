@@ -108,6 +108,7 @@ export interface UpmadeTerms {
   'chatBox.agentPlaceholder': string;
   'chatBox.messageAgent': string;
   'chatBox.removeAgent': string;
+  'chatBox.agentWorking': string;
   'chatBox.submit': string;
   'chatBox.stop': string;
   'chatBox.removeChip': string;

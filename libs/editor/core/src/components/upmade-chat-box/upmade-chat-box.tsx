@@ -81,6 +81,9 @@ export class UpmadeChatBox {
    */
   @Prop() agents: UpmadeChatBoxAgent[] = [];
 
+  /** IDs of the `agents` that are working on a prompt: their dots pulse. */
+  @Prop() busyAgentIds: string[] = [];
+
   /**
    * The agent the next prompt is addressed to, selected among `agents`: the placeholder reads "Message Pink...", and
    * Backspace in the empty input emits `agentSelect` with `null`.
@@ -773,6 +776,7 @@ export class UpmadeChatBox {
         class="chat-agents"
         agents={agents}
         selectedId={this.agent?.agentId ?? this.agent?.id ?? null}
+        busyIds={this.busyAgentIds}
         disabled={this.disabled}
         terms={this.terms}
         onChatAgentSelect={(event: CustomEvent<UpmadeChatBoxAgent>) => {

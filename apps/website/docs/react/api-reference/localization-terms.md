@@ -159,6 +159,7 @@ export function Editor() {
 | chatBox.agentPlaceholder | Message {name}... |
 | chatBox.messageAgent | Message |
 | chatBox.removeAgent | Remove agent |
+| chatBox.agentWorking | working |
 | chatBox.submit | Send |
 | chatBox.stop | Stop |
 | chatBox.removeChip | Remove |

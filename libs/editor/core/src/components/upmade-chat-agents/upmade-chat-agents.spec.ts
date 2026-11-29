@@ -62,16 +62,28 @@ describe('upmade-chat-agents', () => {
 
     expect(findNode(component.render(), byClass('agents')).props).toMatchObject({ role: 'group', 'aria-label': 'Agenten' });
     const [first, second] = agents();
-    expect(first.props.class).toEqual({ agent: true, selected: false });
+    expect(first.props.class).toEqual({ agent: true, selected: false, busy: false });
     expect(first.props.style).toEqual({ '--chat-agent-color': '#FF6AB5' });
     expect(findNode(first, byClass('agent-dot')).props['aria-hidden']).toBe('true');
     expect(findNode(first, node => node?.type === 'upmade-icon' && node.props?.name !== 'x')).toBeNull();
     expect(findNode(first, byClass('agent-button')).props).toMatchObject({ 'aria-pressed': 'false', 'aria-label': 'Pink' });
     expect(findNode(first, byClass('agent-label')).children).toEqual(['Pink']);
 
-    expect(second.props.class).toEqual({ agent: true, selected: true });
+    expect(second.props.class).toEqual({ agent: true, selected: true, busy: false });
     expect(second.props.style).toBeUndefined();
     expect(findNode(second, byClass('agent-button')).props['aria-pressed']).toBe('true');
+  });
+
+  it('marks the agents working on a prompt, and names them as working for assistive technology', () => {
+    component.agents = [pink, planner];
+    component.busyIds = ['pink'];
+    component.terms = { 'chatBox.agentWorking': 'arbeitet' };
+    const [first, second] = agents();
+
+    expect(first.props.class.busy).toBe(true);
+    expect(findNode(first, byClass('agent-button')).props['aria-label']).toBe('Pink, arbeitet');
+    expect(second.props.class.busy).toBe(false);
+    expect(findNode(second, byClass('agent-button')).props['aria-label']).toBe('Planner');
   });
 
   it('emits chatAgentSelect when an agent is clicked, and chatAgentRemove from its remove button', () => {

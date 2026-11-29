@@ -15,7 +15,7 @@ import { defineCustomElement as defineUpmadeSplitButton } from '@upmade/editor/d
 import { defineCustomElement as defineUpmadeStrokeSize } from '@upmade/editor/dist/components/upmade-stroke-size.js';
 @ProxyCmp({
   defineCustomElementFn: defineUpmadeChatBox,
-  inputs: ['agent', 'agentMentionItems', 'agentMentionsEnabled', 'agents', 'chips', 'disabled', 'loading', 'menuItems', 'mode', 'placeholder', 'terms', 'value'],
+  inputs: ['agent', 'agentMentionItems', 'agentMentionsEnabled', 'agents', 'busyAgentIds', 'chips', 'disabled', 'loading', 'menuItems', 'mode', 'placeholder', 'terms', 'value'],
   methods: ['setFocus']
 })
 @Component({
@@ -23,7 +23,7 @@ import { defineCustomElement as defineUpmadeStrokeSize } from '@upmade/editor/di
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: '<ng-content></ng-content>',
   // eslint-disable-next-line @angular-eslint/no-inputs-metadata-property
-  inputs: ['agent', 'agentMentionItems', 'agentMentionsEnabled', 'agents', 'chips', 'disabled', 'loading', 'menuItems', 'mode', 'placeholder', 'terms', 'value'],
+  inputs: ['agent', 'agentMentionItems', 'agentMentionsEnabled', 'agents', 'busyAgentIds', 'chips', 'disabled', 'loading', 'menuItems', 'mode', 'placeholder', 'terms', 'value'],
   outputs: ['menuItemSelect', 'agentMentionQueryChange', 'agentMentionItemSelect', 'chatSubmit', 'chatStop', 'modeChange', 'chatChipRemove', 'agentSelect', 'agentRemove'],
 })
 export class UpmadeChatBox {
@@ -211,8 +211,8 @@ there, and the prompt runs as that agent (`chatSession.forAgent(agent)`); `preve
    */
   chatSubmit: EventEmitter<UpmadeEditorCustomEvent<string>>;
   /**
-   * Emitted when the user stops the current chat response. The `chatSession` and its `forAgent()` sessions (e.g. the
-one for the agent chip's agent) are stopped too.
+   * Emitted when the user stops the current chat response: the response of the agent the chat box addresses (its
+`forAgent()` session), or without one the `chatSession`'s own. Other agents keep working.
    */
   chatStop: EventEmitter<UpmadeEditorCustomEvent<void>>;
   /**

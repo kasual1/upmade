@@ -124,6 +124,11 @@ export namespace Components {
          */
         "agents": UpmadeChatBoxAgent[];
         /**
+          * IDs of the agents that are working on a prompt: their dot pulses, as on their cursor label.
+          * @default []
+         */
+        "busyIds": string[];
+        /**
           * Disables the buttons, e.g. while the chat box is disabled.
           * @default false
          */
@@ -159,6 +164,11 @@ export namespace Components {
           * @default []
          */
         "agents": UpmadeChatBoxAgent[];
+        /**
+          * IDs of the `agents` that are working on a prompt: their dots pulse.
+          * @default []
+         */
+        "busyAgentIds": string[];
         /**
           * Chips shown above the box, e.g. the object or element the next prompt refers to. The first three share one row as wide as the box; the rest are summarized as "+N more". The box never changes this array: pass a new array to add, change or remove chips. Each chip's remove button emits `chatChipRemove`.
           * @default []
@@ -2382,6 +2392,11 @@ declare namespace LocalJSX {
          */
         "agents"?: UpmadeChatBoxAgent[];
         /**
+          * IDs of the agents that are working on a prompt: their dot pulses, as on their cursor label.
+          * @default []
+         */
+        "busyIds"?: string[];
+        /**
           * Disables the buttons, e.g. while the chat box is disabled.
           * @default false
          */
@@ -2425,6 +2440,11 @@ declare namespace LocalJSX {
           * @default []
          */
         "agents"?: UpmadeChatBoxAgent[];
+        /**
+          * IDs of the `agents` that are working on a prompt: their dots pulse.
+          * @default []
+         */
+        "busyAgentIds"?: string[];
         /**
           * Chips shown above the box, e.g. the object or element the next prompt refers to. The first three share one row as wide as the box; the rest are summarized as "+N more". The box never changes this array: pass a new array to add, change or remove chips. Each chip's remove button emits `chatChipRemove`.
           * @default []
@@ -2836,7 +2856,7 @@ declare namespace LocalJSX {
          */
         "onChatChipsChange"?: (event: UpmadeEditorCustomEvent<UpmadeChatChipsChangeEvent>) => void;
         /**
-          * Emitted when the user stops the current chat response. The `chatSession` and its `forAgent()` sessions (e.g. the one for the agent chip's agent) are stopped too.
+          * Emitted when the user stops the current chat response: the response of the agent the chat box addresses (its `forAgent()` session), or without one the `chatSession`'s own. Other agents keep working.
          */
         "onChatStop"?: (event: UpmadeEditorCustomEvent<void>) => void;
         /**

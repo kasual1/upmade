@@ -890,6 +890,7 @@ describe('UpmadeEditor', () => {
         beforeEach(() => {
           session = createSession();
           agentSession = createSession();
+          agentSession.agent = { id: 'upmade-chat-box-agent-pink' };
           session.forAgent = jest.fn(() => {
             if (!session.agentSessions.includes(agentSession)) {
               session.agentSessions = [agentSession];
@@ -970,10 +971,11 @@ describe('UpmadeEditor', () => {
           expect(session.listenerCount()).toBe(1);
           expect(agentSession.listenerCount()).toBe(1);
 
+          // Stop stops the addressed agent only; the bound session's own prompt would keep running.
           (component as any).handleChatStop();
           expect((component as any).chatStop.emit).toHaveBeenCalled();
           expect(agentSession.stop).toHaveBeenCalled();
-          expect(session.stop).toHaveBeenCalled();
+          expect(session.stop).not.toHaveBeenCalled();
           agentSession.finish();
           expect(component.isChatSessionRunning).toBe(false);
 
@@ -989,9 +991,11 @@ describe('UpmadeEditor', () => {
           agentSession.finish();
           expect(component.isChatSessionRunning).toBe(false);
 
-          // The app runs the main session itself.
+          // The app runs the main session itself; without an agent addressed, the chat box shows and stops it.
           session.send({ text: 'From the app' });
           expect(component.isChatSessionRunning).toBe(true);
+          (component as any).chatBoxAgent = null;
+          expect((component as any).isChatBoxBusy()).toBe(true);
           (component as any).handleChatStop();
           expect(session.stop).toHaveBeenCalled();
           session.finish();
@@ -1024,6 +1028,73 @@ describe('UpmadeEditor', () => {
           expect(change).toHaveBeenCalledTimes(4);
         });
 
+        describe('with two agents working at once', () => {
+          let greenSession: any;
+
+          beforeEach(() => {
+            greenSession = createSession();
+            greenSession.agent = { id: 'upmade-chat-box-agent-green' };
+            session.forAgent = jest.fn((agent: any) => {
+              const target = agent.id === 'upmade-chat-box-agent-green' ? greenSession : agentSession;
+              if (!session.agentSessions.includes(target)) {
+                session.agentSessions = [...session.agentSessions, target];
+                session.emit('agent-session', target);
+              }
+              return target;
+            });
+          });
+
+          const pickGreen = () => {
+            const agentItem = component.chatBoxMenuItems.find(item => item.id === 'agent');
+            (component as any).handleChatBoxMenuItemSelect({ item: agentItem.children[1], parent: agentItem });
+          };
+
+          it('counts an agent as working from the send on, also while it joins the board', async () => {
+            (component as any).handleChatSubmit('Draw a cat');
+            // Not on the board yet, its session not running yet: still working, so the chat box takes no second prompt.
+            expect(component.runningChatAgentIds).toEqual(['upmade-chat-box-agent-pink']);
+            expect((component as any).isChatBoxBusy()).toBe(true);
+            await flush();
+            expect(component.runningChatAgentIds).toEqual(['upmade-chat-box-agent-pink']);
+            agentSession.finish();
+            expect(component.runningChatAgentIds).toEqual([]);
+            expect((component as any).isChatBoxBusy()).toBe(false);
+          });
+
+          it('takes a prompt for another agent while one works, and runs both at once', async () => {
+            (component as any).handleChatSubmit('Draw a cat');
+            await flush();
+            pickGreen();
+            expect((component as any).isChatBoxBusy()).toBe(false);
+
+            (component as any).handleChatSubmit('Draw a dog');
+            await flush();
+
+            expect(agentSession.send).toHaveBeenCalledWith({ text: 'Draw a cat', chips: sentChips });
+            expect(greenSession.send).toHaveBeenCalledWith({ text: 'Draw a dog', chips: sentChips });
+            expect([...component.runningChatAgentIds].sort()).toEqual(['upmade-chat-box-agent-green', 'upmade-chat-box-agent-pink']);
+            expect((component as any).isChatBoxBusy()).toBe(true);
+          });
+
+          it('stops only the addressed agent, and shows the busy state of whichever agent is selected', async () => {
+            (component as any).handleChatSubmit('Draw a cat');
+            await flush();
+            pickGreen();
+            (component as any).handleChatSubmit('Draw a dog');
+            await flush();
+
+            (component as any).handleChatStop();
+            expect(greenSession.stop).toHaveBeenCalled();
+            expect(agentSession.stop).not.toHaveBeenCalled();
+            greenSession.finish();
+            expect((component as any).isChatBoxBusy()).toBe(false);
+
+            // Back to Pink, still working: the chat box shows its run.
+            (component as any).handleChatBoxAgentSelect({ id: 'upmade-chat-box-agent-pink', label: 'Rosa', color: '#FF6AB5' });
+            expect((component as any).isChatBoxBusy()).toBe(true);
+          });
+        });
+
         it('drops the agent session when the chat session changes', async () => {
           (component as any).handleChatSubmit('Draw');
           await flush();
@@ -1034,6 +1105,7 @@ describe('UpmadeEditor', () => {
           expect(session.listenerCount('all')).toBe(0);
           expect(next.listenerCount()).toBe(1);
           expect(component.isChatSessionRunning).toBe(false);
+          (component as any).chatBoxAgent = null;
           (component as any).handleChatStop();
           expect(next.stop).toHaveBeenCalled();
           expect(agentSession.stop).not.toHaveBeenCalled();

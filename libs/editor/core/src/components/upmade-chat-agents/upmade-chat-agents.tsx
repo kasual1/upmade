@@ -19,6 +19,9 @@ export class UpmadeChatAgents {
   /** The ID of the selected agent, if any. */
   @Prop() selectedId?: string | null;
 
+  /** IDs of the agents that are working on a prompt: their dot pulses, as on their cursor label. */
+  @Prop() busyIds: string[] = [];
+
   /** Disables the buttons, e.g. while the chat box is disabled. */
   @Prop() disabled: boolean = false;
 
@@ -38,11 +41,13 @@ export class UpmadeChatAgents {
 
   private renderAgent(agent: UpmadeChatBoxAgent) {
     const isSelected = agent.id === this.selectedId;
+    const isBusy = (this.busyIds ?? []).includes(agent.id);
     const removeLabel = this.terms['chatBox.removeAgent'] ?? 'Remove agent';
+    const name = isBusy ? `${agent.label}, ${this.terms['chatBox.agentWorking'] ?? 'working'}` : agent.label;
     return (
       <div
         key={agent.id}
-        class={{ agent: true, selected: isSelected }}
+        class={{ agent: true, selected: isSelected, busy: isBusy }}
         style={agent.color ? { '--chat-agent-color': agent.color } : undefined}
         data-agent-id={agent.id}
         onMouseDown={this.keepFocus}
@@ -51,8 +56,8 @@ export class UpmadeChatAgents {
           class="agent-button"
           type="button"
           aria-pressed={isSelected ? 'true' : 'false'}
-          aria-label={agent.label}
-          title={agent.label}
+          aria-label={name}
+          title={name}
           disabled={this.disabled}
           onClick={() => this.chatAgentSelect.emit(agent)}
         >

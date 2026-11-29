@@ -101,6 +101,7 @@ export const IT_LOCALE: UpmadeLocale = {
     'chatBox.agentPlaceholder': 'Messaggio a {name}...',
     'chatBox.messageAgent': 'Messaggio',
     'chatBox.removeAgent': 'Rimuovi agente',
+    'chatBox.agentWorking': 'al lavoro',
     'chatBox.submit': 'Invia',
     'chatBox.stop': 'Interrompi',
     'chatBox.removeChip': 'Rimuovi',

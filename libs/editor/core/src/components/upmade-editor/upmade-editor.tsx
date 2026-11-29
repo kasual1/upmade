@@ -597,8 +597,8 @@ export class UpmadeEditor {
    */
   @Event({ cancelable: true }) chatSubmit!: EventEmitter<string>;
   /**
-   * Emitted when the user stops the current chat response. The `chatSession` and its `forAgent()` sessions (e.g. the
-   * one for the agent chip's agent) are stopped too.
+   * Emitted when the user stops the current chat response: the response of the agent the chat box addresses (its
+   * `forAgent()` session), or without one the `chatSession`'s own. Other agents keep working.
    */
   @Event() chatStop!: EventEmitter<void>;
   /**
@@ -652,6 +652,15 @@ export class UpmadeEditor {
   @State() isEngineReady: boolean = false;
   /** Whether the bound chat session or one of its `forAgent()` sessions (e.g. the agent chip's) runs a prompt. */
   @State() isChatSessionRunning: boolean = false;
+  /**
+   * IDs of the agents working on a prompt: in the bound session or one of its `forAgent()` sessions, or just sent one
+   * and still joining the board. Each agent works on its own, so several can work at once.
+   */
+  @State() runningChatAgentIds: string[] = [];
+  /** Whether the bound session's own prompt runs, the one the chat box sends while it addresses no agent. */
+  @State() isUserChatSessionRunning: boolean = false;
+  /** Agents a prompt was sent to that are still joining the board, before their session runs it. */
+  private readonly startingChatBoxAgentIds = new Set<string>();
   /**
    * The agent the chat box's prompts are addressed to, until let go of: a default agent item picked in the chat box's "+"
    * menu, a new agent picked in its `@` menu, or an agent on the board selected above the chat box.
@@ -2289,7 +2298,19 @@ export class UpmadeEditor {
   }
 
   private updateChatSessionRunning(): void {
-    this.isChatSessionRunning = this.getFollowedChatSessions().some((session) => session.running);
+    const sessions = this.getFollowedChatSessions();
+    this.isChatSessionRunning = this.startingChatBoxAgentIds.size > 0 || sessions.some((session) => session.running);
+    this.isUserChatSessionRunning = !!this.chatSessionSubscription?.root.running;
+    const running = new Set(this.startingChatBoxAgentIds);
+    for (const session of sessions) {
+      if (session.running && session.agent) {
+        running.add(session.agent.id);
+      }
+    }
+    const ids = [...running];
+    if (ids.length !== this.runningChatAgentIds.length || ids.some((id) => !this.runningChatAgentIds.includes(id))) {
+      this.runningChatAgentIds = ids;
+    }
   }
 
   private handleChatSubmit(text: string): void {
@@ -2317,14 +2338,20 @@ export class UpmadeEditor {
    * then, with a `chatSession`, the prompt runs as that agent in its own conversation (`forAgent`).
    */
   private async sendAsChatBoxAgent(chip: UpmadeChatBoxChip, text: string, chips: UpmadeChatBoxChip[]): Promise<void> {
-    // Added again even when it is there: an agent on its way home (being removed) then stays.
-    const agent = await this.addChatBoxAgentToBoard(chip.agentId ?? chip.id, chip.label, chip.color);
-    if (!agent) {
-      return;
-    }
-    const root = this.getBoundChatSession();
-    if (root) {
-      this.sendToChatSession(root.forAgent(agent), text, chips);
+    const id = chip.agentId ?? chip.id;
+    // Working from now on, also while it joins the board: the chat box takes no second prompt for it meanwhile.
+    this.startingChatBoxAgentIds.add(id);
+    this.updateChatSessionRunning();
+    try {
+      // Added again even when it is there: an agent on its way home (being removed) then stays.
+      const agent = await this.addChatBoxAgentToBoard(id, chip.label, chip.color);
+      const root = this.getBoundChatSession();
+      if (agent && root) {
+        this.sendToChatSession(root.forAgent(agent), text, chips);
+      }
+    } finally {
+      this.startingChatBoxAgentIds.delete(id);
+      this.updateChatSessionRunning();
     }
   }
 
@@ -2335,9 +2362,30 @@ export class UpmadeEditor {
     this.updateChatSessionRunning();
   }
 
+  /** Stops the response the chat box shows: the addressed agent's, or without one the bound session's own. */
   private handleChatStop(): void {
     this.chatStop.emit();
-    this.getFollowedChatSessions().forEach((session) => session.stop());
+    const addressed = this.getChatBoxAgentChip();
+    const agentId = addressed ? (addressed.agentId ?? addressed.id) : null;
+    this.getFollowedChatSessions()
+      .filter((session) => (agentId ? session.agent?.id === agentId : session === this.chatSessionSubscription?.root))
+      .forEach((session) => session.stop());
+  }
+
+  /**
+   * Whether the chat box shows its progress and a stop button, and takes no prompt: while the agent it addresses works,
+   * or without one while the bound session's own prompt runs. Other agents may work meanwhile; switching to an idle one
+   * sends to it right away.
+   */
+  private isChatBoxBusy(): boolean {
+    if (this.isChatBoxLoading) {
+      return true;
+    }
+    const addressed = this.getChatBoxAgentChip();
+    if (addressed) {
+      return this.runningChatAgentIds.includes(addressed.agentId ?? addressed.id);
+    }
+    return this.isUserChatSessionRunning;
   }
 
   handleChatChipRemove(event: CustomEvent<UpmadeChatBoxChip>) {
@@ -3021,7 +3069,8 @@ export class UpmadeEditor {
             <upmade-chat-box
               ref={(el) => this.setChatBoxElement(el)}
               mode={this.chatBoxMode}
-              loading={this.isChatBoxLoading || this.isChatSessionRunning}
+              loading={this.isChatBoxBusy()}
+              busyAgentIds={this.runningChatAgentIds}
               terms={this.resolvedTerms}
               chips={this.getRenderedChatBoxChips()}
               agent={this.getChatBoxAgentChip()}

@@ -128,9 +128,29 @@
   opacity: 0.5;
 }
 
+/* An agent working on a prompt: its dot pulses, as on its cursor label while it shows a status. */
+.agent.busy .agent-dot {
+  animation: agent-dot-pulse 1.2s ease-in-out infinite;
+}
+
+@keyframes agent-dot-pulse {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.35;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .agent-label,
   .agent-remove {
     transition: none;
+  }
+
+  .agent.busy .agent-dot {
+    animation: none;
+    opacity: 0.6;
   }
 }
