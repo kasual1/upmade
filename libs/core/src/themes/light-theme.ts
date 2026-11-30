@@ -13,6 +13,9 @@ export const lightTheme: UpmadeTheme = {
     focusRingColor: '#333333',
     fontFamily: 'sans-serif',
     iconColor: 'currentColor',
+    primaryColor: '#FF6AB5',
+    primaryHoverColor: '#F0559F',
+    primaryTextColor: '#ffffff',
     scrollbarThumbColor: '#ebebeb',
     textPrimary: '#000000',
     textSecondary: '#333333',
@@ -24,13 +27,13 @@ export const lightTheme: UpmadeTheme = {
     tabBackgroundHover: 'rgba(0, 0, 0, 0.05)',
     tabBackgroundSelected: '#ffffff',
     tabLabelMaxWidth: '10rem',
-    tabShadowSelected: '0 1px 3px rgba(0, 0, 0, 0.1)',
+    tabShadowSelected: '0 1px 2px rgba(16, 16, 24, 0.08), 0 2px 6px rgba(16, 16, 24, 0.06)',
     tabTextColor: '#666666',
     tabTextColorSelected: '#000000',
   },
 
   text: {
-    selectionBackgroundColor: '#007AFF',
+    selectionBackgroundColor: '#FF6AB5',
     selectionColor: '#ffffff',
   },
 
@@ -42,7 +45,7 @@ export const lightTheme: UpmadeTheme = {
     hoverBorderColor: '#cccccc',
     labelColor: '#333333',
     placeholderColor: '#999999',
-    selectionBackground: '#007AFF',
+    selectionBackground: '#FF6AB5',
     selectionColor: '#ffffff',
     suffixBackground: '#f5f5f5',
     suffixColor: '#666666',
@@ -50,11 +53,11 @@ export const lightTheme: UpmadeTheme = {
   },
 
   selection: {
-    borderColor: '#007AFF',
-    boxBackgroundColor: 'rgba(0, 122, 255, 0.2)',
-    boxBorderColor: 'rgba(0, 122, 255, 0.5)',
+    borderColor: '#FF6AB5',
+    boxBackgroundColor: 'rgba(255, 106, 181, 0.2)',
+    boxBorderColor: 'rgba(255, 106, 181, 0.5)',
     handleColor: '#ffffff',
-    handleStrokeColor: '#007AFF'
+    handleStrokeColor: '#FF6AB5'
   },
 
   checkerboard: {
@@ -66,7 +69,7 @@ export const lightTheme: UpmadeTheme = {
     activeBackgroundColor: 'hsl(0, 0%, 0%, 8.6%)',
     backgroundColor: '#ffffff',
     border: '1px solid #ebebeb',
-    boxShadow: '0 0 3px rgba(0, 0, 0, 0.08)',
+    boxShadow: '0 1px 2px rgba(16, 16, 24, 0.04), 0 8px 24px rgba(16, 16, 24, 0.07)',
     color: '#000000',
     hoverBackgroundColor: 'hsl(0, 0%, 0%, 4.3%)',
   },
@@ -80,7 +83,7 @@ export const lightTheme: UpmadeTheme = {
   contextMenu: {
     backgroundColor: '#ffffff',
     border: '1px solid #ebebeb',
-    boxShadow: '0 1px 6px rgba(0, 0, 0, 0.12)',
+    boxShadow: '0 1px 2px rgba(16, 16, 24, 0.05), 0 6px 16px rgba(16, 16, 24, 0.07)',
     dividerColor: 'rgba(0, 0, 0, 0.1)',
     itemActiveBackgroundColor: 'hsl(0, 0%, 0%, 8.6%)',
     itemColor: '#333333',
@@ -91,17 +94,29 @@ export const lightTheme: UpmadeTheme = {
   toolbar: {
     backgroundColor: '#ffffff',
     border: '1px solid #ebebeb',
-    boxShadow: '0 0 3px rgba(0, 0, 0, 0.08)',
+    boxShadow: '0 1px 2px rgba(16, 16, 24, 0.04), 0 8px 24px rgba(16, 16, 24, 0.07)',
     controlActiveBackgroundColor: 'hsl(0, 0%, 0%, 8.6%)',
     controlColor: '#000000',
     controlHoverBackgroundColor: 'hsl(0, 0%, 0%, 4.3%)',
-    controlSelectedBackgroundColor: '#007AFF',
+    controlSelectedBackgroundColor: '#0a0a0a',
     controlSelectedColor: '#ffffff',
     separatorColor: '#ebebeb',
   },
 
+  button: {
+    primaryActiveBackgroundColor: '#E0448E',
+    primaryBackgroundColor: '#FF6AB5',
+    primaryHoverBackgroundColor: '#F0559F',
+    textActiveBackgroundColor: 'rgba(255, 106, 181, 0.15)',
+    textColor: '#FF6AB5',
+    textHoverBackgroundColor: 'rgba(255, 106, 181, 0.08)',
+  },
+
   currentUserDialog: {
     emailColor: '#666666',
+    logoutButtonActiveBackgroundColor: '#E0448E',
+    logoutButtonBackgroundColor: '#FF6AB5',
+    logoutButtonHoverBackgroundColor: '#F0559F',
     nameColor: '#333333',
   },
 
@@ -109,7 +124,7 @@ export const lightTheme: UpmadeTheme = {
     backdropColor: 'rgba(0, 0, 0, 0.4)',
     backgroundColor: '#ffffff',
     border: '1px solid #ebebeb',
-    boxShadow: '0 4px 24px rgba(0, 0, 0, 0.15)',
+    boxShadow: '0 1px 2px rgba(16, 16, 24, 0.04), 0 14px 36px rgba(16, 16, 24, 0.12)',
     closeButtonActiveBackground: 'hsl(0, 0%, 0%, 8.6%)',
     closeButtonBackground: 'transparent',
     closeButtonColor: '#333333',
@@ -122,7 +137,7 @@ export const lightTheme: UpmadeTheme = {
 
   object: {
     borderRadius: '12px',
-    boxShadow: '0 1px 2px rgba(20, 18, 31, 0.06), 0 12px 32px -12px rgba(20, 18, 31, 0.22)',
+    boxShadow: '0 1px 2px rgba(16, 16, 24, 0.04), 0 14px 36px rgba(16, 16, 24, 0.12)',
   },
 
   objectAppear: {
@@ -133,7 +148,7 @@ export const lightTheme: UpmadeTheme = {
   },
 
   image: {
-    dropShadow: 'drop-shadow(0 1px 1px rgba(20, 18, 31, 0.06)) drop-shadow(0 8px 12px rgba(20, 18, 31, 0.14))',
+    dropShadow: 'drop-shadow(0 1px 2px rgba(16, 16, 24, 0.04)) drop-shadow(0 14px 36px rgba(16, 16, 24, 0.12))',
   },
 
   loadingPlaceholder: {
@@ -155,20 +170,20 @@ export const lightTheme: UpmadeTheme = {
   },
 
   dropdown: {
-    accentColor: '#007bff',
+    accentColor: '#FF6AB5',
     background: '#ffffff',
     borderColor: '#dbdbdb',
     borderRadius: '6px',
     hoverBorderColor: '#cccccc',
     hoverBackgroundColor: '#f0f0f0',
     menuBorderRadius: '6px',
-    selectedBackgroundColor: '#007bff1a',
+    selectedBackgroundColor: 'rgba(255, 106, 181, 0.1)',
     textColor: '#333333',
   },
 
   elementHighlight: {
-    backgroundColor: 'rgba(0, 122, 255, 0.12)',
-    color: '#007AFF',
+    backgroundColor: 'rgba(255, 106, 181, 0.12)',
+    color: '#FF6AB5',
     labelTextColor: '#ffffff',
   },
 
@@ -177,10 +192,10 @@ export const lightTheme: UpmadeTheme = {
   },
 
   snap: {
-    indicatorFill: 'rgba(59, 130, 246, 0.3)',
-    indicatorFillInactive: 'rgba(59, 130, 246, 0.18)',
-    indicatorStroke: '#007bff',
-    indicatorStrokeInactive: 'rgba(59, 130, 246, 0.5)',
+    indicatorFill: 'rgba(255, 106, 181, 0.3)',
+    indicatorFillInactive: 'rgba(255, 106, 181, 0.18)',
+    indicatorStroke: '#FF6AB5',
+    indicatorStrokeInactive: 'rgba(255, 106, 181, 0.5)',
     lineStroke: 'rgba(0, 0, 0, 0.2)',
   },
 
@@ -211,15 +226,15 @@ export const lightTheme: UpmadeTheme = {
     menuItemDisabledColor: '#aaaaaa',
     menuItemFocusOutline: '2px solid #333333',
     menuItemHoverBackgroundColor: 'hsl(0, 0%, 0%, 4.3%)',
-    menuItemSelectedBackgroundColor: '#007AFF',
+    menuItemSelectedBackgroundColor: '#FF6AB5',
     menuItemSelectedColor: '#ffffff',
-    menuItemSelectedHoverBackgroundColor: '#007AFF',
+    menuItemSelectedHoverBackgroundColor: '#FF6AB5',
   },
 
   menu: {
     backgroundColor: '#ffffff',
     border: '1px solid #ebebeb',
-    boxShadow: '0 0 3px rgba(0, 0, 0, 0.08)',
+    boxShadow: '0 1px 2px rgba(16, 16, 24, 0.04), 0 8px 24px rgba(16, 16, 24, 0.07)',
     itemButtonHoverBackgroundColor: 'hsl(0, 0%, 0%, 4.3%)',
     itemChildOpenBackgroundColor: 'hsl(0, 0%, 0%, 3%)',
     itemColor: '#333333',
@@ -228,12 +243,12 @@ export const lightTheme: UpmadeTheme = {
     itemInputBorderColorOnSelected: '#ffffff',
     itemInputCaretColor: '#333333',
     itemInputCaretColorOnSelected: '#ffffff',
-    itemInputSelectionColor: '#007aff',
+    itemInputSelectionColor: '#FF6AB5',
     itemInputSelectionColorOnSelected: 'rgba(255, 255, 255, 0.55)',
     itemInputSelectionTextColor: '#ffffff',
     itemInputSelectionTextColorOnSelected: '#ffffff',
     itemOverlayBackgroundColor: 'hsl(0, 0%, 0%, 4.3%)',
-    itemSelectedBackgroundColor: '#007aff',
+    itemSelectedBackgroundColor: '#FF6AB5',
     itemSelectedColor: '#ffffff',
   },
 
@@ -241,7 +256,7 @@ export const lightTheme: UpmadeTheme = {
     backgroundColor: '#ffffff',
     border: '1px solid #ebebeb',
     borderRadius: '12px',
-    boxShadow: '0 0 3px rgba(0, 0, 0, 0.08)',
+    boxShadow: '0 1px 2px rgba(16, 16, 24, 0.04), 0 8px 24px rgba(16, 16, 24, 0.07)',
     buttonActiveBackgroundColor: 'hsl(0, 0%, 0%, 8.6%)',
     buttonColor: '#000000',
     buttonHoverBackgroundColor: 'hsl(0, 0%, 0%, 4.3%)',
@@ -252,7 +267,7 @@ export const lightTheme: UpmadeTheme = {
     backgroundColor: '#ffffff',
     border: '1px solid #e5e7eb',
     borderRadius: '12px',
-    boxShadow: '0 8px 20px rgba(15, 23, 42, 0.08)',
+    boxShadow: '0 1px 2px rgba(16, 16, 24, 0.05), 0 6px 16px rgba(16, 16, 24, 0.07)',
     color: '#111827',
     dismissButtonActiveBackgroundColor: '#e5e7eb',
     dismissButtonBackgroundColor: 'transparent',
@@ -292,7 +307,7 @@ export const lightTheme: UpmadeTheme = {
     hoverBorderColor: '#cccccc',
     inputBackground: '#ffffff',
     labelColor: '#666666',
-    selectionBackground: '#007AFF',
+    selectionBackground: '#FF6AB5',
     selectionColor: '#ffffff',
     spinnerActiveBackground: 'hsl(0, 0%, 0%, 8.6%)',
     spinnerBackground: 'transparent',
@@ -303,8 +318,8 @@ export const lightTheme: UpmadeTheme = {
   },
 
   opacitySlider: {
-    activeColor: '#007AFF',
-    thumbBorderColor: '#007AFF',
+    activeColor: '#FF6AB5',
+    thumbBorderColor: '#FF6AB5',
     thumbColor: '#ffffff',
     trackColor: '#e0e0e0',
   },
@@ -343,20 +358,20 @@ export const lightTheme: UpmadeTheme = {
     revokeButtonColor: '#dc3545',
     revokeButtonHoverBackground: '#dc3545',
     revokeButtonHoverColor: '#ffffff',
-    selectionColor: '#cce5ff',
+    selectionColor: '#ffd6eb',
   },
 
   slideToggle: {
     thumbColor: '#fff',
     thumbSize: '18px',
-    trackCheckedColor: '#007AFF',
+    trackCheckedColor: '#FF6AB5',
     trackColor: '#ccc',
   },
 
   splitButton: {
     backgroundColor: '#ffffff',
     border: '1px solid #ebebeb',
-    boxShadow: '0 0 3px rgba(0, 0, 0, 0.08)',
+    boxShadow: '0 1px 2px rgba(16, 16, 24, 0.04), 0 8px 24px rgba(16, 16, 24, 0.07)',
     color: '#000000',
     dividerBackgroundColor: '#ebebeb',
     hoverBackgroundColor: 'hsl(0, 0%, 0%, 4.3%)',
@@ -370,7 +385,7 @@ export const lightTheme: UpmadeTheme = {
   tooltip: {
     backgroundColor: '#ffffff',
     border: '1px solid #ebebeb',
-    boxShadow: '0 1px 6px rgba(0, 0, 0, 0.12)',
+    boxShadow: '0 1px 2px rgba(16, 16, 24, 0.05), 0 6px 16px rgba(16, 16, 24, 0.07)',
     color: '#000000',
   },
 
@@ -385,7 +400,7 @@ export const lightTheme: UpmadeTheme = {
 
   watermark: {
     background: 'rgba(255, 255, 255, 0.9)',
-    boxShadow: '0 1px 3px rgba(0, 0, 0, 0.12)',
+    boxShadow: '0 1px 2px rgba(16, 16, 24, 0.05), 0 6px 16px rgba(16, 16, 24, 0.07)',
     color: '#52525b',
     logoColor: '#000000',
   },
@@ -394,15 +409,15 @@ export const lightTheme: UpmadeTheme = {
     backgroundColor: '#ffffff',
     border: '1px solid #e4e4e7',
     borderRadius: '20px',
-    boxShadow: '0 4px 8px rgba(20, 18, 31, 0.04), 0 18px 36px -14px rgba(20, 18, 31, 0.2)',
-    buttonBackgroundColor: '#4A7DFF',
+    boxShadow: '0 1px 2px rgba(16, 16, 24, 0.04), 0 8px 24px rgba(16, 16, 24, 0.07)',
+    buttonBackgroundColor: '#FF6AB5',
     buttonColor: '#ffffff',
-    buttonHoverBackgroundColor: '#3A6AE8',
-    caretColor: '#4A7DFF',
+    buttonHoverBackgroundColor: '#F0559F',
+    caretColor: '#FF6AB5',
     caretWidth: '2px',
-    chipBoxShadow: '0 4px 12px -6px rgba(20, 18, 31, 0.18)',
+    chipBoxShadow: '0 1px 2px rgba(16, 16, 24, 0.05), 0 6px 16px rgba(16, 16, 24, 0.07)',
     chipMutedTextColor: '#71717a',
-    selectionBackgroundColor: '#4A7DFF',
+    selectionBackgroundColor: '#FF6AB5',
     selectionColor: '#ffffff',
     scrollbarThumbColor: '#d4d4d4',
     fontSize: '15px',
@@ -419,7 +434,7 @@ export const lightTheme: UpmadeTheme = {
     backgroundColor: '#ffffff',
     border: '1px solid #ebebeb',
     borderRadius: '12px',
-    boxShadow: '0 0 3px rgba(0, 0, 0, 0.08)',
+    boxShadow: '0 1px 2px rgba(16, 16, 24, 0.04), 0 8px 24px rgba(16, 16, 24, 0.07)',
     buttonActiveBackgroundColor: 'hsl(0, 0%, 0%, 8.6%)',
     buttonBorderRadius: '8px',
     buttonHoverBackgroundColor: 'hsl(0, 0%, 0%, 4.3%)',
@@ -430,13 +445,13 @@ export const lightTheme: UpmadeTheme = {
   },
 
   titlebar: {
-    activeBackgroundColor: '#e0efff',
+    activeBackgroundColor: '#ffe8f4',
     activeBorder: 'none',
     activeBoxShadow: 'none',
-    activeButtonFilledBackgroundColor: '#007aff',
-    activeIconColor: '#007aff',
-    activeMutedTextColor: 'rgba(0, 122, 255, 0.6)',
-    activeTextColor: '#007aff',
+    activeButtonFilledBackgroundColor: '#FF6AB5',
+    activeIconColor: '#FF6AB5',
+    activeMutedTextColor: 'rgba(255, 106, 181, 0.6)',
+    activeTextColor: '#FF6AB5',
     backgroundColor: '#f2f2f2',
     border: 'none',
     borderRadius: '8px',
@@ -448,7 +463,7 @@ export const lightTheme: UpmadeTheme = {
     buttonOutlineColor: 'currentColor',
     buttonPressedBackgroundColor: 'rgba(0, 0, 0, 0.1)',
     buttonSize: '22px',
-    focusRing: '2px solid #007aff',
+    focusRing: '2px solid #FF6AB5',
     fontFamily: 'var(--upmade-global-font-family, sans-serif)',
     fontSize: '12px',
     fontWeight: '400',
@@ -462,7 +477,7 @@ export const lightTheme: UpmadeTheme = {
     mutedTextColor: '#9a9a9a',
     offset: '6px',
     paddingX: '6px',
-    selectionBackgroundColor: '#007aff',
+    selectionBackgroundColor: '#FF6AB5',
     selectionColor: '#ffffff',
     textColor: '#5f5f5f',
     titleFontWeight: '600',
@@ -472,7 +487,7 @@ export const lightTheme: UpmadeTheme = {
   titlebarMenu: {
     backgroundColor: '#ffffff',
     border: '1px solid #ebebeb',
-    boxShadow: '0 1px 6px rgba(0, 0, 0, 0.12)',
+    boxShadow: '0 1px 2px rgba(16, 16, 24, 0.05), 0 6px 16px rgba(16, 16, 24, 0.07)',
     itemColor: '#333333',
     itemHoverBackgroundColor: 'hsl(0, 0%, 0%, 4.3%)',
   },

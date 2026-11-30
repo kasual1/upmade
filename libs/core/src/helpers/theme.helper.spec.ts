@@ -58,7 +58,7 @@ describe('ThemeHelper', () => {
       expect(variables.get('--upmade-global-focus-color')).toBe('#333333');
       expect(variables.get('--upmade-global-icon-color')).toBe('currentColor');
       expect(variables.get('--upmade-global-divider-color')).toBe('#e0e0e0');
-      expect(variables.get('--upmade-selection-border-color')).toBe('#007AFF');
+      expect(variables.get('--upmade-selection-border-color')).toBe('#FF6AB5');
     });
 
     it('should correctly flatten engine variables', () => {
@@ -68,10 +68,10 @@ describe('ThemeHelper', () => {
 
     it('should flatten snap indicator styling variables for custom themes', () => {
       const variables = ThemeHelper.flattenThemeToVariables(lightTheme);
-      expect(variables.get('--upmade-snap-indicator-fill')).toBe('rgba(59, 130, 246, 0.3)');
-      expect(variables.get('--upmade-snap-indicator-fill-inactive')).toBe('rgba(59, 130, 246, 0.18)');
-      expect(variables.get('--upmade-snap-indicator-stroke')).toBe('#007bff');
-      expect(variables.get('--upmade-snap-indicator-stroke-inactive')).toBe('rgba(59, 130, 246, 0.5)');
+      expect(variables.get('--upmade-snap-indicator-fill')).toBe('rgba(255, 106, 181, 0.3)');
+      expect(variables.get('--upmade-snap-indicator-fill-inactive')).toBe('rgba(255, 106, 181, 0.18)');
+      expect(variables.get('--upmade-snap-indicator-stroke')).toBe('#FF6AB5');
+      expect(variables.get('--upmade-snap-indicator-stroke-inactive')).toBe('rgba(255, 106, 181, 0.5)');
     });
 
     it('should correctly flatten toolbar variables', () => {
@@ -79,7 +79,7 @@ describe('ThemeHelper', () => {
       expect(variables.get('--upmade-toolbar-background-color')).toBe('#ffffff');
       expect(variables.get('--upmade-toolbar-border')).toBe('1px solid #ebebeb');
       expect(variables.get('--upmade-toolbar-control-hover-background-color')).toBe('hsl(0, 0%, 0%, 4.3%)');
-      expect(variables.get('--upmade-toolbar-control-selected-background-color')).toBe('#007AFF');
+      expect(variables.get('--upmade-toolbar-control-selected-background-color')).toBe('#0a0a0a');
     });
 
     it('should correctly flatten tooltip variables', () => {
@@ -90,7 +90,7 @@ describe('ThemeHelper', () => {
 
     it('should correctly flatten menu variables', () => {
       const variables = ThemeHelper.flattenThemeToVariables(lightTheme);
-      expect(variables.get('--upmade-menu-item-selected-background-color')).toBe('#007aff');
+      expect(variables.get('--upmade-menu-item-selected-background-color')).toBe('#FF6AB5');
       expect(variables.get('--upmade-menu-item-color')).toBe('#333333');
       expect(variables.get('--upmade-menu-background-color')).toBe('#ffffff');
     });
@@ -99,7 +99,7 @@ describe('ThemeHelper', () => {
       const variables = ThemeHelper.flattenThemeToVariables(lightTheme);
       expect(variables.get('--upmade-dropdown-text-color')).toBe('#333333');
       expect(variables.get('--upmade-dropdown-hover-background-color')).toBe('#f0f0f0');
-      expect(variables.get('--upmade-dropdown-selected-background-color')).toBe('#007bff1a');
+      expect(variables.get('--upmade-dropdown-selected-background-color')).toBe('rgba(255, 106, 181, 0.1)');
     });
 
     it('should use custom prefix when provided', () => {
@@ -110,7 +110,7 @@ describe('ThemeHelper', () => {
 
     it('should return the expected number of variables', () => {
       const variables = ThemeHelper.flattenThemeToVariables(lightTheme);
-      expect(variables.size).toBe(343);
+      expect(variables.size).toBe(355);
       expect(variables.get('--upmade-watermark-logo-color')).toBe(lightTheme.watermark!.logoColor);
       expect(variables.get('--upmade-object-box-shadow')).toBe(lightTheme.object!.boxShadow);
       expect(variables.get('--upmade-image-drop-shadow')).toBe(lightTheme.image!.dropShadow);
@@ -173,7 +173,7 @@ describe('ThemeHelper', () => {
     it('should apply all theme variables to the element', () => {
       ThemeHelper.applyThemeToElement(mockElement, lightTheme);
 
-      expect(setPropertyMock).toHaveBeenCalledTimes(343);
+      expect(setPropertyMock).toHaveBeenCalledTimes(355);
     });
 
     it('should apply specific theme values correctly', () => {
