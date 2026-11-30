@@ -43,6 +43,7 @@ import {
   UPMADE_DEFAULT_CHAT_BOX_MENU_ITEMS,
   UPMADE_CHAT_BOX_MENU_AGENT_ITEMS,
   UPMADE_CHAT_BOX_AGENT_SHAPES,
+  UpmadeAgentShape,
   UPMADE_CHAT_BOX_MENU_SELECTION_ITEM,
   UpmadeCursorLabelActionEvent,
   UpmadeCursorLabelClickEvent,
@@ -1376,7 +1377,14 @@ export class UpmadeEditor {
       id: nextFreeName(this.getChatBoxAgentChipId(item), "-", taken.ids),
       label: nextFreeName(this.getChatBoxAgentLabel(item), " ", taken.names),
       color: item.value,
+      shape: UPMADE_CHAT_BOX_AGENT_SHAPES[item.id],
     };
+  }
+
+  /** The shape of an agent on the board: that of the default agent in its colour, if any. */
+  private getChatBoxAgentShape(color: string | undefined): UpmadeAgentShape | undefined {
+    const item = color ? UPMADE_CHAT_BOX_MENU_AGENT_ITEMS.find((entry) => String(entry.value).toLowerCase() === color.toLowerCase()) : undefined;
+    return item ? UPMADE_CHAT_BOX_AGENT_SHAPES[item.id] : undefined;
   }
 
   /**
@@ -2187,7 +2195,7 @@ export class UpmadeEditor {
    */
   private handleAgentMentionItemSelect(detail: UpmadeChatBoxAgentMentionSelectEvent): void {
     const { item } = detail;
-    this.addPendingChatBoxAgent({ id: item.id, label: item.mentionLabel ?? item.label, color: item.color });
+    this.addPendingChatBoxAgent({ id: item.id, label: item.mentionLabel ?? item.label, color: item.color, shape: item.shape });
   }
 
   /** Builds a chip with the default title, type icon and element name, then applies `chatContext.chip`. */
@@ -2411,7 +2419,9 @@ export class UpmadeEditor {
       byId.set(pending.id, pending);
     }
     for (const agent of this.getLocalAgents()) {
-      byId.set(agent.id, { id: agent.id, label: agent.name, color: agent.color });
+      // A pending agent that joined keeps the shape it was picked with.
+      const shape = byId.get(agent.id)?.shape ?? this.getChatBoxAgentShape(agent.color);
+      byId.set(agent.id, { id: agent.id, label: agent.name, color: agent.color, shape });
     }
     const items = this.chatBoxAgentOrder.map((id) => byId.get(id)).filter((item): item is UpmadeChatBoxAgent => !!item);
     this.chatBoxAgentsCache = { agents: this.agents, pending: this.pendingChatBoxAgents, order: this.chatBoxAgentOrder, items };

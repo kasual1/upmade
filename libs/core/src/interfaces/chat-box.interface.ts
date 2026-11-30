@@ -110,7 +110,10 @@ export const UPMADE_CHAT_BOX_AGENT_SHAPES: Readonly<Record<string, UpmadeAgentSh
   yellow: 'triangle',
 });
 
-/** An agent the chat box shows above itself, as a circle with a dot in its colour that opens up into a pill with its name. */
+/**
+ * An agent the chat box shows above itself, as a circle with a dot in its colour (or its face, with `shape`) that opens
+ * up into a pill with its name.
+ */
 export interface UpmadeChatBoxAgent {
   /** The agent's ID. */
   id: string;
@@ -118,6 +121,8 @@ export interface UpmadeChatBoxAgent {
   label: string;
   /** The agent's colour, any CSS colour, for its dot and the border of the selected agent. */
   color?: string;
+  /** The agent's body: with it, the agent shows its face in its colour instead of the dot. */
+  shape?: UpmadeAgentShape;
 }
 
 /** Emitted by the editor whenever its chat box chips change. */

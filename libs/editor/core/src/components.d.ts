@@ -112,7 +112,8 @@ export namespace Components {
         "variant": 'primary' | 'secondary' | 'text';
     }
     /**
-     * The agents above the chat box, each a circle with a dot in the agent's colour, like the one on its cursor label; its
+     * The agents above the chat box, each a circle with a dot in the agent's colour, like the one on its cursor label (or
+     * the agent's face, for an agent with a `shape`); its
      * name is its tooltip. Only the
      * selected agent opens up into a pill with its name and a remove button. Clicking an agent selects it: the chat box's
      * prompts go to the selected agent. Nothing shows without agents.
@@ -1503,7 +1504,8 @@ declare global {
         "chatAgentRemove": UpmadeChatBoxAgent;
     }
     /**
-     * The agents above the chat box, each a circle with a dot in the agent's colour, like the one on its cursor label; its
+     * The agents above the chat box, each a circle with a dot in the agent's colour, like the one on its cursor label (or
+     * the agent's face, for an agent with a `shape`); its
      * name is its tooltip. Only the
      * selected agent opens up into a pill with its name and a remove button. Clicking an agent selects it: the chat box's
      * prompts go to the selected agent. Nothing shows without agents.
@@ -2381,7 +2383,8 @@ declare namespace LocalJSX {
         "variant"?: 'primary' | 'secondary' | 'text';
     }
     /**
-     * The agents above the chat box, each a circle with a dot in the agent's colour, like the one on its cursor label; its
+     * The agents above the chat box, each a circle with a dot in the agent's colour, like the one on its cursor label (or
+     * the agent's face, for an agent with a `shape`); its
      * name is its tooltip. Only the
      * selected agent opens up into a pill with its name and a remove button. Clicking an agent selects it: the chat box's
      * prompts go to the selected agent. Nothing shows without agents.
@@ -3807,7 +3810,8 @@ declare module "@stencil/core" {
             "upmade-brush-style": LocalJSX.IntrinsicElements["upmade-brush-style"] & JSXBase.HTMLAttributes<HTMLUpmadeBrushStyleElement>;
             "upmade-button": LocalJSX.IntrinsicElements["upmade-button"] & JSXBase.HTMLAttributes<HTMLUpmadeButtonElement>;
             /**
-             * The agents above the chat box, each a circle with a dot in the agent's colour, like the one on its cursor label; its
+             * The agents above the chat box, each a circle with a dot in the agent's colour, like the one on its cursor label (or
+             * the agent's face, for an agent with a `shape`); its
              * name is its tooltip. Only the
              * selected agent opens up into a pill with its name and a remove button. Clicking an agent selects it: the chat box's
              * prompts go to the selected agent. Nothing shows without agents.

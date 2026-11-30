@@ -170,7 +170,7 @@ describe('UpmadeEditor', () => {
         expect(agent()).toEqual({ id: 'upmade-chat-box-agent-green', agentId: 'upmade-chat-box-agent-green', label: 'Grün', icon: 'bot', color: '#4ADE80' });
         // Among the chat box's agents, not its chips; it joins the board with the next prompt.
         expect(chips()).toEqual([]);
-        expect((component as any).getChatBoxAgents()).toEqual([{ id: 'upmade-chat-box-agent-green', label: 'Grün', color: '#4ADE80' }]);
+        expect((component as any).getChatBoxAgents()).toEqual([{ id: 'upmade-chat-box-agent-green', label: 'Grün', color: '#4ADE80', shape: 'circle' }]);
         expect(mockEngine.addAgent).not.toHaveBeenCalled();
         expect(emit).toHaveBeenCalledWith({ item: child('green'), parent: agentItem() });
       });
