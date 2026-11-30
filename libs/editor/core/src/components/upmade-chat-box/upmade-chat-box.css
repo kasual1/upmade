@@ -193,6 +193,11 @@
   animation: chat-caret-blink 1s step-end infinite;
 }
 
+/* No caret while the "Thinking..." label fills the empty box; it returns once the user types. */
+.is-thinking .chat-caret.visible {
+  visibility: hidden;
+}
+
 /* Solid while typing; the blink resumes once the user pauses. */
 .chat-caret.visible.typing {
   animation: none;
