@@ -31,11 +31,7 @@ describe('UpmadeObjectTitlebarLayer', () => {
     (vnode.$children$ ?? []).forEach((child: any) => findAll(child, predicate, found));
     return found;
   };
-  const byClass = (name: string) => (node: any) =>
-    node.$attrs$?.class?.[name] === true ||
-    String(node.$attrs$?.class ?? '')
-      .split(' ')
-      .includes(name);
+  const byClass = (name: string) => (node: any) => node.$attrs$?.class?.[name] === true || String(node.$attrs$?.class ?? '').split(' ').includes(name);
 
   beforeEach(() => {
     component = new UpmadeObjectTitlebarLayer();

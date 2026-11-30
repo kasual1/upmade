@@ -330,7 +330,7 @@ export class UpmadeAgenticCursors {
             key={`agentic-selection-label-${cursor.key}`}
             class={{ 'agentic-selection-label': true, 'is-remote': !!cursor.isRemote, 'is-faded': fadedKeys.has(cursor.key) }}
             data-cursor-id={cursor.id}
-            style={{ 'transform': `translate(${position.x}px, ${position.y}px)`, '--agentic-cursor-color': cursor.color }}
+            style={{ transform: `translate(${position.x}px, ${position.y}px)`, '--agentic-cursor-color': cursor.color }}
             ref={el => this.setSelectionLabelElement(cursor.key, el)}
           >
             {this.renderLabels(cursor)}
@@ -504,7 +504,7 @@ export class UpmadeAgenticCursors {
           'is-faded': faded,
         }}
         data-cursor-id={cursor.id}
-        style={{ 'transform': `translate(${screenX}px, ${screenY}px)`, '--agentic-cursor-color': cursor.color }}
+        style={{ transform: `translate(${screenX}px, ${screenY}px)`, '--agentic-cursor-color': cursor.color }}
         ref={el => this.setCursorElement(cursor.key, el)}
       >
         {/* Re-keyed on every press so the ripple animation restarts; a played ripple is not rendered again. */}

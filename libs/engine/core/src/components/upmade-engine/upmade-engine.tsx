@@ -583,7 +583,11 @@ export class UpmadeEngine implements UpmadeEngineHost {
 
     const hoveredObject = this.core.getObjectFromPointerEvent(ev as unknown as PointerEvent);
 
-    if (hoveredObject && ObjectHelper.isUpmadeEmbeddedObject(hoveredObject) && UpmadeWheelHelper.shouldKeepWheelInDynamicObject(ev, hoveredObject)) {
+    if (
+      hoveredObject &&
+      ObjectHelper.isUpmadeEmbeddedObject(hoveredObject) &&
+      UpmadeWheelHelper.shouldKeepWheelInDynamicObject(ev, hoveredObject)
+    ) {
       return;
     }
 
@@ -2347,7 +2351,7 @@ export class UpmadeEngine implements UpmadeEngineHost {
   /**
    * Creates a new workspace and emits a `workspacesChange` event.
    * Emits `activeWorkspaceChange` if the created workspace is activated.
-   * @param workspace - The workspace instance to create.
+    * @param workspace - The workspace instance to create.
    * @returns The created workspace.
    */
   @Method()
@@ -2728,7 +2732,9 @@ export class UpmadeEngine implements UpmadeEngineHost {
     };
   }
 
-  private isTextToolConfig(toolConfig: UpmadeTextToolConfig | UpmadeBrushToolConfig | UpmadeLineToolConfig | UpmadeShapeToolConfig): toolConfig is UpmadeTextToolConfig {
+  private isTextToolConfig(
+    toolConfig: UpmadeTextToolConfig | UpmadeBrushToolConfig | UpmadeLineToolConfig | UpmadeShapeToolConfig,
+  ): toolConfig is UpmadeTextToolConfig {
     return 'fontFamily' in toolConfig && 'size' in toolConfig && 'color' in toolConfig;
   }
 
@@ -2807,7 +2813,8 @@ export class UpmadeEngine implements UpmadeEngineHost {
 
   constructor() {
     this.core = new UpmadeCore(this);
-    const emitAgents = () => this.agentsChange?.emit({ agents: [...this.core.agentManager.getPresences(), ...this.core.remoteAgentManager.getPresences()] });
+    const emitAgents = () =>
+      this.agentsChange?.emit({ agents: [...this.core.agentManager.getPresences(), ...this.core.remoteAgentManager.getPresences()] });
     this.core.agentManager.onChange(emitAgents);
     this.core.remoteAgentManager.onChange(emitAgents);
     // Titlebars are highlighted in the color of the agent that has their object selected.
@@ -2977,7 +2984,10 @@ export class UpmadeEngine implements UpmadeEngineHost {
       observedRevision = this._workspacesRevision;
       await this._workspacePropReconciliationPromise;
       await this.waitForSceneRender();
-    } while (observedRevision !== this._workspacesRevision || this._workspacePropReconciliationPromise);
+    } while (
+      observedRevision !== this._workspacesRevision ||
+      this._workspacePropReconciliationPromise
+    );
   }
 
   /**
@@ -3105,7 +3115,7 @@ export class UpmadeEngine implements UpmadeEngineHost {
     }
   }
 
-  /**
+/**
    * On a cold start the remote workspace list may still be in flight; creating a
    * fallback workspace before it arrives would pollute the synced app state.
    */
@@ -3138,6 +3148,7 @@ export class UpmadeEngine implements UpmadeEngineHost {
 
     await this.initializeWorkspaceIfNeeded();
   }
+
 
   private async ensureActiveWorkspaceIsVisible(): Promise<void> {
     if (!this.isWorkspaceCatalogControlled()) {
@@ -3272,6 +3283,7 @@ export class UpmadeEngine implements UpmadeEngineHost {
     try {
       await initializationPromise;
       await objectsMap?.whenNetworkSynced();
+
     } finally {
       // Only the most recent init clears loading state to prevent race conditions
       if (this._workspaceInitializationPromise === initializationPromise) {
@@ -3411,6 +3423,7 @@ export class UpmadeEngine implements UpmadeEngineHost {
 
     this.core.rerender();
   }
+
 
   /** Classes of an object's container: card objects and images get a modifier that resolves their theme radius. */
   private getObjectContainerClass(object: UpmadeBaseObject<any>): string {
@@ -3574,7 +3587,12 @@ export class UpmadeEngine implements UpmadeEngineHost {
     // Titlebars hang above their objects, so the render query is widened while titlebars are configured.
     const visibleObjects = this.core.store.getObjectsInViewport(titlebarManager.getCullingPadding(titlebarMetrics));
     // Objects that app code or agents just inserted, with their stagger index.
-    const appear = this.core.objectAppearManager.resolve(visibleObjects, object => this.isReadyToAppear(object), this.getObjectAppearTiming(computedStyle), performance.now());
+    const appear = this.core.objectAppearManager.resolve(
+      visibleObjects,
+      object => this.isReadyToAppear(object),
+      this.getObjectAppearTiming(computedStyle),
+      performance.now(),
+    );
     const appearingObjects = appear.appearing;
     // The titlebar of an object waiting to appear (e.g. an iframe whose document loads) stays hidden until it appears.
     const titlebars = titlebarManager.resolveTitlebars(visibleObjects).filter(titlebar => !appear.pending.has(titlebar.owner.id));
@@ -4247,7 +4265,10 @@ export class UpmadeEngine implements UpmadeEngineHost {
                           <g class="selection-group-ui" style={{ pointerEvents: 'none' }}>
                             {(() => {
                               const remoteLineObject =
-                                isRemoteSelection && object instanceof UpmadeSelectionGroup && object.objects.length === 1 && object.objects[0] instanceof UpmadeLine
+                                isRemoteSelection &&
+                                object instanceof UpmadeSelectionGroup &&
+                                object.objects.length === 1 &&
+                                object.objects[0] instanceof UpmadeLine
                                   ? (object.objects[0] as UpmadeLine)
                                   : null;
 

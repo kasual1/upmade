@@ -148,14 +148,7 @@ function renderElement(titlebar: UpmadeResolvedTitlebar, resolved: UpmadeResolve
       );
     case 'icon':
       return resolved.icon ? (
-        <upmade-icon
-          key={element.id}
-          class="object-titlebar-icon"
-          part={parts('titlebar-icon', element.part)}
-          data-element-id={element.id}
-          name={resolved.icon}
-          size={16}
-        ></upmade-icon>
+        <upmade-icon key={element.id} class="object-titlebar-icon" part={parts('titlebar-icon', element.part)} data-element-id={element.id} name={resolved.icon} size={16}></upmade-icon>
       ) : null;
     case 'button':
     case 'menu': {

@@ -171,9 +171,7 @@ export class UpmadeObjectTitlebarManager {
     if (!objectConfigManager.isConfigured('hasTitlebar')) {
       if (this.isEnabled && !this._hasReportedMissingHasTitlebar) {
         this._hasReportedMissingHasTitlebar = true;
-        console.info(
-          "[UpmadeObjectTitlebar] No titlebars are rendered because `objectConfig.hasTitlebar` is not set, e.g. `objectConfig = { hasTitlebar: object => object.__class__ === 'UpmadeGroup' }`.",
-        );
+        console.info("[UpmadeObjectTitlebar] No titlebars are rendered because `objectConfig.hasTitlebar` is not set, e.g. `objectConfig = { hasTitlebar: object => object.__class__ === 'UpmadeGroup' }`.");
       }
       return [];
     }
@@ -636,11 +634,7 @@ export class UpmadeObjectTitlebarManager {
   /** Builds the context of an owner outside of a render, e.g. for a click. */
   private createLiveContext(owner: UpmadeBaseObject<any>): UpmadeObjectTitlebarContext {
     const state = this._core.store.state;
-    const anchor = UpmadeObjectTitlebarHelper.getAnchor(
-      owner,
-      { scale: state.scale, translateX: state.translateX, translateY: state.translateY },
-      this.config?.rotation ?? 'follow',
-    );
+    const anchor = UpmadeObjectTitlebarHelper.getAnchor(owner, { scale: state.scale, translateX: state.translateX, translateY: state.translateY }, this.config?.rotation ?? 'follow');
     const isActive = this.getActiveOwnerIds(this._core.store.allObjects).has(owner.id);
     return this.createContext(owner, isActive, anchor.width);
   }

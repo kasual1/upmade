@@ -371,17 +371,7 @@ describe('UpmadeObjectTitlebarManager', () => {
       const a = createObject('a');
       const root = createGroup('root', ['inner']);
       const selection = (objectIds: string[]) =>
-        Object.assign(Object.create(UpmadeSelectionGroup.prototype), {
-          id: 'selection',
-          translateX: 0,
-          translateY: 0,
-          width: 200,
-          height: 100,
-          padding: 0,
-          scale: 1,
-          rotation: 0,
-          _objectIds: objectIds,
-        });
+        Object.assign(Object.create(UpmadeSelectionGroup.prototype), { id: 'selection', translateX: 0, translateY: 0, width: 200, height: 100, padding: 0, scale: 1, rotation: 0, _objectIds: objectIds });
       const metrics = { height: 28, offset: 6 };
       const rendered = (titlebars: { owner: UpmadeBaseObject<any>; isActive: boolean }[]) => ({ titlebars: titlebars as any, metrics });
 
@@ -477,7 +467,9 @@ describe('UpmadeObjectTitlebarManager', () => {
       const [titlebar] = manager.resolveTitlebars(Array.from(objects.values()));
 
       expect(titlebar.sections.left[0].text).toBe('1200');
-      expect(titlebar.sections.right[0]).toEqual(expect.objectContaining({ icon: 'copy', label: 'Copy', tooltip: 'Duplicate it', isDisabled: true, isPressed: true }));
+      expect(titlebar.sections.right[0]).toEqual(
+        expect.objectContaining({ icon: 'copy', label: 'Copy', tooltip: 'Duplicate it', isDisabled: true, isPressed: true }),
+      );
     });
 
     it('isolates failing and asynchronous values and warns once per element', () => {
