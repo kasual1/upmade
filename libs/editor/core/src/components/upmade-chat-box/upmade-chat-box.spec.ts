@@ -45,6 +45,50 @@ function findNode(node: any, predicate: (value: any) => boolean): any {
 }
 
 describe('upmade-chat-box', () => {
+  describe('agent button', () => {
+    const items = [
+      { id: 'pink', label: 'Pink', icon: 'bot' as const, color: '#FF6AB5' },
+      { id: 'green', label: 'Green', mentionLabel: 'Green 2', icon: 'bot' as const, color: '#4ADE80' },
+    ];
+    const isAgentButton = (node: any) => node?.props?.class?.['chat-agent-button'] === true;
+
+    it('shows only with mentions on and agents to add', () => {
+      const component = new UpmadeChatBox();
+      component.agentMentionItems = items;
+      component.agentMentionsEnabled = false;
+      expect(findNode(component.render(), isAgentButton)).toBeNull();
+
+      component.agentMentionsEnabled = true;
+      component.agentMentionItems = [];
+      expect(findNode(component.render(), isAgentButton)).toBeNull();
+
+      component.agentMentionItems = items;
+      expect(findNode(component.render(), isAgentButton)).not.toBeNull();
+    });
+
+    it('opens a menu of the agents and emits the picked one without changing the text', () => {
+      const component = new UpmadeChatBox();
+      component.agentMentionsEnabled = true;
+      component.agentMentionItems = items;
+      component.value = 'Hello';
+      const emitSelect = jest.fn();
+      Object.defineProperty(component, 'agentMentionItemSelect', { value: { emit: emitSelect } });
+
+      const button = findNode(component.render(), isAgentButton);
+      (component as any).agentMenuButtonRef = { id: 'anchor' };
+      button.props.onClick({ stopPropagation: () => {} });
+      expect(component.agentMenuAnchor).toEqual({ id: 'anchor' });
+
+      const menu = findNode(component.render(), node => node?.type === 'upmade-drilldown-menu' && node.props?.['aria-label'] === 'Agents');
+      expect(menu.props.items.map((item: any) => item.label)).toEqual(['Pink', 'Green']);
+      menu.props.onItemSelect({ stopPropagation: () => {}, detail: { item: menu.props.items[1], parent: null } });
+
+      expect(emitSelect).toHaveBeenCalledWith({ item: items[1], parent: null });
+      expect(component.agentMenuAnchor).toBeNull();
+      expect(component.value).toBe('Hello');
+    });
+  });
+
   it('keeps the stop button enabled while loading, even with no draft text', () => {
     const component = new UpmadeChatBox();
     component.loading = true;
@@ -561,7 +605,7 @@ describe('upmade-chat-box', () => {
       Object.defineProperty(component, 'agentMentionItemSelect', { value: { emit: selects } });
 
       /** The drill-down the menu renders, as its props. */
-      const drilldown = () => findNode(component.render(), node => node?.type === 'upmade-drilldown-menu')?.props;
+      const drilldown = () => findNode(component.render(), node => node?.type === 'upmade-drilldown-menu' && node.props?.virtualFocus)?.props;
       /**
        * Stands in for the drill-down's element, which handles the keys the box forwards (its own spec covers it): a
        * highlight that a new `highlightKey` puts on the first item, ↑ and ↓ to move it, Enter and Tab to pick.

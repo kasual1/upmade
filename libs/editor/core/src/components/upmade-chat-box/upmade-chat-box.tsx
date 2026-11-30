@@ -175,6 +175,9 @@ export class UpmadeChatBox {
   /** The "+" button while its menu is open (the portal's anchor), else `null`. */
   @State() menuAnchor: HTMLElement | null = null;
 
+  /** The agent button while its menu of the agents one can add (`agentMentionItems`) is open. */
+  @State() agentMenuAnchor: HTMLElement | null = null;
+
   /** The "+" menu's items as shown: copies with hidden ones left out and labels translated, at every level. Resolved when the menu opens. */
   @State() visibleMenuItems: IUpmadeMenuItem[] = [];
 
@@ -1073,6 +1076,103 @@ export class UpmadeChatBox {
     );
   }
 
+  // ─── Agent button ───────────────────────────────────────────────────────────
+
+  private agentMenuButtonRef?: HTMLButtonElement;
+
+  /** The agent menu's items and the mention items they stand for, rebuilt only when `agentMentionItems` change. */
+  private agentMenuCache?: { items: UpmadeChatBoxAgentMentionItem[]; menuItems: IUpmadeMenuItem[]; sources: Map<IUpmadeMenuItem, UpmadeChatBoxAgentMentionItem> };
+
+  /** Whether the agent button shows: with `@` mentions on and agents to add. */
+  private get hasAgentButton(): boolean {
+    return this.agentMentionsEnabled && this.agentMentionItems?.length > 0;
+  }
+
+  private getAgentMenuItems(): IUpmadeMenuItem[] {
+    const items = this.agentMentionItems ?? [];
+    if (this.agentMenuCache?.items === items) {
+      return this.agentMenuCache.menuItems;
+    }
+    const sources = new Map<IUpmadeMenuItem, UpmadeChatBoxAgentMentionItem>();
+    const convert = (level: UpmadeChatBoxAgentMentionItem[]): IUpmadeMenuItem[] =>
+      level.map(item => {
+        const menuItem: IUpmadeMenuItem = {
+          id: item.id,
+          label: item.label,
+          icon: item.icon,
+          iconColor: item.color,
+          children: item.children?.length ? convert(item.children) : undefined,
+        };
+        sources.set(menuItem, item);
+        return menuItem;
+      });
+    const menuItems = convert(items);
+    this.agentMenuCache = { items, menuItems, sources };
+    return menuItems;
+  }
+
+  private toggleAgentMenu = (event: MouseEvent): void => {
+    event.stopPropagation();
+    if (this.agentMenuAnchor) {
+      this.closeAgentMenu();
+      return;
+    }
+    // Other open menus of the editor close, as with the "+" menu.
+    window.dispatchEvent(new CustomEvent('upmade-dismiss-menus'));
+    this.closeMenu();
+    this.agentMenuAnchor = this.agentMenuButtonRef ?? null;
+  };
+
+  private closeAgentMenu = (): void => {
+    this.agentMenuAnchor = null;
+  };
+
+  /** An agent picked in the agent menu: emitted as if it was mentioned with `@`, without touching the text. */
+  private handleAgentMenuSelect = (event: CustomEvent<IUpmadeMenuItemSelectEvent>): void => {
+    event.stopPropagation();
+    const sources = this.agentMenuCache?.sources;
+    const item = sources?.get(event.detail.item);
+    if (!item) {
+      return;
+    }
+    const parent = event.detail.parent ? sources.get(event.detail.parent) ?? null : null;
+    this.closeAgentMenu();
+    this.agentMentionItemSelect.emit({ item, parent });
+    this.textareaRef?.focus();
+  };
+
+  private renderAgentMenu() {
+    if (!this.hasAgentButton) {
+      return null;
+    }
+    const label = this.terms['chatBox.menu.agent'] ?? 'Agents';
+    const isOpen = !!this.agentMenuAnchor;
+    return [
+      <button
+        ref={el => (this.agentMenuButtonRef = el)}
+        class={{ 'chat-menu-button': true, 'chat-agent-button': true, 'is-open': isOpen }}
+        type="button"
+        aria-label={label}
+        title={label}
+        aria-haspopup="menu"
+        aria-expanded={String(isOpen)}
+        disabled={this.disabled}
+        onClick={this.toggleAgentMenu}
+      >
+        <upmade-icon name="bot" size={16} aria-hidden="true"></upmade-icon>
+      </button>,
+      // Opens above the button when there is no room below; closes on Escape and outside clicks.
+      <upmade-portal anchor={this.agentMenuAnchor} offsetY={4} onClose={this.closeAgentMenu}>
+        <upmade-drilldown-menu
+          items={this.getAgentMenuItems()}
+          backLabel={this.terms['chatBox.menu.back'] ?? 'Back'}
+          aria-label={label}
+          onItemSelect={this.handleAgentMenuSelect}
+        ></upmade-drilldown-menu>
+      </upmade-portal>,
+    ];
+  }
+
   // ─── "+" menu ───────────────────────────────────────────────────────────────
 
   private toggleMenu = async (event: MouseEvent) => {
@@ -1083,6 +1183,7 @@ export class UpmadeChatBox {
     }
     // Other open menus of the editor close, as with the "⋮" menu.
     window.dispatchEvent(new CustomEvent('upmade-dismiss-menus'));
+    this.closeAgentMenu();
     const button = this.menuButtonRef;
     this.visibleMenuItems = await this.resolveMenuItems();
     if (this.visibleMenuItems.length > 0) {
@@ -1196,8 +1297,9 @@ export class UpmadeChatBox {
         {this.renderChips()}
         <div class="chat-box" aria-busy={this.loading ? 'true' : 'false'}>
           {this.renderAgentMentionMenu()}
-          <div class={{ 'chat-input-container': true, collapsed: this.mode === 'collapsed', 'has-preview': showPreview, 'is-thinking': showThinking, 'has-menu': this.menuItems?.length > 0 }}>
+          <div class={{ 'chat-input-container': true, collapsed: this.mode === 'collapsed', 'has-preview': showPreview, 'is-thinking': showThinking, 'has-menu': this.menuItems?.length > 0, 'has-agent-button': this.hasAgentButton }}>
             {this.renderMenu()}
+            {this.renderAgentMenu()}
             <textarea
               ref={el => (this.textareaRef = el)}
               class={{ 'chat-input': true, scrollable: this.isScrollable }}
