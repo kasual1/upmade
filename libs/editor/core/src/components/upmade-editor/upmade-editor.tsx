@@ -39,12 +39,12 @@ import {
   UpmadeObjectConfig,
   UpmadeObjectTitlebarActionEvent,
   UpmadeCursorLabelAction,
-  UPMADE_REMOVE_AGENT_CURSOR_ACTION,
   IUpmadeMenuItemSelectEvent,
   UPMADE_DEFAULT_CHAT_BOX_MENU_ITEMS,
   UPMADE_CHAT_BOX_MENU_AGENT_ITEMS,
   UPMADE_CHAT_BOX_MENU_SELECTION_ITEM,
   UpmadeCursorLabelActionEvent,
+  UpmadeCursorLabelClickEvent,
   UpmadeObjectElementClickEvent,
   UpmadeObjectElementHighlight,
   UpmadeObjectElementHoverEvent,
@@ -603,8 +603,8 @@ export class UpmadeEditor {
   @Event() chatStop!: EventEmitter<void>;
   /**
    * Emitted with the editor's agent chip whenever the agent the chat box's prompts are addressed to changes: the user
-   * picked one in the "+" menu (before `chatBoxMenuItemSelect`), mentioned one with `@`, or clicked "Message" on an
-   * agent's cursor; and with `null` when they let go of it (its remove button, Backspace in the empty input) or the
+   * picked one in the "+" menu (before `chatBoxMenuItemSelect`) or with `@`, or clicked an agent above the chat box or
+   * the label of its cursor; and with `null` when they let go of it (its remove button, Backspace in the empty input) or the
    * agent left the board. The agent stays addressed across prompts. Its `agentId` is the agent the prompts are
    * addressed to. Use it to route prompts yourself, without a `chatSession` or after `preventDefault()` on `chatSubmit`.
    */
@@ -630,6 +630,12 @@ export class UpmadeEditor {
    */
   @Event()
   cursorLabelAction!: EventEmitter<UpmadeCursorLabelActionEvent>;
+  /**
+   * Emitted when the label of a local agent's cursor is clicked (not one of its buttons). While the chat box shows, the
+   * agent becomes the selected one above it, and the chat box's prompts go to it.
+   */
+  @Event()
+  cursorLabelClick!: EventEmitter<UpmadeCursorLabelClickEvent>;
   /**
    * Emitted when an item of the chat box's "+" menu is picked, after its `action` (for a default agent item, once its
    * agent chip shows; for "Objects", once selection chips were switched on or off). `detail.item.id` is
@@ -1388,13 +1394,7 @@ export class UpmadeEditor {
   private async addChatBoxAgentToBoard(id: string, name: string, color?: string): Promise<UpmadeAgent | null> {
     try {
       const existing = await this.engineRef.getAgent(id);
-      // Its cursor offers "Message", which addresses the chat box to it again, besides the "X" that removes it.
-      const message: UpmadeCursorLabelAction = {
-        id: UpmadeEditor.MESSAGE_AGENT_CURSOR_ACTION_ID,
-        icon: "atSign",
-        label: this.resolvedTerms["chatBox.messageAgent"] ?? "Message",
-      };
-      return await this.engineRef.addAgent(existing ?? new UpmadeAgent({ id, name, color, cursorActions: [message, UPMADE_REMOVE_AGENT_CURSOR_ACTION] }));
+      return await this.engineRef.addAgent(existing ?? new UpmadeAgent({ id, name, color }));
     } catch (error) {
       console.error("[Upmade] Adding the agent of the chat box failed:", error);
       return null;
@@ -2114,15 +2114,15 @@ export class UpmadeEditor {
 
   handleCursorLabelAction(event: CustomEvent<UpmadeCursorLabelActionEvent>) {
     event.stopPropagation();
-    const { actionId, agentId } = event.detail;
-    if (actionId === UpmadeEditor.MESSAGE_AGENT_CURSOR_ACTION_ID && agentId) {
-      this.messageAgent(agentId);
-    }
     this.cursorLabelAction.emit(event.detail);
   }
 
-  /** The "Message" button on the cursor of the agents the chat box adds: it addresses the chat box's prompts to them. */
-  private static readonly MESSAGE_AGENT_CURSOR_ACTION_ID = "upmade-chat-box-message";
+  /** The label of an agent's cursor was clicked: the agent becomes the selected one above the chat box. */
+  handleCursorLabelClick(event: CustomEvent<UpmadeCursorLabelClickEvent>) {
+    event.stopPropagation();
+    this.messageAgent(event.detail.agentId);
+    this.cursorLabelClick.emit(event.detail);
+  }
 
   /** Addresses the chat box's prompts to an agent on the board and focuses the input. */
   private messageAgent(agentId: string): void {
@@ -2999,6 +2999,7 @@ export class UpmadeEditor {
             assetStorageConfig={this.assetStorageConfig}
             user={this.user}
             agentHome={this.chatBoxElement}
+            activeAgentId={this.isChatBoxVisible ? (this.chatBoxAgent?.id ?? null) : null}
             userStatus={this.userStatus}
             userCursorActions={this.userCursorActions}
             chatSession={this.chatSession}
@@ -3053,6 +3054,7 @@ export class UpmadeEditor {
               this.handleObjectTitlebarAction(event)
             }
             onCursorLabelAction={(event) => this.handleCursorLabelAction(event)}
+            onCursorLabelClick={(event) => this.handleCursorLabelClick(event)}
             onObjectTitlebarMenuStateChange={(event) =>
               this.handleObjectTitlebarMenuStateChange(event)
             }

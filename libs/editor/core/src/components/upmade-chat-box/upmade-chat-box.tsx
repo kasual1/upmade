@@ -76,8 +76,8 @@ export class UpmadeChatBox {
 
   /**
    * The agents shown above the box (top left, above the chips), each a circle with a dot in its colour (as on its cursor label); the selected
-   * one (`agent`) opens up into a pill with its name and a remove button. Clicking one emits `agentSelect`,
-   * its remove button `agentRemove`.
+   * one (`agent`) opens up into a pill with its name and a remove button. Clicking one emits `agentSelect`, its remove
+   * button `agentRemove`. Alt+Q emits `agentSelect` with the agent after the selected one (after the last, the first).
    */
   @Prop() agents: UpmadeChatBoxAgent[] = [];
 
@@ -224,10 +224,19 @@ export class UpmadeChatBox {
   /** True while the box is expanded only because the text overflowed the collapsed row. */
   private isAutoExpanded = false;
 
-  /** Ctrl+I toggles chat focus, unless another editable element owns the keystroke. */
+  /**
+   * Ctrl+I toggles chat focus, and Alt+Q selects the next of the `agents`, unless another editable element owns the
+   * keystroke.
+   */
   @Listen('keydown', { target: 'window' })
   handleWindowKeyDown(event: KeyboardEvent): void {
-    if (this.disabled || isComposingKey(event) || !event.ctrlKey || event.shiftKey || event.altKey || event.metaKey || event.key.toLowerCase() !== 'i') {
+    if (this.disabled || isComposingKey(event) || event.shiftKey || event.metaKey) {
+      return;
+    }
+    const isFocusShortcut = event.ctrlKey && !event.altKey && event.key.toLowerCase() === 'i';
+    // By the key's place, not its character: on macOS, Option+Q types "œ".
+    const isAgentShortcut = event.altKey && !event.ctrlKey && event.code === 'KeyQ';
+    if ((!isFocusShortcut && !isAgentShortcut) || (isAgentShortcut && this.agents.length === 0)) {
       return;
     }
 
@@ -242,6 +251,11 @@ export class UpmadeChatBox {
     }
 
     event.preventDefault();
+    if (isAgentShortcut) {
+      // Held down, it keeps going.
+      this.selectNextAgent();
+      return;
+    }
     if (event.repeat) {
       return;
     }
@@ -254,6 +268,17 @@ export class UpmadeChatBox {
       textarea.scrollLeft = 0;
     } else {
       textarea?.focus();
+    }
+  }
+
+  /** Selects the agent after the selected one in `agents`, the first after the last, or the first while none is selected. */
+  private selectNextAgent(): void {
+    const selectedId = this.agent ? (this.agent.agentId ?? this.agent.id) : null;
+    const index = this.agents.findIndex(agent => agent.id === selectedId);
+    const next = this.agents[(index + 1) % this.agents.length];
+    // Selecting the selected agent again would let go of it.
+    if (next && next.id !== selectedId) {
+      this.agentSelect.emit(next);
     }
   }
 

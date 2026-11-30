@@ -29,6 +29,14 @@ export interface UpmadeCursorLabelActionEvent {
   anchorRect: DOMRect;
 }
 
+/** Detail of the `cursorLabelClick` event: the label of an agent's cursor was clicked (not one of its buttons). */
+export interface UpmadeCursorLabelClickEvent {
+  /** Whose cursor it is. */
+  cursorKind: 'agent';
+  /** The agent's ID. */
+  agentId: string;
+}
+
 /** The built-in action of agents: an "X" that removes the agent from the editor. Agents show it by default. */
 export const UPMADE_REMOVE_AGENT_CURSOR_ACTION: Readonly<UpmadeCursorLabelAction> = Object.freeze({
   id: 'remove',

@@ -96,6 +96,7 @@ import {
   migrateLegacyStorageKeys,
   UpmadeCursorLabelAction,
   UpmadeCursorLabelActionEvent,
+  UpmadeCursorLabelClickEvent,
   isOverlayControlEvent,
 } from '@upmade/core';
 import throttle from 'lodash/throttle';
@@ -325,6 +326,13 @@ export class UpmadeEngine implements UpmadeEngineHost {
    * appear at the viewport center and disappear where they are.
    */
   @Prop() agentHome?: HTMLElement;
+  /**
+   * The ID of the agent the user works with, e.g. the one a chat box addresses: its cursor never fades out, and the
+   * cursor of the agent it replaces fades out at once (unless that one is at work). The cursors of other agents fade out
+   * once they have been idle for `--upmade-agentic-cursor-fade-delay` (3.5s by default). The
+   * editor sets it to the agent selected above its chat box.
+   */
+  @Prop() activeAgentId?: string | null;
   @Watch('agentHome')
   onAgentHomeChange(newValue: HTMLElement | undefined) {
     this.core.agentManager.setHome(newValue ?? null);
@@ -496,6 +504,9 @@ export class UpmadeEngine implements UpmadeEngineHost {
    * removes an agent. See `UpmadeAgent.cursorActions` and the `userCursorActions` prop.
    */
   @Event() cursorLabelAction!: EventEmitter<UpmadeCursorLabelActionEvent>;
+
+  /** Emitted when the label of a local agent's cursor is clicked (not one of its buttons). */
+  @Event() cursorLabelClick!: EventEmitter<UpmadeCursorLabelClickEvent>;
 
   /** Emitted when a button or a menu item in an object titlebar is clicked. */
   @Event() objectTitlebarAction!: EventEmitter<UpmadeObjectTitlebarActionEvent>;
@@ -3312,6 +3323,10 @@ export class UpmadeEngine implements UpmadeEngineHost {
     this.cursorLabelAction.emit(detail);
   }
 
+  emitCursorLabelClick(detail: UpmadeCursorLabelClickEvent) {
+    this.cursorLabelClick.emit(detail);
+  }
+
   emitObjectTitlebarAction(detail: UpmadeObjectTitlebarActionEvent) {
     this.objectTitlebarAction.emit(detail);
   }
@@ -4759,7 +4774,7 @@ export class UpmadeEngine implements UpmadeEngineHost {
 
         {this.core.store.objects?.hasAwareness && <upmade-awareness-cursors core={this.core} labelActions={this.userCursorActions}></upmade-awareness-cursors>}
 
-        <upmade-agentic-cursors core={this.core}></upmade-agentic-cursors>
+        <upmade-agentic-cursors core={this.core} activeAgentId={this.activeAgentId}></upmade-agentic-cursors>
 
         {this.core.store.state?.activeTool?.toolType === 'eraser' && !this.core.store.state.isScaling && <upmade-cursor-trail core={this.core}></upmade-cursor-trail>}
 

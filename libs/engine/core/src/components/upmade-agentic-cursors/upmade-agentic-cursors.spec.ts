@@ -4,6 +4,8 @@ const mockWrites: (() => void)[] = [];
 jest.mock('@stencil/core', () => ({
   ...jest.requireActual('@stencil/core/internal/testing'),
   Component: () => (cls: any) => cls,
+  Element: () => () => {},
+  Watch: () => () => {},
   Prop: () => () => {},
   State: () => () => {},
   writeTask: (task: () => void) => mockWrites.push(task),
@@ -334,6 +336,23 @@ describe('UpmadeAgenticCursors', () => {
     expect(texts).toContain('Remote work');
   });
 
+  it("makes the label of a local agent's cursor clickable, reporting the click, but not a collaborator's", () => {
+    const emitCursorLabelClick = jest.fn();
+    (component.core as any).engine = { emitCursorLabelClick };
+    cursors = [createCursor()];
+    const remote = { ...createCursor({ status: 'Remote work' }), key: 'r:7:agent', clientId: 7, isRemote: true };
+    (component.core as any).remoteAgentManager = { getAll: () => [remote], onChange: () => () => undefined, onFrame: () => () => undefined };
+
+    const [local, theirs] = byClass(component.render() as unknown as VNode, 'cursor-label');
+    expect(local.$attrs$!.class).toContain('clickable');
+    expect(theirs.$attrs$!.class).not.toContain('clickable');
+
+    const click = { stopPropagation: jest.fn() };
+    (local.$attrs$ as any).onClick(click);
+    expect(click.stopPropagation).toHaveBeenCalled();
+    expect(emitCursorLabelClick).toHaveBeenCalledWith({ cursorKind: 'agent', agentId: 'agent' });
+  });
+
   describe('rotation handle', () => {
     it('shows the handle of a single selected object in screen coordinates and the cursor color', () => {
       objects.set('a', createObject('a', 0, 0, 10, 5));
@@ -516,6 +535,125 @@ describe('UpmadeAgenticCursors', () => {
       expect(icons).toHaveLength(1);
       expect(icons[0].$tag$).toBe('span');
       expect(icons[0].$attrs$!.class).toContain('cursor-label-dot');
+    });
+  });
+
+  describe('idle fade', () => {
+    const cursorClasses = () => byClass(component.render() as unknown as VNode, 'agentic-cursor')[0].$attrs$!.class.split(' ');
+
+    beforeEach(() => {
+      jest.useFakeTimers();
+      jest.setSystemTime(0);
+    });
+
+    afterEach(() => {
+      component.disconnectedCallback();
+      jest.useRealTimers();
+    });
+
+    it('fades the cursor out after 3.5s of idling, through a re-render, and shows it again as soon as the agent acts', () => {
+      const cursor = createCursor();
+      cursors = [cursor];
+      expect(cursorClasses()).not.toContain('is-faded');
+
+      jest.advanceTimersByTime(3_499);
+      expect(component.version).toBe(0);
+      jest.advanceTimersByTime(1);
+      expect(component.version).toBe(1);
+      expect(cursorClasses()).toContain('is-faded');
+
+      // Moving again: a frame re-renders it visible, and the 3.5s start over once it idles.
+      cursor.isMoving = true;
+      frameListener!();
+      flushWrites();
+      expect(component.version).toBe(2);
+      expect(cursorClasses()).not.toContain('is-faded');
+      cursor.isMoving = false;
+      jest.advanceTimersByTime(2_000);
+      expect(cursorClasses()).not.toContain('is-faded');
+      jest.advanceTimersByTime(1_500);
+      expect(cursorClasses()).toContain('is-faded');
+    });
+
+    it('never fades while the agent acts, has queued actions or shows a status', () => {
+      const cursor = createCursor();
+      cursors = [cursor];
+      for (const busy of [{ activeAction: 'addObject' as const }, { queueLength: 2 }, { isPressed: true }, { status: 'Thinking…' }]) {
+        Object.assign(cursor, busy);
+        component.render();
+        jest.advanceTimersByTime(60_000);
+        expect(cursorClasses()).not.toContain('is-faded');
+        Object.assign(cursor, { activeAction: null, queueLength: 0, isPressed: false, status: undefined });
+      }
+    });
+
+    it('fades the labels above a selection and the edge indicator too', () => {
+      objects.set('a', createObject('a', 10, 0, 10, 5));
+      cursors = [createCursor({ selectedObjectIds: ['a'] }), createCursor({ id: 'away', position: { x: 5000, y: 10 } })];
+      component.render();
+      jest.advanceTimersByTime(3_500);
+      const root = component.render() as unknown as VNode;
+      expect(byClass(root, 'agentic-selection-label')[0].$attrs$!.class).toContain('is-faded');
+      expect(byClass(root, 'agentic-edge-indicator')[0].$attrs$!.class).toContain('is-faded');
+    });
+
+    it('never fades the active agent; once another one is active, it fades at once, unless it is at work', () => {
+      const keyed = (key: string) =>
+        (flatten(component.render() as unknown as VNode).find(node => node.$key$ === key)!.$attrs$!.class as string).split(' ');
+      cursors = [createCursor(), createCursor({ id: 'other', position: { x: 50, y: 10 } })];
+      component.activeAgentId = 'agent';
+      component.render();
+      jest.advanceTimersByTime(60_000);
+      component.activeAgentId = 'other';
+      component.handleActiveAgentChange('other', 'agent');
+      expect(keyed('agentic-cursor-agent')).toContain('is-faded');
+      expect(keyed('agentic-cursor-other')).not.toContain('is-faded');
+
+      // Switched away while at work: it shows until it is done, then fades 3.5s later as usual.
+      cursors[1].activeAction = 'addObject';
+      component.activeAgentId = 'agent';
+      component.handleActiveAgentChange('agent', 'other');
+      expect(keyed('agentic-cursor-other')).not.toContain('is-faded');
+      cursors[1].activeAction = null;
+      expect(keyed('agentic-cursor-other')).not.toContain('is-faded');
+      jest.advanceTimersByTime(3_500);
+      expect(keyed('agentic-cursor-other')).toContain('is-faded');
+    });
+
+    it("fades a collaborator's agent that shares the active agent's ID", () => {
+      cursors = [];
+      const remote = { ...createCursor(), key: 'r:7:agent', clientId: 7, isRemote: true };
+      (component.core as any).remoteAgentManager = { getAll: () => [remote], onChange: () => () => undefined, onFrame: () => () => undefined };
+      component.activeAgentId = 'agent';
+      component.render();
+      jest.advanceTimersByTime(3_500);
+      expect(cursorClasses()).toContain('is-faded');
+    });
+
+    it('takes the delay from --upmade-agentic-cursor-fade-delay, and never fades with none', () => {
+      let delay = '2s';
+      component.host = {} as HTMLElement;
+      const original = globalThis.getComputedStyle;
+      globalThis.getComputedStyle = (() => ({ getPropertyValue: (name: string) => (name === '--upmade-agentic-cursor-fade-delay' ? delay : '') })) as any;
+      cursors = [createCursor()];
+      component.render();
+      jest.advanceTimersByTime(2_000);
+      expect(cursorClasses()).toContain('is-faded');
+
+      delay = 'none';
+      cursors = [createCursor({ id: 'other' })];
+      component.render();
+      jest.advanceTimersByTime(60_000);
+      expect(cursorClasses()).not.toContain('is-faded');
+      globalThis.getComputedStyle = original;
+    });
+
+    it('stops its timer on disconnect', () => {
+      cursors = [createCursor()];
+      component.render();
+      component.disconnectedCallback();
+      jest.advanceTimersByTime(3_500);
+      expect(component.version).toBe(0);
     });
   });
 

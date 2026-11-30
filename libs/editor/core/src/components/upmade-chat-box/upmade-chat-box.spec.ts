@@ -462,6 +462,43 @@ describe('upmade-chat-box', () => {
       expect(remove).toHaveBeenCalledWith(null);
     });
 
+    it('selects the next agent on Alt+Q, the first after the last, but not from another input', () => {
+      const component = new UpmadeChatBox();
+      const select = jest.fn();
+      Object.defineProperty(component, 'agentSelect', { value: { emit: select } });
+      Object.defineProperty(component, 'host', { value: document.createElement('upmade-chat-box') });
+      const green = { id: 'green', label: 'Green' };
+      const yellow = { id: 'yellow', label: 'Yellow' };
+      component.agents = [{ id: 'pink', label: 'Pink' }, green, yellow];
+      const press = (extra: Record<string, unknown> = {}, target: EventTarget = document.body) => {
+        // On macOS, Option+Q types "œ": the key's place counts.
+        const event = { key: 'œ', code: 'KeyQ', altKey: true, shiftKey: false, ctrlKey: false, metaKey: false, isComposing: false, repeat: false, composedPath: () => [target], preventDefault: jest.fn(), ...extra };
+        component.handleWindowKeyDown(event as unknown as KeyboardEvent);
+        return event;
+      };
+
+      // None selected: the first.
+      expect(press().preventDefault).toHaveBeenCalled();
+      expect(select).toHaveBeenLastCalledWith(component.agents[0]);
+      component.agent = { id: 'pink', agentId: 'pink', label: 'Pink' };
+      press();
+      expect(select).toHaveBeenLastCalledWith(green);
+      component.agent = { id: 'yellow', agentId: 'yellow', label: 'Yellow' };
+      press({ repeat: true });
+      expect(select).toHaveBeenLastCalledWith(component.agents[0]);
+
+      select.mockClear();
+      expect(press({}, document.createElement('input')).preventDefault).not.toHaveBeenCalled();
+      press({ ctrlKey: true });
+      press({ code: 'KeyW' });
+      expect(select).not.toHaveBeenCalled();
+
+      // A single agent that is selected stays selected.
+      component.agents = [yellow];
+      press();
+      expect(select).not.toHaveBeenCalled();
+    });
+
     it('focuses the input on setFocus', async () => {
       const component = new UpmadeChatBox();
       const focus = jest.fn();

@@ -27,6 +27,8 @@ interface CursorLabelProps {
   actions?: readonly UpmadeCursorLabelAction[];
   /** Called when one of `actions` is clicked, with the clicked button. */
   onAction?: (action: UpmadeCursorLabelAction, button: HTMLElement) => void;
+  /** Makes the label itself clickable (its buttons aside): called when it is clicked. */
+  onLabelClick?: () => void;
   classes?: Record<string, boolean>;
   style?: Record<string, string>;
 }
@@ -36,14 +38,32 @@ interface CursorLabelProps {
  * cursor's color. While a status is set, it shows in place of the name (the dot pulses), then the name comes back.
  * A custom icon is drawn as an image (never as markup), so icons from collaborators cannot run scripts.
  */
-export const CursorLabel: FunctionalComponent<CursorLabelProps> = ({ text, status, icon, color, actions, onAction, classes, style }) => {
+export const CursorLabel: FunctionalComponent<CursorLabelProps> = ({ text, status, icon, color, actions, onAction, onLabelClick, classes, style }) => {
   const iconSrc = UpmadeViewportOverlayHelper.getCursorIconSrc(icon);
   const showDot = !iconSrc && !!color;
   const statusText = status || null;
   return (
     <span
-      class={{ 'cursor-label': true, 'has-icon': !!iconSrc, 'has-dot': showDot, 'has-status': !!statusText, 'has-actions': !!actions?.length, ...classes }}
+      class={{
+        'cursor-label': true,
+        'has-icon': !!iconSrc,
+        'has-dot': showDot,
+        'has-status': !!statusText,
+        'has-actions': !!actions?.length,
+        clickable: !!onLabelClick,
+        ...classes,
+      }}
       style={style}
+      {...(onLabelClick
+        ? {
+            [UPMADE_OVERLAY_CONTROL_ATTRIBUTE]: '',
+            onPointerDown: (event: PointerEvent) => event.stopPropagation(),
+            onClick: (event: MouseEvent) => {
+              event.stopPropagation();
+              onLabelClick();
+            },
+          }
+        : {})}
       title={statusText ? (text ? `${text}: ${statusText}` : statusText) : undefined}
     >
       {iconSrc && <img class="cursor-label-icon" src={iconSrc} alt="" aria-hidden="true" draggable={false} />}

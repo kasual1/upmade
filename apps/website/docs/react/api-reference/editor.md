@@ -73,7 +73,7 @@ endSceneBootstrap(): Promise<void>
 
 | Event | Payload Type | Description |
 |-------|--------------|-------------|
-| chatBoxAgentChipChange | UpmadeChatBoxChip \| null | Emitted with the editor's agent chip whenever the agent the chat box's prompts are addressed to changes: the user picked one in the "+" menu (before `chatBoxMenuItemSelect`), mentioned one with `@`, or clicked "Message" on an agent's cursor; and with `null` when they let go of it (its remove button, Backspace in the empty input) or the agent left the board. The agent stays addressed across prompts. Its `agentId` is the agent the prompts are addressed to. Use it to route prompts yourself, without a `chatSession` or after `preventDefault()` on `chatSubmit`. |
+| chatBoxAgentChipChange | UpmadeChatBoxChip \| null | Emitted with the editor's agent chip whenever the agent the chat box's prompts are addressed to changes: the user picked one in the "+" menu (before `chatBoxMenuItemSelect`), picked one with `@`, or clicked an agent above the chat box or the label of its cursor; and with `null` when they let go of it (its remove button, Backspace in the empty input) or the agent left the board. The agent stays addressed across prompts. Its `agentId` is the agent the prompts are addressed to. Use it to route prompts yourself, without a `chatSession` or after `preventDefault()` on `chatSubmit`. |
 | chatChipRemove | UpmadeChatBoxChip | Emitted with the chat box chip whose remove button the user activated. The editor removes the chip unless a listener calls `preventDefault()`. |
 | chatChipsChange | UpmadeChatChipsChangeEvent | Emitted whenever the chat box chips change, with all chips (`chips`) and the ones that were `added` and `removed`. |
 | chatStop | void | Emitted when the user stops the current chat response. With a bound `chatSession`, the response of the agent the chat box addresses is stopped (its `forAgent()` session), or without one the session's own; other agents keep working. |
@@ -105,6 +105,7 @@ The agents of this editor on the board show above the chat box, at the top left 
 
 - Agents work at once: while one works on a prompt, its dot pulses, as on its cursor label, and selecting another agent lets you send that one a prompt right away. While the selected agent works, the chat box shows its progress and the stop button stops that agent only.
 - Clicking an agent selects it: the chat box's prompts go to it ("Message Pink..."), and it stays selected for the next prompts. Clicking it again, or Backspace in the empty input, lets go of it; it stays on the board.
+- Alt+Q (Option+Q on macOS) selects the next agent, and the first after the last; held down, it keeps going. It works anywhere on the page, but not while typing in another text field or in a dialog.
 - The remove button removes the agent from the board, as the "X" on its cursor does. When the selected agent goes, whichever way, the agent after it takes over, or the one before it when it was the last.
 - Each agent picked with `@` or in the "+" menu shows there right away, selected, so several can be lined up before any prompt is sent. Each joins the board with the first prompt sent to it; until then, its remove button just takes it away again.
 
@@ -115,7 +116,7 @@ Typing `@` at the start of the text or after a space opens a menu at the `@`, ov
 - Typing after `@` filters the menu by name ("@gr"). The menu closes when nothing matches, after two spaces in a row, or with Escape, which leaves the text as it is.
 - The input keeps focus all along: ↑ and ↓ move the highlight, and Enter or Tab picks the highlighted agent; a click picks too.
 - Picking an agent takes out what was typed for it (the `@` and the query) and addresses the prompts to a new agent of that kind: it shows selected among the agents above the chat box, and the placeholder reads "Message Green...". The agent's name is not written into the text. Picking another agent replaces it. The new agent joins the board once a prompt is sent to it, so the same one can join more than once: while its name is taken, it gets a counter, e.g. "Pink 2".
-- Sending clears the text; the agent stays addressed for the next prompts, so follow-ups go to it too. An agent the chat box added has a "Message" button (@) on its cursor label, which addresses it again. Hiding the chat box (`isChatBoxVisible`) discards its text; the addressed agent stays.
+- Sending clears the text; the agent stays addressed for the next prompts, so follow-ups go to it too. Clicking the label of an agent's cursor selects that agent above the chat box. Hiding the chat box (`isChatBoxVisible`) discards its text; the addressed agent stays.
 
 `UpmadeChatBoxChip` describes one chip. Its texts are shown verbatim, they are not translated:
 
@@ -1053,6 +1054,7 @@ getRemoteAgents(): Promise<UpmadeRemoteAgentPresence[]>
 | Event | Payload Type | Description |
 |-------|--------------|-------------|
 | cursorLabelAction | UpmadeCursorLabelActionEvent | Emitted when a button on a cursor label is clicked, after the button's `onClick`: the "X" that removes an agent (`actionId: 'remove'`), an agent's `cursorActions`, or `userCursorActions`. `detail` has `actionId`, `cursorKind` (`'agent'` or `'user'`), `agentId` or `userId` and `clientId`, and the button's `anchorRect`. |
+| cursorLabelClick | UpmadeCursorLabelClickEvent | Emitted when the label of a local agent's cursor is clicked (not one of its buttons), with `cursorKind: 'agent'` and the `agentId`. While the chat box shows, the agent becomes the selected one above it, and the chat box's prompts go to it. |
 | chatBoxMenuItemSelect | IUpmadeMenuItemSelectEvent | Emitted when an item of the chat box's "+" menu is picked, after its `action` (for a default agent item, once its agent chip shows). `detail.item` is the item as configured, e.g. `id: 'selection'` (once selection chips were switched on or off), or `'pink'`, `'green'` or `'yellow'` with the `'agent'` item as parent for the defaults, and `detail.parent` its configured parent (`null` on the top level). |
 | objectTitlebarAction | UpmadeObjectTitlebarActionEvent | Emitted when a button in an object titlebar is clicked or a menu item of a titlebar menu is selected, in addition to calling the optional `action` callback of the button or menu item. |
 

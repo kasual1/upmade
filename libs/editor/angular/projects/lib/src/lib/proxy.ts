@@ -105,7 +105,7 @@ Backspace in the empty input.
   template: '<ng-content></ng-content>',
   // eslint-disable-next-line @angular-eslint/no-inputs-metadata-property
   inputs: ['activeUsers', 'activeWorkspaceId', 'assetStorageConfig', 'chatBoxMenuItems', 'chatBoxMode', 'chatContext', 'chatSession', 'cursorTarget', 'customFonts', 'customSvgIcons', 'debugInfo', 'editorId', 'fallbackLocale', 'globalContextMenuItems', 'isAgentAvatarsVisible', 'isChatBoxLoading', 'isChatBoxVisible', 'isMoreMenuVisible', 'isPanningEnabled', 'isToolbarVisible', 'isUtilityPanelVisible', 'isWatermarkVisible', 'isWorkspaceManagerVisible', 'isZoomPanelVisible', 'isZoomingEnabled', 'locale', 'locales', 'lockDrawingScale', 'loginConfig', 'moreMenuItems', 'objectConfig', 'objectContextMenuItems', 'objectTitlebar', 'scaleMax', 'scaleMin', 'syncConfig', 'theme', 'themes', 'toolbarItems', 'user', 'userCursorActions', 'userStatus', 'viewportBoundaryBottom', 'viewportBoundaryLeft', 'viewportBoundaryRight', 'viewportBoundaryTop', 'workspaces'],
-  outputs: ['isReady', 'activeWorkspaceChange', 'objectsChange', 'objectsAdded', 'objectsRemoved', 'objectsUpdated', 'objectsSelectionChange', 'undoStateChange', 'themeChange', 'localeChange', 'viewportChange', 'logout', 'login', 'isPublicChange', 'awarenessChange', 'chatSubmit', 'chatStop', 'chatBoxAgentChipChange', 'chatChipRemove', 'chatChipsChange', 'agentsChange', 'objectTitlebarAction', 'cursorLabelAction', 'chatBoxMenuItemSelect', 'objectElementHover', 'objectElementClick', 'objectElementPick'],
+  outputs: ['isReady', 'activeWorkspaceChange', 'objectsChange', 'objectsAdded', 'objectsRemoved', 'objectsUpdated', 'objectsSelectionChange', 'undoStateChange', 'themeChange', 'localeChange', 'viewportChange', 'logout', 'login', 'isPublicChange', 'awarenessChange', 'chatSubmit', 'chatStop', 'chatBoxAgentChipChange', 'chatChipRemove', 'chatChipsChange', 'agentsChange', 'objectTitlebarAction', 'cursorLabelAction', 'cursorLabelClick', 'chatBoxMenuItemSelect', 'objectElementHover', 'objectElementClick', 'objectElementPick'],
 })
 export class UpmadeEditor {
   protected el: HTMLUpmadeEditorElement;
@@ -132,6 +132,7 @@ export class UpmadeEditor {
   @Output() agentsChange = new EventEmitter<UpmadeEditorCustomEvent<IUpmadeEditorUpmadeAgentsChangeEvent>>();
   @Output() objectTitlebarAction = new EventEmitter<UpmadeEditorCustomEvent<IUpmadeEditorUpmadeObjectTitlebarActionEvent>>();
   @Output() cursorLabelAction = new EventEmitter<UpmadeEditorCustomEvent<IUpmadeEditorUpmadeCursorLabelActionEvent>>();
+  @Output() cursorLabelClick = new EventEmitter<UpmadeEditorCustomEvent<IUpmadeEditorUpmadeCursorLabelClickEvent>>();
   @Output() chatBoxMenuItemSelect = new EventEmitter<UpmadeEditorCustomEvent<IUpmadeEditorIUpmadeMenuItemSelectEvent>>();
   @Output() objectElementHover = new EventEmitter<UpmadeEditorCustomEvent<IUpmadeEditorUpmadeObjectElementHoverEvent>>();
   @Output() objectElementClick = new EventEmitter<UpmadeEditorCustomEvent<IUpmadeEditorUpmadeObjectElementClickEvent>>();
@@ -161,6 +162,7 @@ import type { UpmadeChatChipsChangeEvent as IUpmadeEditorUpmadeChatChipsChangeEv
 import type { UpmadeAgentsChangeEvent as IUpmadeEditorUpmadeAgentsChangeEvent } from '@upmade/editor/dist/components';
 import type { UpmadeObjectTitlebarActionEvent as IUpmadeEditorUpmadeObjectTitlebarActionEvent } from '@upmade/editor/dist/components';
 import type { UpmadeCursorLabelActionEvent as IUpmadeEditorUpmadeCursorLabelActionEvent } from '@upmade/editor/dist/components';
+import type { UpmadeCursorLabelClickEvent as IUpmadeEditorUpmadeCursorLabelClickEvent } from '@upmade/editor/dist/components';
 import type { IUpmadeMenuItemSelectEvent as IUpmadeEditorIUpmadeMenuItemSelectEvent } from '@upmade/editor/dist/components';
 import type { UpmadeObjectElementHoverEvent as IUpmadeEditorUpmadeObjectElementHoverEvent } from '@upmade/editor/dist/components';
 import type { UpmadeObjectElementClickEvent as IUpmadeEditorUpmadeObjectElementClickEvent } from '@upmade/editor/dist/components';
@@ -217,8 +219,8 @@ there, and the prompt runs as that agent (`chatSession.forAgent(agent)`); `preve
   chatStop: EventEmitter<UpmadeEditorCustomEvent<void>>;
   /**
    * Emitted with the editor's agent chip whenever the agent the chat box's prompts are addressed to changes: the user
-picked one in the "+" menu (before `chatBoxMenuItemSelect`), mentioned one with `@`, or clicked "Message" on an
-agent's cursor; and with `null` when they let go of it (its remove button, Backspace in the empty input) or the
+picked one in the "+" menu (before `chatBoxMenuItemSelect`) or with `@`, or clicked an agent above the chat box or
+the label of its cursor; and with `null` when they let go of it (its remove button, Backspace in the empty input) or the
 agent left the board. The agent stays addressed across prompts. Its `agentId` is the agent the prompts are
 addressed to. Use it to route prompts yourself, without a `chatSession` or after `preventDefault()` on `chatSubmit`.
    */
@@ -246,6 +248,11 @@ unless a listener calls `preventDefault()`.
 removes an agent. See `UpmadeAgent.cursorActions` and the `userCursorActions` prop.
    */
   cursorLabelAction: EventEmitter<UpmadeEditorCustomEvent<IUpmadeEditorUpmadeCursorLabelActionEvent>>;
+  /**
+   * Emitted when the label of a local agent's cursor is clicked (not one of its buttons). While the chat box shows, the
+agent becomes the selected one above it, and the chat box's prompts go to it.
+   */
+  cursorLabelClick: EventEmitter<UpmadeEditorCustomEvent<IUpmadeEditorUpmadeCursorLabelClickEvent>>;
   /**
    * Emitted when an item of the chat box's "+" menu is picked, after its `action` (for a default agent item, once its
 agent chip shows; for "Objects", once selection chips were switched on or off). `detail.item.id` is

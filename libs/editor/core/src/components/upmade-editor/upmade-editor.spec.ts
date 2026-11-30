@@ -712,35 +712,33 @@ describe('UpmadeEditor', () => {
         expect(agentChipChange).toHaveBeenLastCalledWith(null);
       });
 
-      it('addresses an agent and focuses the input when "Message" on its cursor is clicked', () => {
+      it('selects an agent above the chat box and focuses the input when the label of its cursor is clicked', () => {
+        (component as any).cursorLabelClick = { emit: jest.fn() };
         (component as any).cursorLabelAction = { emit: jest.fn() };
         component.isChatBoxVisible = true;
         component.agents = [presence('planner', 'Planner', '#123456')];
-        const click = (actionId: string, agentId?: string) =>
-          component.handleCursorLabelAction({ detail: { actionId, cursorKind: 'agent', agentId }, stopPropagation: jest.fn() } as any);
 
-        click('remove', 'planner');
+        // A button on the label, e.g. its "X", selects nothing.
+        component.handleCursorLabelAction({ detail: { actionId: 'remove', cursorKind: 'agent', agentId: 'planner' }, stopPropagation: jest.fn() } as any);
         expect(agentChip()).toBeNull();
 
-        click('upmade-chat-box-message', 'planner');
+        const click = { detail: { cursorKind: 'agent', agentId: 'planner' }, stopPropagation: jest.fn() } as any;
+        component.handleCursorLabelClick(click);
         expect(agentChip()).toEqual({ id: 'planner', agentId: 'planner', label: 'Planner', icon: 'bot', color: '#123456' });
         expect((chatBox as any).setFocus).toHaveBeenCalled();
-        expect((component as any).cursorLabelAction.emit).toHaveBeenCalledTimes(2);
+        expect(click.stopPropagation).toHaveBeenCalled();
+        expect((component as any).cursorLabelClick.emit).toHaveBeenCalledWith(click.detail);
       });
 
-      it('gives the agents it adds a "Message" button on their cursor, before the one that removes them', async () => {
+      it('adds its agents with only the "X" that removes them on their cursor', async () => {
         (component as any).chatSubmit = { emit: jest.fn(() => ({ defaultPrevented: false })) };
-        component.resolvedTerms = { ...component.resolvedTerms, 'chatBox.messageAgent': 'Nachricht' };
         pickAgent(pink);
 
         (component as any).handleChatSubmit('Hello');
         await flush();
 
         const [agent] = mockEngine.addAgent.mock.calls[0];
-        expect(agent.cursorActions.map((action: any) => [action.id, action.icon, action.label])).toEqual([
-          ['upmade-chat-box-message', 'atSign', 'Nachricht'],
-          ['remove', 'x', expect.any(String)],
-        ]);
+        expect(agent.cursorActions.map((action: any) => action.id)).toEqual(['remove']);
       });
 
       it('drops the app\'s own chips of objects that are not on the new board', async () => {

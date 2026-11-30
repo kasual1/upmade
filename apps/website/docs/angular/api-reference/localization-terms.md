@@ -159,7 +159,6 @@ customLocales: UpmadeLocale[] = [customEnglish];
 |------|--------------|
 | chatBox.placeholder | Ask the AI... |
 | chatBox.agentPlaceholder | Message {name}... |
-| chatBox.messageAgent | Message |
 | chatBox.removeAgent | Remove agent |
 | chatBox.agentWorking | working |
 | chatBox.submit | Send |

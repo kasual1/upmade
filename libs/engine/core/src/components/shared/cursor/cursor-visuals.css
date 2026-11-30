@@ -57,6 +57,12 @@
   padding-left: 8px;
 }
 
+/* A label that does something when clicked, e.g. an agent's, which selects the agent in the chat box. */
+.cursor-label.clickable {
+  pointer-events: auto;
+  cursor: pointer;
+}
+
 /*
  * Buttons after the name or status, e.g. the "X" that removes an agent. They stay collapsed until the label is
  * hovered (or a button has keyboard focus); a label with buttons takes the pointer for that, other labels never do.
