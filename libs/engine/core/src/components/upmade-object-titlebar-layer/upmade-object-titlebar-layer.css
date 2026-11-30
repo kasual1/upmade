@@ -55,6 +55,15 @@
   box-shadow: var(--upmade-titlebar-active-box-shadow, none);
 }
 
+/* Selected by an agent: a light variant of the agent's color, like the user's active titlebar in the user's color. */
+.object-titlebar.is-agent-selected {
+  color: var(--upmade-titlebar-agent-text-color, color-mix(in srgb, var(--upmade-titlebar-agent-color) 80%, var(--upmade-titlebar-text-color, #5f5f5f)));
+  background-color: var(
+    --upmade-titlebar-agent-background-color,
+    color-mix(in srgb, var(--upmade-titlebar-agent-color) var(--upmade-titlebar-agent-background-mix, 18%), var(--upmade-titlebar-background-color, #f2f2f2))
+  );
+}
+
 /* With center content, a three-column grid keeps the center truly centered. */
 .object-titlebar.has-center {
   display: grid;
@@ -150,6 +159,10 @@
 
 .object-titlebar.is-active upmade-icon {
   color: var(--upmade-titlebar-active-icon-color, #007aff);
+}
+
+.object-titlebar.is-agent-selected upmade-icon {
+  color: inherit;
 }
 
 .object-titlebar-button {

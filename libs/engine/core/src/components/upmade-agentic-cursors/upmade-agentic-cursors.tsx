@@ -1,5 +1,5 @@
 import { Component, Element, Host, Prop, State, Watch, h, writeTask } from '@stencil/core';
-import { UpmadeCore, UpmadeAgenticCursor, UpmadeLine, UpmadePoint, UpmadeViewportOverlayHelper } from '@upmade/core';
+import { UpmadeCore, UpmadeAgenticCursor, UpmadeBaseObject, UpmadeLine, UpmadePoint, UpmadeViewportOverlayHelper } from '@upmade/core';
 import { CursorArrow, CursorLabel, EdgeIndicator } from '../shared/cursor/cursor-visuals';
 import { getSelectionTopLeft } from '../shared/cursor/selection-anchor';
 import { runCursorLabelAction, UpmadeCursorLabelAction } from '@upmade/core';
@@ -330,7 +330,7 @@ export class UpmadeAgenticCursors {
             key={`agentic-selection-label-${cursor.key}`}
             class={{ 'agentic-selection-label': true, 'is-remote': !!cursor.isRemote, 'is-faded': fadedKeys.has(cursor.key) }}
             data-cursor-id={cursor.id}
-            style={{ transform: `translate(${position.x}px, ${position.y}px)`, '--agentic-cursor-color': cursor.color }}
+            style={{ 'transform': `translate(${position.x}px, ${position.y}px)`, '--agentic-cursor-color': cursor.color }}
             ref={el => this.setSelectionLabelElement(cursor.key, el)}
           >
             {this.renderLabels(cursor)}
@@ -358,12 +358,31 @@ export class UpmadeAgenticCursors {
     );
   }
 
-  /** Screen point of the top-left corner of the agent's selection, where its labels sit; `null` without a selection. */
+  /**
+   * Screen point of the top-left corner of the agent's selection, where its labels sit; `null` without a selection.
+   * When a selected object on the selection's top edge shows a titlebar, the labels sit above the titlebar instead.
+   */
   private getSelectionLabelPosition(cursor: DrawnCursor): UpmadePoint | null {
     const objects = this.core.store.objects;
     if (!objects || cursor.selectedObjectIds.length === 0) return null;
-    const topLeft = getSelectionTopLeft(cursor.selectedObjectIds.map(id => objects.findById(id)));
-    return topLeft ? UpmadeViewportOverlayHelper.worldToScreen(this.core.store.state, topLeft.x, topLeft.y) : null;
+    const selected = cursor.selectedObjectIds.map(id => objects.findById(id));
+    const topLeft = getSelectionTopLeft(selected);
+    if (!topLeft) return null;
+    const screen = UpmadeViewportOverlayHelper.worldToScreen(this.core.store.state, topLeft.x, topLeft.y);
+    return { x: screen.x, y: screen.y - this.getTitlebarLift(selected, topLeft.y) };
+  }
+
+  /** Screen height of the tallest titlebar shown by a selected object whose top edge is the selection's top. */
+  private getTitlebarLift(selected: (UpmadeBaseObject<any> | null | undefined)[], top: number): number {
+    const titlebars = this.core.objectTitlebarManager;
+    if (!titlebars?.isEnabled) return 0;
+    const tolerance = 1 / (this.core.store.state.scale || 1);
+    let lift = 0;
+    for (const object of selected) {
+      if (!object || Math.abs(object.rotatedBoundingBox.y - top) > tolerance) continue;
+      lift = Math.max(lift, titlebars.getTitlebarLift(object));
+    }
+    return lift;
   }
 
   /** A button on the label of a local agent was clicked: runs it (by default, the "X" removes the agent). */
@@ -485,7 +504,7 @@ export class UpmadeAgenticCursors {
           'is-faded': faded,
         }}
         data-cursor-id={cursor.id}
-        style={{ transform: `translate(${screenX}px, ${screenY}px)`, '--agentic-cursor-color': cursor.color }}
+        style={{ 'transform': `translate(${screenX}px, ${screenY}px)`, '--agentic-cursor-color': cursor.color }}
         ref={el => this.setCursorElement(cursor.key, el)}
       >
         {/* Re-keyed on every press so the ripple animation restarts; a played ripple is not rendered again. */}

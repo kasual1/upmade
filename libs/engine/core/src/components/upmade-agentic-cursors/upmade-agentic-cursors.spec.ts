@@ -268,6 +268,22 @@ describe('UpmadeAgenticCursors', () => {
     expect(byClass(byClass(root, 'agentic-cursor')[0], 'agentic-cursor-labels')).toHaveLength(1);
   });
 
+  it('shows the labels above the titlebar of a selected object on the top edge of the selection', () => {
+    isRotatable.mockReturnValue(false);
+    const withBox = (object: ReturnType<typeof createObject>, y: number) => ({ ...object, rotatedBoundingBox: { y } });
+    objects.set('a', withBox(createObject('a', 10, 0, 10, 5), 0));
+    objects.set('b', withBox(createObject('b', 0, 4, 4, 4), 4));
+    const getTitlebarLift = jest.fn((object: { id: string }) => (object.id === 'a' ? 34 : 50));
+    (component.core as unknown as Record<string, unknown>).objectTitlebarManager = { isEnabled: true, getTitlebarLift };
+    cursors = [createCursor({ selectedObjectIds: ['a', 'b'] })];
+
+    const root = component.render() as unknown as VNode;
+    const topLeft = UpmadeViewportOverlayHelper.worldToScreen(state, 0, 0);
+    // Only a is on the top edge; b's titlebar sits lower, behind the selection.
+    expect(getTitlebarLift).toHaveBeenCalledTimes(1);
+    expect(byClass(root, 'agentic-selection-label')[0].$attrs$!.style.transform).toBe(`translate(${topLeft.x}px, ${topLeft.y - 34}px)`);
+  });
+
   it('draws a frame in the write phase, where the engine renders objects, once for both frame loops', () => {
     isRotatable.mockReturnValue(false);
     objects.set('a', createObject('a', 0, 0, 10, 5));

@@ -261,6 +261,53 @@ describe('UpmadeObjectTitlebarManager', () => {
     });
   });
 
+  describe('agent selections', () => {
+    const setAgents = (local: unknown[], remote: unknown[] = []) => {
+      mockCore.agenticCursorManager = { getAll: () => local };
+      mockCore.remoteAgentManager = { getAll: () => remote };
+    };
+
+    it("gives the titlebar of an object an agent has selected that agent's color, the first agent winning", () => {
+      createObject('a');
+      createObject('b');
+      createObject('c');
+      setAgents(
+        [
+          { visible: true, color: 'gold', selectedObjectIds: ['a'] },
+          { visible: false, color: 'hidden', selectedObjectIds: ['c'] },
+        ],
+        [{ visible: true, color: 'pink', selectedObjectIds: ['a', 'b'] }],
+      );
+
+      const titlebars = manager.resolveTitlebars(Array.from(objects.values()));
+
+      expect(titlebars.map(titlebar => [titlebar.owner.id, titlebar.agentColor, titlebar.isActive])).toEqual([
+        ['a', 'gold', false],
+        ['b', 'pink', false],
+        ['c', undefined, false],
+      ]);
+    });
+
+    it('colors a group whose child an agent has selected', () => {
+      createObject('child');
+      createGroup('group', ['child']);
+      setAgents([{ visible: true, color: 'gold', selectedObjectIds: ['child'] }]);
+
+      expect(manager.resolveTitlebars(Array.from(objects.values())).map(titlebar => titlebar.agentColor)).toEqual(['gold']);
+    });
+
+    it("shows an agent's selected titlebar in active visibility mode, and lifts its labels above it", () => {
+      setConfig({ visibility: 'active' });
+      const a = createObject('a');
+      const b = createObject('b');
+      setAgents([{ visible: true, color: 'gold', selectedObjectIds: ['a'] }]);
+
+      expect(manager.resolveTitlebars(Array.from(objects.values())).map(titlebar => titlebar.owner.id)).toEqual(['a']);
+      expect(manager.getTitlebarLift(a)).toBe(28 + 6);
+      expect(manager.getTitlebarLift(b)).toBe(0);
+    });
+  });
+
   describe('getRotationHandleDistance', () => {
     let originalGetComputedStyle: unknown;
     let tokens: Record<string, string>;
@@ -324,7 +371,17 @@ describe('UpmadeObjectTitlebarManager', () => {
       const a = createObject('a');
       const root = createGroup('root', ['inner']);
       const selection = (objectIds: string[]) =>
-        Object.assign(Object.create(UpmadeSelectionGroup.prototype), { id: 'selection', translateX: 0, translateY: 0, width: 200, height: 100, padding: 0, scale: 1, rotation: 0, _objectIds: objectIds });
+        Object.assign(Object.create(UpmadeSelectionGroup.prototype), {
+          id: 'selection',
+          translateX: 0,
+          translateY: 0,
+          width: 200,
+          height: 100,
+          padding: 0,
+          scale: 1,
+          rotation: 0,
+          _objectIds: objectIds,
+        });
       const metrics = { height: 28, offset: 6 };
       const rendered = (titlebars: { owner: UpmadeBaseObject<any>; isActive: boolean }[]) => ({ titlebars: titlebars as any, metrics });
 
@@ -420,9 +477,7 @@ describe('UpmadeObjectTitlebarManager', () => {
       const [titlebar] = manager.resolveTitlebars(Array.from(objects.values()));
 
       expect(titlebar.sections.left[0].text).toBe('1200');
-      expect(titlebar.sections.right[0]).toEqual(
-        expect.objectContaining({ icon: 'copy', label: 'Copy', tooltip: 'Duplicate it', isDisabled: true, isPressed: true }),
-      );
+      expect(titlebar.sections.right[0]).toEqual(expect.objectContaining({ icon: 'copy', label: 'Copy', tooltip: 'Duplicate it', isDisabled: true, isPressed: true }));
     });
 
     it('isolates failing and asynchronous values and warns once per element', () => {

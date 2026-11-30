@@ -97,6 +97,11 @@ export interface UpmadeResolvedTitlebar {
   owner: UpmadeBaseObject<any>;
   context: UpmadeObjectTitlebarContext;
   isActive: boolean;
+  /**
+   * Color of the agent that has the owner (or an object in it) selected, or `undefined`. The titlebar is then
+   * highlighted in a light variant of that color, as it is in the user's colors while the user has it selected.
+   */
+  agentColor?: string;
   /** CSS transform of the anchor inside the origin layer. */
   transform: string;
   /** Titlebar width in screen pixels. */
@@ -166,7 +171,9 @@ export class UpmadeObjectTitlebarManager {
     if (!objectConfigManager.isConfigured('hasTitlebar')) {
       if (this.isEnabled && !this._hasReportedMissingHasTitlebar) {
         this._hasReportedMissingHasTitlebar = true;
-        console.info("[UpmadeObjectTitlebar] No titlebars are rendered because `objectConfig.hasTitlebar` is not set, e.g. `objectConfig = { hasTitlebar: object => object.__class__ === 'UpmadeGroup' }`.");
+        console.info(
+          "[UpmadeObjectTitlebar] No titlebars are rendered because `objectConfig.hasTitlebar` is not set, e.g. `objectConfig = { hasTitlebar: object => object.__class__ === 'UpmadeGroup' }`.",
+        );
       }
       return [];
     }
@@ -195,7 +202,47 @@ export class UpmadeObjectTitlebarManager {
    * a selected object (nested groups resolve selection to their direct parent).
    */
   getActiveOwnerIds(candidates: UpmadeBaseObject<any>[]): Set<string> {
-    const selectedIds = this._core.store.selectionGroup?.objectIds ?? [];
+    return this.collectOwnerChain(this._core.store.selectionGroup?.objectIds ?? [], candidates);
+  }
+
+  /**
+   * Returns the color of the agent (local or a collaborator's) that has each titlebar owner selected, or an object
+   * in it, by the rules of `getActiveOwnerIds`. When several agents have selected the same owner, the first wins.
+   */
+  getAgentOwnerColors(candidates: UpmadeBaseObject<any>[]): Map<string, string> {
+    const colors = new Map<string, string>();
+    for (const cursor of this.getAgentCursors()) {
+      for (const id of this.collectOwnerChain(cursor.selectedObjectIds, candidates)) {
+        if (!colors.has(id)) {
+          colors.set(id, cursor.color);
+        }
+      }
+    }
+    return colors;
+  }
+
+  /**
+   * Screen distance from the top edge of `object` to the top of the titlebar it shows on its own, or `0` when it
+   * shows none. Agents' labels sit above a selection, so they move up by this much to sit above its titlebar.
+   */
+  getTitlebarLift(object: UpmadeBaseObject<any>): number {
+    if (this.getOwnTitlebar(object).length === 0) {
+      return 0;
+    }
+    const host = this._core.engine?.host;
+    const { height, offset } = this.getMetrics(host && typeof getComputedStyle === 'function' ? getComputedStyle(host) : null);
+    return height + offset;
+  }
+
+  /** The visible agents' cursors with a selection, local ones first. */
+  private getAgentCursors(): { color: string; selectedObjectIds: readonly string[] }[] {
+    const local = this._core.agenticCursorManager?.getAll() ?? [];
+    const remote = this._core.remoteAgentManager?.getAll() ?? [];
+    return [...local, ...remote].filter(cursor => cursor.visible && cursor.selectedObjectIds.length > 0);
+  }
+
+  /** The given objects and the groups that contain them (nested groups resolve to their direct parent). */
+  private collectOwnerChain(selectedIds: readonly string[], candidates: UpmadeBaseObject<any>[]): Set<string> {
     const active = new Set<string>();
     if (selectedIds.length === 0) {
       return active;
@@ -259,17 +306,22 @@ export class UpmadeObjectTitlebarManager {
     if (!config || this.getOwners([object]).length === 0) {
       return [];
     }
-    const isActive = this.getActiveOwnerIds(this.withNestedGroups(object)).has(object.id);
+    const withNested = this.withNestedGroups(object);
+    const isActive = this.getActiveOwnerIds(withNested).has(object.id);
+    const isAgentSelected = this.getAgentOwnerColors(withNested).has(object.id);
     const anchor = UpmadeObjectTitlebarHelper.getAnchor(object, this._core.store.state, config.rotation ?? 'follow');
-    return this.isShown(object, isActive, anchor.width, config) ? [{ owner: object, isActive }] : [];
+    return this.isShown(object, isActive || isAgentSelected, anchor.width, config) ? [{ owner: object, isActive }] : [];
   }
 
-  /** The visibility rules: a titlebar being edited stays visible until the edit ends. */
-  private isShown(owner: UpmadeBaseObject<any>, isActive: boolean, width: number, config: UpmadeObjectTitlebarConfig): boolean {
+  /**
+   * The visibility rules: a titlebar being edited stays visible until the edit ends. With `visibility: 'active'`,
+   * `isSelected` also counts an agent's selection, so an agent's titlebar highlight shows.
+   */
+  private isShown(owner: UpmadeBaseObject<any>, isSelected: boolean, width: number, config: UpmadeObjectTitlebarConfig): boolean {
     if (this._editingTitle?.ownerId === owner.id) {
       return true;
     }
-    return (config.visibility !== 'active' || isActive) && width >= (config.hideBelowWidth ?? UPMADE_TITLEBAR_DEFAULT_HIDE_BELOW_WIDTH);
+    return (config.visibility !== 'active' || isSelected) && width >= (config.hideBelowWidth ?? UPMADE_TITLEBAR_DEFAULT_HIDE_BELOW_WIDTH);
   }
 
   /** The object and the groups nested in it, so that a selected descendant makes it active. */
@@ -305,14 +357,16 @@ export class UpmadeObjectTitlebarManager {
     const owners = this.getOwners(candidates);
 
     const activeOwnerIds = this.getActiveOwnerIds(candidates);
+    const agentColors = this.getAgentOwnerColors(candidates);
     const titlebars: UpmadeResolvedTitlebar[] = [];
     const editing = this._editingTitle;
 
     for (const owner of owners) {
       const isActive = activeOwnerIds.has(owner.id);
+      const agentColor = agentColors.get(owner.id);
       const isEditing = editing?.ownerId === owner.id;
       const anchor = UpmadeObjectTitlebarHelper.getAnchor(owner, viewport, config.rotation ?? 'follow');
-      if (!this.isShown(owner, isActive, anchor.width, config)) {
+      if (!this.isShown(owner, isActive || agentColor !== undefined, anchor.width, config)) {
         continue;
       }
 
@@ -327,6 +381,7 @@ export class UpmadeObjectTitlebarManager {
         owner,
         context,
         isActive,
+        ...(agentColor !== undefined ? { agentColor } : {}),
         transform: UpmadeObjectTitlebarHelper.getTransform(anchor, viewport.scale),
         width: anchor.width,
         editingElementId: isEditedElementShown ? editing.elementId : undefined,
@@ -581,7 +636,11 @@ export class UpmadeObjectTitlebarManager {
   /** Builds the context of an owner outside of a render, e.g. for a click. */
   private createLiveContext(owner: UpmadeBaseObject<any>): UpmadeObjectTitlebarContext {
     const state = this._core.store.state;
-    const anchor = UpmadeObjectTitlebarHelper.getAnchor(owner, { scale: state.scale, translateX: state.translateX, translateY: state.translateY }, this.config?.rotation ?? 'follow');
+    const anchor = UpmadeObjectTitlebarHelper.getAnchor(
+      owner,
+      { scale: state.scale, translateX: state.translateX, translateY: state.translateY },
+      this.config?.rotation ?? 'follow',
+    );
     const isActive = this.getActiveOwnerIds(this._core.store.allObjects).has(owner.id);
     return this.createContext(owner, isActive, anchor.width);
   }
