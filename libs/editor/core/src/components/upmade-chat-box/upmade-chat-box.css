@@ -310,9 +310,16 @@
 }
 
 /* Collapsed mode: a single row with the submit button inline. */
+.collapsed {
+  /* The line box reserves room for descenders, so the glyphs sit visibly above centre; this moves the text
+     down to optically centre it on the row without changing the row height. */
+  --chat-optical-offset: 0.09em;
+}
+
 .collapsed .chat-input {
   height: calc(1.4em + 2 * var(--upmade-chat-box-collapsed-padding-y, 14px));
-  padding: var(--upmade-chat-box-collapsed-padding-y, 14px) 48px var(--upmade-chat-box-collapsed-padding-y, 14px) 14px;
+  padding: calc(var(--upmade-chat-box-collapsed-padding-y, 14px) + var(--chat-optical-offset)) 48px
+    calc(var(--upmade-chat-box-collapsed-padding-y, 14px) - var(--chat-optical-offset)) 14px;
   overflow: hidden;
 }
 
@@ -343,7 +350,8 @@
   position: absolute;
   inset: 0;
   box-sizing: border-box;
-  padding: var(--upmade-chat-box-collapsed-padding-y, 14px) 48px var(--upmade-chat-box-collapsed-padding-y, 14px) 14px;
+  padding: calc(var(--upmade-chat-box-collapsed-padding-y, 14px) + var(--chat-optical-offset)) 48px
+    calc(var(--upmade-chat-box-collapsed-padding-y, 14px) - var(--chat-optical-offset)) 14px;
   overflow: hidden;
   white-space: pre;
   text-overflow: ellipsis;
