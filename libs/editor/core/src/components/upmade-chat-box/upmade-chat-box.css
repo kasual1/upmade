@@ -73,7 +73,7 @@
 }
 
 .chat-chip-icon {
-  color: var(--upmade-chat-box-button-background-color, #4A7DFF);
+  color: var(--upmade-chat-box-accent-color, var(--upmade-chat-box-button-background-color, #4A7DFF));
 }
 
 .chat-chip-label,
@@ -126,7 +126,7 @@
 }
 
 .chat-chip-remove:focus-visible {
-  outline: 2px solid var(--upmade-chat-box-button-background-color, #4A7DFF);
+  outline: 2px solid var(--upmade-chat-box-accent-color, var(--upmade-chat-box-button-background-color, #4A7DFF));
   outline-offset: 1px;
 }
 
@@ -149,7 +149,7 @@
   height: calc(100% - 2px);
   rx: calc(var(--upmade-chat-box-border-radius, 20px) - 1px);
   fill: none;
-  stroke: var(--upmade-chat-box-button-background-color, #4A7DFF);
+  stroke: var(--upmade-chat-box-accent-color, var(--upmade-chat-box-button-background-color, #4A7DFF));
   stroke-width: 2px;
   stroke-linecap: round;
   stroke-dasharray: 18 82;
@@ -257,7 +257,7 @@
   height: 30px;
   padding: 0;
   border: 0;
-  border-radius: 50%;
+  border-radius: var(--upmade-chat-box-button-border-radius, 50%);
   background-color: var(--upmade-chat-box-button-background-color, #4A7DFF);
   color: var(--upmade-chat-box-button-color, #ffffff);
   cursor: var(--upmade-global-pointer-cursor, pointer);
@@ -270,7 +270,7 @@
 }
 
 .chat-submit:focus-visible {
-  outline: 2px solid var(--upmade-chat-box-button-background-color, #4A7DFF);
+  outline: 2px solid var(--upmade-chat-box-accent-color, var(--upmade-chat-box-button-background-color, #4A7DFF));
   outline-offset: 4px;
 }
 
@@ -305,7 +305,7 @@
 }
 
 .chat-menu-button:focus-visible {
-  outline: 2px solid var(--upmade-chat-box-button-background-color, #4A7DFF);
+  outline: 2px solid var(--upmade-chat-box-accent-color, var(--upmade-chat-box-button-background-color, #4A7DFF));
   outline-offset: 2px;
 }
 
@@ -315,10 +315,23 @@
 }
 
 /* Collapsed mode: a single row with the submit button inline. */
+.collapsed {
+  /* The line box reserves room for descenders, so the glyphs sit visibly above centre; this moves the text
+     down to optically centre it on the row without changing the row height. */
+  --chat-optical-offset: 0.09em;
+}
+
 .collapsed .chat-input {
-  height: calc(1.4em + 28px);
-  padding: 14px 48px 14px 14px;
+  height: calc(1.4em + 2 * var(--upmade-chat-box-collapsed-padding-y, 14px));
+  padding: calc(var(--upmade-chat-box-collapsed-padding-y, 14px) + var(--chat-optical-offset)) 48px
+    calc(var(--upmade-chat-box-collapsed-padding-y, 14px) - var(--chat-optical-offset)) 14px;
   overflow: hidden;
+}
+
+/* The buttons stay centred on the single row (10px from the bottom at the default 14px padding). */
+.collapsed .chat-submit,
+.collapsed .chat-menu-button {
+  bottom: calc(var(--upmade-chat-box-collapsed-padding-y, 14px) - 4px);
 }
 
 /* With the "+" menu, the single row starts after it. */
@@ -342,7 +355,8 @@
   position: absolute;
   inset: 0;
   box-sizing: border-box;
-  padding: 14px 48px 14px 14px;
+  padding: calc(var(--upmade-chat-box-collapsed-padding-y, 14px) + var(--chat-optical-offset)) 48px
+    calc(var(--upmade-chat-box-collapsed-padding-y, 14px) - var(--chat-optical-offset)) 14px;
   overflow: hidden;
   white-space: pre;
   text-overflow: ellipsis;
