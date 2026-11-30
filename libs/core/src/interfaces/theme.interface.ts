@@ -142,6 +142,8 @@ export interface UpmadeTheme {
     caretWidth?: string;
     chipBoxShadow?: string;
     chipMutedTextColor?: string;
+    /** Top and bottom padding of the input in the single-row (collapsed) mode; 14px if unset */
+    collapsedPaddingY?: string;
     fontSize?: string;
     inputBackgroundColor?: string;
     inputBorderRadius?: string;

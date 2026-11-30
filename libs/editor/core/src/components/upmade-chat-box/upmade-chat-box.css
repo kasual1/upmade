@@ -311,9 +311,15 @@
 
 /* Collapsed mode: a single row with the submit button inline. */
 .collapsed .chat-input {
-  height: calc(1.4em + 28px);
-  padding: 14px 48px 14px 14px;
+  height: calc(1.4em + 2 * var(--upmade-chat-box-collapsed-padding-y, 14px));
+  padding: var(--upmade-chat-box-collapsed-padding-y, 14px) 48px var(--upmade-chat-box-collapsed-padding-y, 14px) 14px;
   overflow: hidden;
+}
+
+/* The buttons stay centred on the single row (10px from the bottom at the default 14px padding). */
+.collapsed .chat-submit,
+.collapsed .chat-menu-button {
+  bottom: calc(var(--upmade-chat-box-collapsed-padding-y, 14px) - 4px);
 }
 
 /* With the "+" menu, the single row starts after it. */
@@ -337,7 +343,7 @@
   position: absolute;
   inset: 0;
   box-sizing: border-box;
-  padding: 14px 48px 14px 14px;
+  padding: var(--upmade-chat-box-collapsed-padding-y, 14px) 48px var(--upmade-chat-box-collapsed-padding-y, 14px) 14px;
   overflow: hidden;
   white-space: pre;
   text-overflow: ellipsis;

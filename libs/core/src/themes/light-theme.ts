@@ -419,6 +419,7 @@ export const lightTheme: UpmadeTheme = {
     caretWidth: '2px',
     chipBoxShadow: '0 1px 2px rgba(16, 16, 24, 0.05), 0 6px 16px rgba(16, 16, 24, 0.07)',
     chipMutedTextColor: '#71717a',
+    collapsedPaddingY: '8px',
     selectionBackgroundColor: '#FF6AB5',
     selectionColor: '#ffffff',
     scrollbarThumbColor: '#d4d4d4',
