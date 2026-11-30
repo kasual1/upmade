@@ -127,11 +127,15 @@ export interface UpmadeTheme {
 
   /** Chat box variables */
   chatBox?: {
+    /** Colour of the chip icons, the progress ring and focus outlines; the button background colour if unset */
+    accentColor?: string;
     backgroundColor?: string;
     border?: string;
     borderRadius?: string;
     boxShadow?: string;
     buttonBackgroundColor?: string;
+    /** Corner radius of the send button; 50% (a circle) if unset */
+    buttonBorderRadius?: string;
     buttonColor?: string;
     buttonHoverBackgroundColor?: string;
     caretColor?: string;

@@ -68,7 +68,7 @@
 }
 
 .chat-chip-icon {
-  color: var(--upmade-chat-box-button-background-color, #4A7DFF);
+  color: var(--upmade-chat-box-accent-color, var(--upmade-chat-box-button-background-color, #4A7DFF));
 }
 
 .chat-chip-label,
@@ -121,7 +121,7 @@
 }
 
 .chat-chip-remove:focus-visible {
-  outline: 2px solid var(--upmade-chat-box-button-background-color, #4A7DFF);
+  outline: 2px solid var(--upmade-chat-box-accent-color, var(--upmade-chat-box-button-background-color, #4A7DFF));
   outline-offset: 1px;
 }
 
@@ -144,7 +144,7 @@
   height: calc(100% - 2px);
   rx: calc(var(--upmade-chat-box-border-radius, 20px) - 1px);
   fill: none;
-  stroke: var(--upmade-chat-box-button-background-color, #4A7DFF);
+  stroke: var(--upmade-chat-box-accent-color, var(--upmade-chat-box-button-background-color, #4A7DFF));
   stroke-width: 2px;
   stroke-linecap: round;
   stroke-dasharray: 18 82;
@@ -252,7 +252,7 @@
   height: 30px;
   padding: 0;
   border: 0;
-  border-radius: 50%;
+  border-radius: var(--upmade-chat-box-button-border-radius, 50%);
   background-color: var(--upmade-chat-box-button-background-color, #4A7DFF);
   color: var(--upmade-chat-box-button-color, #ffffff);
   cursor: var(--upmade-global-pointer-cursor, pointer);
@@ -265,7 +265,7 @@
 }
 
 .chat-submit:focus-visible {
-  outline: 2px solid var(--upmade-chat-box-button-background-color, #4A7DFF);
+  outline: 2px solid var(--upmade-chat-box-accent-color, var(--upmade-chat-box-button-background-color, #4A7DFF));
   outline-offset: 4px;
 }
 
@@ -300,7 +300,7 @@
 }
 
 .chat-menu-button:focus-visible {
-  outline: 2px solid var(--upmade-chat-box-button-background-color, #4A7DFF);
+  outline: 2px solid var(--upmade-chat-box-accent-color, var(--upmade-chat-box-button-background-color, #4A7DFF));
   outline-offset: 2px;
 }
 
