@@ -15,8 +15,9 @@ movement or press); on deselect the labels return to the arrow, which shows agai
 in two tabs never collides.
 
 Like a person's cursor, the cursor of an agent that has been idle for a while (no action, movement, press or status,
-for `--upmade-agentic-cursor-fade-delay`, 3.5s by default) fades out, its edge indicator and labels with it, and is not
-clickable meanwhile. It shows again as soon as the agent acts. The `activeAgentId` agent never fades.
+for `--upmade-agentic-cursor-fade-delay`, 3.5s by default) fades, its edge indicator and labels with it. Unlike a
+person's, it stays faintly visible (`--upmade-agentic-cursor-faded-opacity`, 0.3) and clickable. It shows fully again
+as soon as the agent acts. The `activeAgentId` agent never fades.
 
 Structural changes (added/removed cursors, name, color, icon, status, selections) re-render through
 Stencil. Per-frame movement of on-screen cursors, outlines and handles is written directly to the

@@ -86,19 +86,21 @@
 }
 
 /*
- * An agent that has been idle for a while fades out entirely, labels and edge indicator included, like a person's
- * cursor, and is not clickable meanwhile. It shows again at once when the agent acts.
+ * An agent that has been idle for a while fades, labels and edge indicator included. Unlike a person's cursor, it
+ * stays faintly visible, and its label stays clickable. It shows fully again at once when the agent acts.
  */
 .agentic-cursor.is-faded,
 .agentic-selection-label.is-faded,
 .edge-indicator.agentic-edge-indicator.is-faded {
-  opacity: 0;
+  opacity: var(--upmade-agentic-cursor-faded-opacity, var(--upmade-global-agentic-cursor-faded-opacity, 0.3));
   transition: opacity var(--upmade-agentic-cursor-fade-duration, var(--upmade-global-agentic-cursor-fade-duration, 600ms)) ease;
 }
 
-.agentic-cursor.is-faded .cursor-label,
-.agentic-selection-label.is-faded .cursor-label {
-  pointer-events: none;
+/* What is hidden stays hidden while faded: the arrow of an idle agent with its labels above its selection, and a cursor behind the home. */
+.agentic-cursor.is-idle.is-faded,
+.agentic-cursor.is-behind-home.is-faded,
+.edge-indicator.agentic-edge-indicator.is-idle.is-faded {
+  opacity: 0;
 }
 
 /* Align the arrow tip (path starts at 5,3 in a 24-unit viewBox drawn at 20px) with the cursor position. */

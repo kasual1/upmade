@@ -20,8 +20,9 @@ export namespace Components {
      * movement or press); on deselect the labels return to the arrow, which shows again. Everything is keyed by the cursor key, so the same agent ID
      * in two tabs never collides.
      * Like a person's cursor, the cursor of an agent that has been idle for a while (no action, movement, press or status,
-     * for `--upmade-agentic-cursor-fade-delay`, 3.5s by default) fades out, its edge indicator and labels with it, and is not
-     * clickable meanwhile. It shows again as soon as the agent acts. The `activeAgentId` agent never fades.
+     * for `--upmade-agentic-cursor-fade-delay`, 3.5s by default) fades, its edge indicator and labels with it. Unlike a
+     * person's, it stays faintly visible (`--upmade-agentic-cursor-faded-opacity`, 0.3) and clickable. It shows fully again
+     * as soon as the agent acts. The `activeAgentId` agent never fades.
      * Structural changes (added/removed cursors, name, color, icon, status, selections) re-render through
      * Stencil. Per-frame movement of on-screen cursors, outlines and handles is written directly to the
      * elements, in Stencil's write phase: the engine renders objects there too, so an outline is drawn in
@@ -755,8 +756,9 @@ declare global {
      * movement or press); on deselect the labels return to the arrow, which shows again. Everything is keyed by the cursor key, so the same agent ID
      * in two tabs never collides.
      * Like a person's cursor, the cursor of an agent that has been idle for a while (no action, movement, press or status,
-     * for `--upmade-agentic-cursor-fade-delay`, 3.5s by default) fades out, its edge indicator and labels with it, and is not
-     * clickable meanwhile. It shows again as soon as the agent acts. The `activeAgentId` agent never fades.
+     * for `--upmade-agentic-cursor-fade-delay`, 3.5s by default) fades, its edge indicator and labels with it. Unlike a
+     * person's, it stays faintly visible (`--upmade-agentic-cursor-faded-opacity`, 0.3) and clickable. It shows fully again
+     * as soon as the agent acts. The `activeAgentId` agent never fades.
      * Structural changes (added/removed cursors, name, color, icon, status, selections) re-render through
      * Stencil. Per-frame movement of on-screen cursors, outlines and handles is written directly to the
      * elements, in Stencil's write phase: the engine renders objects there too, so an outline is drawn in
@@ -872,8 +874,9 @@ declare namespace LocalJSX {
      * movement or press); on deselect the labels return to the arrow, which shows again. Everything is keyed by the cursor key, so the same agent ID
      * in two tabs never collides.
      * Like a person's cursor, the cursor of an agent that has been idle for a while (no action, movement, press or status,
-     * for `--upmade-agentic-cursor-fade-delay`, 3.5s by default) fades out, its edge indicator and labels with it, and is not
-     * clickable meanwhile. It shows again as soon as the agent acts. The `activeAgentId` agent never fades.
+     * for `--upmade-agentic-cursor-fade-delay`, 3.5s by default) fades, its edge indicator and labels with it. Unlike a
+     * person's, it stays faintly visible (`--upmade-agentic-cursor-faded-opacity`, 0.3) and clickable. It shows fully again
+     * as soon as the agent acts. The `activeAgentId` agent never fades.
      * Structural changes (added/removed cursors, name, color, icon, status, selections) re-render through
      * Stencil. Per-frame movement of on-screen cursors, outlines and handles is written directly to the
      * elements, in Stencil's write phase: the engine renders objects there too, so an outline is drawn in
@@ -1279,8 +1282,9 @@ declare module "@stencil/core" {
              * movement or press); on deselect the labels return to the arrow, which shows again. Everything is keyed by the cursor key, so the same agent ID
              * in two tabs never collides.
              * Like a person's cursor, the cursor of an agent that has been idle for a while (no action, movement, press or status,
-             * for `--upmade-agentic-cursor-fade-delay`, 3.5s by default) fades out, its edge indicator and labels with it, and is not
-             * clickable meanwhile. It shows again as soon as the agent acts. The `activeAgentId` agent never fades.
+             * for `--upmade-agentic-cursor-fade-delay`, 3.5s by default) fades, its edge indicator and labels with it. Unlike a
+             * person's, it stays faintly visible (`--upmade-agentic-cursor-faded-opacity`, 0.3) and clickable. It shows fully again
+             * as soon as the agent acts. The `activeAgentId` agent never fades.
              * Structural changes (added/removed cursors, name, color, icon, status, selections) re-render through
              * Stencil. Per-frame movement of on-screen cursors, outlines and handles is written directly to the
              * elements, in Stencil's write phase: the engine renders objects there too, so an outline is drawn in
