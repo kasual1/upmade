@@ -283,8 +283,7 @@ export class UpmadeChatBox {
    * Returns whether the key was the shortcut.
    */
   private handleAddAgentShortcut(event: KeyboardEvent): boolean {
-    // By the key's place as well: with Shift, the "=" key types "+" on US layouts but other characters elsewhere.
-    const isPlusKey = event.key === '+' || event.code === 'Equal' || event.code === 'NumpadAdd';
+    const isPlusKey = UpmadeChatBox.isPlusKey(event);
     if (!isPlusKey || !event.shiftKey || !(event.ctrlKey || event.metaKey) || event.altKey) {
       return false;
     }
@@ -303,6 +302,39 @@ export class UpmadeChatBox {
     }
     this.toggleAgentMenu(event, this.agents?.length > 0 ? this.agentMenuButtonRef : this.addAgentPillRef);
     return true;
+  }
+
+  /**
+   * Whether the key is "+", whatever Shift turns it into: Shift+"=" types "+" on US layouts, while on German and Nordic
+   * layouts "+" has its own key (`BracketRight`), which types "*" with Shift. Other layouts are found through the
+   * keyboard's layout map where the browser offers it.
+   */
+  private static isPlusKey(event: KeyboardEvent): boolean {
+    if (event.key === '+' || event.code === 'Equal' || event.code === 'NumpadAdd') {
+      return true;
+    }
+    if (event.code === 'BracketRight' && event.key === '*') {
+      return true;
+    }
+    return UpmadeChatBox.plusKeyCodes.has(event.code);
+  }
+
+  /** The codes of the keys that type "+" without Shift on the user's layout, once the browser told them. */
+  private static plusKeyCodes = new Set<string>();
+
+  private static plusKeyCodesRequested = false;
+
+  /** Asks the browser once which keys type "+" on the user's layout (Chromium only; others keep the fallbacks). */
+  private static requestPlusKeyCodes(): void {
+    if (UpmadeChatBox.plusKeyCodesRequested) {
+      return;
+    }
+    UpmadeChatBox.plusKeyCodesRequested = true;
+    const keyboard = (navigator as Navigator & { keyboard?: { getLayoutMap?: () => Promise<Map<string, string>> } }).keyboard;
+    keyboard
+      ?.getLayoutMap?.()
+      .then(map => map.forEach((value, code) => value === '+' && UpmadeChatBox.plusKeyCodes.add(code)))
+      .catch(() => undefined);
   }
 
   /** Selects the agent after the selected one in `agents`, the first after the last, or the first while none is selected. */
@@ -520,6 +552,7 @@ export class UpmadeChatBox {
   }
 
   connectedCallback(): void {
+    UpmadeChatBox.requestPlusKeyCodes();
     document.addEventListener('selectionchange', this.scheduleCaretUpdate);
     if (typeof ResizeObserver !== 'undefined') {
       this.resizeObserver = new ResizeObserver(() => {

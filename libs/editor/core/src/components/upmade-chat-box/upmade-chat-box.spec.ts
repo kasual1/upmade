@@ -111,6 +111,15 @@ describe('upmade-chat-box', () => {
       press({ metaKey: true, ctrlKey: false, key: '=', code: 'Equal' });
       expect(component.agentMenuAnchor).toEqual({ id: 'plus' });
 
+      // German layout: "+" has its own key, which types "*" with Shift.
+      component.agentMenuAnchor = null;
+      press({ key: '*', code: 'BracketRight' });
+      expect(component.agentMenuAnchor).toEqual({ id: 'plus' });
+
+      // Ctrl+Shift+"]" on a US layout is not the shortcut.
+      component.agentMenuAnchor = null;
+      expect(press({ key: '}', code: 'BracketRight' }).preventDefault).not.toHaveBeenCalled();
+
       component.agentMenuAnchor = null;
       expect(press({ shiftKey: false }).preventDefault).not.toHaveBeenCalled();
       expect(component.agentMenuAnchor).toBeNull();
