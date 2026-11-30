@@ -14,14 +14,15 @@ export { UpmadeTitlebarElementClickHandler, UpmadeTitlebarTitleEditHandlers } fr
 export namespace Components {
     /**
      * Renders the cursors of the local agents (`UpmadeAgenticCursorManager`) and of collaborators' agents
-     * (`UpmadeRemoteAgentManager`), the outlines of the objects each agent has selected and, like a person's
-     * selection of one object, its rotation handle. While an agent has objects selected, its labels sit above
+     * (`UpmadeRemoteAgentManager`), the outlines of the objects each agent has selected and, while an agent rotates an
+     * object, its rotation handle (with `showRotationHandles`, like a person's selection of one object, always). While an agent has objects selected, its labels sit above
      * the top-left corner of the selection, while the arrow stays at the cursor until the agent is idle (no action,
      * movement or press); on deselect the labels return to the arrow, which shows again. Everything is keyed by the cursor key, so the same agent ID
      * in two tabs never collides.
      * Like a person's cursor, the cursor of an agent that has been idle for a while (no action, movement, press or status,
      * for `--upmade-agentic-cursor-fade-delay`, 3.5s by default) fades, its edge indicator and labels with it. Unlike a
-     * person's, it stays faintly visible (`--upmade-agentic-cursor-faded-opacity`, 0.3) and clickable. It shows fully again
+     * person's, it stays faintly visible (`--upmade-agentic-cursor-faded-opacity`, 0.5) and clickable, and so do the
+     * outlines and handle of its selection. It shows fully again
      * as soon as the agent acts. The `activeAgentId` agent never fades.
      * Structural changes (added/removed cursors, name, color, icon, status, selections) re-render through
      * Stencil. Per-frame movement of on-screen cursors, outlines and handles is written directly to the
@@ -42,6 +43,11 @@ export namespace Components {
           * @default true
          */
         "showEdgeIndicators": boolean;
+        /**
+          * Whether a selection of one object shows its rotation handle, like a person's. Off by default: an agent's selection shows the handle only while the agent rotates the object.
+          * @default false
+         */
+        "showRotationHandles": boolean;
     }
     interface UpmadeAwarenessCursors {
         "core": UpmadeCore;
@@ -750,14 +756,15 @@ export interface UpmadeEngineCustomEvent<T> extends CustomEvent<T> {
 declare global {
     /**
      * Renders the cursors of the local agents (`UpmadeAgenticCursorManager`) and of collaborators' agents
-     * (`UpmadeRemoteAgentManager`), the outlines of the objects each agent has selected and, like a person's
-     * selection of one object, its rotation handle. While an agent has objects selected, its labels sit above
+     * (`UpmadeRemoteAgentManager`), the outlines of the objects each agent has selected and, while an agent rotates an
+     * object, its rotation handle (with `showRotationHandles`, like a person's selection of one object, always). While an agent has objects selected, its labels sit above
      * the top-left corner of the selection, while the arrow stays at the cursor until the agent is idle (no action,
      * movement or press); on deselect the labels return to the arrow, which shows again. Everything is keyed by the cursor key, so the same agent ID
      * in two tabs never collides.
      * Like a person's cursor, the cursor of an agent that has been idle for a while (no action, movement, press or status,
      * for `--upmade-agentic-cursor-fade-delay`, 3.5s by default) fades, its edge indicator and labels with it. Unlike a
-     * person's, it stays faintly visible (`--upmade-agentic-cursor-faded-opacity`, 0.3) and clickable. It shows fully again
+     * person's, it stays faintly visible (`--upmade-agentic-cursor-faded-opacity`, 0.5) and clickable, and so do the
+     * outlines and handle of its selection. It shows fully again
      * as soon as the agent acts. The `activeAgentId` agent never fades.
      * Structural changes (added/removed cursors, name, color, icon, status, selections) re-render through
      * Stencil. Per-frame movement of on-screen cursors, outlines and handles is written directly to the
@@ -868,14 +875,15 @@ declare global {
 declare namespace LocalJSX {
     /**
      * Renders the cursors of the local agents (`UpmadeAgenticCursorManager`) and of collaborators' agents
-     * (`UpmadeRemoteAgentManager`), the outlines of the objects each agent has selected and, like a person's
-     * selection of one object, its rotation handle. While an agent has objects selected, its labels sit above
+     * (`UpmadeRemoteAgentManager`), the outlines of the objects each agent has selected and, while an agent rotates an
+     * object, its rotation handle (with `showRotationHandles`, like a person's selection of one object, always). While an agent has objects selected, its labels sit above
      * the top-left corner of the selection, while the arrow stays at the cursor until the agent is idle (no action,
      * movement or press); on deselect the labels return to the arrow, which shows again. Everything is keyed by the cursor key, so the same agent ID
      * in two tabs never collides.
      * Like a person's cursor, the cursor of an agent that has been idle for a while (no action, movement, press or status,
      * for `--upmade-agentic-cursor-fade-delay`, 3.5s by default) fades, its edge indicator and labels with it. Unlike a
-     * person's, it stays faintly visible (`--upmade-agentic-cursor-faded-opacity`, 0.3) and clickable. It shows fully again
+     * person's, it stays faintly visible (`--upmade-agentic-cursor-faded-opacity`, 0.5) and clickable, and so do the
+     * outlines and handle of its selection. It shows fully again
      * as soon as the agent acts. The `activeAgentId` agent never fades.
      * Structural changes (added/removed cursors, name, color, icon, status, selections) re-render through
      * Stencil. Per-frame movement of on-screen cursors, outlines and handles is written directly to the
@@ -896,6 +904,11 @@ declare namespace LocalJSX {
           * @default true
          */
         "showEdgeIndicators"?: boolean;
+        /**
+          * Whether a selection of one object shows its rotation handle, like a person's. Off by default: an agent's selection shows the handle only while the agent rotates the object.
+          * @default false
+         */
+        "showRotationHandles"?: boolean;
     }
     interface UpmadeAwarenessCursors {
         "core": UpmadeCore;
@@ -1224,6 +1237,7 @@ declare namespace LocalJSX {
         "activeAgentId": string | null;
         "showEdgeIndicators": boolean;
         "edgeIndicatorPadding": number;
+        "showRotationHandles": boolean;
     }
     interface UpmadeAwarenessCursorsAttributes {
         "showEdgeIndicators": boolean;
@@ -1276,14 +1290,15 @@ declare module "@stencil/core" {
         interface IntrinsicElements {
             /**
              * Renders the cursors of the local agents (`UpmadeAgenticCursorManager`) and of collaborators' agents
-             * (`UpmadeRemoteAgentManager`), the outlines of the objects each agent has selected and, like a person's
-             * selection of one object, its rotation handle. While an agent has objects selected, its labels sit above
+             * (`UpmadeRemoteAgentManager`), the outlines of the objects each agent has selected and, while an agent rotates an
+             * object, its rotation handle (with `showRotationHandles`, like a person's selection of one object, always). While an agent has objects selected, its labels sit above
              * the top-left corner of the selection, while the arrow stays at the cursor until the agent is idle (no action,
              * movement or press); on deselect the labels return to the arrow, which shows again. Everything is keyed by the cursor key, so the same agent ID
              * in two tabs never collides.
              * Like a person's cursor, the cursor of an agent that has been idle for a while (no action, movement, press or status,
              * for `--upmade-agentic-cursor-fade-delay`, 3.5s by default) fades, its edge indicator and labels with it. Unlike a
-             * person's, it stays faintly visible (`--upmade-agentic-cursor-faded-opacity`, 0.3) and clickable. It shows fully again
+             * person's, it stays faintly visible (`--upmade-agentic-cursor-faded-opacity`, 0.5) and clickable, and so do the
+             * outlines and handle of its selection. It shows fully again
              * as soon as the agent acts. The `activeAgentId` agent never fades.
              * Structural changes (added/removed cursors, name, color, icon, status, selections) re-render through
              * Stencil. Per-frame movement of on-screen cursors, outlines and handles is written directly to the

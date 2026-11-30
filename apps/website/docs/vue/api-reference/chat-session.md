@@ -38,7 +38,6 @@ Throws a `TypeError` when `transport` is not a function or `maxSteps` is not a p
 | messages | UpmadeChatMessage[] | `[]` | A conversation to continue. Tool calls without a result get an `'aborted'` result. |
 | instant | boolean | `false` | Agent mode: skips the cursor animation. Working as the user is always instant. |
 | thinkingStatus | string \| false | `'Thinking…'` | Agent mode: the agent's status while the model thinks. `false` keeps the status. |
-| keepAgentSelection | boolean | `false` | Agent mode: keeps the agent's selection once a prompt ends. While a prompt runs, the agent selects what it works on, e.g. the objects it creates; by default it lets go of that selection when the prompt ends, so nothing it created stays selected. |
 | eagerToolCalls | boolean | `true` | Streamed answers: runs each tool call as soon as its part arrives and the calls started before it have run, while the model still writes the rest of the answer. `false` runs the calls once the answer has ended, like those of answers that are not streamed, for example for a server whose model can take back calls it already sent. See [Streaming](../advanced/agents.md#streaming). |
 
 ## Properties
@@ -75,7 +74,7 @@ stop(): void
 
 ### forAgent
 
-Returns a session in which the model acts as `agent`: it has this session's options (transport, `system`, `context`, `tools`, `canvasTools`, `maxSteps`, `instant`, `thinkingStatus`, `keepAgentSelection`, `eagerToolCalls`) but its own conversation, which starts empty or with `options.messages` (used only when the session is created, e.g. to restore a conversation you saved from its `messages`). The same agent always gets the same session, so each agent keeps its conversation; this session's own agent gets this session. Agents are told apart by ID: for a new instance of an agent, for example one added again after it was removed, a new session replaces the earlier one (which is unbound) and continues its conversation. It is bound to the editor this session is bound to and unbound with it. Creating one emits `agent-session`. The editor uses it for prompts sent with the chat box's agent chip.
+Returns a session in which the model acts as `agent`: it has this session's options (transport, `system`, `context`, `tools`, `canvasTools`, `maxSteps`, `instant`, `thinkingStatus`, `eagerToolCalls`) but its own conversation, which starts empty or with `options.messages` (used only when the session is created, e.g. to restore a conversation you saved from its `messages`). The same agent always gets the same session, so each agent keeps its conversation; this session's own agent gets this session. Agents are told apart by ID: for a new instance of an agent, for example one added again after it was removed, a new session replaces the earlier one (which is unbound) and continues its conversation. It is bound to the editor this session is bound to and unbound with it. Creating one emits `agent-session`. The editor uses it for prompts sent with the chat box's agent chip.
 
 The sessions have their own events: to follow every conversation, for example to render a transcript or save it, subscribe to each one, also to those that `agent-session` reports.
 

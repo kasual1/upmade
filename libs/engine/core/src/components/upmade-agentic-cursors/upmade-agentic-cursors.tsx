@@ -38,15 +38,16 @@ const DEFAULT_HANDLE_SIZE_PX = 6;
 
 /**
  * Renders the cursors of the local agents (`UpmadeAgenticCursorManager`) and of collaborators' agents
- * (`UpmadeRemoteAgentManager`), the outlines of the objects each agent has selected and, like a person's
- * selection of one object, its rotation handle. While an agent has objects selected, its labels sit above
+ * (`UpmadeRemoteAgentManager`), the outlines of the objects each agent has selected and, while an agent rotates an
+ * object, its rotation handle (with `showRotationHandles`, like a person's selection of one object, always). While an agent has objects selected, its labels sit above
  * the top-left corner of the selection, while the arrow stays at the cursor until the agent is idle (no action,
  * movement or press); on deselect the labels return to the arrow, which shows again. Everything is keyed by the cursor key, so the same agent ID
  * in two tabs never collides.
  *
  * Like a person's cursor, the cursor of an agent that has been idle for a while (no action, movement, press or status,
  * for `--upmade-agentic-cursor-fade-delay`, 3.5s by default) fades, its edge indicator and labels with it. Unlike a
- * person's, it stays faintly visible (`--upmade-agentic-cursor-faded-opacity`, 0.3) and clickable. It shows fully again
+ * person's, it stays faintly visible (`--upmade-agentic-cursor-faded-opacity`, 0.5) and clickable, and so do the
+ * outlines and handle of its selection. It shows fully again
  * as soon as the agent acts. The `activeAgentId` agent never fades.
  *
  * Structural changes (added/removed cursors, name, color, icon, status, selections) re-render through
@@ -73,6 +74,11 @@ export class UpmadeAgenticCursors {
   }
   @Prop() showEdgeIndicators: boolean = true;
   @Prop() edgeIndicatorPadding: number = 8;
+  /**
+   * Whether a selection of one object shows its rotation handle, like a person's. Off by default: an agent's selection
+   * shows the handle only while the agent rotates the object.
+   */
+  @Prop() showRotationHandles: boolean = false;
 
   @State() version: number = 0;
 
@@ -283,7 +289,7 @@ export class UpmadeAgenticCursors {
             {selections.map(selection => (
               <polygon
                 key={`agentic-selection-${selection.key}`}
-                class={{ 'agentic-selection': true, 'is-remote': selection.isRemote }}
+                class={{ 'agentic-selection': true, 'is-remote': selection.isRemote, 'is-faded': fadedKeys.has(selection.cursorKey) }}
                 data-cursor-id={selection.cursorId}
                 data-object-id={selection.objectId}
                 points={selection.points}
@@ -295,7 +301,7 @@ export class UpmadeAgenticCursors {
             {handles.map(handle => (
               <g
                 key={`agentic-rotation-handle-${handle.key}`}
-                class={{ 'agentic-rotation-handle': true, 'is-remote': handle.isRemote }}
+                class={{ 'agentic-rotation-handle': true, 'is-remote': handle.isRemote, 'is-faded': fadedKeys.has(handle.cursorKey) }}
                 data-cursor-id={handle.cursorId}
                 data-object-id={handle.objectId}
                 style={{ '--agentic-cursor-color': handle.color }}
@@ -562,9 +568,9 @@ export class UpmadeAgenticCursors {
   }
 
   /**
-   * Rotation handles of the visible cursors, in screen coordinates. Like a person's selection, a cursor shows one
-   * when it has exactly one rotatable object selected that is not a line (lines show their endpoints instead).
-   * While an agent rotates an object, the object always shows its handle.
+   * Rotation handles of the visible cursors, in screen coordinates. While an agent rotates an object, the object shows
+   * its handle. With `showRotationHandles`, like a person's selection, a cursor also shows one when it has exactly one
+   * rotatable object selected that is not a line (lines show their endpoints instead).
    */
   private collectRotationHandles(cursors: DrawnCursor[]): RenderedRotationHandle[] {
     const state = this.core.store.state;
@@ -578,7 +584,7 @@ export class UpmadeAgenticCursors {
       const object = objects.findById(objectId);
       if (!object) continue;
       const isRotating = cursor.activeAction === 'rotateObject';
-      if (!isRotating && (object instanceof UpmadeLine || !this.core.objectConfigManager.isRotatable(object))) continue;
+      if (!isRotating && (!this.showRotationHandles || object instanceof UpmadeLine || !this.core.objectConfigManager.isRotatable(object))) continue;
 
       const handle = this.core.agenticCursorManager.getRotationHandle(objectId);
       if (!handle) continue;
@@ -589,6 +595,7 @@ export class UpmadeAgenticCursors {
       const [x1, y1, x2, y2] = [base.x, base.y, knob.x, knob.y].map(value => Math.round(value * 100) / 100);
       handles.push({
         key: `${cursor.key}:${objectId}`,
+        cursorKey: cursor.key,
         cursorId: cursor.id,
         objectId,
         color: cursor.color,
@@ -646,7 +653,7 @@ export class UpmadeAgenticCursors {
             return `${Math.round(screen.x * 100) / 100},${Math.round(screen.y * 100) / 100}`;
           })
           .join(' ');
-        selections.push({ key: `${cursor.key}:${objectId}`, cursorId: cursor.id, objectId, color: cursor.color, points, isRemote: !!cursor.isRemote });
+        selections.push({ key: `${cursor.key}:${objectId}`, cursorKey: cursor.key, cursorId: cursor.id, objectId, color: cursor.color, points, isRemote: !!cursor.isRemote });
       }
     }
     return selections;
@@ -655,6 +662,8 @@ export class UpmadeAgenticCursors {
 
 interface RenderedSelection {
   key: string;
+  /** The key of the cursor whose selection it is. */
+  cursorKey: string;
   cursorId: string;
   objectId: string;
   color: string;
@@ -664,6 +673,8 @@ interface RenderedSelection {
 
 interface RenderedRotationHandle {
   key: string;
+  /** The key of the cursor whose handle it is. */
+  cursorKey: string;
   cursorId: string;
   objectId: string;
   color: string;
