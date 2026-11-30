@@ -13,8 +13,8 @@ export const lightTheme: UpmadeTheme = {
     focusRingColor: '#333333',
     fontFamily: 'sans-serif',
     iconColor: 'currentColor',
-    primaryColor: '#FF6AB5',
-    primaryHoverColor: '#F0559F',
+    primaryColor: '#0a0a0a',
+    primaryHoverColor: '#2a2a2a',
     primaryTextColor: '#ffffff',
     scrollbarThumbColor: '#ebebeb',
     textPrimary: '#000000',
@@ -104,19 +104,19 @@ export const lightTheme: UpmadeTheme = {
   },
 
   button: {
-    primaryActiveBackgroundColor: '#E0448E',
-    primaryBackgroundColor: '#FF6AB5',
-    primaryHoverBackgroundColor: '#F0559F',
-    textActiveBackgroundColor: 'rgba(255, 106, 181, 0.15)',
-    textColor: '#FF6AB5',
-    textHoverBackgroundColor: 'rgba(255, 106, 181, 0.08)',
+    primaryActiveBackgroundColor: '#000000',
+    primaryBackgroundColor: '#0a0a0a',
+    primaryHoverBackgroundColor: '#2a2a2a',
+    textActiveBackgroundColor: 'rgba(0, 0, 0, 0.1)',
+    textColor: '#0a0a0a',
+    textHoverBackgroundColor: 'rgba(0, 0, 0, 0.05)',
   },
 
   currentUserDialog: {
     emailColor: '#666666',
-    logoutButtonActiveBackgroundColor: '#E0448E',
-    logoutButtonBackgroundColor: '#FF6AB5',
-    logoutButtonHoverBackgroundColor: '#F0559F',
+    logoutButtonActiveBackgroundColor: '#000000',
+    logoutButtonBackgroundColor: '#0a0a0a',
+    logoutButtonHoverBackgroundColor: '#2a2a2a',
     nameColor: '#333333',
   },
 
@@ -170,14 +170,14 @@ export const lightTheme: UpmadeTheme = {
   },
 
   dropdown: {
-    accentColor: '#FF6AB5',
+    accentColor: '#0a0a0a',
     background: '#ffffff',
     borderColor: '#dbdbdb',
     borderRadius: '6px',
     hoverBorderColor: '#cccccc',
     hoverBackgroundColor: '#f0f0f0',
     menuBorderRadius: '6px',
-    selectedBackgroundColor: 'rgba(255, 106, 181, 0.1)',
+    selectedBackgroundColor: 'rgba(0, 0, 0, 0.06)',
     textColor: '#333333',
   },
 
@@ -226,9 +226,9 @@ export const lightTheme: UpmadeTheme = {
     menuItemDisabledColor: '#aaaaaa',
     menuItemFocusOutline: '2px solid #333333',
     menuItemHoverBackgroundColor: 'hsl(0, 0%, 0%, 4.3%)',
-    menuItemSelectedBackgroundColor: '#FF6AB5',
+    menuItemSelectedBackgroundColor: '#0a0a0a',
     menuItemSelectedColor: '#ffffff',
-    menuItemSelectedHoverBackgroundColor: '#FF6AB5',
+    menuItemSelectedHoverBackgroundColor: '#0a0a0a',
   },
 
   menu: {
@@ -248,7 +248,7 @@ export const lightTheme: UpmadeTheme = {
     itemInputSelectionTextColor: '#ffffff',
     itemInputSelectionTextColorOnSelected: '#ffffff',
     itemOverlayBackgroundColor: 'hsl(0, 0%, 0%, 4.3%)',
-    itemSelectedBackgroundColor: '#FF6AB5',
+    itemSelectedBackgroundColor: '#0a0a0a',
     itemSelectedColor: '#ffffff',
   },
 
@@ -318,8 +318,8 @@ export const lightTheme: UpmadeTheme = {
   },
 
   opacitySlider: {
-    activeColor: '#FF6AB5',
-    thumbBorderColor: '#FF6AB5',
+    activeColor: '#0a0a0a',
+    thumbBorderColor: '#0a0a0a',
     thumbColor: '#ffffff',
     trackColor: '#e0e0e0',
   },
@@ -364,7 +364,7 @@ export const lightTheme: UpmadeTheme = {
   slideToggle: {
     thumbColor: '#fff',
     thumbSize: '18px',
-    trackCheckedColor: '#FF6AB5',
+    trackCheckedColor: '#0a0a0a',
     trackColor: '#ccc',
   },
 

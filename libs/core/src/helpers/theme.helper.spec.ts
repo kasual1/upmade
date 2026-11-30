@@ -90,7 +90,7 @@ describe('ThemeHelper', () => {
 
     it('should correctly flatten menu variables', () => {
       const variables = ThemeHelper.flattenThemeToVariables(lightTheme);
-      expect(variables.get('--upmade-menu-item-selected-background-color')).toBe('#FF6AB5');
+      expect(variables.get('--upmade-menu-item-selected-background-color')).toBe('#0a0a0a');
       expect(variables.get('--upmade-menu-item-color')).toBe('#333333');
       expect(variables.get('--upmade-menu-background-color')).toBe('#ffffff');
     });
@@ -99,7 +99,7 @@ describe('ThemeHelper', () => {
       const variables = ThemeHelper.flattenThemeToVariables(lightTheme);
       expect(variables.get('--upmade-dropdown-text-color')).toBe('#333333');
       expect(variables.get('--upmade-dropdown-hover-background-color')).toBe('#f0f0f0');
-      expect(variables.get('--upmade-dropdown-selected-background-color')).toBe('rgba(255, 106, 181, 0.1)');
+      expect(variables.get('--upmade-dropdown-selected-background-color')).toBe('rgba(0, 0, 0, 0.06)');
     });
 
     it('should use custom prefix when provided', () => {
