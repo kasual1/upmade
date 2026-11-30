@@ -1731,6 +1731,18 @@ describe('UpmadeChatSession', () => {
       await expect(running).resolves.toEqual({ status: 'detached' });
       await expect(session.send('again')).resolves.toEqual({ status: 'detached' });
     });
+
+    it('stops when the agent is sent home, and takes the next prompt', async () => {
+      const agent = core.agentManager.add(new UpmadeAgent({ id: 'claude', name: 'Claude' }));
+      const session = new UpmadeChatSession({ agent, transport: createScriptedTransport(['slow', 'Again.'], { delayMs: 30 }) });
+      session._attach(core);
+      const running = session.send('hi');
+      await flushMicrotasks();
+      agent._sentHome();
+      await expect(running).resolves.toEqual({ status: 'stopped' });
+      expect(agent.isAdded).toBe(true);
+      await expect(settle(session.send('again'))).resolves.toEqual({ status: 'completed' });
+    });
   });
 
   describe('forAgent', () => {

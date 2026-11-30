@@ -181,9 +181,10 @@ export const UPMADE_CHAT_BOX_MENU_SELECTION_ITEM: Readonly<IUpmadeMenuItem> = Ob
 });
 
 /**
- * Children of the chat box's "agent" menu item: one per agent, in the agent's colour (`value`). Picking one makes the
- * editor show an agent chip for it (ID `upmade-chat-box-agent-<color>`, named after the item); sending a prompt with the
- * chip adds that agent to the board and, with a `chatSession`, runs the prompt as it.
+ * The editor's default agents: one per agent, in the agent's colour (`value`), named by its `label` term. The chat box
+ * offers them in its agent picker and its `@` menu; picking one makes the editor show an agent for it above the chat box
+ * (ID `upmade-chat-box-agent-<color>`, named after the item), and sending a prompt to it adds that agent to the board
+ * and, with a `chatSession`, runs the prompt as it.
  */
 export const UPMADE_CHAT_BOX_MENU_AGENT_ITEMS: readonly Readonly<IUpmadeMenuItem<string>>[] = Object.freeze([
   Object.freeze({ id: 'pink', label: 'chatBox.menu.agent.pink', icon: 'bot', iconColor: '#FF6AB5', value: '#FF6AB5' }),
@@ -192,20 +193,28 @@ export const UPMADE_CHAT_BOX_MENU_AGENT_ITEMS: readonly Readonly<IUpmadeMenuItem
 ]);
 
 /**
- * Item of the chat box's "+" menu that adds an agent. Shown by default; it opens its children, one per agent (pink,
- * green, yellow). Picking one makes the editor show an agent chip in that colour (replacing an earlier agent chip),
- * then emit `chatBoxMenuItemSelect` with this item as `parent`. The agent joins the board once a prompt is sent with
- * the chip.
+ * Item of the chat box's "+" menu for a file. Shown by default after "Objects"; the editor does nothing of its own when
+ * it is picked: it emits `chatBoxMenuItemSelect` with it, so the app can, e.g., let the user choose a file.
  */
-export const UPMADE_CHAT_BOX_MENU_AGENT_ITEM: Readonly<IUpmadeMenuItem> = Object.freeze({
-  id: 'agent',
-  label: 'chatBox.menu.agent',
-  icon: 'bot',
-  children: UPMADE_CHAT_BOX_MENU_AGENT_ITEMS as IUpmadeMenuItem[],
+export const UPMADE_CHAT_BOX_MENU_FILE_ITEM: Readonly<IUpmadeMenuItem> = Object.freeze({
+  id: 'file',
+  label: 'chatBox.menu.file',
+  icon: 'file',
 });
 
-/** The default items of the chat box's "+" menu. */
+/**
+ * Item of the chat box's "+" menu that mentions an agent. Shown by default after "File" while `@` mentions are on
+ * (`chatContext.agentMentions`): picking it types `@` into the chat box, as if the user had, which opens its `@` menu.
+ */
+export const UPMADE_CHAT_BOX_MENU_MENTION_ITEM: Readonly<IUpmadeMenuItem> = Object.freeze({
+  id: 'mention',
+  label: 'chatBox.menu.mention',
+  icon: 'atSign',
+});
+
+/** The default items of the chat box's "+" menu. Agents are added from the agents row above the chat box and its `@` menu. */
 export const UPMADE_DEFAULT_CHAT_BOX_MENU_ITEMS: readonly Readonly<IUpmadeMenuItem>[] = Object.freeze([
   UPMADE_CHAT_BOX_MENU_SELECTION_ITEM,
-  UPMADE_CHAT_BOX_MENU_AGENT_ITEM,
+  UPMADE_CHAT_BOX_MENU_FILE_ITEM,
+  UPMADE_CHAT_BOX_MENU_MENTION_ITEM,
 ]);

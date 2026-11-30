@@ -4,8 +4,8 @@ import { renderAgentFace } from '../../helpers/agent-face';
 
 /**
  * The agents above the chat box, each a circle with a dot in the agent's colour, like the one on its cursor label (or
- * the agent's face, for an agent with a `shape`); its
- * name is its tooltip. Only the
+ * the agent's face with its round hands, for an agent with a `shape`, which smiles while hovered or selected); its name
+ * is its tooltip. Only the
  * selected agent opens up into a pill with its name and a remove button. Clicking an agent selects it: the chat box's
  * prompts go to the selected agent. Nothing shows without agents.
  */
@@ -65,7 +65,7 @@ export class UpmadeChatAgents {
         >
           {agent.shape ? (
             <span class="agent-face" aria-hidden="true">
-              {renderAgentFace(agent.shape, agent.color ?? '#71717a', agent.id)}
+              {renderAgentFace(agent.shape, agent.color ?? '#71717a', agent.id, { hands: true, cheeks: false })}
             </span>
           ) : (
             <span class="agent-dot" aria-hidden="true"></span>

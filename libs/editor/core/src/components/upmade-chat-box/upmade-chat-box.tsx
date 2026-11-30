@@ -879,9 +879,16 @@ export class UpmadeChatBox {
     if (!row) {
       return null;
     }
-    // The agent picker slides over the row, centred above the box; the agents behind it dim.
+    // The agent picker slides over the row, centred above the box; the agents behind it dim, as they do while the "+"
+    // menu, which opens over them, is open.
     return (
-      <div class={{ 'chat-agents-row': true, 'is-picking': !!this.agentMenuAnchor && !this.isAgentMenuClosing }}>
+      <div
+        class={{
+          'chat-agents-row': true,
+          'is-picking': !!this.agentMenuAnchor && !this.isAgentMenuClosing,
+          'is-menu-open': !!this.menuAnchor,
+        }}
+      >
         {row}
         {this.renderAgentMenu()}
       </div>
@@ -922,7 +929,7 @@ export class UpmadeChatBox {
     const hiddenCount = chips.length - visibleChips.length;
     // Always rendered, so screen readers announce chips as they appear and change.
     return (
-      <div class="chat-chips" aria-live="polite">
+      <div class="chat-chips" aria-live="polite" ref={el => (this.chipsRef = el)}>
         {visibleChips.map(chip => (
           <div
             key={chip.id}
@@ -973,6 +980,34 @@ export class UpmadeChatBox {
   @Method()
   async setFocus(): Promise<void> {
     this.textareaRef?.focus();
+  }
+
+  /**
+   * Starts a mention as if the user typed `@`: focuses the input and types `@` at the caret (in place of selected
+   * text), after a space where the text before it does not end in one, since a mention starts only there. With `@`
+   * mentions on (`agentMentionsEnabled`), that opens the `@` menu. Does nothing while disabled.
+   */
+  @Method()
+  async startMention(): Promise<void> {
+    const textarea = this.textareaRef;
+    if (!textarea || this.disabled) {
+      return;
+    }
+    textarea.focus();
+    const value = textarea.value;
+    const start = textarea.selectionStart ?? value.length;
+    const end = textarea.selectionEnd ?? start;
+    const before = value.slice(0, start);
+    const typed = before.length === 0 || /\s$/.test(before) ? '@' : ' @';
+    const next = before + typed + value.slice(end);
+    textarea.value = next;
+    this.value = next;
+    const caret = start + typed.length;
+    textarea.setSelectionRange(caret, caret);
+    this.shouldRevealCaret = true;
+    this.updateAgentMentionTrigger();
+    this.expandIfOverflowing();
+    this.scheduleCaretUpdate();
   }
 
   private handleButtonClick = (): void => {
@@ -1178,6 +1213,12 @@ export class UpmadeChatBox {
 
   private addAgentPillRef?: HTMLButtonElement;
 
+  /**
+   * The chips, always rendered between the agents row and the box: the "+" menu opens above them, where the agents
+   * row (and its "Add agent") is, so its bottom lines up with the row's.
+   */
+  private chipsRef?: HTMLDivElement;
+
   /** Whether agents can be added from a menu: with `@` mentions on and agents to add. */
   private get hasAgentMenu(): boolean {
     return this.agentMentionsEnabled && this.agentMentionItems?.length > 0;
@@ -1208,13 +1249,18 @@ export class UpmadeChatBox {
     );
   }
 
-  /** The "Add agent" button in the agents' row, while there are no agents yet; it opens the agent menu. */
+  /**
+   * The "Add agent" button in the agents' row, while there are no agents yet; it opens the agent menu. Its icon is the
+   * menu's first agent as the picker shows it (by default the pink squircle), which smiles, hops up and lifts its left
+   * hand while the button is hovered.
+   */
   private renderAddAgentPill() {
     if (!this.hasAgentMenu) {
       return null;
     }
     const label = this.terms['chatBox.addAgent'] ?? 'Add agent';
     const isOpen = !!this.agentMenuAnchor && !this.isAgentMenuClosing;
+    const first = this.getAgentMenuEntries()[0]?.item;
     return (
       <button
         ref={el => (this.addAgentPillRef = el)}
@@ -1226,7 +1272,9 @@ export class UpmadeChatBox {
         onMouseDown={this.preventFocusChange}
         onClick={event => this.toggleAgentMenu(event, this.addAgentPillRef)}
       >
-        <upmade-icon name="bot" size={16} aria-hidden="true"></upmade-icon>
+        <span class="chat-add-agent-icon" aria-hidden="true">
+          {renderAgentFace(first?.shape ?? 'squircle', first?.color ?? '#FF6AB5', 'add-agent', { hands: true, cheeks: false })}
+        </span>
         <span>{label}</span>
       </button>
     );
@@ -1348,7 +1396,7 @@ export class UpmadeChatBox {
             style={{ '--chat-agent-pick-index': String(index) }}
             onClick={() => this.pickAgent(item, parent)}
           >
-            {renderAgentFace(item.shape ?? 'squircle', item.color ?? '#FF6AB5', `${item.id}-${index}`)}
+            {renderAgentFace(item.shape ?? 'squircle', item.color ?? '#FF6AB5', `${item.id}-${index}`, { hands: true, cheeks: false })}
             <span class="chat-agent-pick-label" aria-hidden="true">
               {item.label}
             </span>
@@ -1363,6 +1411,14 @@ export class UpmadeChatBox {
   }
 
   // ─── "+" menu ───────────────────────────────────────────────────────────────
+
+  /** Row size of the "+" menu: 32px rows, themable with `--upmade-chat-box-menu-item-height`. */
+  private static readonly MENU_STYLE = {
+    '--upmade-menu-item-height': 'var(--upmade-chat-box-menu-item-height, 32px)',
+    '--upmade-menu-item-min-height': 'var(--upmade-chat-box-menu-item-height, 32px)',
+    '--upmade-menu-item-padding': '0 8px',
+    '--upmade-menu-item-border-radius': '8px',
+  };
 
   private toggleMenu = async (event: MouseEvent) => {
     event.stopPropagation();
@@ -1458,12 +1514,24 @@ export class UpmadeChatBox {
       >
         <upmade-icon name="plus" size={16} aria-hidden="true"></upmade-icon>
       </button>,
-      // Opens above the button when there is no room below; closes on Escape and outside clicks.
-      <upmade-portal anchor={this.menuAnchor} offsetY={4} onClose={this.closeMenu}>
+      // Opens where the agents row (and its "Add agent") is, at the box's left edge, rather than over the box: above the
+      // chips, which sit between the row and the box. Where it does not fit there, it goes below or above them. Closes
+      // on Escape and outside clicks.
+      <upmade-portal
+        anchor={this.menuAnchor}
+        positionTarget={this.chipsRef}
+        position="above-start"
+        offsetX={0}
+        offsetY={8}
+        animated={true}
+        onClose={this.closeMenu}
+      >
+        {/* Shorter rows than the editor's other menus; the portal moves the menu out of the chat box, so they are set here. */}
         <upmade-drilldown-menu
           items={this.visibleMenuItems}
           backLabel={this.terms['chatBox.menu.back'] ?? 'Back'}
           onItemSelect={this.handleMenuItemSelect}
+          style={UpmadeChatBox.MENU_STYLE}
         ></upmade-drilldown-menu>
       </upmade-portal>,
     ];
@@ -1518,7 +1586,13 @@ export class UpmadeChatBox {
                 {lines[0]}…
               </div>
             )}
-            <div class="chat-caret" ref={el => (this.caretRef = el)} aria-hidden="true"></div>
+            {/* With an agent addressed, the caret blinks in the agent's colour. */}
+            <div
+              class="chat-caret"
+              ref={el => (this.caretRef = el)}
+              aria-hidden="true"
+              style={this.agent?.color ? { '--chat-caret-agent-color': this.agent.color } : undefined}
+            ></div>
             <button
               class="chat-submit"
               type="button"

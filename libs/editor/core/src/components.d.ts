@@ -113,8 +113,8 @@ export namespace Components {
     }
     /**
      * The agents above the chat box, each a circle with a dot in the agent's colour, like the one on its cursor label (or
-     * the agent's face, for an agent with a `shape`); its
-     * name is its tooltip. Only the
+     * the agent's face with its round hands, for an agent with a `shape`, which smiles while hovered or selected); its name
+     * is its tooltip. Only the
      * selected agent opens up into a pill with its name and a remove button. Clicking an agent selects it: the chat box's
      * prompts go to the selected agent. Nothing shows without agents.
      */
@@ -203,6 +203,10 @@ export namespace Components {
           * Focuses the input, e.g. once the user picked an agent to message elsewhere.
          */
         "setFocus": () => Promise<void>;
+        /**
+          * Starts a mention as if the user typed `@`: focuses the input and types `@` at the caret (in place of selected text), after a space where the text before it does not end in one, since a mention starts only there. With `@` mentions on (`agentMentionsEnabled`), that opens the `@` menu. Does nothing while disabled.
+         */
+        "startMention": () => Promise<void>;
         /**
           * Resolved localized strings keyed by term key, supplied by the editor.
           * @default {}
@@ -409,7 +413,7 @@ export namespace Components {
         "centerObjectInViewport": (object: UpmadeBaseObject) => Promise<UpmadeBaseObject<HTMLElement | SVGElement>>;
         "centerObjects": (objects: UpmadeBaseObject[], animate?: boolean) => Promise<boolean>;
         /**
-          * Items of the chat box's "+" menu, left of the input. An item with `children` drills down: the menu stays open and slides in its children (any depth) with a back button. Defaults to "Objects" and "Agents" (`UPMADE_DEFAULT_CHAT_BOX_MENU_ITEMS`). "Objects" (`UPMADE_CHAT_BOX_MENU_SELECTION_ITEM`) turns chips for the selected objects on or off and shows a check mark while they are on; `chatContext.fromSelection` sets whether they start on. "Agents" opens one child per agent: pink, green and yellow (`UPMADE_CHAT_BOX_MENU_AGENT_ITEMS`). Picking one of these adds a new agent of that kind to the agents above the chat box right away, numbered while its name is taken (ID and `agentId` `upmade-chat-box-agent-<color>`, then `-2`, ...), and addresses the chat box's prompts to it; picking another adds that one too and addresses it instead. Sending a prompt to it adds that agent to the board unless it is there and, with a `chatSession`, runs the prompt as the agent (`chatSession.forAgent(agent)`). The agent stays addressed for the next prompts until the user lets go of it (clicking it again, Backspace in the empty input); its remove button above the chat box removes the agent from the board, as the "X" on its cursor does. An item's `action` runs with its parent when it is picked. `[]` hides the "+".
+          * Items of the chat box's "+" menu, left of the input. An item with `children` drills down: the menu stays open and slides in its children (any depth) with a back button. Defaults to "Objects" and "File" (`UPMADE_DEFAULT_CHAT_BOX_MENU_ITEMS`): "Objects" (`UPMADE_CHAT_BOX_MENU_SELECTION_ITEM`) turns chips for the selected objects on or off and shows a check mark while they are on; `chatContext.fromSelection` sets whether they start on. "File" (`UPMADE_CHAT_BOX_MENU_FILE_ITEM`) does nothing of its own: handle it in `chatBoxMenuItemSelect`. "Mention" (`UPMADE_CHAT_BOX_MENU_MENTION_ITEM`) types `@` into the chat box, which opens its `@` menu; it shows only while `@` mentions are on (`chatContext.agentMentions`). Agents are not in this menu: they are added with "Add agent" above the chat box and its `@` menu. An item's `action` runs with its parent when it is picked. `[]` hides the "+".
           * @default [...UPMADE_DEFAULT_CHAT_BOX_MENU_ITEMS]
          */
         "chatBoxMenuItems": IUpmadeMenuItem[];
@@ -1028,11 +1032,25 @@ export namespace Components {
     interface UpmadePortal {
         "anchor": HTMLElement;
         /**
+          * Whether the content fades and scales in as it opens, from the side of the anchor it opens on, and back out as it closes. Off by default. Without motion (`prefers-reduced-motion`), it opens and closes at once.
+          * @default false
+         */
+        "animated": boolean;
+        /**
           * @default true
          */
         "autoFocus": boolean;
         "offsetX": number;
         "offsetY": number;
+        /**
+          * Where the content goes: `'auto'` (the default) below the target, else above it, aligned to the target's side nearer the edge of the viewport; `'above-start'` above the target, aligned to its left edge, while it fits there.
+          * @default 'auto'
+         */
+        "position": 'auto' | 'above-start';
+        /**
+          * The element the content is placed against, when other than `anchor`. The anchor still counts as part of the portal for outside clicks and gets the focus back on Escape.
+         */
+        "positionTarget"?: HTMLElement;
     }
     interface UpmadeSettings {
         /**
@@ -1505,8 +1523,8 @@ declare global {
     }
     /**
      * The agents above the chat box, each a circle with a dot in the agent's colour, like the one on its cursor label (or
-     * the agent's face, for an agent with a `shape`); its
-     * name is its tooltip. Only the
+     * the agent's face with its round hands, for an agent with a `shape`, which smiles while hovered or selected); its name
+     * is its tooltip. Only the
      * selected agent opens up into a pill with its name and a remove button. Clicking an agent selects it: the chat box's
      * prompts go to the selected agent. Nothing shows without agents.
      */
@@ -2384,8 +2402,8 @@ declare namespace LocalJSX {
     }
     /**
      * The agents above the chat box, each a circle with a dot in the agent's colour, like the one on its cursor label (or
-     * the agent's face, for an agent with a `shape`); its
-     * name is its tooltip. Only the
+     * the agent's face with its round hands, for an agent with a `shape`, which smiles while hovered or selected); its name
+     * is its tooltip. Only the
      * selected agent opens up into a pill with its name and a remove button. Clicking an agent selects it: the chat box's
      * prompts go to the selected agent. Nothing shows without agents.
      */
@@ -2710,7 +2728,7 @@ declare namespace LocalJSX {
          */
         "assetStorageConfig"?: UpmadeAssetStorageConfig;
         /**
-          * Items of the chat box's "+" menu, left of the input. An item with `children` drills down: the menu stays open and slides in its children (any depth) with a back button. Defaults to "Objects" and "Agents" (`UPMADE_DEFAULT_CHAT_BOX_MENU_ITEMS`). "Objects" (`UPMADE_CHAT_BOX_MENU_SELECTION_ITEM`) turns chips for the selected objects on or off and shows a check mark while they are on; `chatContext.fromSelection` sets whether they start on. "Agents" opens one child per agent: pink, green and yellow (`UPMADE_CHAT_BOX_MENU_AGENT_ITEMS`). Picking one of these adds a new agent of that kind to the agents above the chat box right away, numbered while its name is taken (ID and `agentId` `upmade-chat-box-agent-<color>`, then `-2`, ...), and addresses the chat box's prompts to it; picking another adds that one too and addresses it instead. Sending a prompt to it adds that agent to the board unless it is there and, with a `chatSession`, runs the prompt as the agent (`chatSession.forAgent(agent)`). The agent stays addressed for the next prompts until the user lets go of it (clicking it again, Backspace in the empty input); its remove button above the chat box removes the agent from the board, as the "X" on its cursor does. An item's `action` runs with its parent when it is picked. `[]` hides the "+".
+          * Items of the chat box's "+" menu, left of the input. An item with `children` drills down: the menu stays open and slides in its children (any depth) with a back button. Defaults to "Objects" and "File" (`UPMADE_DEFAULT_CHAT_BOX_MENU_ITEMS`): "Objects" (`UPMADE_CHAT_BOX_MENU_SELECTION_ITEM`) turns chips for the selected objects on or off and shows a check mark while they are on; `chatContext.fromSelection` sets whether they start on. "File" (`UPMADE_CHAT_BOX_MENU_FILE_ITEM`) does nothing of its own: handle it in `chatBoxMenuItemSelect`. "Mention" (`UPMADE_CHAT_BOX_MENU_MENTION_ITEM`) types `@` into the chat box, which opens its `@` menu; it shows only while `@` mentions are on (`chatContext.agentMentions`). Agents are not in this menu: they are added with "Add agent" above the chat box and its `@` menu. An item's `action` runs with its parent when it is picked. `[]` hides the "+".
           * @default [...UPMADE_DEFAULT_CHAT_BOX_MENU_ITEMS]
          */
         "chatBoxMenuItems"?: IUpmadeMenuItem[];
@@ -2848,7 +2866,7 @@ declare namespace LocalJSX {
          */
         "onChatBoxAgentChipChange"?: (event: UpmadeEditorCustomEvent<UpmadeChatBoxChip | null>) => void;
         /**
-          * Emitted when an item of the chat box's "+" menu is picked, after its `action` (for a default agent item, once its agent chip shows; for "Objects", once selection chips were switched on or off). `detail.item.id` is `'selection'`, or `'pink'`, `'green'` or `'yellow'` (parent `'agent'`) for the default items; `detail.parent` is the item's parent (`null` on the top level).
+          * Emitted when an item of the chat box's "+" menu is picked, after its `action` (for "Objects", once selection chips were switched on or off; for "Mention", once `@` was typed). `detail.item.id` is `'selection'`, `'file'` or `'mention'` for the default items; `detail.parent` is the item's parent (`null` on the top level).
          */
         "onChatBoxMenuItemSelect"?: (event: UpmadeEditorCustomEvent<IUpmadeMenuItemSelectEvent>) => void;
         /**
@@ -2868,7 +2886,7 @@ declare namespace LocalJSX {
          */
         "onChatSubmit"?: (event: UpmadeEditorCustomEvent<string>) => void;
         /**
-          * Emitted when a button on a cursor label is clicked (after the button's own `onClick`), e.g. the "X" that removes an agent. See `UpmadeAgent.cursorActions` and the `userCursorActions` prop.
+          * Emitted when a button on a cursor label is clicked (after the button's own `onClick`), e.g. the "X" that sends an agent back behind its chip in the chat box. See `UpmadeAgent.cursorActions` and the `userCursorActions` prop.
          */
         "onCursorLabelAction"?: (event: UpmadeEditorCustomEvent<UpmadeCursorLabelActionEvent>) => void;
         /**
@@ -3273,12 +3291,26 @@ declare namespace LocalJSX {
     interface UpmadePortal {
         "anchor"?: HTMLElement;
         /**
+          * Whether the content fades and scales in as it opens, from the side of the anchor it opens on, and back out as it closes. Off by default. Without motion (`prefers-reduced-motion`), it opens and closes at once.
+          * @default false
+         */
+        "animated"?: boolean;
+        /**
           * @default true
          */
         "autoFocus"?: boolean;
         "offsetX"?: number;
         "offsetY"?: number;
         "onClose"?: (event: UpmadePortalCustomEvent<void>) => void;
+        /**
+          * Where the content goes: `'auto'` (the default) below the target, else above it, aligned to the target's side nearer the edge of the viewport; `'above-start'` above the target, aligned to its left edge, while it fits there.
+          * @default 'auto'
+         */
+        "position"?: 'auto' | 'above-start';
+        /**
+          * The element the content is placed against, when other than `anchor`. The anchor still counts as part of the portal for outside clicks and gets the focus back on Escape.
+         */
+        "positionTarget"?: HTMLElement;
     }
     interface UpmadeSettings {
         /**
@@ -3708,6 +3740,8 @@ declare namespace LocalJSX {
         "offsetX": number;
         "offsetY": number;
         "autoFocus": boolean;
+        "animated": boolean;
+        "position": 'auto' | 'above-start';
     }
     interface UpmadeShapeFillAttributes {
         "value": ShapeFillType;
@@ -3811,8 +3845,8 @@ declare module "@stencil/core" {
             "upmade-button": LocalJSX.IntrinsicElements["upmade-button"] & JSXBase.HTMLAttributes<HTMLUpmadeButtonElement>;
             /**
              * The agents above the chat box, each a circle with a dot in the agent's colour, like the one on its cursor label (or
-             * the agent's face, for an agent with a `shape`); its
-             * name is its tooltip. Only the
+             * the agent's face with its round hands, for an agent with a `shape`, which smiles while hovered or selected); its name
+             * is its tooltip. Only the
              * selected agent opens up into a pill with its name and a remove button. Clicking an agent selects it: the chat box's
              * prompts go to the selected agent. Nothing shows without agents.
              */

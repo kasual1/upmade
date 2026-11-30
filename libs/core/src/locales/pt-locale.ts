@@ -115,6 +115,8 @@ export const PT_LOCALE: UpmadeLocale = {
     'chatBox.menu.agent.yellow': 'Amarelo',
     'chatBox.menu.back': 'Voltar',
     'chatBox.menu.selection': 'Objetos',
+    'chatBox.menu.file': 'Arquivo',
+    'chatBox.menu.mention': 'Mencionar',
     'chatBox.agentMentions': 'Agentes para mencionar',
 
     // Utility panel

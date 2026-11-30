@@ -47,7 +47,7 @@ const session = new UpmadeChatSession({
 
 The chat box now sends its prompts to the session, shows its progress, and stops it with its stop button. The model can look at the canvas, create and change shapes, texts, strokes, and connectors, draw images, and pan and zoom the view. The editor shows a chip for every selected object, which tells it which objects a prompt is about.
 
-The chat box's "+" menu offers three agents by default (pink, green, yellow). Picking one shows an agent chip in its colour before the other chips. A prompt sent with it adds that agent to the board unless it is there, flying out of the chat box, and runs as it in [`session.forAgent(agent)`](../api-reference/chat-session.md#foragent): a session with the same options but its own conversation, one per agent. Those prompts are not in `session.messages`, and the session's events don't report them: subscribe to the sessions that `agent-session` reports. The chat box shows their progress too, and its stop button stops them.
+The "Add agent" button above the chat box and the chat box's `@` menu offer three agents by default (pink, green, yellow). Picking one shows an agent chip in its colour before the other chips. A prompt sent with it adds that agent to the board unless it is there, flying out of the chat box, and runs as it in [`session.forAgent(agent)`](../api-reference/chat-session.md#foragent): a session with the same options but its own conversation, one per agent. Those prompts are not in `session.messages`, and the session's events don't report them: subscribe to the sessions that `agent-session` reports. The chat box shows their progress too, and its stop button stops them.
 
 | Option | Description |
 |--------|-------------|

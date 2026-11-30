@@ -310,7 +310,7 @@ export class UpmadeChatSession {
     this._abort.abort();
   }
 
-  /** Ends the run when the workspace goes away or the agent is removed. */
+  /** Ends the run when the workspace goes away or the agent is removed, and stops it when the agent is sent home. */
   private watchRun(core: UpmadeCore): () => void {
     const unsubscribers: (() => void)[] = [];
     const map = core.store?.objects as UpmadeObjectMap<any> | undefined;
@@ -320,6 +320,7 @@ export class UpmadeChatSession {
     const agent = this._options.agent;
     if (agent) {
       unsubscribers.push(agent.on('removed', () => this.endRun('detached')));
+      unsubscribers.push(agent.on('sent-home', () => this.endRun('stopped')));
     }
     return () => unsubscribers.forEach(unsubscribe => unsubscribe());
   }

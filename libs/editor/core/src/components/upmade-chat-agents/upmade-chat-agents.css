@@ -96,7 +96,7 @@
   display: none;
 }
 
-/* Hovered, or picked, the agent smiles. */
+/* Hovered, or picked, the agent smiles; its hands stay down (only the picker's agents lift a hand). */
 .agent-button:hover .chat-agent-eyes,
 .agent.selected .chat-agent-eyes {
   display: none;

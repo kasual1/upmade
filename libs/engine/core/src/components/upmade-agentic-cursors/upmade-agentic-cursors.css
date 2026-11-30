@@ -71,9 +71,15 @@
   transition: opacity 150ms ease;
 }
 
-/* Behind the agents' home (the editor's chat box): hidden entirely, so the cursor comes out from behind it. */
-.agentic-cursor.is-behind-home {
+/*
+ * Behind its chip in the agents' home (the editor's chat box): hidden entirely, so the cursor comes out from under the
+ * chip. It hides at once as its tip reaches the chip: a fade would show the arrow and label, which hang below and to
+ * the right of the tip, sliding on past the chip. Coming out, it still fades in.
+ */
+.agentic-cursor.is-behind-home,
+.agentic-cursor.is-behind-home.is-faded {
   opacity: 0;
+  transition: none;
 }
 
 .agentic-cursor.is-behind-home .cursor-label {

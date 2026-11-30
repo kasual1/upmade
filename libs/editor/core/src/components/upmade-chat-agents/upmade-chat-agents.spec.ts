@@ -58,6 +58,9 @@ describe('upmade-chat-agents', () => {
     const face = findNode(first, byClass('agent-face'));
     expect(face.props['aria-hidden']).toBe('true');
     expect(findNode(face, node => node?.type === 'path' && node.props?.fill === '#FF6AB5')).not.toBeNull();
+    // Like the agents in the picker: round hands, the left one to lift, and no blushing cheeks.
+    expect(findNode(face, node => node?.props?.class?.['chat-agent-hand-left'] === true)).not.toBeNull();
+    expect(findNode(face, node => node?.type === 'ellipse')).toBeNull();
     expect(findNode(first, byClass('agent-dot'))).toBeNull();
     // Without a shape, the dot stays.
     expect(second.props.class['has-face']).toBe(false);

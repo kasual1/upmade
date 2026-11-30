@@ -250,21 +250,45 @@ describe('UpmadeAgent', () => {
       expect(core.agenticCursorManager.get('b')!.position).toEqual({ x: 10, y: 20 });
     });
 
-    it('flies an added agent out of the home, to just above its top edge', async () => {
-      setHome();
-      const agent = add(new UpmadeAgent({ id: 'a', name: 'A', speed: 2000 }));
-      const exit = core.agentManager.getHomeExitPoint('a')!;
-      // The home spans x 900–1100 and y 1800–1900: the exit is 72px above it, up to 64px off center.
-      expect(exit.y).toBe(1800 - 72);
-      expect(Math.abs(exit.x - 1000)).toBeLessThanOrEqual(64);
-      expect(core.agenticCursorManager.get('a')!.isMoving).toBe(true);
+    /** A home whose agents row shows a chip for the agents in `chips`, inside a shadow root like the chat box's. */
+    const setHomeWithChips = (chips: Record<string, DOMRect>) => {
+      (core.engine as any).host = { getBoundingClientRect: () => rect(0, 0, 2000, 2000) };
+      const chipFor = (selector: string) => {
+        const id = Object.keys(chips).find(key => selector === `[data-agent-id="${key}"]`);
+        return id ? ({ getBoundingClientRect: () => chips[id] } as unknown as Element) : null;
+      };
+      const shadowRoot = { querySelector: chipFor, querySelectorAll: () => [] };
+      core.agentManager.setHome({
+        isConnected: true,
+        shadowRoot,
+        querySelector: () => null,
+        querySelectorAll: () => [],
+        getBoundingClientRect: () => rect(900, 1800, 200, 100),
+      } as unknown as HTMLElement);
+    };
 
-      for (let i = 0; i < 200 && core.agenticCursorManager.get('a')!.isMoving; i++) await step();
-      expect(agent.state.position).toEqual(exit);
+    it('lets an added agent appear at the center of its chip and stay there until its first action', async () => {
+      setHomeWithChips({ a: rect(920, 1810, 40, 20) });
+      const agent = add(new UpmadeAgent({ id: 'a', name: 'A' }));
+
+      expect(core.agenticCursorManager.get('a')).toMatchObject({ position: { x: 940, y: 1820 }, isMoving: false });
+      for (let i = 0; i < 20; i++) await step();
+      expect(agent.state.position).toEqual({ x: 940, y: 1820 });
     });
 
-    it('lets an action started right away take over from the fly-out', async () => {
-      setHome();
+    it('moves an agent onto its chip once the chip shows', async () => {
+      const chips: Record<string, DOMRect> = {};
+      setHomeWithChips(chips);
+      add(new UpmadeAgent({ id: 'a', name: 'A' }));
+      expect(core.agenticCursorManager.get('a')!.position).toEqual({ x: 1000, y: 1850 });
+
+      chips.a = rect(920, 1810, 40, 20);
+      await step();
+      expect(core.agenticCursorManager.get('a')).toMatchObject({ position: { x: 940, y: 1820 }, isMoving: false });
+    });
+
+    it('flies from the chip straight to where the first action happens', async () => {
+      setHomeWithChips({ a: rect(920, 1810, 40, 20) });
       const shape = addShape(100, 100);
       const agent = add(new UpmadeAgent({ id: 'a', name: 'A', speed: 4000 }));
       const result = await settle(agent.perform({ type: 'select', objectIds: [shape.id] }));
@@ -272,12 +296,14 @@ describe('UpmadeAgent', () => {
       expect(core.agenticActionManager.getSelection('a')).toEqual([shape.id]);
     });
 
-    it('does not fly out agents that start at their own position or are hidden', () => {
+    it('does not move agents that start at their own position or are hidden', async () => {
       setHome();
       add(new UpmadeAgent({ id: 'a', name: 'A', position: { x: 10, y: 20 } }));
       add(new UpmadeAgent({ id: 'b', name: 'B', visible: false }));
       expect(core.agenticCursorManager.get('a')!.isMoving).toBe(false);
       expect(core.agenticCursorManager.get('b')!.isMoving).toBe(false);
+      for (let i = 0; i < 5; i++) await step();
+      expect(core.agenticCursorManager.get('a')!.position).toEqual({ x: 10, y: 20 });
     });
 
     it('flies a removed agent home first and removes it there; it accepts no work on the way', async () => {
@@ -331,10 +357,73 @@ describe('UpmadeAgent', () => {
       expect(core.agentManager.get('a')).toBe(agent);
       await expect(agent.perform({ type: 'clearSelection' })).resolves.toMatchObject({ completed: true });
     });
+
+    const flyUntilStill = async (id: string) => {
+      for (let i = 0; i < 200 && core.agenticCursorManager.get(id)!.isMoving; i++) await step();
+    };
+
+    it("sends an agent home with its cursor's X: it stops, lets go of its selection and waits on its chip", async () => {
+      setHomeWithChips({ a: rect(920, 1810, 40, 20) });
+      const shape = addShape(100, 100);
+      const agent = add(new UpmadeAgent({ id: 'a', name: 'A', speed: 4000 }));
+      await settle(agent.perform({ type: 'select', objectIds: [shape.id] }));
+      expect(core.agenticCursorManager.get('a')!.position).not.toEqual({ x: 940, y: 1820 });
+      const sentHome = jest.fn();
+      agent.on('sent-home', sentHome);
+      (core.engine as any).emitCursorLabelAction = jest.fn();
+
+      runCursorLabelAction(core, agent.cursorActions[0], { actionId: 'remove', cursorKind: 'agent', agentId: 'a', anchorRect: {} as DOMRect });
+
+      expect(sentHome).toHaveBeenCalledTimes(1);
+      expect(core.agentManager.get('a')).toBe(agent);
+      expect(core.agentManager.isLeaving(agent)).toBe(false);
+      expect(core.agenticActionManager.getSelection('a')).toEqual([]);
+      expect(core.agenticCursorManager.get('a')!.isMoving).toBe(true);
+      await flyUntilStill('a');
+      expect(agent.state.position).toEqual({ x: 940, y: 1820 });
+      expect(core.agentManager.isHome(agent)).toBe(true);
+      expect(agent.state.isAdded).toBe(true);
+    });
+
+    it('stops the running action of an agent sent home', async () => {
+      setHomeWithChips({ a: rect(920, 1810, 40, 20) });
+      const shape = addShape(100, 100);
+      const agent = add(new UpmadeAgent({ id: 'a', name: 'A', speed: 200 }));
+      const running = agent.perform({ type: 'select', objectIds: [shape.id] });
+      await step();
+
+      expect(core.agentManager.sendHome('a')).toBe(true);
+      await expect(settle(running)).resolves.toMatchObject({ completed: false, reason: 'aborted' });
+      await flyUntilStill('a');
+      expect(agent.state.position).toEqual({ x: 940, y: 1820 });
+    });
+
+    it('keeps an agent at home on its chip while the view pans, until its next action takes it out', async () => {
+      setHomeWithChips({ a: rect(920, 1810, 40, 20) });
+      const shape = addShape(100, 100);
+      const agent = add(new UpmadeAgent({ id: 'a', name: 'A', speed: 4000 }));
+      expect(core.agentManager.isHome(agent)).toBe(true);
+
+      core.store.state.translateX = 100;
+      await step();
+      expect(agent.state.position).toEqual({ x: 840, y: 1820 });
+
+      await expect(settle(agent.perform({ type: 'select', objectIds: [shape.id] }))).resolves.toMatchObject({ completed: true });
+      expect(core.agentManager.isHome(agent)).toBe(false);
+      core.store.state.translateX = 0;
+      await step();
+      expect(agent.state.position).not.toEqual({ x: 940, y: 1820 });
+    });
+
+    it('does not send agents home without a home; the X then removes them', () => {
+      const agent = add(new UpmadeAgent({ id: 'a', name: 'A' }));
+      expect(core.agentManager.sendHome(agent)).toBe(false);
+      expect(core.agentManager.get('a')).toBe(agent);
+    });
   });
 
   describe('cursor label actions', () => {
-    it('shows the remove action by default; clicking it removes the agent and emits cursorLabelAction', () => {
+    it('shows the remove action by default; without a home, clicking it removes the agent and emits cursorLabelAction', () => {
       const agent = add(new UpmadeAgent({ id: 'a', name: 'A' }));
       expect(agent.cursorActions).toEqual([UPMADE_REMOVE_AGENT_CURSOR_ACTION]);
       expect(core.agenticCursorManager.get('a')!.cursorActions).toEqual([UPMADE_REMOVE_AGENT_CURSOR_ACTION]);

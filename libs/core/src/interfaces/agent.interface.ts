@@ -37,8 +37,9 @@ export interface UpmadeAgentOptions {
   /** Whether the cursor is visible. Defaults to `true`. */
   visible?: boolean;
   /**
-   * Where the cursor appears when the agent is added. Defaults to the center of the engine's `agentHome` (in the
-   * editor: behind the chat box), else the center of the viewport.
+   * Where the cursor appears when the agent is added. Defaults to the center of the agent's chip in the engine's
+   * `agentHome` (in the editor: its chip in the chat box's agents row, hidden behind the chat box until its first
+   * action), else the center of the viewport.
    */
   position?: UpmadeAgenticTarget;
 }
@@ -97,6 +98,11 @@ export interface UpmadeAgentEventMap {
   interrupted: UpmadeAgentInterruptedEvent;
   /** The agent was removed from its editor. */
   removed: void;
+  /**
+   * The agent was sent back behind its chip in the editor's chat box (`agentManager.sendHome()`, e.g. with the "X" on
+   * its cursor label): it stopped working, and a chat session running a prompt for it stops. It stays added.
+   */
+  'sent-home': void;
 }
 
 /** An agent as shown in the avatar stack and in `agentsChange`. */

@@ -719,6 +719,26 @@ describe('UpmadeAgenticCursors', () => {
       expect(classesOf('agentic-cursor-agent')).not.toContain('is-behind-home');
     });
 
+    it("hides a cursor only behind its own chip, not elsewhere over the chat box", () => {
+      // The cursor at world (10, 10) is drawn at (25, 20). Its chip is at the left of the chat box, another's further right.
+      const chips: Record<string, { left: number; top: number; right: number; bottom: number }> = {
+        agent: { left: 0, top: 0, right: 40, bottom: 40 },
+        other: { left: 60, top: 0, right: 100, bottom: 40 },
+      };
+      const getHomeRect = jest.fn((agentId?: string) => (agentId ? chips[agentId] : { left: 0, top: 0, right: 200, bottom: 200 }));
+      (component.core as any).agentManager = { getHomeRect };
+      const cursor = createCursor();
+      cursors = [cursor];
+      expect(classesOf('agentic-cursor-agent')).toContain('is-behind-home');
+      expect(getHomeRect).toHaveBeenCalledWith('agent');
+
+      // Over the other agent's chip and over the rest of the chat box: visible.
+      cursor.position = { x: 60, y: 10 };
+      expect(classesOf('agentic-cursor-agent')).not.toContain('is-behind-home');
+      cursor.position = { x: 150, y: 150 };
+      expect(classesOf('agentic-cursor-agent')).not.toContain('is-behind-home');
+    });
+
     it("never hides collaborators' agents behind this editor's home", () => {
       (component.core as any).agentManager = { getHomeRect: () => ({ left: 0, top: 0, right: 100, bottom: 100 }) };
       cursors = [];
@@ -744,18 +764,30 @@ describe('UpmadeAgenticCursors', () => {
       expect(label.$children$!.map(child => child.$attrs$?.class)).toEqual(['cursor-label-icon cursor-label-dot', 'cursor-label-text', 'cursor-label-action']);
     });
 
-    it('removes the agent when the X is clicked and emits cursorLabelAction', () => {
-      const remove = jest.fn();
+    const clickX = (agentManager: { sendHome: jest.Mock; remove: jest.Mock }) => {
       const emitCursorLabelAction = jest.fn();
-      Object.assign(component.core as any, { agentManager: { remove }, engine: { emitCursorLabelAction } });
+      Object.assign(component.core as any, { agentManager, engine: { emitCursorLabelAction } });
       cursors = [createCursor({ cursorActions: [removeAction] })];
       const [button] = byClass(component.render() as unknown as VNode, 'cursor-label-action');
       const element = { blur: jest.fn(), getBoundingClientRect: () => ({ x: 1 }) };
-
       (button.$attrs$!.onClick as (event: unknown) => void)({ currentTarget: element, detail: 1, stopPropagation: jest.fn() });
+      return emitCursorLabelAction;
+    };
 
-      expect(remove).toHaveBeenCalledWith('agent');
+    it('sends the agent home when the X is clicked and emits cursorLabelAction', () => {
+      const agentManager = { sendHome: jest.fn(() => true), remove: jest.fn() };
+      const emitCursorLabelAction = clickX(agentManager);
+
+      expect(agentManager.sendHome).toHaveBeenCalledWith('agent');
+      expect(agentManager.remove).not.toHaveBeenCalled();
       expect(emitCursorLabelAction).toHaveBeenCalledWith({ actionId: 'remove', cursorKind: 'agent', agentId: 'agent', anchorRect: { x: 1 } });
+    });
+
+    it('removes the agent when the X is clicked and there is no home', () => {
+      const agentManager = { sendHome: jest.fn(() => false), remove: jest.fn() };
+      clickX(agentManager);
+
+      expect(agentManager.remove).toHaveBeenCalledWith('agent');
     });
 
     it("shows no buttons on collaborators' agents", () => {

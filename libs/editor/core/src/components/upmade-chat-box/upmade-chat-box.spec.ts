@@ -96,6 +96,48 @@ describe('upmade-chat-box', () => {
       expect(findNode(component.render(), isAddAgentPill)).toBeNull();
     });
 
+    it('shows the first agent as the picker does on "Add agent": its face with hands and no cheeks, hidden from screen readers', () => {
+      const component = new UpmadeChatBox();
+      component.agentMentionsEnabled = true;
+      component.agentMentionItems = [{ id: 'board', label: 'Board', icon: 'plus' as const, children: [{ ...items[0], shape: 'squircle' as const }, items[1]] }];
+      component.agents = [];
+
+      const pill = findNode(component.render(), isAddAgentPill);
+      const icon = findNode(pill, (node: any) => node?.props?.class === 'chat-add-agent-icon');
+      expect(icon.props['aria-hidden']).toBe('true');
+      const face = findNode(icon, (node: any) => node?.props?.class === 'chat-agent-face');
+      expect(findNode(face, (node: any) => node?.type === 'path' && node.props?.fill === '#FF6AB5')).not.toBeNull();
+      expect(findNode(face, (node: any) => node?.props?.class?.['chat-agent-hand-left'] === true)).not.toBeNull();
+      expect(findNode(face, (node: any) => node?.type === 'ellipse')).toBeNull();
+    });
+
+    it('opens the "+" menu where the agents row is, above the chips at the box\'s left edge, not over the box', () => {
+      const component = new UpmadeChatBox();
+      component.menuItems = [{ id: 'selection', label: 'Objects' }];
+      const chips = { id: 'chips' } as unknown as HTMLDivElement;
+      (component as any).chipsRef = chips;
+
+      const portal = findNode(component.render(), (node: any) => node?.type === 'upmade-portal');
+      expect(portal.props).toMatchObject({ positionTarget: chips, position: 'above-start', offsetX: 0, offsetY: 8, animated: true });
+      // Shorter rows than the editor's other menus.
+      const menu = findNode(portal, (node: any) => node?.type === 'upmade-drilldown-menu');
+      expect(menu.props.style['--upmade-menu-item-height']).toBe('var(--upmade-chat-box-menu-item-height, 32px)');
+    });
+
+    it('dims the agents row while the "+" menu is open', () => {
+      const component = new UpmadeChatBox();
+      component.agentMentionsEnabled = true;
+      component.agentMentionItems = items;
+      component.agents = [];
+      const row = () => findNode(component.render(), (node: any) => node?.props?.class?.['chat-agents-row']);
+      expect(row().props.class['is-menu-open']).toBe(false);
+
+      component.menuAnchor = {} as HTMLElement;
+      expect(row().props.class['is-menu-open']).toBe(true);
+      component.menuAnchor = null;
+      expect(row().props.class['is-menu-open']).toBe(false);
+    });
+
     it('toggles the menu with Ctrl+Shift+"+" instead of zooming, at the visible button', () => {
       const component = new UpmadeChatBox();
       component.agentMentionsEnabled = true;
@@ -161,6 +203,15 @@ describe('upmade-chat-box', () => {
         return false;
       });
       expect(picks.map(pick => pick.props['aria-label'])).toEqual(['Pink', 'Green']);
+      // Each agent has its round hands and no blushing cheeks.
+      const nodesOf = (pick: any) => {
+        const found: any[] = [];
+        findNode(pick, node => (node && typeof node === 'object' && !Array.isArray(node) ? (found.push(node), false) : false));
+        return found;
+      };
+      const hands = nodesOf(picks[0]).filter(node => node.props?.class?.['chat-agent-hand']);
+      expect(hands.map(hand => hand.props.class['chat-agent-hand-left'])).toEqual([true, false]);
+      expect(nodesOf(picks[0]).filter(node => node.type === 'ellipse')).toHaveLength(0);
       picks[1].props.onClick();
 
       expect(emitSelect).toHaveBeenCalledWith({ item: items[1], parent: null });
@@ -185,6 +236,71 @@ describe('upmade-chat-box', () => {
 
     expect(emitStop).toHaveBeenCalledTimes(1);
     expect(component.value).toBe('');
+  });
+
+  describe('startMention', () => {
+    const setUp = (value: string, caret: number, caretEnd = caret) => {
+      const component = new UpmadeChatBox();
+      component.agentMentionsEnabled = true;
+      component.agentMentionItems = [{ id: 'pink', label: 'Pink' }];
+      // The test DOM's textarea has no selection, so a stand-in with the parts the box uses.
+      const textarea = {
+        value,
+        selectionStart: caret,
+        selectionEnd: caretEnd,
+        focus: jest.fn(),
+        setSelectionRange(start: number, end: number) {
+          this.selectionStart = start;
+          this.selectionEnd = end;
+        },
+      };
+      component.value = value;
+      (component as any).textareaRef = textarea;
+      (component as any).expandIfOverflowing = jest.fn();
+      (component as any).scheduleCaretUpdate = jest.fn();
+      (component as any).isFocused = true;
+      (component as any).agentMentionQueryChange = { emit: jest.fn() };
+      return { component, textarea };
+    };
+    afterEach(() => (document.body.innerHTML = ''));
+
+    it('types "@" at the caret and opens the @ menu', async () => {
+      const { component, textarea } = setUp('', 0);
+      await component.startMention();
+      expect([component.value, textarea.selectionStart]).toEqual(['@', 1]);
+      expect((component as any).agentMentionTrigger).toEqual({ start: 0, query: '' });
+    });
+
+    it('puts a space before it after a word, and none after a space', async () => {
+      const first = setUp('Draw a cat', 10);
+      await first.component.startMention();
+      expect(first.component.value).toBe('Draw a cat @');
+      expect((first.component as any).agentMentionTrigger).toEqual({ start: 11, query: '' });
+
+      const second = setUp('Draw ', 5);
+      await second.component.startMention();
+      expect(second.component.value).toBe('Draw @');
+    });
+
+    it('replaces selected text, and does nothing while disabled', async () => {
+      const { component } = setUp('Draw a cat', 5, 10);
+      await component.startMention();
+      expect(component.value).toBe('Draw @');
+
+      const disabled = setUp('Hi', 2);
+      disabled.component.disabled = true;
+      await disabled.component.startMention();
+      expect(disabled.component.value).toBe('Hi');
+    });
+  });
+
+  it("blinks the caret in the addressed agent's colour, else in the theme's", () => {
+    const component = new UpmadeChatBox();
+    const caret = () => findNode(component.render(), node => node?.props?.class === 'chat-caret');
+    expect(caret().props.style).toBeUndefined();
+
+    component.agent = { id: 'pink', agentId: 'pink', label: 'Pink', icon: 'bot', color: '#FF6AB5' };
+    expect(caret().props.style).toEqual({ '--chat-caret-agent-color': '#FF6AB5' });
   });
 
   it('still respects the disabled state while loading', () => {

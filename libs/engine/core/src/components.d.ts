@@ -1032,7 +1032,7 @@ declare namespace LocalJSX {
          */
         "onContextMenuStateChange"?: (event: UpmadeEngineCustomEvent<UpmadeContextMenuState>) => void;
         /**
-          * Emitted when a button on a cursor label is clicked (after the button's own `onClick`), e.g. the "X" that removes an agent. See `UpmadeAgent.cursorActions` and the `userCursorActions` prop.
+          * Emitted when a button on a cursor label is clicked (after the button's own `onClick`), e.g. the "X" that sends an agent back behind its chip in the chat box. See `UpmadeAgent.cursorActions` and the `userCursorActions` prop.
          */
         "onCursorLabelAction"?: (event: UpmadeEngineCustomEvent<UpmadeCursorLabelActionEvent>) => void;
         /**

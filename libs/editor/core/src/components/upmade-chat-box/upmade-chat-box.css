@@ -29,9 +29,11 @@
   transition: opacity 180ms ease, filter 180ms ease;
 }
 
-/* While picking, the agents behind the picker dim and take no input. */
+/* While picking, or while the "+" menu opens over them, the agents dim and take no input. */
 .chat-agents-row.is-picking > upmade-chat-agents,
-.chat-agents-row.is-picking > .chat-add-agent-pill {
+.chat-agents-row.is-picking > .chat-add-agent-pill,
+.chat-agents-row.is-menu-open > upmade-chat-agents,
+.chat-agents-row.is-menu-open > .chat-add-agent-pill {
   opacity: 0.25;
   filter: grayscale(0.3);
   pointer-events: none;
@@ -50,7 +52,7 @@
   align-items: center;
   gap: 2px;
   box-sizing: border-box;
-  height: 44px;
+  height: 40px;
   padding: 0 6px 0 5px;
   border: var(--upmade-chat-box-border, 1px solid #e4e4e7);
   border-radius: 999px;
@@ -85,8 +87,8 @@
   position: relative;
   display: grid;
   place-items: center;
-  width: 36px;
-  height: 36px;
+  width: 32px;
+  height: 32px;
   padding: 0;
   border: 0;
   border-radius: 50%;
@@ -106,8 +108,8 @@
 }
 
 .chat-agent-face {
-  width: 30px;
-  height: 30px;
+  width: 24px;
+  height: 24px;
   overflow: visible;
   transition: transform 180ms cubic-bezier(0.34, 1.56, 0.64, 1);
 }
@@ -116,7 +118,7 @@
   display: none;
 }
 
-/* Hovered or focused, an agent hops up and smiles, and its name shows above it. */
+/* Hovered or focused, an agent hops up, smiles and lifts its left hand, and its name shows above it. */
 .chat-agent-pick:hover .chat-agent-face,
 .chat-agent-pick:focus-visible .chat-agent-face {
   transform: translateY(-3px) scale(1.1);
@@ -130,6 +132,15 @@
 .chat-agent-pick:hover .chat-agent-happy,
 .chat-agent-pick:focus-visible .chat-agent-happy {
   display: inline;
+}
+
+.chat-agent-pick .chat-agent-hand-left {
+  transition: transform 260ms cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+.chat-agent-pick:hover .chat-agent-hand-left,
+.chat-agent-pick:focus-visible .chat-agent-hand-left {
+  transform: translate(-3px, -15px);
 }
 
 .chat-agent-pick:focus-visible {
@@ -223,6 +234,60 @@
 .chat-add-agent-pill:disabled {
   opacity: 0.5;
   cursor: not-allowed;
+}
+
+/*
+ * Its icon: the first agent to add, as the picker shows it, in light grey. Hovered (or with the picker open), it turns
+ * its colour, smiles, hops up a little and lifts its left hand, as if raising it to join.
+ */
+.chat-add-agent-pill:has(.chat-add-agent-icon) {
+  padding-left: 8px;
+}
+
+.chat-add-agent-icon {
+  display: inline-flex;
+}
+
+/*
+ * Light grey at rest: greyscale, brightened a little so the body and hands turn light grey while the black outline
+ * and eyes stay black. It takes on its colour as it comes alive.
+ */
+.chat-add-agent-icon .chat-agent-face {
+  width: 18px;
+  height: 18px;
+  filter: grayscale(1) brightness(1.25);
+  transition:
+    transform 180ms cubic-bezier(0.34, 1.56, 0.64, 1),
+    filter 180ms ease;
+}
+
+.chat-add-agent-icon .chat-agent-hand-left {
+  transition: transform 260ms cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+.chat-add-agent-pill:hover:not(:disabled) .chat-agent-face,
+.chat-add-agent-pill:focus-visible .chat-agent-face,
+.chat-add-agent-pill.is-open .chat-agent-face {
+  filter: none;
+  transform: translateY(-2px) rotate(-6deg);
+}
+
+.chat-add-agent-pill:hover:not(:disabled) .chat-agent-eyes,
+.chat-add-agent-pill:focus-visible .chat-agent-eyes,
+.chat-add-agent-pill.is-open .chat-agent-eyes {
+  display: none;
+}
+
+.chat-add-agent-pill:hover:not(:disabled) .chat-agent-happy,
+.chat-add-agent-pill:focus-visible .chat-agent-happy,
+.chat-add-agent-pill.is-open .chat-agent-happy {
+  display: inline;
+}
+
+.chat-add-agent-pill:hover:not(:disabled) .chat-agent-hand-left,
+.chat-add-agent-pill:focus-visible .chat-agent-hand-left,
+.chat-add-agent-pill.is-open .chat-agent-hand-left {
+  transform: translate(-3px, -15px);
 }
 
 /* The "+" after the agents: a 32px circle like an agent, adding another one. */
@@ -429,7 +494,8 @@
   left: 0;
   width: var(--upmade-chat-box-caret-width, 2px);
   border-radius: 1px;
-  background-color: var(--upmade-chat-box-caret-color, #4A7DFF);
+  /* The addressed agent's colour, else the theme's. */
+  background-color: var(--chat-caret-agent-color, var(--upmade-chat-box-caret-color, #4A7DFF));
   pointer-events: none;
   visibility: hidden;
 }
@@ -531,6 +597,15 @@
 .chat-menu-button:focus-visible {
   outline: 2px solid var(--upmade-chat-box-accent-color, var(--upmade-chat-box-button-background-color, #4A7DFF));
   outline-offset: 2px;
+}
+
+/* While its menu is open, the "+" turns 45° to the right; it turns back as the menu closes. */
+.chat-menu-button upmade-icon {
+  transition: transform 200ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.chat-menu-button.is-open upmade-icon {
+  transform: rotate(45deg);
 }
 
 .chat-menu-button:disabled {
@@ -643,7 +718,8 @@
     animation: none;
   }
 
-  .chat-add-agent upmade-icon {
+  .chat-add-agent upmade-icon,
+  .chat-menu-button upmade-icon {
     transition: none;
   }
 
@@ -656,7 +732,10 @@
 
   .chat-agents-row > upmade-chat-agents,
   .chat-agents-row > .chat-add-agent-pill,
-  .chat-agent-face {
+  .chat-agent-face,
+  .chat-agent-pick .chat-agent-hand-left,
+  .chat-add-agent-icon .chat-agent-face,
+  .chat-add-agent-icon .chat-agent-hand-left {
     transition: none;
   }
 

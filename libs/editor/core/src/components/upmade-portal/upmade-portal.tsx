@@ -1,4 +1,4 @@
-﻿import { Component, Host, Listen, Prop, Watch, h, Event, EventEmitter, Element } from '@stencil/core';
+﻿import { Component, Host, Listen, Prop, State, Watch, h, Event, EventEmitter, Element } from '@stencil/core';
 import { ObjectHelper } from '@upmade/core';
 import { UpmadeHTMLHelper } from '@upmade/core';
 import { UpmadeKeyboardHelper } from '@upmade/core';
@@ -23,6 +23,7 @@ export class UpmadePortal {
       // so that getBoundingClientRect returns accurate dimensions
       requestAnimationFrame(() => {
         this.calculatePosition();
+        this.animateIn();
         if (this.autoFocus) {
           this.focusFirstElement();
         }
@@ -35,6 +36,26 @@ export class UpmadePortal {
   @Prop() offsetX: number;
   @Prop() offsetY: number;
   @Prop() autoFocus: boolean = true;
+  /**
+   * Whether the content fades and scales in as it opens, from the side of the anchor it opens on, and back out as it
+   * closes. Off by default. Without motion (`prefers-reduced-motion`), it opens and closes at once.
+   */
+  @Prop() animated: boolean = false;
+  /**
+   * The element the content is placed against, when other than `anchor`. The anchor still counts as part of the
+   * portal for outside clicks and gets the focus back on Escape.
+   */
+  @Prop() positionTarget?: HTMLElement;
+  /**
+   * Where the content goes: `'auto'` (the default) below the target, else above it, aligned to the target's side
+   * nearer the edge of the viewport; `'above-start'` above the target, aligned to its left edge, while it fits there.
+   */
+  @Prop() position: 'auto' | 'above-start' = 'auto';
+
+  /** While an animated portal closes, its content stays shown until it has faded out. */
+  @State() isClosing = false;
+  /** Counts closes, so only the latest fade-out ends the closing state. */
+  private closeToken = 0;
 
   @Event() close: EventEmitter<void>;
 
@@ -226,12 +247,22 @@ export class UpmadePortal {
     return portals.length ? portals[portals.length - 1] : null;
   }
 
+  /** The element the content is placed against. */
+  private get target(): HTMLElement {
+    return this.positionTarget ?? this.anchor;
+  }
+
   private calculateLeft() {
     if (!this.anchor || !this.portal) return 0;
-    const refRect = this.anchor.getBoundingClientRect();
+    const refRect = this.target.getBoundingClientRect();
     const portalRect = this.portal.getBoundingClientRect();
 
     const offset = this.offsetX ?? this.defaultOffset;
+
+    if (this.position === 'above-start' && this.placement === 'above') {
+      const maxStart = window.innerWidth - portalRect.width - this.minLeft;
+      return Math.round(Math.max(this.minLeft, Math.min(refRect.left + offset, maxStart)) + window.scrollX);
+    }
     
     // Determine alignment based on anchor position
     // If anchor center is past the viewport midpoint, align to end (right edge of anchor)
@@ -264,15 +295,21 @@ export class UpmadePortal {
    */
   private measureNaturalHeight(): number {
     const maxHeight = this.host.style.getPropertyValue('--upmade-portal-max-height');
-    const height = this.portal.getBoundingClientRect().height;
+    const height = this.measureHeight();
     if (!maxHeight || height < parseFloat(maxHeight) - 1) return height;
 
     const scrolled = this.getScrolledElements();
     this.host.style.removeProperty('--upmade-portal-max-height');
-    const naturalHeight = this.portal.getBoundingClientRect().height;
+    const naturalHeight = this.measureHeight();
     this.host.style.setProperty('--upmade-portal-max-height', maxHeight);
     scrolled.forEach(([el, scrollTop]) => (el.scrollTop = scrollTop));
     return naturalHeight;
+  }
+
+  /** The portal's height; while it animates (see `animated`), without the animation's scale. */
+  private measureHeight(): number {
+    const isAnimating = typeof this.portal.getAnimations === 'function' && this.portal.getAnimations().length > 0;
+    return isAnimating ? this.portal.offsetHeight : this.portal.getBoundingClientRect().height;
   }
 
   /** The elements inside the portal (shadow roots and slots included) that are scrolled. */
@@ -321,7 +358,7 @@ export class UpmadePortal {
   private calculateTop(keepPlacement = false) {
     if (!this.anchor || !this.portal) return 0;
 
-    const refRect = this.anchor.getBoundingClientRect();
+    const refRect = this.target.getBoundingClientRect();
     const portalRect = { height: this.measureNaturalHeight() };
     let maxHeight: string | null = null;
     const offset = this.offsetY ?? this.defaultOffset;
@@ -333,7 +370,11 @@ export class UpmadePortal {
     const fitsBelow = portalRect.height <= spaceBelow;
     const fitsAbove = portalRect.height <= spaceAbove;
 
-    if (keepPlacement && this.placement === 'above' && fitsAbove) {
+    if (this.position === 'above-start' && fitsAbove) {
+      // Asked for above the target: there while it fits, also as its content changes size.
+      top = refRect.top - portalRect.height - offset;
+      this.placement = 'above';
+    } else if (keepPlacement && this.placement === 'above' && fitsAbove) {
       // Content changed size while open above (e.g. a drilldown menu level): keep the bottom at the anchor.
       top = refRect.top - portalRect.height - offset;
     } else if (keepPlacement && this.placement === 'below') {
@@ -397,6 +438,9 @@ export class UpmadePortal {
   }
 
   private openPortal() {
+    // A fade-out still running ends without hiding the content, which moves into the new wrapper.
+    this.closeToken++;
+    this.isClosing = false;
     this.portal = document.createElement('div');
     this.portal.setAttribute('id', this.id);
     // Above the editor's overlays (toolbar, chat box, corner buttons: z-index 2), which a portal may cover.
@@ -462,8 +506,43 @@ export class UpmadePortal {
     }
     const portal = document.getElementById(this.id);
     if (!portal) return;
+    if (this.animated && !this.prefersReducedMotion() && typeof portal.animate === 'function') {
+      // Faded out before it goes; reopening meanwhile builds a new wrapper and moves the content into it.
+      portal.removeAttribute('id');
+      portal.style.pointerEvents = 'none';
+      this.isClosing = true;
+      const token = ++this.closeToken;
+      const done = () => {
+        if (portal.contains(this.host)) this.host.remove();
+        portal.remove();
+        if (token === this.closeToken) this.isClosing = false;
+      };
+      portal.animate(this.getMotionKeyframes(portal, 4, 0.98).reverse(), { duration: 120, easing: 'cubic-bezier(0.4, 0, 1, 1)', fill: 'forwards' }).finished.then(done, done);
+      return;
+    }
     document.body.removeChild(portal);
     this.host.remove();
+  }
+
+  /** Fades and scales an animated portal in, from the side of the anchor it opened on. */
+  private animateIn() {
+    const portal = this.portal;
+    if (!this.animated || !portal || this.prefersReducedMotion() || typeof portal.animate !== 'function') return;
+    portal.animate(this.getMotionKeyframes(portal, 6, 0.96), { duration: 160, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' });
+  }
+
+  /** From hidden, slightly shifted towards the anchor and scaled down around the anchor's side, to in place. */
+  private getMotionKeyframes(portal: HTMLElement, shift: number, scale: number): Keyframe[] {
+    const above = portal.getAttribute('data-upmade-portal-placement') === 'above';
+    const transformOrigin = above ? 'bottom left' : 'top left';
+    return [
+      { opacity: 0, transform: `translateY(${above ? shift : -shift}px) scale(${scale})`, transformOrigin },
+      { opacity: 1, transform: 'none', transformOrigin },
+    ];
+  }
+
+  private prefersReducedMotion(): boolean {
+    return typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   }
 
   private handleVisualViewportChange = () => {
@@ -559,7 +638,7 @@ export class UpmadePortal {
 
   render() {
     return (
-      <Host style={{ display: this.anchor ? 'block' : 'none' }}>
+      <Host style={{ display: this.anchor || this.isClosing ? 'block' : 'none' }}>
         <slot />
       </Host>
     );
