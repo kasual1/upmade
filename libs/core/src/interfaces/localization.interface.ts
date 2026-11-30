@@ -111,7 +111,7 @@ export interface UpmadeTerms {
   'chatBox.submit': string;
   'chatBox.stop': string;
   'chatBox.thinking': string;
-  'chatBox.inviteAgent': string;
+  'chatBox.addAgent': string;
   'chatBox.removeChip': string;
   'chatBox.moreChips': string;
   'chatBox.menu': string;

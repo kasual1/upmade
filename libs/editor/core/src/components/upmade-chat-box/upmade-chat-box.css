@@ -23,8 +23,8 @@
   margin-bottom: 8px;
 }
 
-/* Before any agent is there, the agents' row offers to invite one; it looks like an agent pill. */
-.chat-invite-agent {
+/* Before any agent is there, the agents' row offers to add one; it looks like an agent pill. */
+.chat-add-agent-pill {
   display: inline-flex;
   align-items: center;
   gap: 6px;
@@ -47,17 +47,17 @@
   -webkit-tap-highlight-color: transparent;
 }
 
-.chat-invite-agent:hover:not(:disabled),
-.chat-invite-agent.is-open {
+.chat-add-agent-pill:hover:not(:disabled),
+.chat-add-agent-pill.is-open {
   background-color: var(--upmade-chat-box-menu-button-hover-background-color, hsl(0, 0%, 0%, 6%));
 }
 
-.chat-invite-agent:focus-visible {
+.chat-add-agent-pill:focus-visible {
   outline: 2px solid var(--upmade-chat-box-accent-color, var(--upmade-chat-box-button-background-color, #4A7DFF));
   outline-offset: 2px;
 }
 
-.chat-invite-agent:disabled {
+.chat-add-agent-pill:disabled {
   opacity: 0.5;
   cursor: not-allowed;
 }

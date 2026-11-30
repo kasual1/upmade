@@ -52,7 +52,7 @@ describe('upmade-chat-box', () => {
     ];
     const isAgentButton = (node: any) => node?.props?.class?.['chat-add-agent'] === true;
 
-    const isInviteButton = (node: any) => node?.props?.class?.['chat-invite-agent'] === true;
+    const isAddAgentPill = (node: any) => node?.props?.class?.['chat-add-agent-pill'] === true;
     const added = [{ id: 'pink-1', label: 'Pink', color: '#FF6AB5' }];
 
     it('shows a "+" after the agents only with mentions on and agents to add', () => {
@@ -70,7 +70,7 @@ describe('upmade-chat-box', () => {
       expect(findNode(component.render(), isAgentButton)).not.toBeNull();
     });
 
-    it('offers "Invite agent" above the box instead while no agent is there', () => {
+    it('offers "Add agent" above the box instead while no agent is there', () => {
       const component = new UpmadeChatBox();
       component.agentMentionsEnabled = true;
       component.agentMentionItems = items;
@@ -78,15 +78,15 @@ describe('upmade-chat-box', () => {
 
       const tree = component.render();
       expect(findNode(tree, isAgentButton)).toBeNull();
-      const invite = findNode(tree, isInviteButton);
-      expect(findNode(invite, node => typeof node === 'string' && node === 'Invite agent') ?? invite.children.flat()).toBeTruthy();
+      const pill = findNode(tree, isAddAgentPill);
+      expect(findNode(pill, node => typeof node === 'string' && node === 'Add agent') ?? pill.children.flat()).toBeTruthy();
 
-      (component as any).inviteAgentButtonRef = { id: 'invite' };
-      invite.props.onClick({ stopPropagation: () => {} });
-      expect(component.agentMenuAnchor).toEqual({ id: 'invite' });
+      (component as any).addAgentPillRef = { id: 'pill' };
+      pill.props.onClick({ stopPropagation: () => {} });
+      expect(component.agentMenuAnchor).toEqual({ id: 'pill' });
 
       component.agents = added;
-      expect(findNode(component.render(), isInviteButton)).toBeNull();
+      expect(findNode(component.render(), isAddAgentPill)).toBeNull();
     });
 
     it('opens a menu of the agents and emits the picked one without changing the text', () => {
