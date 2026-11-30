@@ -413,6 +413,7 @@ export const lightTheme: UpmadeTheme = {
     boxShadow: '0 1px 2px rgba(16, 16, 24, 0.04), 0 8px 24px rgba(16, 16, 24, 0.07)',
     buttonBackgroundColor: '#0a0a0a',
     buttonBorderRadius: '10px',
+    buttonInset: '4px',
     buttonColor: '#ffffff',
     buttonHoverBackgroundColor: '#2a2a2a',
     caretColor: '#FF6AB5',
