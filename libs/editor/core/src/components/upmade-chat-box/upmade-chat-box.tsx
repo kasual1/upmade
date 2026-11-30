@@ -2,6 +2,7 @@ import { Component, Element, Event, EventEmitter, h, Host, Listen, Method, Prop,
 import {
   IUpmadeMenuItem,
   IUpmadeMenuItemSelectEvent,
+  UpmadeAgentShape,
   UpmadeChatBoxAgent,
   UpmadeChatBoxChip,
   UpmadeChatBoxAgentMentionItem,
@@ -20,6 +21,55 @@ export type UpmadeChatBoxMode = 'collapsed' | 'expanded';
  */
 function isComposingKey(event: KeyboardEvent): boolean {
   return event.isComposing || event.keyCode === 229;
+}
+
+/** The agents' body outlines in a 64×64 box (as on the website's agents) and where their eyes start. */
+const AGENT_SHAPES: Record<UpmadeAgentShape, { d: string; eyesY: number }> = {
+  squircle: {
+    d: 'M52.60 31.50L52.56 37.13L52.45 39.32L52.26 40.96L52.00 42.30L51.66 43.44L51.24 44.44L50.73 45.31L50.14 46.08L49.47 46.76L48.69 47.35L47.81 47.87L46.81 48.31L45.67 48.68L44.36 48.97L42.82 49.21L40.95 49.37L38.45 49.47L32.00 49.50L25.55 49.47L23.05 49.37L21.18 49.21L19.64 48.97L18.33 48.68L17.19 48.31L16.19 47.87L15.31 47.35L14.53 46.76L13.86 46.08L13.27 45.31L12.76 44.44L12.34 43.44L12.00 42.30L11.74 40.96L11.55 39.32L11.44 37.13L11.40 31.50L11.44 25.87L11.55 23.68L11.74 22.04L12.00 20.70L12.34 19.56L12.76 18.56L13.27 17.69L13.86 16.92L14.53 16.24L15.31 15.65L16.19 15.13L17.19 14.69L18.33 14.32L19.64 14.03L21.18 13.79L23.05 13.63L25.55 13.53L32.00 13.50L38.45 13.53L40.95 13.63L42.82 13.79L44.36 14.03L45.67 14.32L46.81 14.69L47.81 15.13L48.69 15.65L49.47 16.24L50.14 16.92L50.73 17.69L51.24 18.56L51.66 19.56L52.00 20.70L52.26 22.04L52.45 23.68L52.56 25.87Z',
+    eyesY: 30.5,
+  },
+  circle: { d: 'M32 11.6A19 19 0 0 1 32 49.6A19 19 0 0 1 32 11.6Z', eyesY: 30.1 },
+  triangle: {
+    d: 'M25.82 16.10L26.43 15.23L27.17 14.46L28.00 13.81L28.92 13.29L29.91 12.91L30.94 12.68L32.00 12.60L33.06 12.68L34.09 12.91L35.08 13.29L36.00 13.81L36.83 14.46L37.57 15.23L38.18 16.10L39.68 18.61L41.19 21.12L42.69 23.63L44.20 26.14L45.70 28.65L47.21 31.16L48.71 33.68L50.22 36.19L51.73 38.70L52.21 39.62L52.55 40.60L52.74 41.62L52.79 42.66L52.68 43.69L52.43 44.70L52.03 45.65L51.50 46.54L50.84 47.34L50.07 48.03L49.21 48.61L48.27 49.05L47.28 49.36L46.25 49.53L45.21 49.56L41.48 49.56L37.75 49.56L34.02 49.56L30.30 49.56L26.57 49.56L22.84 49.56L19.11 49.56L17.83 49.53L16.80 49.36L15.81 49.05L14.87 48.61L14.01 48.03L13.24 47.34L12.58 46.54L12.05 45.65L11.65 44.70L11.40 43.69L11.29 42.66L11.34 41.62L11.53 40.60L11.87 39.62L12.35 38.70L13.86 36.19L15.37 33.68L16.87 31.16L18.38 28.65L19.88 26.14L21.39 23.63L22.89 21.12L24.40 18.61Z',
+    eyesY: 33.3,
+  },
+  bullet: { d: 'M12.2 30.2A19.8 19.8 0 0 1 51.8 30.2L51.8 43.2A6.4 6.4 0 0 1 45.4 49.6L18.6 49.6A6.4 6.4 0 0 1 12.2 43.2Z', eyesY: 31.3 },
+  pill: { d: 'M24.7 19.4L39.3 19.4A15.1 15.1 0 0 1 39.3 49.6L24.7 49.6A15.1 15.1 0 0 1 24.7 19.4Z', eyesY: 32.5 },
+};
+
+/** An agent's face: its body in its colour, lit from the top, with blushing cheeks and eyes that turn happy on hover. */
+function renderAgentFace(shape: UpmadeAgentShape, color: string, key: string) {
+  const { d, eyesY: y } = AGENT_SHAPES[shape] ?? AGENT_SHAPES.squircle;
+  const light = `chat-agent-light-${key.replace(/[^a-zA-Z0-9_-]/g, '_')}`;
+  return (
+    <svg class="chat-agent-face" viewBox="8 8 48 46" aria-hidden="true">
+      <defs>
+        <linearGradient id={light} x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stop-color="#ffffff" stop-opacity="0.3" />
+          <stop offset="1" stop-color="#ffffff" stop-opacity="0" />
+        </linearGradient>
+      </defs>
+      <path d={d} fill={color} />
+      <path d={d} fill={`url(#${light})`} stroke="#0A0A0A" stroke-width="3.6" stroke-linejoin="round" />
+      <ellipse cx="20.6" cy={y + 9} rx="3.6" ry="2.1" fill="#FF7E9F" />
+      <ellipse cx="43.4" cy={y + 9} rx="3.6" ry="2.1" fill="#FF7E9F" />
+      <g class="chat-agent-eyes">
+        <rect x="24.55" y={y} width="4.3" height="6.2" rx="2.15" fill="#0A0A0A" />
+        <rect x="35.15" y={y} width="4.3" height="6.2" rx="2.15" fill="#0A0A0A" />
+        <circle cx="27.2" cy={y + 1.7} r="1" fill="#FFFFFF" />
+        <circle cx="37.8" cy={y + 1.7} r="1" fill="#FFFFFF" />
+      </g>
+      <path
+        class="chat-agent-happy"
+        d={`M23.7 ${y + 4.3}q3 -4.5 6 0M34.3 ${y + 4.3}q3 -4.5 6 0`}
+        fill="none"
+        stroke="#0A0A0A"
+        stroke-width="2.4"
+        stroke-linecap="round"
+      />
+    </svg>
+  );
 }
 
 @Component({
@@ -177,6 +227,9 @@ export class UpmadeChatBox {
 
   /** The "Add agent" or "+" button after the agents while its menu of the agents one can add (`agentMentionItems`) is open. */
   @State() agentMenuAnchor: HTMLElement | null = null;
+
+  /** While the agent picker plays its closing animation, it stays rendered. */
+  @State() isAgentMenuClosing = false;
 
   /** The "+" menu's items as shown: copies with hidden ones left out and labels translated, at every level. Resolved when the menu opens. */
   @State() visibleMenuItems: IUpmadeMenuItem[] = [];
@@ -352,14 +405,25 @@ export class UpmadeChatBox {
    * The canvas prevents default on pointer events, so clicking it does not move focus.
    * Blur the textarea explicitly on any pointerdown outside the chat box.
    */
+  /** Another menu of the editor opening closes the agent picker. */
+  @Listen('upmade-dismiss-menus', { target: 'window' })
+  handleDismissMenus(): void {
+    this.closeAgentMenu();
+  }
+
   @Listen('pointerdown', { target: 'document', capture: true })
   handleDocumentPointerDown(event: PointerEvent): void {
+    // A press outside the agent picker and the button that opened it closes the picker.
+    const path = event.composedPath();
+    if (this.agentMenuAnchor && !path.includes(this.agentMenuRef) && !path.includes(this.agentMenuAnchor)) {
+      this.closeAgentMenu();
+    }
     const textarea = this.textareaRef;
     if (!textarea || !this.host.shadowRoot?.activeElement) {
       return;
     }
 
-    if (!event.composedPath().includes(this.host)) {
+    if (!path.includes(this.host)) {
       textarea.blur();
     }
   }
@@ -568,6 +632,7 @@ export class UpmadeChatBox {
   }
 
   disconnectedCallback(): void {
+    clearTimeout(this.agentMenuCloseTimer);
     document.removeEventListener('selectionchange', this.scheduleCaretUpdate);
     this.resizeObserver?.disconnect();
     if (this.caretFrame !== undefined) {
@@ -859,6 +924,20 @@ export class UpmadeChatBox {
 
   /** The agents above the box; the input keeps focus while one is pressed. */
   private renderAgents() {
+    const row = this.renderAgentsRow();
+    if (!row) {
+      return null;
+    }
+    // The agent picker slides over the row, centred above the box; the agents behind it dim.
+    return (
+      <div class={{ 'chat-agents-row': true, 'is-picking': !!this.agentMenuAnchor && !this.isAgentMenuClosing }}>
+        {row}
+        {this.renderAgentMenu()}
+      </div>
+    );
+  }
+
+  private renderAgentsRow() {
     const agents = this.agents ?? [];
     if (agents.length === 0) {
       return this.renderAddAgentPill();
@@ -1148,9 +1227,6 @@ export class UpmadeChatBox {
 
   private addAgentPillRef?: HTMLButtonElement;
 
-  /** The agent menu's items and the mention items they stand for, rebuilt only when `agentMentionItems` change. */
-  private agentMenuCache?: { items: UpmadeChatBoxAgentMentionItem[]; menuItems: IUpmadeMenuItem[]; sources: Map<IUpmadeMenuItem, UpmadeChatBoxAgentMentionItem> };
-
   /** Whether agents can be added from a menu: with `@` mentions on and agents to add. */
   private get hasAgentMenu(): boolean {
     return this.agentMentionsEnabled && this.agentMentionItems?.length > 0;
@@ -1162,7 +1238,7 @@ export class UpmadeChatBox {
       return null;
     }
     const label = this.terms['chatBox.addAgent'] ?? 'Add agent';
-    const isOpen = !!this.agentMenuAnchor;
+    const isOpen = !!this.agentMenuAnchor && !this.isAgentMenuClosing;
     return (
       <button
         ref={el => (this.agentMenuButtonRef = el)}
@@ -1187,7 +1263,7 @@ export class UpmadeChatBox {
       return null;
     }
     const label = this.terms['chatBox.addAgent'] ?? 'Add agent';
-    const isOpen = !!this.agentMenuAnchor;
+    const isOpen = !!this.agentMenuAnchor && !this.isAgentMenuClosing;
     return (
       <button
         ref={el => (this.addAgentPillRef = el)}
@@ -1205,76 +1281,134 @@ export class UpmadeChatBox {
     );
   }
 
-  private getAgentMenuItems(): IUpmadeMenuItem[] {
-    const items = this.agentMentionItems ?? [];
-    if (this.agentMenuCache?.items === items) {
-      return this.agentMenuCache.menuItems;
-    }
-    const sources = new Map<IUpmadeMenuItem, UpmadeChatBoxAgentMentionItem>();
-    const convert = (level: UpmadeChatBoxAgentMentionItem[]): IUpmadeMenuItem[] =>
-      level.map(item => {
-        const menuItem: IUpmadeMenuItem = {
-          id: item.id,
-          label: item.label,
-          icon: item.icon,
-          iconColor: item.color,
-          children: item.children?.length ? convert(item.children) : undefined,
-        };
-        sources.set(menuItem, item);
-        return menuItem;
-      });
-    const menuItems = convert(items);
-    this.agentMenuCache = { items, menuItems, sources };
-    return menuItems;
+  /** The agents of the picker: those of `agentMentionItems`, with the agents of a group in its place. */
+  private getAgentMenuEntries(): { item: UpmadeChatBoxAgentMentionItem; parent: UpmadeChatBoxAgentMentionItem | null }[] {
+    const entries: { item: UpmadeChatBoxAgentMentionItem; parent: UpmadeChatBoxAgentMentionItem | null }[] = [];
+    const add = (level: UpmadeChatBoxAgentMentionItem[], parent: UpmadeChatBoxAgentMentionItem | null) =>
+      level.forEach(item => (item.children?.length ? add(item.children, item) : entries.push({ item, parent })));
+    add(this.agentMentionItems ?? [], null);
+    return entries;
   }
+
+  private agentMenuRef?: HTMLElement;
+
+  private agentMenuCloseTimer?: ReturnType<typeof setTimeout>;
+
+  private static readonly AGENT_MENU_CLOSE_DURATION = 180;
 
   private toggleAgentMenu = (event: Event, anchor: HTMLElement | undefined = this.agentMenuButtonRef): void => {
     event.stopPropagation();
-    if (this.agentMenuAnchor) {
+    if (this.agentMenuAnchor && !this.isAgentMenuClosing) {
       this.closeAgentMenu();
       return;
     }
     // Other open menus of the editor close, as with the "+" menu.
     window.dispatchEvent(new CustomEvent('upmade-dismiss-menus'));
     this.closeMenu();
+    clearTimeout(this.agentMenuCloseTimer);
+    this.isAgentMenuClosing = false;
     this.agentMenuAnchor = anchor ?? null;
+    // Opened from the keyboard (the shortcut, or Enter or Space on its button), the first agent takes focus, so the
+    // arrow keys and Enter pick one right away; a pointer leaves focus where it is.
+    const isFromKeyboard = !(event instanceof MouseEvent) || event.detail === 0;
+    if (isFromKeyboard) {
+      requestAnimationFrame(() => this.agentMenuRef?.querySelector<HTMLButtonElement>('.chat-agent-pick')?.focus({ preventScroll: true }));
+    }
   };
 
+  /** Closes the picker after its closing animation; focus inside it returns to the button that opened it. */
   private closeAgentMenu = (): void => {
-    this.agentMenuAnchor = null;
-  };
-
-  /** An agent picked in the agent menu: emitted as if it was mentioned with `@`, without touching the text. */
-  private handleAgentMenuSelect = (event: CustomEvent<IUpmadeMenuItemSelectEvent>): void => {
-    event.stopPropagation();
-    const sources = this.agentMenuCache?.sources;
-    const item = sources?.get(event.detail.item);
-    if (!item) {
+    if (!this.agentMenuAnchor || this.isAgentMenuClosing) {
       return;
     }
-    const parent = event.detail.parent ? sources.get(event.detail.parent) ?? null : null;
+    const anchor = this.agentMenuAnchor;
+    const hadFocus = !!this.agentMenuRef && this.agentMenuRef.contains(this.host.shadowRoot?.activeElement ?? null);
+    this.isAgentMenuClosing = true;
+    if (hadFocus && anchor.isConnected) {
+      anchor.focus({ preventScroll: true });
+    }
+    clearTimeout(this.agentMenuCloseTimer);
+    this.agentMenuCloseTimer = setTimeout(() => {
+      this.agentMenuAnchor = null;
+      this.isAgentMenuClosing = false;
+    }, UpmadeChatBox.AGENT_MENU_CLOSE_DURATION);
+  };
+
+  /** An agent picked in the picker: emitted as if it was mentioned with `@`, without touching the text. */
+  private pickAgent(item: UpmadeChatBoxAgentMentionItem, parent: UpmadeChatBoxAgentMentionItem | null): void {
     this.closeAgentMenu();
     this.agentMentionItemSelect.emit({ item, parent });
     this.textareaRef?.focus();
+  }
+
+  /** Left and right (and Home and End) move between the agents, Escape closes the picker. */
+  private handleAgentMenuKeyDown = (event: KeyboardEvent): void => {
+    if (event.key === 'Escape') {
+      event.preventDefault();
+      event.stopPropagation();
+      this.closeAgentMenu();
+      return;
+    }
+    const buttons = Array.from(this.agentMenuRef?.querySelectorAll<HTMLButtonElement>('.chat-agent-pick') ?? []);
+    const index = buttons.indexOf(this.host.shadowRoot?.activeElement as HTMLButtonElement);
+    const target =
+      event.key === 'ArrowRight' ? buttons[(index + 1) % buttons.length]
+      : event.key === 'ArrowLeft' ? buttons[(index - 1 + buttons.length) % buttons.length]
+      : event.key === 'Home' ? buttons[0]
+      : event.key === 'End' ? buttons[buttons.length - 1]
+      : null;
+    if (target) {
+      event.preventDefault();
+      target.focus();
+    }
   };
 
-  /** The menu of the agents one can add, opened by "Add agent" or the "+" after the agents. */
+  /** The horizontal agent picker, opened by "Add agent", the "+" after the agents or Ctrl+Shift+"+". */
   private renderAgentMenu() {
-    if (!this.hasAgentMenu) {
+    const anchor = this.agentMenuAnchor;
+    if (!this.hasAgentMenu || !anchor) {
       return null;
     }
+    // It slides in from the button that opened it to the middle of the row.
+    const row = anchor.closest?.('.chat-agents-row') ?? anchor.parentElement;
+    const rowRect = row?.getBoundingClientRect();
+    const anchorRect = anchor.getBoundingClientRect?.();
+    const fromX = rowRect && anchorRect ? anchorRect.left + anchorRect.width / 2 - (rowRect.left + rowRect.width / 2) : 0;
     const label = this.terms['chatBox.menu.agent'] ?? 'Agents';
-    return [
-      // Opens above the button when there is no room below; closes on Escape and outside clicks.
-      <upmade-portal anchor={this.agentMenuAnchor} offsetY={4} onClose={this.closeAgentMenu}>
-        <upmade-drilldown-menu
-          items={this.getAgentMenuItems()}
-          backLabel={this.terms['chatBox.menu.back'] ?? 'Back'}
-          aria-label={label}
-          onItemSelect={this.handleAgentMenuSelect}
-        ></upmade-drilldown-menu>
-      </upmade-portal>,
-    ];
+    const closeLabel = this.terms['chatBox.agentMenu.close'] ?? 'Close';
+    return (
+      <div
+        ref={el => (this.agentMenuRef = el)}
+        class={{ 'chat-agent-menu': true, 'is-closing': this.isAgentMenuClosing }}
+        style={{ '--chat-agent-menu-from-x': `${Math.round(fromX)}px` }}
+        role="menu"
+        aria-label={label}
+        aria-orientation="horizontal"
+        onKeyDown={this.handleAgentMenuKeyDown}
+        onMouseDown={this.preventFocusChange}
+      >
+        {this.getAgentMenuEntries().map(({ item, parent }, index) => (
+          <button
+            key={item.id}
+            class="chat-agent-pick"
+            type="button"
+            role="menuitem"
+            aria-label={item.label}
+            style={{ '--chat-agent-pick-index': String(index) }}
+            onClick={() => this.pickAgent(item, parent)}
+          >
+            {renderAgentFace(item.shape ?? 'squircle', item.color ?? '#FF6AB5', `${item.id}-${index}`)}
+            <span class="chat-agent-pick-label" aria-hidden="true">
+              {item.label}
+            </span>
+          </button>
+        ))}
+        <span class="chat-agent-menu-divider" aria-hidden="true"></span>
+        <button class="chat-agent-menu-close" type="button" aria-label={closeLabel} title={closeLabel} onClick={() => this.closeAgentMenu()}>
+          <upmade-icon name="x" size={14} aria-hidden="true"></upmade-icon>
+        </button>
+      </div>
+    );
   }
 
   // ─── "+" menu ───────────────────────────────────────────────────────────────
@@ -1403,7 +1537,6 @@ export class UpmadeChatBox {
           {this.renderAgentMentionMenu()}
           <div class={{ 'chat-input-container': true, collapsed: this.mode === 'collapsed', 'has-preview': showPreview, 'is-thinking': showThinking, 'has-menu': this.menuItems?.length > 0 }}>
             {this.renderMenu()}
-            {this.renderAgentMenu()}
             <textarea
               ref={el => (this.textareaRef = el)}
               class={{ 'chat-input': true, scrollable: this.isScrollable }}

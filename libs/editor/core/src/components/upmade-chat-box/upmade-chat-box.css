@@ -18,9 +18,173 @@
   pointer-events: auto;
 }
 
-/* The agents sit above the chips, at the top left. */
-.chat-agents {
+/* The agents sit above the chips, at the top left; the agent picker slides over them. */
+.chat-agents-row {
+  position: relative;
   margin-bottom: 8px;
+}
+
+.chat-agents-row > upmade-chat-agents,
+.chat-agents-row > .chat-add-agent-pill {
+  transition: opacity 180ms ease, filter 180ms ease;
+}
+
+/* While picking, the agents behind the picker dim and take no input. */
+.chat-agents-row.is-picking > upmade-chat-agents,
+.chat-agents-row.is-picking > .chat-add-agent-pill {
+  opacity: 0.25;
+  filter: grayscale(0.3);
+  pointer-events: none;
+}
+
+/*
+ * The agent picker: the agents' faces in a row, centred above the box. It slides in from the button that opened it
+ * (--chat-agent-menu-from-x, from the middle of the row) and back as it closes.
+ */
+.chat-agent-menu {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  box-sizing: border-box;
+  height: 44px;
+  padding: 0 6px 0 5px;
+  border: var(--upmade-chat-box-border, 1px solid #e4e4e7);
+  border-radius: 999px;
+  background-color: var(--upmade-chat-box-background-color, #ffffff);
+  box-shadow: var(--upmade-chat-box-box-shadow, 0 4px 8px rgba(20, 18, 31, 0.04), 0 18px 36px -14px rgba(20, 18, 31, 0.2));
+  transform: translate(-50%, -50%);
+  transform-origin: center;
+  pointer-events: auto;
+  animation: chat-agent-menu-in 240ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.chat-agent-menu.is-closing {
+  pointer-events: none;
+  animation: chat-agent-menu-out 180ms cubic-bezier(0.4, 0, 1, 1) both;
+}
+
+@keyframes chat-agent-menu-in {
+  from {
+    opacity: 0;
+    transform: translate(calc(-50% + var(--chat-agent-menu-from-x, 0px)), -50%) scale(0.5);
+  }
+}
+
+@keyframes chat-agent-menu-out {
+  to {
+    opacity: 0;
+    transform: translate(calc(-50% + var(--chat-agent-menu-from-x, 0px)), -50%) scale(0.5);
+  }
+}
+
+.chat-agent-pick {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  cursor: var(--upmade-global-pointer-cursor, pointer);
+  -webkit-tap-highlight-color: transparent;
+  /* The faces pop in one after another as the picker slides in. */
+  animation: chat-agent-pick-in 320ms cubic-bezier(0.34, 1.56, 0.64, 1) both;
+  animation-delay: calc(60ms + var(--chat-agent-pick-index, 0) * 40ms);
+}
+
+@keyframes chat-agent-pick-in {
+  from {
+    opacity: 0;
+    transform: scale(0.3) translateY(6px);
+  }
+}
+
+.chat-agent-face {
+  width: 30px;
+  height: 30px;
+  overflow: visible;
+  transition: transform 180ms cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+.chat-agent-happy {
+  display: none;
+}
+
+/* Hovered or focused, an agent hops up and smiles, and its name shows above it. */
+.chat-agent-pick:hover .chat-agent-face,
+.chat-agent-pick:focus-visible .chat-agent-face {
+  transform: translateY(-3px) scale(1.1);
+}
+
+.chat-agent-pick:hover .chat-agent-eyes,
+.chat-agent-pick:focus-visible .chat-agent-eyes {
+  display: none;
+}
+
+.chat-agent-pick:hover .chat-agent-happy,
+.chat-agent-pick:focus-visible .chat-agent-happy {
+  display: inline;
+}
+
+.chat-agent-pick:focus-visible {
+  outline: none;
+  background-color: var(--upmade-chat-box-menu-button-hover-background-color, hsl(0, 0%, 0%, 6%));
+}
+
+.chat-agent-pick-label {
+  position: absolute;
+  bottom: calc(100% + 8px);
+  left: 50%;
+  padding: 4px 8px;
+  border-radius: 7px;
+  background-color: var(--upmade-chat-box-button-background-color, #0a0a0a);
+  color: var(--upmade-chat-box-button-color, #ffffff);
+  font-family: var(--upmade-global-font-family, sans-serif);
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+  pointer-events: none;
+  opacity: 0;
+  transform: translate(-50%, 4px);
+  transition: opacity 120ms ease, transform 120ms ease;
+}
+
+.chat-agent-pick:hover .chat-agent-pick-label,
+.chat-agent-pick:focus-visible .chat-agent-pick-label {
+  opacity: 1;
+  transform: translate(-50%, 0);
+}
+
+.chat-agent-menu-divider {
+  width: 1px;
+  height: 20px;
+  margin: 0 4px;
+  background-color: var(--upmade-chat-box-divider-color, #ececec);
+}
+
+.chat-agent-menu-close {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--upmade-chat-box-menu-button-color, #52525b);
+  cursor: var(--upmade-global-pointer-cursor, pointer);
+}
+
+.chat-agent-menu-close:hover,
+.chat-agent-menu-close:focus-visible {
+  outline: none;
+  background-color: var(--upmade-chat-box-menu-button-hover-background-color, hsl(0, 0%, 0%, 6%));
 }
 
 /* Before any agent is there, the agents' row offers to add one; it looks like an agent pill. */
@@ -30,7 +194,6 @@
   gap: 6px;
   box-sizing: border-box;
   height: 32px;
-  margin-bottom: 8px;
   padding: 0 13px 0 10px;
   border: var(--upmade-chat-box-border, 1px solid #e4e4e7);
   border-radius: 999px;
@@ -481,6 +644,19 @@
   }
 
   .chat-add-agent upmade-icon {
+    transition: none;
+  }
+
+  .chat-agent-menu,
+  .chat-agent-menu.is-closing,
+  .chat-agent-pick {
+    animation-duration: 1ms;
+    animation-delay: 0ms;
+  }
+
+  .chat-agents-row > upmade-chat-agents,
+  .chat-agents-row > .chat-add-agent-pill,
+  .chat-agent-face {
     transition: none;
   }
 

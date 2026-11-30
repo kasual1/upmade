@@ -54,6 +54,13 @@ describe('upmade-chat-box', () => {
 
     const isAddAgentPill = (node: any) => node?.props?.class?.['chat-add-agent-pill'] === true;
     const added = [{ id: 'pink-1', label: 'Pink', color: '#FF6AB5' }];
+    const isOpen = (component: UpmadeChatBox) => !!component.agentMenuAnchor && !component.isAgentMenuClosing;
+    const reset = (component: UpmadeChatBox) => {
+      component.agentMenuAnchor = null;
+      component.isAgentMenuClosing = false;
+    };
+    beforeEach(() => jest.useFakeTimers());
+    afterEach(() => jest.useRealTimers());
 
     it('shows a "+" after the agents only with mentions on and agents to add', () => {
       const component = new UpmadeChatBox();
@@ -105,6 +112,8 @@ describe('upmade-chat-box', () => {
       expect(press({}).preventDefault).toHaveBeenCalled();
       expect(component.agentMenuAnchor).toEqual({ id: 'pill' });
       press({});
+      expect(isOpen(component)).toBe(false);
+      jest.runAllTimers();
       expect(component.agentMenuAnchor).toBeNull();
 
       component.agents = added;
@@ -112,20 +121,20 @@ describe('upmade-chat-box', () => {
       expect(component.agentMenuAnchor).toEqual({ id: 'plus' });
 
       // German layout: "+" has its own key, which types "*" with Shift.
-      component.agentMenuAnchor = null;
+      reset(component);
       press({ key: '*', code: 'BracketRight' });
       expect(component.agentMenuAnchor).toEqual({ id: 'plus' });
 
       // Ctrl+Shift+"]" on a US layout is not the shortcut.
-      component.agentMenuAnchor = null;
+      reset(component);
       expect(press({ key: '}', code: 'BracketRight' }).preventDefault).not.toHaveBeenCalled();
 
-      component.agentMenuAnchor = null;
+      reset(component);
       expect(press({ shiftKey: false }).preventDefault).not.toHaveBeenCalled();
       expect(component.agentMenuAnchor).toBeNull();
     });
 
-    it('opens a menu of the agents and emits the picked one without changing the text', () => {
+    it('opens a row of agent faces centred over the agents and emits the picked one without changing the text', () => {
       const component = new UpmadeChatBox();
       component.agentMentionsEnabled = true;
       component.agentMentionItems = items;
@@ -139,11 +148,24 @@ describe('upmade-chat-box', () => {
       button.props.onClick({ stopPropagation: () => {} });
       expect(component.agentMenuAnchor).toEqual({ id: 'anchor' });
 
-      const menu = findNode(component.render(), node => node?.type === 'upmade-drilldown-menu' && node.props?.['aria-label'] === 'Agents');
-      expect(menu.props.items.map((item: any) => item.label)).toEqual(['Pink', 'Green']);
-      menu.props.onItemSelect({ stopPropagation: () => {}, detail: { item: menu.props.items[1], parent: null } });
+      const tree = component.render();
+      const row = findNode(tree, node => node?.props?.class?.['chat-agents-row']);
+      expect(row.props.class['is-picking']).toBe(true);
+      const menu = findNode(row, node => node?.props?.class?.['chat-agent-menu']);
+      expect(menu.props.role).toBe('menu');
+      const picks: any[] = [];
+      findNode(menu, node => {
+        if (node?.props?.class === 'chat-agent-pick') {
+          picks.push(node);
+        }
+        return false;
+      });
+      expect(picks.map(pick => pick.props['aria-label'])).toEqual(['Pink', 'Green']);
+      picks[1].props.onClick();
 
       expect(emitSelect).toHaveBeenCalledWith({ item: items[1], parent: null });
+      expect(isOpen(component)).toBe(false);
+      jest.runAllTimers();
       expect(component.agentMenuAnchor).toBeNull();
       expect(component.value).toBe('Hello');
     });
@@ -517,9 +539,11 @@ describe('upmade-chat-box', () => {
       component.agent = pink;
       component.chips = [{ id: 'page', label: 'Page' }];
       const children = render(component).children.filter(Boolean);
-      expect(children[0].type).toBe('upmade-chat-agents');
-      expect(children[0].props.agents).toBe(agents);
-      expect(children[0].props.selectedId).toBe('pink');
+      expect(children[0].props.class['chat-agents-row']).toBe(true);
+      const row = children[0].children.filter(Boolean)[0];
+      expect(row.type).toBe('upmade-chat-agents');
+      expect(row.props.agents).toBe(agents);
+      expect(row.props.selectedId).toBe('pink');
       expect(children[1].props.class).toBe('chat-chips');
       expect(input(component).props.placeholder).toBe('Nachricht an Pink...');
       // An app's own placeholder stays.

@@ -42,6 +42,7 @@ import {
   IUpmadeMenuItemSelectEvent,
   UPMADE_DEFAULT_CHAT_BOX_MENU_ITEMS,
   UPMADE_CHAT_BOX_MENU_AGENT_ITEMS,
+  UPMADE_CHAT_BOX_AGENT_SHAPES,
   UPMADE_CHAT_BOX_MENU_SELECTION_ITEM,
   UpmadeCursorLabelActionEvent,
   UpmadeCursorLabelClickEvent,
@@ -1353,7 +1354,7 @@ export class UpmadeEditor {
       const taken = this.getTakenChatBoxAgentNames();
       items = UPMADE_CHAT_BOX_MENU_AGENT_ITEMS.map((item) => {
         const agent = this.createNewChatBoxAgent(item, taken);
-        return { id: agent.id, label: this.getChatBoxAgentLabel(item), mentionLabel: agent.label, icon: "bot" as const, color: agent.color };
+        return { id: agent.id, label: this.getChatBoxAgentLabel(item), mentionLabel: agent.label, icon: "bot" as const, color: agent.color, shape: UPMADE_CHAT_BOX_AGENT_SHAPES[item.id] };
       });
     }
     this.chatAgentMentionItemsCache = { isEnabled, agents: this.agents, pending: this.pendingChatBoxAgents, terms: this.resolvedTerms, items };

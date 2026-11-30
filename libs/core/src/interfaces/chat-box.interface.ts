@@ -100,6 +100,16 @@ export interface UpmadeChatContextConfig {
   agentMentions?: boolean;
 }
 
+/** The body shapes of the agents, as drawn in the chat box's agent picker. */
+export type UpmadeAgentShape = 'squircle' | 'circle' | 'triangle' | 'bullet' | 'pill';
+
+/** The shapes of the default agents (`UPMADE_CHAT_BOX_MENU_AGENT_ITEMS`), by their ids. */
+export const UPMADE_CHAT_BOX_AGENT_SHAPES: Readonly<Record<string, UpmadeAgentShape>> = Object.freeze({
+  pink: 'squircle',
+  green: 'circle',
+  yellow: 'triangle',
+});
+
 /** An agent the chat box shows above itself, as a circle with a dot in its colour that opens up into a pill with its name. */
 export interface UpmadeChatBoxAgent {
   /** The agent's ID. */
@@ -138,6 +148,8 @@ export interface UpmadeChatBoxAgentMentionItem {
   icon?: UpmadeIconName;
   /** Colour of the icon, any CSS colour. The theme's icon colour when omitted. */
   color?: string;
+  /** The agent's body in the chat box's agent picker, as on the website's agents; `squircle` when omitted. */
+  shape?: UpmadeAgentShape;
   /** Further words the query matches, not shown, e.g. a localized kind (`'Agent'`). */
   keywords?: string[];
   /** Entries the item opens in place, sliding in as the next level of the menu; the item itself is not mentioned. */

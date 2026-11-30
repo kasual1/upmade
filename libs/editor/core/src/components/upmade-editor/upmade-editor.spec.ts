@@ -481,9 +481,9 @@ describe('UpmadeEditor', () => {
 
       it('offers every default agent, named and coloured like its chip', () => {
         expect((component as any).getChatAgentMentionItems()).toEqual([
-          { id: PINK, label: 'Rosa', mentionLabel: 'Rosa', icon: 'bot', color: '#FF6AB5' },
-          { id: GREEN, label: 'Grün', mentionLabel: 'Grün', icon: 'bot', color: '#4ADE80' },
-          { id: 'upmade-chat-box-agent-yellow', label: 'Gelb', mentionLabel: 'Gelb', icon: 'bot', color: '#FFD60A' },
+          { id: PINK, label: 'Rosa', mentionLabel: 'Rosa', icon: 'bot', color: '#FF6AB5', shape: 'squircle' },
+          { id: GREEN, label: 'Grün', mentionLabel: 'Grün', icon: 'bot', color: '#4ADE80', shape: 'circle' },
+          { id: 'upmade-chat-box-agent-yellow', label: 'Gelb', mentionLabel: 'Gelb', icon: 'bot', color: '#FFD60A', shape: 'triangle' },
         ]);
       });
 

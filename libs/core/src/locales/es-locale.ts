@@ -105,6 +105,7 @@ export const ES_LOCALE: UpmadeLocale = {
     'chatBox.stop': 'Detener',
     'chatBox.thinking': 'Pensando...',
     'chatBox.addAgent': 'Añadir agente',
+    'chatBox.agentMenu.close': 'Cerrar',
     'chatBox.removeChip': 'Quitar',
     'chatBox.moreChips': 'más',
     'chatBox.menu': 'Añadir',
