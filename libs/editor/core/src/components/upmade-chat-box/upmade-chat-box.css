@@ -23,6 +23,80 @@
   margin-bottom: 8px;
 }
 
+/* Before any agent is there, the agents' row offers to invite one; it looks like an agent pill. */
+.chat-invite-agent {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  box-sizing: border-box;
+  height: 32px;
+  margin-bottom: 8px;
+  padding: 0 13px 0 10px;
+  border: var(--upmade-chat-box-border, 1px solid #e4e4e7);
+  border-radius: 999px;
+  background-color: var(--upmade-chat-box-background-color, #ffffff);
+  box-shadow: var(--upmade-chat-box-chip-box-shadow, 0 4px 12px -6px rgba(20, 18, 31, 0.18));
+  color: var(--upmade-chat-box-text-color, #0a0a0a);
+  font-family: var(--upmade-global-font-family, sans-serif);
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: var(--upmade-global-pointer-cursor, pointer);
+  pointer-events: auto;
+  transition: background-color 150ms ease;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.chat-invite-agent:hover:not(:disabled),
+.chat-invite-agent.is-open {
+  background-color: var(--upmade-chat-box-menu-button-hover-background-color, hsl(0, 0%, 0%, 6%));
+}
+
+.chat-invite-agent:focus-visible {
+  outline: 2px solid var(--upmade-chat-box-accent-color, var(--upmade-chat-box-button-background-color, #4A7DFF));
+  outline-offset: 2px;
+}
+
+.chat-invite-agent:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+/* The "+" after the agents: a 32px circle like an agent, adding another one. */
+.chat-add-agent {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: var(--upmade-chat-box-border, 1px solid #e4e4e7);
+  border-radius: 50%;
+  background-color: var(--upmade-chat-box-background-color, #ffffff);
+  box-shadow: var(--upmade-chat-box-chip-box-shadow, 0 4px 12px -6px rgba(20, 18, 31, 0.18));
+  color: var(--upmade-chat-box-menu-button-color, #52525b);
+  cursor: var(--upmade-global-pointer-cursor, pointer);
+  pointer-events: auto;
+  transition: background-color 150ms ease;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.chat-add-agent:hover:not(:disabled),
+.chat-add-agent.is-open {
+  background-color: var(--upmade-chat-box-menu-button-hover-background-color, hsl(0, 0%, 0%, 6%));
+}
+
+.chat-add-agent:focus-visible {
+  outline: 2px solid var(--upmade-chat-box-accent-color, var(--upmade-chat-box-button-background-color, #4A7DFF));
+  outline-offset: 2px;
+}
+
+.chat-add-agent:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
 /* Chips share one row above the card, no wider than the box; long chips shorten first. */
 .chat-chips {
   display: flex;
@@ -313,22 +387,10 @@
   bottom: calc(var(--upmade-chat-box-collapsed-padding-y, 14px) - 4px);
 }
 
-/* With the "+" menu or the agent button, the single row starts after it; with both, after the second. */
+/* With the "+" menu, the single row starts after it. */
 .collapsed.has-menu .chat-input,
-.collapsed.has-menu .chat-preview,
-.collapsed.has-agent-button .chat-input,
-.collapsed.has-agent-button .chat-preview {
+.collapsed.has-menu .chat-preview {
   padding-left: calc(var(--upmade-chat-box-button-inset, 10px) + 38px);
-}
-
-.collapsed.has-menu.has-agent-button .chat-input,
-.collapsed.has-menu.has-agent-button .chat-preview {
-  padding-left: calc(var(--upmade-chat-box-button-inset, 10px) + 70px);
-}
-
-/* The agent button sits right of the "+" button. */
-.has-menu .chat-agent-button {
-  left: calc(var(--upmade-chat-box-button-inset, 10px) + 32px);
 }
 
 /* Long text in an unfocused collapsed box stays on one line instead of peeking into the padding. */
@@ -374,13 +436,8 @@
   top: calc(var(--upmade-chat-box-collapsed-padding-y, 14px) + var(--chat-optical-offset));
 }
 
-.collapsed.has-menu .chat-thinking,
-.collapsed.has-agent-button .chat-thinking {
+.collapsed.has-menu .chat-thinking {
   left: calc(var(--upmade-chat-box-button-inset, 10px) + 38px);
-}
-
-.collapsed.has-menu.has-agent-button .chat-thinking {
-  left: calc(var(--upmade-chat-box-button-inset, 10px) + 70px);
 }
 
 @keyframes chat-thinking-shimmer {

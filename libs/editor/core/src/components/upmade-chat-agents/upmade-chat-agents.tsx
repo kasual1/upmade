@@ -85,6 +85,8 @@ export class UpmadeChatAgents {
         {agents.length > 0 && (
           <div class="agents" role="group" aria-label={this.terms['chatBox.menu.agent'] ?? 'Agents'}>
             {agents.map(agent => this.renderAgent(agent))}
+            {/* E.g. the chat box's button that adds another agent, after the last one. */}
+            <slot />
           </div>
         )}
       </Host>

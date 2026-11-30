@@ -45,15 +45,19 @@ function findNode(node: any, predicate: (value: any) => boolean): any {
 }
 
 describe('upmade-chat-box', () => {
-  describe('agent button', () => {
+  describe('agent menu', () => {
     const items = [
       { id: 'pink', label: 'Pink', icon: 'bot' as const, color: '#FF6AB5' },
       { id: 'green', label: 'Green', mentionLabel: 'Green 2', icon: 'bot' as const, color: '#4ADE80' },
     ];
-    const isAgentButton = (node: any) => node?.props?.class?.['chat-agent-button'] === true;
+    const isAgentButton = (node: any) => node?.props?.class?.['chat-add-agent'] === true;
 
-    it('shows only with mentions on and agents to add', () => {
+    const isInviteButton = (node: any) => node?.props?.class?.['chat-invite-agent'] === true;
+    const added = [{ id: 'pink-1', label: 'Pink', color: '#FF6AB5' }];
+
+    it('shows a "+" after the agents only with mentions on and agents to add', () => {
       const component = new UpmadeChatBox();
+      component.agents = added;
       component.agentMentionItems = items;
       component.agentMentionsEnabled = false;
       expect(findNode(component.render(), isAgentButton)).toBeNull();
@@ -66,10 +70,30 @@ describe('upmade-chat-box', () => {
       expect(findNode(component.render(), isAgentButton)).not.toBeNull();
     });
 
+    it('offers "Invite agent" above the box instead while no agent is there', () => {
+      const component = new UpmadeChatBox();
+      component.agentMentionsEnabled = true;
+      component.agentMentionItems = items;
+      component.agents = [];
+
+      const tree = component.render();
+      expect(findNode(tree, isAgentButton)).toBeNull();
+      const invite = findNode(tree, isInviteButton);
+      expect(findNode(invite, node => typeof node === 'string' && node === 'Invite agent') ?? invite.children.flat()).toBeTruthy();
+
+      (component as any).inviteAgentButtonRef = { id: 'invite' };
+      invite.props.onClick({ stopPropagation: () => {} });
+      expect(component.agentMenuAnchor).toEqual({ id: 'invite' });
+
+      component.agents = added;
+      expect(findNode(component.render(), isInviteButton)).toBeNull();
+    });
+
     it('opens a menu of the agents and emits the picked one without changing the text', () => {
       const component = new UpmadeChatBox();
       component.agentMentionsEnabled = true;
       component.agentMentionItems = items;
+      component.agents = added;
       component.value = 'Hello';
       const emitSelect = jest.fn();
       Object.defineProperty(component, 'agentMentionItemSelect', { value: { emit: emitSelect } });

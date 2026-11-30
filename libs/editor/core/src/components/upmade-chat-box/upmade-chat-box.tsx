@@ -175,7 +175,7 @@ export class UpmadeChatBox {
   /** The "+" button while its menu is open (the portal's anchor), else `null`. */
   @State() menuAnchor: HTMLElement | null = null;
 
-  /** The agent button while its menu of the agents one can add (`agentMentionItems`) is open. */
+  /** The "Invite agent" or "+" button after the agents while its menu of the agents one can add (`agentMentionItems`) is open. */
   @State() agentMenuAnchor: HTMLElement | null = null;
 
   /** The "+" menu's items as shown: copies with hidden ones left out and labels translated, at every level. Resolved when the menu opens. */
@@ -797,7 +797,7 @@ export class UpmadeChatBox {
   private renderAgents() {
     const agents = this.agents ?? [];
     if (agents.length === 0) {
-      return null;
+      return this.renderInviteAgent();
     }
     return (
       <upmade-chat-agents
@@ -815,7 +815,9 @@ export class UpmadeChatBox {
           event.stopPropagation();
           this.agentRemove.emit(event.detail);
         }}
-      ></upmade-chat-agents>
+      >
+        {this.renderAddAgent()}
+      </upmade-chat-agents>
     );
   }
 
@@ -1076,16 +1078,67 @@ export class UpmadeChatBox {
     );
   }
 
-  // ─── Agent button ───────────────────────────────────────────────────────────
+  // ─── Agent menu ───────────────────────────────────────────────────────────
 
   private agentMenuButtonRef?: HTMLButtonElement;
+
+  private inviteAgentButtonRef?: HTMLButtonElement;
 
   /** The agent menu's items and the mention items they stand for, rebuilt only when `agentMentionItems` change. */
   private agentMenuCache?: { items: UpmadeChatBoxAgentMentionItem[]; menuItems: IUpmadeMenuItem[]; sources: Map<IUpmadeMenuItem, UpmadeChatBoxAgentMentionItem> };
 
-  /** Whether the agent button shows: with `@` mentions on and agents to add. */
-  private get hasAgentButton(): boolean {
+  /** Whether agents can be added from a menu: with `@` mentions on and agents to add. */
+  private get hasAgentMenu(): boolean {
     return this.agentMentionsEnabled && this.agentMentionItems?.length > 0;
+  }
+
+  /** The small "+" after the agents, which opens the agent menu to add another one. */
+  private renderAddAgent() {
+    if (!this.hasAgentMenu) {
+      return null;
+    }
+    const label = this.terms['chatBox.inviteAgent'] ?? 'Invite agent';
+    const isOpen = !!this.agentMenuAnchor;
+    return (
+      <button
+        ref={el => (this.agentMenuButtonRef = el)}
+        class={{ 'chat-add-agent': true, 'is-open': isOpen }}
+        type="button"
+        aria-label={label}
+        title={label}
+        aria-haspopup="menu"
+        aria-expanded={String(isOpen)}
+        disabled={this.disabled}
+        onMouseDown={this.preventFocusChange}
+        onClick={event => this.toggleAgentMenu(event, this.agentMenuButtonRef)}
+      >
+        <upmade-icon name="plus" size={14} aria-hidden="true"></upmade-icon>
+      </button>
+    );
+  }
+
+  /** The "Invite agent" button in the agents' row, while there are no agents yet; it opens the agent menu. */
+  private renderInviteAgent() {
+    if (!this.hasAgentMenu) {
+      return null;
+    }
+    const label = this.terms['chatBox.inviteAgent'] ?? 'Invite agent';
+    const isOpen = !!this.agentMenuAnchor;
+    return (
+      <button
+        ref={el => (this.inviteAgentButtonRef = el)}
+        class={{ 'chat-invite-agent': true, 'is-open': isOpen }}
+        type="button"
+        aria-haspopup="menu"
+        aria-expanded={String(isOpen)}
+        disabled={this.disabled}
+        onMouseDown={this.preventFocusChange}
+        onClick={event => this.toggleAgentMenu(event, this.inviteAgentButtonRef)}
+      >
+        <upmade-icon name="bot" size={16} aria-hidden="true"></upmade-icon>
+        <span>{label}</span>
+      </button>
+    );
   }
 
   private getAgentMenuItems(): IUpmadeMenuItem[] {
@@ -1111,7 +1164,7 @@ export class UpmadeChatBox {
     return menuItems;
   }
 
-  private toggleAgentMenu = (event: MouseEvent): void => {
+  private toggleAgentMenu = (event: MouseEvent, anchor: HTMLElement | undefined = this.agentMenuButtonRef): void => {
     event.stopPropagation();
     if (this.agentMenuAnchor) {
       this.closeAgentMenu();
@@ -1120,7 +1173,7 @@ export class UpmadeChatBox {
     // Other open menus of the editor close, as with the "+" menu.
     window.dispatchEvent(new CustomEvent('upmade-dismiss-menus'));
     this.closeMenu();
-    this.agentMenuAnchor = this.agentMenuButtonRef ?? null;
+    this.agentMenuAnchor = anchor ?? null;
   };
 
   private closeAgentMenu = (): void => {
@@ -1141,26 +1194,13 @@ export class UpmadeChatBox {
     this.textareaRef?.focus();
   };
 
+  /** The menu of the agents one can add, opened by "Invite agent" or the "+" after the agents. */
   private renderAgentMenu() {
-    if (!this.hasAgentButton) {
+    if (!this.hasAgentMenu) {
       return null;
     }
     const label = this.terms['chatBox.menu.agent'] ?? 'Agents';
-    const isOpen = !!this.agentMenuAnchor;
     return [
-      <button
-        ref={el => (this.agentMenuButtonRef = el)}
-        class={{ 'chat-menu-button': true, 'chat-agent-button': true, 'is-open': isOpen }}
-        type="button"
-        aria-label={label}
-        title={label}
-        aria-haspopup="menu"
-        aria-expanded={String(isOpen)}
-        disabled={this.disabled}
-        onClick={this.toggleAgentMenu}
-      >
-        <upmade-icon name="bot" size={16} aria-hidden="true"></upmade-icon>
-      </button>,
       // Opens above the button when there is no room below; closes on Escape and outside clicks.
       <upmade-portal anchor={this.agentMenuAnchor} offsetY={4} onClose={this.closeAgentMenu}>
         <upmade-drilldown-menu
@@ -1297,7 +1337,7 @@ export class UpmadeChatBox {
         {this.renderChips()}
         <div class="chat-box" aria-busy={this.loading ? 'true' : 'false'}>
           {this.renderAgentMentionMenu()}
-          <div class={{ 'chat-input-container': true, collapsed: this.mode === 'collapsed', 'has-preview': showPreview, 'is-thinking': showThinking, 'has-menu': this.menuItems?.length > 0, 'has-agent-button': this.hasAgentButton }}>
+          <div class={{ 'chat-input-container': true, collapsed: this.mode === 'collapsed', 'has-preview': showPreview, 'is-thinking': showThinking, 'has-menu': this.menuItems?.length > 0 }}>
             {this.renderMenu()}
             {this.renderAgentMenu()}
             <textarea
