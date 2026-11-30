@@ -103,6 +103,7 @@ export const PL_LOCALE: UpmadeLocale = {
     'chatBox.agentWorking': 'pracuje',
     'chatBox.submit': 'Wyślij',
     'chatBox.stop': 'Zatrzymaj',
+    'chatBox.thinking': 'Myślę...',
     'chatBox.removeChip': 'Usuń',
     'chatBox.moreChips': 'więcej',
     'chatBox.menu': 'Dodaj',

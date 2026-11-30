@@ -60,7 +60,7 @@ export class UpmadeChatBox {
   /** Whether the chat box is disabled. */
   @Prop() disabled: boolean = false;
 
-  /** Whether to show a circulating progress indicator around the chat box border. */
+  /** Whether the agent is working: an empty box shows a shimmering "Thinking..." label and the send button stops it. */
   @Prop() loading: boolean = false;
 
   /** Resolved localized strings keyed by term key, supplied by the editor. */
@@ -1186,6 +1186,9 @@ export class UpmadeChatBox {
     const lines = (this.value ?? '').split('\n');
     const showPreview = this.mode === 'collapsed' && !this.isFocused && lines.length > 1;
     const isAgentMentionMenuOpen = this.getVisibleAgentMentionItems().length > 0;
+    // While the agent works, an empty box shows a shimmering label in place of the placeholder.
+    const showThinking = this.loading && !this.value;
+    const thinkingLabel = this.terms['chatBox.thinking'] ?? 'Thinking...';
 
     return (
       <Host>
@@ -1193,18 +1196,13 @@ export class UpmadeChatBox {
         {this.renderChips()}
         <div class="chat-box" aria-busy={this.loading ? 'true' : 'false'}>
           {this.renderAgentMentionMenu()}
-          {this.loading && (
-            <svg class="chat-progress" aria-hidden="true">
-              <rect class="chat-progress-ring" x="1" y="1" pathLength="100" />
-            </svg>
-          )}
           <div class={{ 'chat-input-container': true, collapsed: this.mode === 'collapsed', 'has-preview': showPreview, 'has-menu': this.menuItems?.length > 0 }}>
             {this.renderMenu()}
             <textarea
               ref={el => (this.textareaRef = el)}
               class={{ 'chat-input': true, scrollable: this.isScrollable }}
               value={this.value}
-              placeholder={this.resolvedPlaceholder}
+              placeholder={showThinking ? '' : this.resolvedPlaceholder}
               aria-label={this.resolvedPlaceholder}
               aria-autocomplete={this.agentMentionsEnabled ? 'list' : undefined}
               aria-expanded={this.agentMentionsEnabled ? String(isAgentMentionMenuOpen) : undefined}
@@ -1220,6 +1218,11 @@ export class UpmadeChatBox {
               onPointerUp={this.scheduleCaretUpdate}
               onTransitionEnd={this.scheduleCaretUpdate}
             ></textarea>
+            {showThinking && (
+              <div class="chat-thinking" role="status">
+                {thinkingLabel}
+              </div>
+            )}
             {showPreview && (
               <div class="chat-preview" aria-hidden="true">
                 {lines[0]}…
