@@ -89,6 +89,33 @@ describe('upmade-chat-box', () => {
       expect(findNode(component.render(), isAddAgentPill)).toBeNull();
     });
 
+    it('toggles the menu with Ctrl+Shift+"+" instead of zooming, at the visible button', () => {
+      const component = new UpmadeChatBox();
+      component.agentMentionsEnabled = true;
+      component.agentMentionItems = items;
+      component.agents = [];
+      (component as any).addAgentPillRef = { id: 'pill' };
+      (component as any).agentMenuButtonRef = { id: 'plus' };
+      const press = (init: Partial<KeyboardEvent>) => {
+        const event = { key: '+', code: 'Equal', shiftKey: true, ctrlKey: true, metaKey: false, altKey: false, repeat: false, isComposing: false, preventDefault: jest.fn(), stopPropagation: jest.fn(), composedPath: () => [], ...init } as any;
+        component.handleWindowKeyDown(event);
+        return event;
+      };
+
+      expect(press({}).preventDefault).toHaveBeenCalled();
+      expect(component.agentMenuAnchor).toEqual({ id: 'pill' });
+      press({});
+      expect(component.agentMenuAnchor).toBeNull();
+
+      component.agents = added;
+      press({ metaKey: true, ctrlKey: false, key: '=', code: 'Equal' });
+      expect(component.agentMenuAnchor).toEqual({ id: 'plus' });
+
+      component.agentMenuAnchor = null;
+      expect(press({ shiftKey: false }).preventDefault).not.toHaveBeenCalled();
+      expect(component.agentMenuAnchor).toBeNull();
+    });
+
     it('opens a menu of the agents and emits the picked one without changing the text', () => {
       const component = new UpmadeChatBox();
       component.agentMentionsEnabled = true;

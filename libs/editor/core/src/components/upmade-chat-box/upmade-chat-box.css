@@ -82,6 +82,15 @@
   -webkit-tap-highlight-color: transparent;
 }
 
+/* The "+" turns a quarter turn to the right while its menu opens, and back to the left as it closes. */
+.chat-add-agent upmade-icon {
+  transition: transform 200ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.chat-add-agent.is-open upmade-icon {
+  transform: rotate(90deg);
+}
+
 .chat-add-agent:hover:not(:disabled),
 .chat-add-agent.is-open {
   background-color: var(--upmade-chat-box-menu-button-hover-background-color, hsl(0, 0%, 0%, 6%));
@@ -469,6 +478,10 @@
 @media (prefers-reduced-motion: reduce) {
   .chat-thinking {
     animation: none;
+  }
+
+  .chat-add-agent upmade-icon {
+    transition: none;
   }
 
   .chat-input {

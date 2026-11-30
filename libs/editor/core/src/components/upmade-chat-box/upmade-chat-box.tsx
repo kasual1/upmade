@@ -229,10 +229,13 @@ export class UpmadeChatBox {
 
   /**
    * Ctrl+I toggles chat focus, and Alt+Q selects the next of the `agents`, unless another editable element owns the
-   * keystroke.
+   * keystroke. Ctrl+Shift+"+" toggles the "Add agent" menu instead of zooming the page.
    */
   @Listen('keydown', { target: 'window' })
   handleWindowKeyDown(event: KeyboardEvent): void {
+    if (this.handleAddAgentShortcut(event)) {
+      return;
+    }
     if (this.disabled || isComposingKey(event) || event.shiftKey || event.metaKey) {
       return;
     }
@@ -272,6 +275,34 @@ export class UpmadeChatBox {
     } else {
       textarea?.focus();
     }
+  }
+
+  /**
+   * Ctrl+Shift+"+" (Cmd+Shift+"+" on macOS) opens or closes the "Add agent" menu at the visible "Add agent" or "+"
+   * button. The browser's zoom, its default, never happens while agents can be added, unless a dialog owns the keystroke.
+   * Returns whether the key was the shortcut.
+   */
+  private handleAddAgentShortcut(event: KeyboardEvent): boolean {
+    // By the key's place as well: with Shift, the "=" key types "+" on US layouts but other characters elsewhere.
+    const isPlusKey = event.key === '+' || event.code === 'Equal' || event.code === 'NumpadAdd';
+    if (!isPlusKey || !event.shiftKey || !(event.ctrlKey || event.metaKey) || event.altKey) {
+      return false;
+    }
+    if (this.disabled || !this.hasAgentMenu) {
+      return true;
+    }
+    const isInsideDialog = event
+      .composedPath()
+      .some(el => el instanceof HTMLElement && (el.tagName === 'DIALOG' || el.tagName === 'UPMADE-DIALOG' || el.getAttribute('role') === 'dialog'));
+    if (isInsideDialog) {
+      return true;
+    }
+    event.preventDefault();
+    if (event.repeat) {
+      return true;
+    }
+    this.toggleAgentMenu(event, this.agents?.length > 0 ? this.agentMenuButtonRef : this.addAgentPillRef);
+    return true;
   }
 
   /** Selects the agent after the selected one in `agents`, the first after the last, or the first while none is selected. */
@@ -1164,7 +1195,7 @@ export class UpmadeChatBox {
     return menuItems;
   }
 
-  private toggleAgentMenu = (event: MouseEvent, anchor: HTMLElement | undefined = this.agentMenuButtonRef): void => {
+  private toggleAgentMenu = (event: Event, anchor: HTMLElement | undefined = this.agentMenuButtonRef): void => {
     event.stopPropagation();
     if (this.agentMenuAnchor) {
       this.closeAgentMenu();
