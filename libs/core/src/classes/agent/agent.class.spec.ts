@@ -937,6 +937,25 @@ describe('UpmadeAgent', () => {
         expect(agent.state.attachedTo).toMatchObject({ objectId: frame.id, selector: '#play' });
       });
 
+      it('keeps the selection when hovering or scrolling over an element of another object', async () => {
+        const selected = addShape(0, 0, 50, 50);
+        const frame: any = addShape(100, 100, 200, 100);
+        makeInteractive(frame, { '#list': { x: 10, y: 20, width: 100, height: 60 } });
+        const agent = add(new UpmadeAgent({ name: 'A', position: { x: 0, y: 0 } }));
+        await expect(settle(agent.select([selected.id], { instant: true }))).resolves.toMatchObject({ completed: true });
+
+        // Moving the cursor never changes the selection, animated or instant.
+        for (const instant of [false, true]) {
+          await expect(settle(agent.interactWithElement({ objectId: frame.id, selector: '#list' }, { type: 'hover' }, { instant }))).resolves.toMatchObject({ completed: true });
+          await expect(settle(agent.interactWithElement({ objectId: frame.id, selector: '#list' }, { type: 'scroll', deltaY: 200 }, { instant }))).resolves.toMatchObject({ completed: true });
+          expect(core.agenticActionManager.getSelection(agent.id)).toEqual([selected.id]);
+        }
+
+        // A click on the element presses elsewhere: it clears the selection.
+        await expect(settle(agent.interactWithElement({ objectId: frame.id, selector: '#list' }, { type: 'click' }, { instant: true }))).resolves.toMatchObject({ completed: true });
+        expect(core.agenticActionManager.getSelection(agent.id)).toEqual([]);
+      });
+
       it('does not attach when an instant interaction fails, and stops tracking the element', async () => {
         const frame: any = addShape(100, 100, 200, 100);
         const tracked = makeInteractive(frame, {}, () => ({ completed: false, reason: 'not-found', message: 'No element matches the selector.' }));

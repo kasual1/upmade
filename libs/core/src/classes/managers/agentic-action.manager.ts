@@ -375,8 +375,9 @@ export class UpmadeAgenticActionManager implements UpmadeAgenticRunHost {
       if (run.deselectOnPress) this.applyDeselect(run);
       this.selectCreatedObjects(run, map, outcome.objectIds, createdIds);
     } else if (run.clearedSelection && !(keep && run.hasMutated) && this.getSelection(run.cursorId).length === 0) {
-      // Nothing happened: the selection the action cleared comes back (without objects deleted meanwhile).
-      const existing = map ? run.clearedSelection.filter(id => !!map.findById(id)) : [];
+      // Nothing happened: the selection the action cleared comes back, without objects deleted meanwhile or
+      // claimed by another cursor since the press (two cursors must never hold the same object).
+      const existing = map ? run.clearedSelection.filter(id => !!map.findById(id) && !this.isClaimedByOther(id, run.cursorId, 'target')) : [];
       if (existing.length > 0) this.setSelection(run.cursorId, existing);
     }
     if (outcome.kind === 'commit' && run.finalAttachment) {
@@ -790,6 +791,8 @@ export class UpmadeAgenticActionManager implements UpmadeAgenticRunHost {
       return;
     }
     if (SELECTION_RULE_EXEMPT_ACTIONS.has(run.action.type)) return;
+    // Hovering or scrolling over an element only moves the cursor (it never presses), like a person's mouse.
+    if (run.action.type === 'interactWithElement' && (run.action.interaction.type === 'hover' || run.action.interaction.type === 'scroll')) return;
     const touched = this.getTouchedObjectIds(run, preparation);
     if (touched.length > 0 && touched.every(id => selection.expanded.has(id))) return;
     run.deselectOnPress = true;
