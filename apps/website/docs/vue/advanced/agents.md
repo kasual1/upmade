@@ -45,7 +45,9 @@ const session = new UpmadeChatSession({
 </template>
 ```
 
-The chat box now sends its prompts to the session, shows its progress, and stops it with its stop button. The model can look at the canvas, create and change shapes, texts, strokes, and connectors, draw images, and pan and zoom the view. Chips in `chatBoxChips` with an `objectId` tell it which objects a prompt is about.
+The chat box now sends its prompts to the session, shows its progress, and stops it with its stop button. The model can look at the canvas, create and change shapes, texts, strokes, and connectors, draw images, and pan and zoom the view. The editor shows a chip for every selected object, which tells it which objects a prompt is about.
+
+The "Add agent" button above the chat box and the chat box's `@` menu offer three agents by default (pink, green, yellow). Picking one shows an agent chip in its colour before the other chips. A prompt sent with it adds that agent to the board unless it is there, flying out of the chat box, and runs as it in [`session.forAgent(agent)`](../api-reference/chat-session.md#foragent): a session with the same options but its own conversation, one per agent. Those prompts are not in `session.messages`, and the session's events don't report them: subscribe to the sessions that `agent-session` reports. The chat box shows their progress too, and its stop button stops them.
 
 | Option | Description |
 |--------|-------------|
@@ -191,7 +193,7 @@ async function onReady() {
 
 ## Conflicts
 
-Agents never take an object away from a person. Every action resolves with `{ completed, reason?, objectIds? }`. An action on an object that the user or a collaborator is working on, or that another agent has claimed, is refused or stops, with a `reason` such as `'user-selected'`. The canvas tools give the model the same reason, with a hint to leave the object alone. See [UpmadeAgenticActionFailureReason](../api-reference/agent.md#upmadeagenticactionfailurereason) for all reasons.
+Agents never take an object away from a person. Every action resolves with `{ completed, reason?, objectIds? }`. An action on an object that the user or a collaborator is working on, or that another agent has claimed, is refused or stops, with a `reason` such as `'user-selected'`. When the user has the object selected or is working on it, the agent's cursor label says so for a few seconds ("Selected by you") and wiggles, and its cursor goes to the object if the action had not started yet. In a chat session working as the agent, such a conflict also ends the prompt, with the status `'blocked'`. The canvas tools give the model the same reason, with a hint to leave the object alone. See [UpmadeAgenticActionFailureReason](../api-reference/agent.md#upmadeagenticactionfailurereason) for all reasons.
 
 Objects that an agent creates get its `id` as their `userId`, and `objectsAdded`, `objectsUpdated`, and `objectsRemoved` carry a `source` that names the agent.
 

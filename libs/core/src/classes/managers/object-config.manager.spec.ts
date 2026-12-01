@@ -182,4 +182,16 @@ describe('UpmadeObjectConfigManager', () => {
       expect(hasTitlebar).toHaveBeenCalledTimes(1);
     });
   });
+
+  describe('isReferenceable', () => {
+    it('defaults to true and follows the config per object', () => {
+      const page = createObject('page', { __class__: 'UpmadeIframeObject' });
+      const shape = createObject('shape');
+      expect(manager.isReferenceable(shape)).toBe(true);
+
+      setConfig({ isReferenceable: object => object.__class__ === 'UpmadeIframeObject' });
+      expect(manager.isReferenceable(page)).toBe(true);
+      expect(manager.isReferenceable(shape)).toBe(false);
+    });
+  });
 });

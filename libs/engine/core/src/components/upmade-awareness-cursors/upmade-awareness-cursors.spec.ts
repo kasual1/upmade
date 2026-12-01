@@ -8,6 +8,7 @@ jest.mock('@stencil/core', () => ({
 class MockUpmadePath { }
 class MockUpmadeLine { }
 class MockUpmadeShape { }
+class MockUpmadeSelectionGroup { }
 
 jest.mock('@upmade/core/src/classes/objects/path.class', () => ({
   UpmadePath: MockUpmadePath,
@@ -17,6 +18,9 @@ jest.mock('@upmade/core/src/classes/objects/line.class', () => ({
 }));
 jest.mock('@upmade/core/src/classes/objects/shape.class', () => ({
   UpmadeShape: MockUpmadeShape,
+}));
+jest.mock('@upmade/core/src/classes/objects/selection-group.class', () => ({
+  UpmadeSelectionGroup: MockUpmadeSelectionGroup,
 }));
 
 import { UpmadeAwarenessCursors } from './upmade-awareness-cursors';
@@ -472,27 +476,243 @@ describe('UpmadeAwarenessCursors', () => {
     });
   });
 
-  describe('hasActiveDrawingCursors', () => {
-    it('should return false when no cursor has activeObjectId', () => {
-      component.componentDidLoad();
-
-      const callback = (mockCore.store.objects.onAwarenessChange as jest.Mock).mock.calls[0][0];
-      callback(createAwarenessStates([
-        { clientId: 2, user: { id: 'other', name: 'Other', color: '#00ff00' }, cursor: { x: 200, y: 200 } },
-      ]));
-
-      expect((component as any).hasActiveDrawingCursors()).toBe(false);
+  describe('selection labels', () => {
+    const polygonAt = (x: number, y: number, w: number, h: number) => ({
+      rotatedPolygon: {
+        topLeft: { x, y },
+        topRight: { x: x + w, y },
+        bottomRight: { x: x + w, y: y + h },
+        bottomLeft: { x, y: y + h },
+      },
     });
 
-    it('should return true when at least one cursor has activeObjectId', () => {
-      component.componentDidLoad();
+    const makeGroup = (props: { objectIds: string[]; clientId?: number; userId?: string }) =>
+      Object.assign(new MockUpmadeSelectionGroup(), props);
 
-      const callback = (mockCore.store.objects.onAwarenessChange as jest.Mock).mock.calls[0][0];
+    const setup = (groups: any[], objects: Record<string, any>) => {
+      (mockCore.store.objects as any).filter = jest.fn((predicate: (o: any) => boolean) => [...groups, ...Object.values(objects)].filter(predicate));
+      (mockCore.store.objects.findById as jest.Mock).mockImplementation((id: string) => objects[id]);
+      component.componentDidLoad();
+      return (mockCore.store.objects.onAwarenessChange as jest.Mock).mock.calls[0][0];
+    };
+
+    const renderNodes = () => {
+      const host = component.render() as any;
+      const flat = (host.$children$ ?? []).flat(Infinity).filter(Boolean);
+      const byKey = (key: string) => flat.find((candidate: any) => candidate.$key$ === key);
+      const hasLabel = (node: any) => (node.$children$ ?? []).some((child: any) => String(child.$attrs$?.class ?? '').includes('cursor-label'));
+      return { byKey, hasLabel };
+    };
+
+    it('keeps the cursor at the pointer and shows the label above the top-left of the collaborator\'s selection', () => {
+      const callback = setup([makeGroup({ objectIds: ['a', 'b'], clientId: 2 })], {
+        a: polygonAt(100, 80, 50, 50),
+        b: polygonAt(60, 120, 20, 20),
+      });
       callback(createAwarenessStates([
-        { clientId: 2, user: { id: 'other', name: 'Other', color: '#00ff00' }, cursor: { x: 200, y: 200 }, activeObjectId: 'path-1' },
+        { clientId: 2, user: { id: 'other', name: 'Other', color: '#00ff00' }, cursor: { x: 400, y: 400 } },
       ]));
 
-      expect((component as any).hasActiveDrawingCursors()).toBe(true);
+      expect((component as any).getSelectionAnchor(component.remoteCursors.get(2))).toEqual({ x: 60, y: 80 });
+
+      const { byKey, hasLabel } = renderNodes();
+      const cursor = byKey('cursor-2');
+      expect(cursor.$attrs$.style.transform).toBe('translate(400px, 400px)');
+      expect(hasLabel(cursor)).toBe(false);
+
+      const label = byKey('selection-label-2');
+      expect(label.$attrs$.style.transform).toBe('translate(60px, 80px)');
+      expect(hasLabel(label)).toBe(true);
+    });
+
+    it('moves the label back to the cursor once the selection is gone', () => {
+      const groups = [makeGroup({ objectIds: ['a'], clientId: 2 })];
+      const callback = setup(groups, { a: polygonAt(100, 80, 50, 50) });
+      const states = createAwarenessStates([
+        { clientId: 2, user: { id: 'other', name: 'Other', color: '#00ff00' }, cursor: { x: 400, y: 300 } },
+      ]);
+      callback(states);
+      expect(renderNodes().byKey('selection-label-2')).toBeDefined();
+
+      groups.length = 0;
+      callback(states);
+
+      const { byKey, hasLabel } = renderNodes();
+      expect(byKey('selection-label-2')).toBeUndefined();
+      expect(hasLabel(byKey('cursor-2'))).toBe(true);
+    });
+
+    it('hides the cursor of a collaborator with a selection once it rests, and shows it when it moves', () => {
+      jest.useFakeTimers();
+      jest.setSystemTime(new Date('2026-01-01T00:00:00Z'));
+      const callback = setup([makeGroup({ objectIds: ['a'], clientId: 2 })], { a: polygonAt(100, 80, 50, 50) });
+      const user = { id: 'other', name: 'Other', color: '#00ff00' };
+      callback(createAwarenessStates([{ clientId: 2, user, cursor: { x: 400, y: 300 } }]));
+      const staleOf = () => {
+        const classes = renderNodes().byKey('cursor-2').$attrs$.class;
+        return typeof classes === 'string' ? classes.split(/\s+/).includes('stale') : !!classes.stale;
+      };
+
+      expect(staleOf()).toBe(false);
+
+      // Resting: a re-render is scheduled for the moment it turns idle.
+      const versionBefore = component.objectVersion;
+      jest.advanceTimersByTime(1_600);
+      expect(component.objectVersion).toBe(versionBefore + 1);
+      expect(staleOf()).toBe(true);
+      expect(renderNodes().byKey('selection-label-2')).toBeDefined();
+
+      // Moving again, e.g. to drag the selection.
+      callback(createAwarenessStates([{ clientId: 2, user, cursor: { x: 420, y: 300 } }]));
+      expect(staleOf()).toBe(false);
+    });
+
+    it('keeps a resting cursor without a selection visible until it goes stale', () => {
+      const callback = setup([], {});
+      callback(createAwarenessStates([
+        { clientId: 2, user: { id: 'other', name: 'Other', color: '#00ff00' }, cursor: { x: 400, y: 300 } },
+      ]));
+      const cursor = component.remoteCursors.get(2)!;
+      cursor.lastCursorMove = Date.now() - 5_000;
+
+      expect((component as any).isStale(cursor)).toBe(false);
+    });
+
+    it("shows a collaborator's status in place of their name, on the cursor and above a selection", () => {
+      const groups: any[] = [];
+      const callback = setup(groups, { a: polygonAt(100, 80, 50, 50) });
+      const user = { id: 'other', name: 'Other', displayName: 'Other', color: '#00ff00' };
+      const textOf = (node: any) => {
+        const label = (node.$children$ ?? []).find((child: any) => String(child.$attrs$?.class ?? '').includes('cursor-label'));
+        const text = (label.$children$ ?? []).find((child: any) => String(child.$attrs$?.class ?? '').includes('cursor-label-text'));
+        return text.$children$?.[0]?.$text$;
+      };
+
+      callback(new Map([[2, { user, cursor: { x: 400, y: 300 }, status: 'typing…' }]]));
+      expect(component.remoteCursors.get(2)!.status).toBe('typing…');
+      expect(textOf(renderNodes().byKey('cursor-2'))).toBe('typing…');
+
+      groups.push(makeGroup({ objectIds: ['a'], clientId: 2 }));
+      callback(new Map([[2, { user, cursor: { x: 400, y: 300 }, status: 'typing…' }]]));
+      expect(textOf(renderNodes().byKey('selection-label-2'))).toBe('typing…');
+
+      callback(new Map([[2, { user, cursor: { x: 400, y: 300 }, status: null }]]));
+      expect(textOf(renderNodes().byKey('selection-label-2'))).toBe('Other');
+    });
+
+    it("shows no buttons on collaborators' labels by default, and the configured ones with userCursorActions", () => {
+      const callback = setup([], {});
+      callback(new Map([[2, { user: { id: 'other', color: '#00ff00' }, cursor: { x: 400, y: 300 } }]]));
+      const buttonsOf = () => {
+        const cursor = renderNodes().byKey('cursor-2');
+        const label = (cursor.$children$ ?? []).find((child: any) => String(child.$attrs$?.class ?? '').includes('cursor-label'));
+        return (label.$children$ ?? []).filter((child: any) => String(child.$attrs$?.class ?? '') === 'cursor-label-action');
+      };
+      expect(buttonsOf()).toHaveLength(0);
+
+      const onClick = jest.fn();
+      (mockCore as any).engine = { emitCursorLabelAction: jest.fn() };
+      component.labelActions = [{ id: 'follow', icon: 'x', label: 'Follow', onClick }];
+      const [button] = buttonsOf();
+      (button.$attrs$.onClick as (event: unknown) => void)({
+        currentTarget: { blur: jest.fn(), getBoundingClientRect: () => ({ x: 2 }) },
+        detail: 1,
+        stopPropagation: jest.fn(),
+      });
+      const detail = { actionId: 'follow', cursorKind: 'user', userId: 'other', clientId: 2, anchorRect: { x: 2 } };
+      expect(onClick).toHaveBeenCalledWith(detail);
+      expect((mockCore as any).engine.emitCursorLabelAction).toHaveBeenCalledWith(detail);
+    });
+
+    it('keeps a resting cursor with a status from going stale', () => {
+      const callback = setup([], {});
+      callback(new Map([[2, { user: { id: 'other', color: '#00ff00' }, cursor: { x: 400, y: 300 }, status: 'typing…' }]]));
+      const cursor = component.remoteCursors.get(2)!;
+      cursor.lastCursorMove = Date.now() - 60_000;
+      expect((component as any).isStale(cursor)).toBe(false);
+    });
+
+    it('ignores another tab\'s selection group and matches unstamped groups by user', () => {
+      const callback = setup(
+        [makeGroup({ objectIds: ['a'], clientId: 9, userId: 'other' }), makeGroup({ objectIds: ['b'], userId: 'third' })],
+        { a: polygonAt(10, 10, 5, 5), b: polygonAt(30, 40, 5, 5) },
+      );
+      callback(createAwarenessStates([
+        { clientId: 2, user: { id: 'other', name: 'Other', color: '#00ff00' }, cursor: { x: 400, y: 300 } },
+        { clientId: 3, user: { id: 'third', name: 'Third', color: '#0000ff' }, cursor: { x: 500, y: 300 } },
+      ]));
+
+      expect((component as any).getSelectionAnchor(component.remoteCursors.get(2))).toBeNull();
+      expect((component as any).getSelectionAnchor(component.remoteCursors.get(3))).toEqual({ x: 30, y: 40 });
+    });
+
+    it('keeps the label above the selection when the pointer leaves the canvas', () => {
+      const callback = setup([makeGroup({ objectIds: ['a'], clientId: 2 })], { a: polygonAt(20, 30, 10, 10) });
+      callback(createAwarenessStates([
+        { clientId: 2, user: { id: 'other', name: 'Other', color: '#00ff00' }, cursor: null },
+      ]));
+
+      const { byKey } = renderNodes();
+      expect(byKey('cursor-2')).toBeUndefined();
+      expect(byKey('selection-label-2').$attrs$.style.transform).toBe('translate(20px, 30px)');
+    });
+  });
+
+  describe('cursor label', () => {
+    interface VNode {
+      $tag$?: unknown;
+      $attrs$?: Record<string, any> | null;
+      $children$?: VNode[] | null;
+      $text$?: string;
+    }
+    const byClass = (node: VNode | null | undefined, className: string, out: VNode[] = []): VNode[] => {
+      if (!node) return out;
+      if (typeof node.$attrs$?.class === 'string' && node.$attrs$.class.split(' ').includes(className)) out.push(node);
+      (node.$children$ ?? []).forEach(child => byClass(child, className, out));
+      return out;
+    };
+    const renderUser = (user: Record<string, unknown>, cursor = { x: 200, y: 200 }) => {
+      component.componentDidLoad();
+      const callback = (mockCore.store.objects.onAwarenessChange as jest.Mock).mock.calls[0][0];
+      callback(new Map([[2, { user: { id: 'other', color: '#00ff00', ...user }, cursor }]]));
+      return component.render() as unknown as VNode;
+    };
+
+    it("shows a circle in the user's color before the name by default", () => {
+      const root = renderUser({ displayName: 'Ada' });
+      const [label] = byClass(root, 'cursor-label');
+      const [icon] = byClass(root, 'cursor-label-icon');
+
+      expect(label.$attrs$!.class).toContain('has-dot');
+      expect(label.$attrs$!.class).not.toContain('has-icon');
+      expect(icon.$tag$).toBe('span');
+      expect(icon.$attrs$!.class).toContain('cursor-label-dot');
+      expect(icon.$attrs$!.style).toEqual({ backgroundColor: '#00ff00' });
+      expect(byClass(root, 'cursor-label-text')[0].$children$?.[0]).toMatchObject({ $text$: 'Ada' });
+    });
+
+    it("draws the user's cursor icon as an image before the name", () => {
+      const root = renderUser({ displayName: 'Ada', cursorIcon: '<svg viewBox="0 0 1 1"/>' });
+      const [icon] = byClass(root, 'cursor-label-icon');
+
+      expect(icon.$tag$).toBe('img');
+      expect(decodeURIComponent(icon.$attrs$!.src)).toBe('data:image/svg+xml;charset=utf-8,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1 1"/>');
+    });
+
+    it('shows the circle instead of an icon a collaborator sends that cannot be drawn safely', () => {
+      const root = renderUser({ displayName: 'Ada', cursorIcon: '<img src=x onerror="alert(1)">' });
+      const icons = byClass(root, 'cursor-label-icon');
+      expect(icons).toHaveLength(1);
+      expect(icons[0].$tag$).toBe('span');
+      expect(icons[0].$attrs$!.class).toContain('cursor-label-dot');
+    });
+
+    it('shows the icon on the edge indicator of an off-screen user', () => {
+      const root = renderUser({ displayName: 'Ada Lovelace', cursorIcon: '/icons/ada.svg' }, { x: 5000, y: 200 });
+      const [label] = byClass(root, 'edge-label');
+
+      expect(byClass(label, 'cursor-label-icon')[0].$attrs$!.src).toBe('/icons/ada.svg');
+      expect(byClass(label, 'cursor-label-text')[0].$children$?.[0]).toMatchObject({ $text$: 'AL' });
     });
   });
 });

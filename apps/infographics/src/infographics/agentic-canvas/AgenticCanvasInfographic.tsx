@@ -50,8 +50,6 @@ export function AgenticCanvasInfographic() {
         isWorkspaceManagerVisible={false}
         isMoreMenuVisible={false}
         isZoomPanelVisible={false}
-        // The scene shows the agents by their cursors only, not in the avatar stack.
-        isAgentAvatarsVisible={false}
         style={{ display: 'block', height: '100%' }}
         onIsReady={onReady}
       />

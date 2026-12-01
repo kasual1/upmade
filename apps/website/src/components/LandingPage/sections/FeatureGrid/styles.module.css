@@ -1,0 +1,68 @@
+/* The design's .features / .feature / .feature-agent (L133-147); its padding (120px 112px, 72px on phones), side
+   gutters and top divider come from SectionShell (space="xl"). */
+
+/* below the fold: skip rendering until near the viewport. Paint containment clips at the section's padding box, which
+   spans the full width and has 120px (72px) of padding above the agents, so the agents' reach is not cut. */
+.section {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 800px;
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--lp-space-m) var(--lp-space-s);
+}
+
+.feature {
+  display: grid;
+  gap: 12px;
+  align-content: start;
+  min-width: 0;
+}
+
+/* the agent's box: the design's 136px (96px on phones), moved left by where its drawing starts inside it
+   (`--body-l`, a fraction of the box, set from agents.ts), so the drawing's left edge lines up with the title's */
+.agent {
+  --size: 136px;
+  width: var(--size);
+  height: var(--size);
+  margin: 0 0 10px calc(-1 * var(--body-l, 0) * var(--size));
+}
+
+.title {
+  font-size: var(--lp-fs-h3);
+  line-height: 1.2;
+  font-weight: 650;
+  letter-spacing: -0.03em;
+  text-wrap: balance;
+}
+
+.body {
+  max-width: 38ch;
+  font-size: var(--lp-fs-body);
+  line-height: 1.65;
+  color: var(--lp-soft);
+}
+
+@media (max-width: 960px) {
+  .grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 64px 48px;
+  }
+}
+
+@media (max-width: 620px) {
+  .grid {
+    grid-template-columns: 1fr;
+    gap: 52px;
+  }
+
+  .agent {
+    --size: 96px;
+  }
+
+  .title {
+    font-size: var(--lp-fs-h3-phone);
+  }
+}

@@ -77,13 +77,14 @@ endSceneBootstrap(): Promise<void>
 
 | Property | Type | Description |
 |----------|------|-------------|
-| chatBoxChips | UpmadeChatBoxChip[] | Chips shown above the chat box, e.g. the selected object or the element the next prompt refers to. Up to three share one row, the rest show as "+N more". The editor never changes them: pass a new array, for example when `chatChipRemove` fires. |
-| chatSession | UpmadeChatSession | A [chat session](./chat-session.md) the chat box sends its prompts to, with `chatBoxChips` as what they refer to. While it runs, the chat box shows its progress and its stop button stops it. |
+| chatContext | UpmadeChatContextConfig | Configures the [chips above the chat box](#chat-box-chips). Without it, selected objects get chips only once the user turns on "Objects" in the "+" menu. The editor's own agent chip, picked with "Add agent" above the chat box or with `@`, is shown before them. |
+| chatSession | UpmadeChatSession | A [chat session](./chat-session.md) the chat box sends its prompts to, with the chat box chips as what they refer to. A prompt sent with the agent chip runs in `forAgent(agent)` instead. While the session or one of its `forAgent()` sessions runs, the chat box shows its progress and its stop button stops them. |
 | chatBoxMode | 'collapsed' \| 'expanded' | Initial chat box mode. A collapsed chat box expands automatically when its text overflows one row. |
+| chatBoxMenuItems | IUpmadeMenuItem[] | Items of the chat box's "+" menu, left of the input. An item with `children` drills down: the menu stays open and slides in its children (any depth) with a back button. Defaults to "Objects", "File" and "Mention" (`UPMADE_DEFAULT_CHAT_BOX_MENU_ITEMS`, IDs `'selection'`, `'file'` and `'mention'`). "Objects" (`UPMADE_CHAT_BOX_MENU_SELECTION_ITEM`) turns [chips for the selected objects](#chat-box-chips) on or off and shows a check mark while they are on. "File" (`UPMADE_CHAT_BOX_MENU_FILE_ITEM`) does nothing of its own: handle it in `chatBoxMenuItemSelect`, e.g. to let the user choose a file. "Mention" (`UPMADE_CHAT_BOX_MENU_MENTION_ITEM`) types `@` at the caret, after a space where the text before it does not end in one, as if the user typed it, which opens the [`@` menu](#mentioning-agents); it is shown only while `@` mentions are on (`chatContext.agentMentions`). Agents are added with ["Add agent" and `@`](#agents-above-the-chat-box), not in this menu. A picked item's `action` runs first, with its parent; `isVisible` hides items at every level, and a parent whose children are all hidden; a label that is a term key is translated. `[]` hides the "+". |
 | cursorTarget | HTMLElement | Element used as cursor target. Defaults to the editor container if omitted. |
 | customSvgIcons | UpmadeSvgIconMap | Custom SVG icon definitions. |
 | globalContextMenuItems | ContextMenuItem[] | Context menu items shown on the canvas background. |
-| isChatBoxLoading | boolean | Shows the chat box progress ring and turns its send button into a stop button. A bound `chatSession` does this by itself while it runs. |
+| isChatBoxLoading | boolean | Shows the chat box progress ring and turns its send button into a stop button. A bound `chatSession` does this by itself while the agent the chat box addresses works (or, without one, while the session's own prompt runs). |
 | isChatBoxVisible | boolean | Shows the chat box instead of the toolbar. |
 | isMoreMenuVisible | boolean | Controls visibility of the More menu. |
 | isToolbarVisible | boolean | Controls toolbar visibility. |
@@ -98,9 +99,52 @@ endSceneBootstrap(): Promise<void>
 
 | Event | Payload Type | Description |
 |-------|--------------|-------------|
-| chatChipRemove | UpmadeChatBoxChip | Emitted with the chat box chip whose remove button the user activated. The chip stays until `chatBoxChips` no longer contains it. |
-| chatStop | void | Emitted when the user stops the current chat response. A bound `chatSession` is stopped too. |
-| chatSubmit | string | Emitted with the chat box text when the user submits it. With a `chatSession`, the prompt is sent to it unless a listener calls `preventDefault()`. While a response runs, Enter keeps the text in the box. |
+| chatBoxAgentChipChange | UpmadeChatBoxChip \| null | Emitted with the editor's agent chip whenever the agent the chat box's prompts are addressed to changes: the user picked one with "Add agent" or with `@`, or clicked an agent above the chat box or the label of its cursor; and with `null` when they let go of it (its remove button, Backspace in the empty input) or the agent left the board. The agent stays addressed across prompts. Its `agentId` is the agent the prompts are addressed to. Use it to route prompts yourself, without a `chatSession` or after `preventDefault()` on `chatSubmit`. |
+| chatChipRemove | UpmadeChatBoxChip | Emitted with the chat box chip whose remove button the user activated. The editor removes the chip unless a listener calls `preventDefault()`. |
+| chatChipsChange | UpmadeChatChipsChangeEvent | Emitted whenever the chat box chips change, with all chips (`chips`) and the ones that were `added` and `removed`. |
+| chatStop | void | Emitted when the user stops the current chat response. With a bound `chatSession`, the response of the agent the chat box addresses is stopped (its `forAgent()` session), or without one the session's own; other agents keep working. |
+| chatSubmit | string | Emitted with the chat box text when the user submits it. With a `chatSession`, the prompt is sent to it unless a listener calls `preventDefault()`. With the agent chip, the agent is added to the board unless it is there and the prompt runs as it (`chatSession.forAgent(agent)`); `preventDefault()` stops both. `chatBoxAgentChipChange` tells which agent chip a prompt is sent with; it stays for the next prompts. While a response runs, Enter keeps the text in the box. |
+
+### Chat box chips
+
+The chips above the chat box name what the next prompt refers to. A bound `chatSession` tells the model about them. The editor manages them by itself:
+
+- While "Objects" in the chat box's "+" menu is checked, every selected object gets a chip with its title and type icon. It starts unchecked unless `chatContext.fromSelection` is `true`. The title is the titlebar's `title` resolver, the object's name, or its localized type label.
+- Elements picked inside a selected object (see `setObjectElementPicking`) replace the object's chip with one chip per element. A plain pick replaces the picked elements; with Cmd, Ctrl or Shift held, a pick adds the element or removes it again.
+- Closing a chip removes it. A selection chip stays hidden until its object is selected again; closing the last element chip of an object brings back the object's chip.
+- Typing `@` mentions an agent and shows its agent chip, see [Mentioning agents](#mentioning-agents).
+- Chips of deleted objects are removed. After a prompt is sent, chips of the sources in `clearOnSubmit` are removed.
+
+Which objects can become chips at all is decided by `isReferenceable` of the [`objectConfig` prop](../fundamentals/objects.md). `chatContext` (`UpmadeChatContextConfig`) changes the rest:
+
+| Property | Type | Description |
+|----------|------|-------------|
+| fromSelection | boolean (optional) | Whether selected objects become chips when the editor starts, or when this value changes. The user turns this on and off with "Objects" in the "+" menu. Defaults to `false`. |
+| fromElementPicks | boolean (optional) | Whether elements picked inside a selected object become chips in place of the object's chip, while selected objects become chips. Defaults to `true`. |
+| chip | (context: UpmadeChatChipContext) => UpmadeChatChipAppearance \| null (optional) | Changes the `label`, `detail`, `hint` or `icon` of a chip; return `null` to leave the object or element out. Gets the `object`, the picked `element`, the chip's `source`, the object's resolved `title` and whether the object `isPicking`. Must be synchronous. |
+| clearOnSubmit | UpmadeChatChipSource[] (optional) | Sources whose chips are removed after a prompt is sent, e.g. `['selection', 'element']`. Defaults to `[]`. |
+| agentMentions | boolean (optional) | Whether typing `@` opens the [menu of agents to mention](#mentioning-agents). Defaults to `true`. |
+
+### Agents above the chat box
+
+The agents of this editor on the board show above the chat box, at the top left above the chips, in the order they were added, each as a circle with a dot in its colour, like the one on its cursor label. Only the selected agent opens up into a pill with its name and a remove button on the right; the others show their name as a tooltip.
+
+- Agents work at once: while one works on a prompt, its dot pulses, as on its cursor label, and selecting another agent lets you send that one a prompt right away. While the selected agent works, the chat box shows its progress and the stop button stops that agent only.
+- Clicking an agent selects it: the chat box's prompts go to it ("Message Pink..."), and it stays selected for the next prompts. Clicking it again, or Backspace in the empty input, lets go of it; it stays on the board.
+- Alt+Q (Option+Q on macOS) selects the next agent, and the first after the last; held down, it keeps going. It works anywhere on the page, but not while typing in another text field or in a dialog.
+- The right Alt key with "+" (AltGr+"+" on keyboards with AltGr, the right Option key with "+" on macOS) opens or closes the row of agents' faces of "Add agent", from anywhere on the page but a dialog; the key's own character, e.g. "~", is not typed.
+- The remove button removes the agent from the board, as the "X" on its cursor does. When the selected agent goes, whichever way, the agent after it takes over, or the one before it when it was the last.
+- The "Add agent" button there opens a row of the agents' faces, Pink, Green and Yellow (`UPMADE_CHAT_BOX_MENU_AGENT_ITEMS`, each with its colour as `value`); once agents are there, it is a small "+" after them. Picking one adds a new agent of that kind, numbered while its name is taken ("Pink 2"; ID and `agentId` `upmade-chat-box-agent-<color>`, then `-2`, ...), and addresses the chat box's prompts to it: the placeholder reads "Message Pink...". Picking another agent adds that one too and addresses it instead. Sending a prompt with it adds that agent to the board unless it is there and, with a `chatSession`, runs the prompt as that agent with `chatSession.forAgent(agent)`.
+- Each agent picked with "Add agent" or `@` shows there right away, selected, so several can be lined up before any prompt is sent. Each joins the board with the first prompt sent to it; until then, its remove button just takes it away again.
+
+### Mentioning agents
+
+Typing `@` at the start of the text or after a space opens a menu at the `@`, over the chat box like the "+" menu (below the line of the `@` where it fits, above it otherwise), with the agents right away: Pink, Green and Yellow (`UPMADE_CHAT_BOX_MENU_AGENT_ITEMS`), each with its name and colour. Agents already on the board are addressed from the [agents above the chat box](#agents-above-the-chat-box). A full-width `＠`, as Japanese and Chinese input methods type it, opens the menu too.
+
+- Typing after `@` filters the menu by name ("@gr"). The menu closes when nothing matches, after two spaces in a row, or with Escape, which leaves the text as it is.
+- The input keeps focus all along: ↑ and ↓ move the highlight, and Enter or Tab picks the highlighted agent; a click picks too.
+- Picking an agent takes out what was typed for it (the `@` and the query) and addresses the prompts to a new agent of that kind: it shows selected among the agents above the chat box, and the placeholder reads "Message Green...". The agent's name is not written into the text. Picking another agent replaces it. The new agent joins the board once a prompt is sent to it, so the same one can join more than once: while its name is taken, it gets a counter, e.g. "Pink 2".
+- Sending clears the text; the agent stays addressed for the next prompts, so follow-ups go to it too. Clicking the label of an agent's cursor selects that agent above the chat box. Hiding the chat box (`isChatBoxVisible`) discards its text; the addressed agent stays.
 
 `UpmadeChatBoxChip` describes one chip. Its texts are shown verbatim, they are not translated:
 
@@ -113,6 +157,18 @@ endSceneBootstrap(): Promise<void>
 | icon | UpmadeIconName (optional) | Registered icon shown before the label, e.g. `'cursor'`. |
 | objectId | string (optional) | The object the chip refers to. A chat session tells the model about it. Not shown. |
 | selector | string (optional) | CSS selector of the element inside the object the chip refers to. A chat session tells the model about it. Not shown. |
+| agentId | string (optional) | Makes it an agent chip: the ID of the agent the prompt is addressed to. A chat session leaves agent chips out of what the prompt refers to. |
+| color | string (optional) | Colour of the chip's icon, any CSS colour, e.g. an agent's colour. |
+| source | UpmadeChatChipSource (optional) | Where the chip came from: `'selection'`, `'element'` or `'api'`. Set by the editor. |
+
+These methods read and change the chips:
+
+```ts
+getChatChips(): Promise<UpmadeChatBoxChip[]>
+addChatChips(items: (string | UpmadeChatBoxChip)[]): Promise<void> // object IDs or chips of your own; they stay until closed or removed
+removeChatChips(ids: string[]): Promise<void> // as if the user closed them
+clearChatChips(): Promise<void> // as if the user closed every chip
+```
 
 ### Methods
 
@@ -758,7 +814,9 @@ Resolves a localized term: `t(key: UpmadeTermKey, vars?: UpmadeTermVars): Promis
 
 | Property | Type | Description |
 |----------|------|-------------|
-| user | IUpmadeUser | Current authenticated user for awareness and collaboration state. |
+| user | IUpmadeUser | Current authenticated user for awareness and collaboration state. Collaborators see its `displayName` and `color` on the user's cursor, and its `cursorIcon` (SVG markup or an image URL; a circle in its `color` when omitted) before the name on the cursor label. |
+| userStatus | string | What the current user is doing, e.g. `'typing…'` or a message they typed. Collaborators see it in place of the user's name on the cursor label, like an agent's status (cut to 200 characters); unset or `''` shows the name. |
+| userCursorActions | UpmadeCursorLabelAction[] | Buttons after the name or status on collaborators' cursor labels, e.g. to follow a user. None by default. A click calls the action's `onClick` and emits `cursorLabelAction`. |
 | loginConfig | UpmadeLoginConfig | Login dialog provider configuration. |
 
 ### Events
@@ -811,7 +869,6 @@ Agents are participants on the canvas that are driven by code, for example an AI
 
 | Property | Type | Description |
 |----------|------|-------------|
-| isAgentAvatarsVisible | boolean | Whether the avatar stack shows the agents, those of this editor and those of collaborators, after the active users (default `true`). Each agent has a bot badge, a ring while it works, and its status in the tooltip. |
 
 ### Events
 
@@ -831,10 +888,10 @@ addAgent(agent: UpmadeAgent): Promise<UpmadeAgent>
 
 #### removeAgent
 
-Removes an agent, given the agent or its ID: its running action is rolled back, its queued actions resolve with `'agent-removed'`, and its cursor and history are dropped. The agent can be added again. Resolves with `false` if the agent was not added.
+Removes an agent, given the agent or its ID: its running action is rolled back, its queued actions resolve with `'agent-removed'`, and its cursor and history are dropped. The agent can be added again. While the chat box shows, the cursor first flies back behind the chat box and the agent is removed when it gets there; it accepts no actions on the way, and adding it again keeps it. The promise resolves once the agent is gone. `immediate: true` removes it at once. Resolves with `false` if the agent was not added.
 
 ```ts
-removeAgent(agent: UpmadeAgent | string): Promise<boolean>
+removeAgent(agent: UpmadeAgent | string, options?: { immediate?: boolean }): Promise<boolean>
 ```
 
 #### getAgent
@@ -875,6 +932,9 @@ getRemoteAgents(): Promise<UpmadeRemoteAgentPresence[]>
 
 | Event | Payload Type | Description |
 |-------|--------------|-------------|
+| cursorLabelAction | UpmadeCursorLabelActionEvent | Emitted when a button on a cursor label is clicked, after the button's `onClick`: the "X" that removes an agent (`actionId: 'remove'`), an agent's `cursorActions`, or `userCursorActions`. `detail` has `actionId`, `cursorKind` (`'agent'` or `'user'`), `agentId` or `userId` and `clientId`, and the button's `anchorRect`. |
+| cursorLabelClick | UpmadeCursorLabelClickEvent | Emitted when the label of a local agent's cursor is clicked (not one of its buttons), with `cursorKind: 'agent'` and the `agentId`. While the chat box shows, the agent becomes the selected one above it, and the chat box's prompts go to it. |
+| chatBoxMenuItemSelect | IUpmadeMenuItemSelectEvent | Emitted when an item of the chat box's "+" menu is picked, after its `action`. `detail.item` is the item as configured, e.g. `id: 'selection'` for "Objects" (once selection chips were switched on or off), `id: 'file'` for "File" or `id: 'mention'` for "Mention" (after `@` was typed), and `detail.parent` its configured parent (`null` on the top level). |
 | objectTitlebarAction | UpmadeObjectTitlebarActionEvent | Emitted when a button in an object titlebar is clicked or a menu item of a titlebar menu is selected, in addition to calling the optional `action` callback of the button or menu item. |
 
 ### Methods

@@ -428,12 +428,12 @@ describe('agentic create and transform actions', () => {
       expect((map.findById(lineId) as UpmadeLine).endAnchor?.objectId).toBe(b.id);
     });
 
-    it('replaces copied originals in its selection', async () => {
+    it('selects the copies it creates', async () => {
       const a = addShape(0, 0, 100, 50);
       const b = addShape(200, 0, 100, 50);
       await perform({ type: 'select', objectIds: [a.id, b.id] });
       const result = await perform({ type: 'copyObjects', objectIds: [a.id] });
-      expect(actions.getSelection('agent')).toEqual([result.objectIds![0], b.id]);
+      expect(actions.getSelection('agent')).toEqual([result.objectIds![0]]);
     });
   });
 
@@ -465,13 +465,14 @@ describe('agentic create and transform actions', () => {
       await expect(perform({ type: 'groupObjects', objectIds: [a.id, b.id] })).resolves.toMatchObject({ reason: 'invalid-target', objectIds: [b.id] });
     });
 
-    it('replaces grouped objects in its selection by the group', async () => {
+    it('selects the group it creates', async () => {
       const a = addShape(0, 0, 50, 50);
       const b = addShape(100, 0, 50, 50);
       const c = addShape(200, 0, 50, 50);
       await perform({ type: 'select', objectIds: [a.id, b.id, c.id] });
       const [groupId] = (await perform({ type: 'groupObjects', objectIds: [a.id, b.id] })).objectIds!;
-      expect(actions.getSelection('agent')).toEqual([groupId, c.id]);
+      // The new group becomes the selection.
+      expect(actions.getSelection('agent')).toEqual([groupId]);
     });
 
     it('dissolves groups as the agent, keeps the children, and undoes it in one step', async () => {
@@ -1263,5 +1264,172 @@ describe('agentic create and transform actions', () => {
       expect(current.html).toBe('<b>old</b>');
     });
   });
-});
+  describe('selection rule', () => {
+    const selection = () => actions.getSelection('agent');
 
+    it('selects a created object in place of the previous selection', async () => {
+      const rect = (await perform({ type: 'createShape', x: 0, y: 0, width: 100, height: 50 })).objectIds![0];
+      expect(selection()).toEqual([rect]);
+
+      const circle = (await perform({ type: 'createShape', x: 200, y: 0, width: 50, height: 50, shapeType: 'ellipse' })).objectIds![0];
+      expect(selection()).toEqual([circle]);
+    });
+
+    it('clears the selection when a creating action presses, not while its cursor flies there', async () => {
+      const a = addShape(0, 0, 100, 50);
+      await perform({ type: 'select', objectIds: [a.id] });
+      const promise = actions.perform('agent', { type: 'createShape', x: 1500, y: 1500, width: 100, height: 100 });
+      await flushMicrotasks();
+      // Flying to where the shape goes: the old selection stays.
+      expect(selection()).toEqual([a.id]);
+      for (let i = 0; i < 200 && cursors.get('agent')!.pressCount === 0; i++) {
+        now += 16;
+        cursors.tick(now);
+        await flushMicrotasks();
+        if (cursors.get('agent')!.pressCount === 0) expect(selection()).toEqual([a.id]);
+      }
+      // Pressed down to draw: deselected.
+      expect(selection()).toEqual([]);
+      expect(cursors.get('agent')!.selectedObjectIds).not.toContain(a.id);
+      await settle(promise);
+    });
+
+    it('shows the objects of a select only once the cursor clicks them', async () => {
+      const a = addShape(0, 0, 100, 50);
+      const b = addShape(1500, 1500, 100, 50);
+      await perform({ type: 'select', objectIds: [a.id] });
+      const promise = actions.perform('agent', { type: 'select', objectIds: [b.id] });
+      await flushMicrotasks();
+      expect(cursors.get('agent')!.selectedObjectIds).toEqual([a.id]);
+      for (let i = 0; i < 200 && cursors.get('agent')!.pressCount === 0; i++) {
+        now += 16;
+        cursors.tick(now);
+        await flushMicrotasks();
+        if (cursors.get('agent')!.pressCount === 0) expect(cursors.get('agent')!.selectedObjectIds).toEqual([a.id]);
+      }
+      // The press deselects a and shows b.
+      expect(cursors.get('agent')!.selectedObjectIds).toEqual([b.id]);
+      await settle(promise);
+      expect(selection()).toEqual([b.id]);
+    });
+
+    it('keeps the selection for actions on selected objects', async () => {
+      const a = addShape(0, 0, 100, 50);
+      const b = addShape(200, 0, 100, 50);
+      await perform({ type: 'select', objectIds: [a.id, b.id] });
+
+      await perform({ type: 'moveObject', objectId: a.id, to: { x: 400, y: 400 } });
+      await perform({ type: 'setStyle', objectIds: [b.id], style: { fillColor: '#2563eb' } });
+      await perform({ type: 'click', target: { objectId: a.id } });
+      expect(selection()).toEqual([a.id, b.id]);
+
+      // A click on a point of a selected object.
+      await perform({ type: 'click', target: { x: 250, y: 25 } });
+      expect(selection()).toEqual([a.id, b.id]);
+    });
+
+    it('clears the selection for actions on other objects and clicks on empty canvas', async () => {
+      const a = addShape(0, 0, 100, 50);
+      const b = addShape(200, 0, 100, 50);
+      await perform({ type: 'select', objectIds: [a.id] });
+      await perform({ type: 'moveObject', objectId: b.id, to: { x: 400, y: 400 } });
+      expect(selection()).toEqual([]);
+
+      await perform({ type: 'select', objectIds: [a.id] });
+      await perform({ type: 'click', target: { x: 1500, y: 1500 } });
+      expect(selection()).toEqual([]);
+    });
+
+    it('keeps the selection when moving the selected object next to another one', async () => {
+      const a = addShape(0, 0, 100, 50);
+      const b = addShape(200, 0, 100, 50);
+      await perform({ type: 'select', objectIds: [a.id] });
+      await perform({ type: 'moveObject', objectId: a.id, to: { objectId: b.id, anchor: 'right' } });
+      expect(selection()).toEqual([a.id]);
+    });
+
+    it('restores the selection when the action that cleared it keeps nothing', async () => {
+      const a = addShape(0, 0, 100, 50);
+      await perform({ type: 'select', objectIds: [a.id] });
+      const controller = new AbortController();
+      const promise = actions.perform('agent', { type: 'createShape', x: 300, y: 300, width: 400, height: 400 }, { signal: controller.signal });
+      await flushMicrotasks();
+      for (let i = 0; i < 200 && map.allObjects().length < 2; i++) {
+        now += 16;
+        cursors.tick(now);
+        await flushMicrotasks();
+      }
+      // Drawing: the selection was cleared on the press.
+      expect(selection()).toEqual([]);
+      controller.abort();
+      await expect(settle(promise)).resolves.toEqual({ completed: false, reason: 'aborted' });
+      expect(selection()).toEqual([a.id]);
+    });
+
+    it('does not restore objects another agent claimed after the press', async () => {
+      const a = addShape(0, 0, 100, 50);
+      const b = addShape(200, 0, 100, 50);
+      cursors.add({ appearance: AGENT_APPEARANCE, id: 'other', position: { x: 0, y: 0 } });
+      await perform({ type: 'select', objectIds: [a.id, b.id] });
+      const controller = new AbortController();
+      const promise = actions.perform('agent', { type: 'createShape', x: 300, y: 300, width: 400, height: 400 }, { signal: controller.signal });
+      await flushMicrotasks();
+      for (let i = 0; i < 200 && map.allObjects().length < 3; i++) {
+        now += 16;
+        cursors.tick(now);
+        await flushMicrotasks();
+      }
+      expect(selection()).toEqual([]);
+      // The press freed a and b: another agent takes a.
+      await expect(settle(actions.perform('other', { type: 'select', objectIds: [a.id] }, { instant: true }))).resolves.toMatchObject({ completed: true });
+
+      controller.abort();
+      await expect(settle(promise)).resolves.toEqual({ completed: false, reason: 'aborted' });
+      // Only b comes back: a stays with the other agent, which can still work on it.
+      expect(selection()).toEqual([b.id]);
+      expect(actions.getSelection('other')).toEqual([a.id]);
+      await expect(settle(actions.perform('other', { type: 'moveObject', objectId: a.id, to: { x: 600, y: 600 } }, { instant: true }))).resolves.toMatchObject({
+        completed: true,
+      });
+    });
+
+    it('does not restore objects another agent is working on when the action ends', async () => {
+      const a = addShape(0, 0, 100, 50);
+      cursors.add({ appearance: AGENT_APPEARANCE, id: 'other', position: { x: 0, y: 0 } });
+      await perform({ type: 'select', objectIds: [a.id] });
+      const controller = new AbortController();
+      const promise = actions.perform('agent', { type: 'createShape', x: 300, y: 300, width: 400, height: 400 }, { signal: controller.signal });
+      await flushMicrotasks();
+      for (let i = 0; i < 200 && map.allObjects().length < 2; i++) {
+        now += 16;
+        cursors.tick(now);
+        await flushMicrotasks();
+      }
+      expect(selection()).toEqual([]);
+      // The other agent starts moving a while the first agent is still drawing.
+      const move = actions.perform('other', { type: 'moveObject', objectId: a.id, to: { x: 1200, y: 1200 } });
+      for (let i = 0; i < 200 && actions.getClaimedObjectIds('other').length === 0; i++) {
+        now += 16;
+        cursors.tick(now);
+        await flushMicrotasks();
+      }
+      expect(actions.getClaimedObjectIds('other')).toContain(a.id);
+
+      controller.abort();
+      await expect(settle(promise)).resolves.toEqual({ completed: false, reason: 'aborted' });
+      expect(selection()).toEqual([]);
+      // The move is not aborted by a restored selection.
+      await expect(settle(move)).resolves.toMatchObject({ completed: true });
+    });
+
+    it('leaves the selection alone on undo', async () => {
+      const a = addShape(0, 0, 100, 50);
+      const created = (await perform({ type: 'createShape', x: 300, y: 0, width: 50, height: 50 })).objectIds![0];
+      await perform({ type: 'select', objectIds: [a.id] });
+      await perform({ type: 'undo' });
+      // The undo removed the created shape; the selection stays on a.
+      expect(map.findById(created)).toBeUndefined();
+      expect(selection()).toEqual([a.id]);
+    });
+  });
+});

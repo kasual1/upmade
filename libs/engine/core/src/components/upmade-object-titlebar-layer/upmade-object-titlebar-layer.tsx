@@ -87,17 +87,23 @@ export class UpmadeObjectTitlebarLayer {
                 class={{
                   'object-titlebar': true,
                   'is-active': titlebar.isActive,
+                  // The user's own selection wins over an agent's.
+                  'is-agent-selected': !titlebar.isActive && !!titlebar.agentColor,
                   'is-editing': !!editedTitle,
                   'has-center': !editedTitle && titlebar.sections.center.length > 0,
                 }}
-                part={parts('titlebar', titlebar.isActive ? 'titlebar-active' : 'titlebar-inactive')}
+                part={parts('titlebar', titlebar.isActive ? 'titlebar-active' : 'titlebar-inactive', !titlebar.isActive && !!titlebar.agentColor && 'titlebar-agent-selected')}
                 role="toolbar"
                 aria-label={titlebar.context.title}
                 data-state={titlebar.isActive ? 'active' : 'inactive'}
+                data-agent-selected={!titlebar.isActive && titlebar.agentColor ? '' : undefined}
                 data-object-type={titlebar.owner.__class__}
                 data-upmade-titlebar-surface=""
                 {...{ [UPMADE_TITLEBAR_OWNER_ATTRIBUTE]: titlebar.owner.id }}
-                style={{ pointerEvents: this.surfacePointerEvents }}
+                style={{
+                  pointerEvents: this.surfacePointerEvents,
+                  ...(titlebar.agentColor ? { '--upmade-titlebar-agent-color': titlebar.agentColor } : {}),
+                }}
               >
                 {editedTitle
                   ? renderTitleInput(titlebar, editedTitle, this.titleEditHandlers)

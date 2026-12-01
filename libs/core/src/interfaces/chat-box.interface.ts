@@ -1,12 +1,21 @@
-import { UpmadeIconName } from '../classes/registries/icon-registry.class';
+import type { UpmadeIconName } from '../classes/registries/icon-registry.class';
+
+/**
+ * Where a chat box chip came from.
+ * - `selection`: a selected object. Rebuilt whenever the selection changes.
+ * - `element`: an element picked inside a selected object. Replaces the object's `selection` chip.
+ * - `api`: added with the editor's `addChatChips()`. Stays until it is closed or removed.
+ * - `mention`: an object on the board the user mentioned with `@` in the chat box. Stays until it is closed or removed.
+ */
+export type UpmadeChatChipSource = 'selection' | 'element' | 'api' | 'mention';
 
 /**
  * A chip shown above the chat box, naming what the next prompt refers to, such as the selected object
  * or an element picked inside it.
  *
- * Chips are controlled: the chat box renders the array it is given and never changes it. Each chip's
- * remove button emits `chatChipRemove` with the chip; pass a new array without it, or with a changed chip,
- * to update the box. All texts are shown verbatim, they are not translated.
+ * The editor manages its chips: it adds them for the selection and for picked elements, and removes them
+ * when they are closed. The `upmade-chat-box` component itself renders the array it is given and never
+ * changes it. All texts are shown verbatim, they are not translated.
  */
 export interface UpmadeChatBoxChip {
   /** Unique, stable identifier, e.g. the id of the referenced object. Used as render key. */
@@ -23,4 +32,15 @@ export interface UpmadeChatBoxChip {
   objectId?: string;
   /** CSS selector of the element inside the object the chip refers to. A chat session tells the model about it. Not shown. */
   selector?: string;
+  /** Where the chip came from. Set by the editor. */
+  source?: UpmadeChatChipSource;
+  /**
+   * Makes this an agent chip: the ID of the agent the prompt is addressed to. The chat box does not interpret it; a chat
+   * session leaves agent chips out of what the prompt refers to. The editor shows its own agent chip when an agent is
+   * picked above the chat box or with `@`, and sending a prompt with it adds that agent to the board and runs the prompt
+   * as it.
+   */
+  agentId?: string;
+  /** Colour of the chip's icon, any CSS colour, e.g. an agent's colour. The theme's icon colour when omitted. */
+  color?: string;
 }

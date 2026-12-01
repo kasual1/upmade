@@ -1,8 +1,6 @@
 import { ChangeDetectionStrategy, Component, OnDestroy, computed, signal } from '@angular/core';
 import {
   UpmadeAgent,
-  UpmadeBaseObject,
-  UpmadeChatBoxChip,
   UpmadeChatMessage,
   UpmadeChatSession,
   UpmadeEditor,
@@ -55,11 +53,8 @@ function describe(message: UpmadeChatMessage): string {
           [user]="user"
           [isChatBoxVisible]="true"
           [chatSession]="session()"
-          [chatBoxChips]="chips()"
           [isMoreMenuVisible]="false"
           [isWorkspaceManagerVisible]="false"
-          (objectsSelectionChange)="onSelectionChange($event.detail)"
-          (chatChipRemove)="onChipRemove($event.detail)"
         ></upmade-editor>
       </div>
       <ol class="chat-transcript" aria-label="Transcript">
@@ -125,8 +120,6 @@ export class ChatSessionsModesComponent implements OnDestroy {
 
   session = computed(() => this.sessions[this.mode()]);
 
-  chips = signal<UpmadeChatBoxChip[]>([]);
-
   messages = signal<readonly UpmadeChatMessage[]>([]);
 
   private unsubscribe: (() => void) | null = null;
@@ -139,21 +132,6 @@ export class ChatSessionsModesComponent implements OnDestroy {
     if (mode === this.mode()) return;
     this.mode.set(mode);
     this.subscribe();
-  }
-
-  onSelectionChange(objects: UpmadeBaseObject[]): void {
-    this.chips.set(
-      objects.map(object => ({
-        id: object.id,
-        objectId: object.id,
-        label: object.name || object.__class__.replace('Upmade', ''),
-        icon: 'cursor',
-      })),
-    );
-  }
-
-  onChipRemove(chip: UpmadeChatBoxChip): void {
-    this.chips.update(current => current.filter(item => item.id !== chip.id));
   }
 
   ngOnDestroy(): void {

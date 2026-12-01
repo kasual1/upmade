@@ -1,0 +1,19 @@
+/* The landing pages' logo (BrandLogo) in the navbar. `a.` outranks Infima's `.navbar__brand` / `.navbar__brand:hover`
+   colours and its fixed height; 26px text, 22px at 768px and below. BrandLogo sets its size variables inline, so the phone size is set on the text and agent directly. */
+a.landingBrand,
+a.landingBrand:hover {
+  height: auto;
+  color: var(--lp-ink, #0a0a0a);
+}
+
+@media (max-width: 768px) {
+  a.landingBrand {
+    font-size: 22px;
+  }
+
+  a.landingBrand > :first-child {
+    width: 32px;
+    height: 32px;
+    margin-left: calc(32px * -0.158);
+  }
+}

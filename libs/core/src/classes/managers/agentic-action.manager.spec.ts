@@ -288,18 +288,26 @@ describe('UpmadeAgenticActionManager', () => {
       expect(cursors.get('agent')).toMatchObject({ attachedTo: { objectId: 'a', anchor: 'center' }, activeAction: null, canUndo: true });
     });
 
-    it('animates the drag and shows the target as selected while running', async () => {
+    it('animates the drag and shows the target as selected from the press on', async () => {
       add('a', 0, 0);
       const promise = actions.perform('agent', { type: 'moveObject', objectId: 'a', to: { x: 650, y: 25 } });
       await flushMicrotasks();
-      expect(cursors.get('agent')).toMatchObject({ activeAction: 'moveObject', selectedObjectIds: ['a'] });
+      // Flying to the object: not selected yet.
+      expect(cursors.get('agent')).toMatchObject({ activeAction: 'moveObject', selectedObjectIds: [] });
 
       const xs: number[] = [];
+      let selectedBeforePress = false;
+      let selectedOnPress = false;
       for (let i = 0; i < 200; i++) {
         await step();
         xs.push(obj('a')!.translateX);
-        if (cursors.get('agent')!.activeAction === null) break;
+        const cursor = cursors.get('agent')!;
+        if (cursor.pressCount === 0 && cursor.selectedObjectIds.length > 0) selectedBeforePress = true;
+        if (cursor.isPressed && cursor.selectedObjectIds.includes('a')) selectedOnPress = true;
+        if (cursor.activeAction === null) break;
       }
+      expect(selectedBeforePress).toBe(false);
+      expect(selectedOnPress).toBe(true);
       await expect(promise).resolves.toEqual({ completed: true, objectIds: ['a'] });
       expect(obj('a')!.translateX).toBeCloseTo(600);
       expect(xs.some(x => x > 0 && x < 600)).toBe(true);
@@ -416,6 +424,54 @@ describe('UpmadeAgenticActionManager', () => {
         reason: 'user-selected',
       });
       expect(obj('a')!.translateX).toBe(0);
+    });
+
+    it('says on the label why it stopped, flying to an object it could not start on, until its next action', async () => {
+      add('a', 0, 0);
+      add('b', 200, 200);
+      addSelection(['a']);
+      cursors.setPosition('agent', { x: 900, y: 900 });
+
+      await expect(settle(actions.perform('agent', { type: 'moveObject', objectId: 'a', to: { x: 300, y: 0 } }))).resolves.toMatchObject({ reason: 'user-selected' });
+      // The label says why once the cursor is there, so its wiggle plays where the user sees it.
+      expect(cursors.get('agent')!.isMoving).toBe(true);
+      expect(cursors.get('agent')!.notice).toBeUndefined();
+      for (let i = 0; i < 120 && cursors.get('agent')!.isMoving; i++) await step();
+      expect(cursors.get('agent')!.position).toEqual(cursors.resolveTarget({ objectId: 'a' }));
+      expect(cursors.get('agent')!.notice).toMatchObject({ reason: 'user-selected', objectIds: ['a'] });
+      expect(cursors.get('agent')!.attachedTo).toBeNull();
+
+      await settle(actions.perform('agent', { type: 'moveObject', objectId: 'b', to: { x: 400, y: 200 } }, { instant: true }));
+      expect(cursors.get('agent')!.notice).toBeUndefined();
+    });
+
+    it('says nothing when its next action takes the cursor elsewhere before it reached the object', async () => {
+      add('a', 0, 0);
+      add('b', 200, 200);
+      addSelection(['a']);
+      cursors.setPosition('agent', { x: 900, y: 900 });
+
+      await settle(actions.perform('agent', { type: 'moveObject', objectId: 'a', to: { x: 300, y: 0 } }));
+      expect(cursors.get('agent')!.isMoving).toBe(true);
+      await settle(actions.perform('agent', { type: 'moveObject', objectId: 'b', to: { x: 400, y: 200 } }));
+      for (let i = 0; i < 120 && cursors.get('agent')!.isMoving; i++) await step();
+      expect(cursors.get('agent')!.notice).toBeUndefined();
+    });
+
+    it('says on the label why it stopped when the user takes over the object mid-action, and only for the user', async () => {
+      add('a', 0, 0);
+      const promise = actions.perform('agent', { type: 'moveObject', objectId: 'a', to: { x: 650, y: 25 } });
+      for (let i = 0; i < 60 && obj('a')!.translateX < 50; i++) await step();
+      state.isDragging = true;
+      addSelection(['a']);
+
+      await expect(settle(promise)).resolves.toMatchObject({ reason: 'user-interaction' });
+      expect(cursors.get('agent')!.notice).toMatchObject({ reason: 'user-interaction', objectIds: ['a'] });
+      state.isDragging = false;
+
+      actions.perform('agent', { type: 'moveObject', objectId: 'a', to: { x: 0, y: 0 } }, { signal: AbortSignal.abort() });
+      await expect(settle(actions.perform('agent', { type: 'moveObject', objectId: 'gone', to: { x: 0, y: 0 } }))).resolves.toMatchObject({ completed: false });
+      expect(cursors.get('agent')!.notice).toBeUndefined();
     });
 
     it('keeps the partial change as an agent step when the user selects the object mid-action', async () => {

@@ -2,8 +2,6 @@
 import { ChangeDetectionStrategy, Component, DestroyRef, inject, signal } from '@angular/core';
 import {
   UpmadeAgent,
-  UpmadeBaseObject,
-  UpmadeChatBoxChip,
   UpmadeChatSession,
   UpmadeEditor,
   UpmadeWorkspace,
@@ -46,11 +44,8 @@ const SYSTEM = 'You draw on a whiteboard. Look at the canvas before you change i
         [user]="user"
         [isChatBoxVisible]="true"
         [chatSession]="sessions[mode()]"
-        [chatBoxChips]="chips()"
         [isMoreMenuVisible]="false"
         [isWorkspaceManagerVisible]="false"
-        (objectsSelectionChange)="onSelectionChange($event.detail)"
-        (chatChipRemove)="onChipRemove($event.detail)"
       ></upmade-editor>
     </div>
   `,
@@ -103,7 +98,6 @@ export class TempChatModesComponent {
   };
 
   mode = signal<Mode>('command');
-  chips = signal<UpmadeChatBoxChip[]>([]);
   answer = signal('');
 
   constructor() {
@@ -119,20 +113,5 @@ export class TempChatModesComponent {
       });
       destroyRef.onDestroy(() => (offMessage(), offEnd()));
     }
-  }
-
-  onSelectionChange(objects: UpmadeBaseObject[]): void {
-    this.chips.set(
-      objects.map(object => ({
-        id: object.id,
-        objectId: object.id,
-        label: object.name || object.__class__.replace('Upmade', ''),
-        icon: 'cursor',
-      })),
-    );
-  }
-
-  onChipRemove(chip: UpmadeChatBoxChip): void {
-    this.chips.update(chips => chips.filter(item => item.id !== chip.id));
   }
 }

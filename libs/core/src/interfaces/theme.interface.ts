@@ -13,7 +13,13 @@ export interface UpmadeTheme {
   /** Global variables */
   global?: {
     agenticCursorFontFamily?: string;
+    agenticCursorLabelBackgroundColor?: string;
+    agenticCursorLabelBorderColor?: string;
+    agenticCursorLabelBorderRadius?: string;
+    agenticCursorLabelBoxShadow?: string;
     agenticCursorLabelFontSize?: string;
+    /** Size of the icon before the name on agents' cursor labels; 18px if unset */
+    agenticCursorLabelIconSize?: string;
     agenticCursorLabelTextColor?: string;
     agenticCursorRippleSize?: string;
     agenticCursorSelectionBorderWidth?: string;
@@ -69,7 +75,13 @@ export interface UpmadeTheme {
 
   /** Awareness variables */
   awareness?: {
+    cursorLabelBackgroundColor?: string;
+    cursorLabelBorderColor?: string;
+    cursorLabelBorderRadius?: string;
+    cursorLabelBoxShadow?: string;
     cursorLabelFontSize?: string;
+    /** Size of the icon before the name on collaborators' cursor labels; 18px if unset */
+    cursorLabelIconSize?: string;
     cursorLabelTextColor?: string;
     cursorTransitionDuration?: string;
     fontFamily?: string;
@@ -115,17 +127,25 @@ export interface UpmadeTheme {
 
   /** Chat box variables */
   chatBox?: {
+    /** Colour of the chip icons and focus outlines; the button background colour if unset */
+    accentColor?: string;
     backgroundColor?: string;
     border?: string;
     borderRadius?: string;
     boxShadow?: string;
     buttonBackgroundColor?: string;
+    /** Corner radius of the send button; 50% (a circle) if unset */
+    buttonBorderRadius?: string;
+    /** Distance of the "+" and send buttons from the left and right inner edges; 10px if unset */
+    buttonInset?: string;
     buttonColor?: string;
     buttonHoverBackgroundColor?: string;
     caretColor?: string;
     caretWidth?: string;
     chipBoxShadow?: string;
     chipMutedTextColor?: string;
+    /** Top and bottom padding of the input in the single-row (collapsed) mode; 14px if unset */
+    collapsedPaddingY?: string;
     fontSize?: string;
     inputBackgroundColor?: string;
     inputBorderRadius?: string;
@@ -736,9 +756,9 @@ export interface UpmadeTheme {
     fontFamily?: string;
     fontSize?: string;
     fontWeight?: string;
-    /** Colour of the Upmade mark in the badge */
+    /** Colour of the outlines of the Upmade logo (the pink agent) in the badge; the badge's text colour if unset */
     logoColor?: string;
-    /** Height of the Upmade mark in the badge */
+    /** Height of the Upmade logo (the pink agent) in the badge; 16px if unset */
     logoSize?: string;
     offsetBottom?: string;
     offsetRight?: string;

@@ -4,8 +4,6 @@ import {
   UpmadeChatSession,
   UpmadeEditor,
   UpmadeWorkspace,
-  type UpmadeBaseObject,
-  type UpmadeChatBoxChip,
   type UpmadeChatMessage,
 } from "@upmade/react-editor";
 import { reactThemeLight } from "../../../const/react-theme-light";
@@ -43,7 +41,6 @@ export function ChatSessionsModesPage() {
     };
   }, []);
   const [mode, setMode] = useState<Mode>("user");
-  const [chips, setChips] = useState<UpmadeChatBoxChip[]>([]);
   const [messages, setMessages] = useState<readonly UpmadeChatMessage[]>([]);
   const session = sessions[mode];
 
@@ -51,17 +48,6 @@ export function ChatSessionsModesPage() {
     setMessages(session.messages);
     return session.on("change", () => setMessages(session.messages));
   }, [session]);
-
-  function handleSelection(objects: UpmadeBaseObject[]) {
-    setChips(
-      objects.map(object => ({
-        id: object.id,
-        objectId: object.id,
-        label: object.name || object.__class__.replace("Upmade", ""),
-        icon: "cursor",
-      })),
-    );
-  }
 
   return (
     <div style={{ display: "flex", flexDirection: "column", height: "100%", fontFamily: "sans-serif" }}>
@@ -84,11 +70,8 @@ export function ChatSessionsModesPage() {
           user={USER}
           isChatBoxVisible={true}
           chatSession={session}
-          chatBoxChips={chips}
           isMoreMenuVisible={false}
           isWorkspaceManagerVisible={false}
-          onObjectsSelectionChange={event => handleSelection(event.detail)}
-          onChatChipRemove={event => setChips(current => current.filter(chip => chip.id !== event.detail.id))}
           style={{ flex: 1, minWidth: 0 }}
         />
         <ol className="chat-transcript" aria-label="Transcript" style={{ width: 260, margin: 0, padding: "8px 8px 8px 28px", overflow: "auto", fontSize: 13, borderLeft: "1px solid #e5e7eb" }}>

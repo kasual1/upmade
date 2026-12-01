@@ -1,6 +1,7 @@
 import { UpmadeCore } from '../core/core.class';
 import {
   UpmadeAgenticCursor,
+  UpmadeAgenticCursorNotice,
   UpmadeAgenticAttachment,
   UpmadeAgenticCursorDetachedEvent,
   UpmadeAgenticElementTarget,
@@ -62,7 +63,14 @@ interface AgenticCursorEntry {
   moveToken: number;
   /** Settles the pending element lookup of a move with `completed: false`. */
   cancelLookup: (() => void) | null;
+  /** Why the agent could not do what it was about to, while its label says so. */
+  notice: UpmadeAgenticCursorNotice | null;
+  /** Clears `notice` once it has shown long enough. */
+  noticeTimer?: ReturnType<typeof setTimeout>;
 }
+
+/** How long an agent's label shows why it could not do what it was about to. */
+export const UPMADE_AGENTIC_CURSOR_NOTICE_MS = 4000;
 
 /** Undo availability of a cursor's own history; provided by the agentic action manager. */
 export type UpmadeAgenticCursorHistoryProvider = (cursorId: string) => { canUndo: boolean; canRedo: boolean };
@@ -90,6 +98,8 @@ export class UpmadeAgenticCursorManager {
   private _historyProvider: UpmadeAgenticCursorHistoryProvider | null = null;
   private _frameDemand: (() => boolean) | null = null;
   private _rafId: number | null = null;
+  /** The last notice key handed out. */
+  private _noticeKey = 0;
 
   constructor(core: UpmadeCore) {
     this._core = core;
@@ -138,6 +148,7 @@ export class UpmadeAgenticCursorManager {
       trackedElement,
       moveToken: 0,
       cancelLookup: null,
+      notice: null,
     };
 
     this._cursors.set(id, entry);
@@ -256,6 +267,26 @@ export class UpmadeAgenticCursorManager {
     this.emitChange(id);
   }
 
+  /**
+   * Shows on the agent's label why it could not do what it was about to, e.g. that the user has the object selected, for
+   * `UPMADE_AGENTIC_CURSOR_NOTICE_MS`; `null` clears it. Each notice gets a new `key`, so the label draws attention to
+   * it again, also for the same reason. @internal
+   */
+  setNotice(id: string, notice: Omit<UpmadeAgenticCursorNotice, 'key'> | null): void {
+    const entry = this._cursors.get(id);
+    if (!entry) return;
+    clearTimeout(entry.noticeTimer);
+    entry.noticeTimer = undefined;
+    if (!notice) {
+      if (!entry.notice) return;
+      entry.notice = null;
+    } else {
+      entry.notice = { reason: notice.reason, objectIds: [...notice.objectIds], key: ++this._noticeKey };
+      entry.noticeTimer = setTimeout(() => this.setNotice(id, null), UPMADE_AGENTIC_CURSOR_NOTICE_MS);
+    }
+    this.emitChange(id);
+  }
+
   /** Sets the provider of `canUndo` / `canRedo` for snapshots. @internal */
   setHistoryProvider(provider: UpmadeAgenticCursorHistoryProvider | null): void {
     this._historyProvider = provider;
@@ -279,6 +310,7 @@ export class UpmadeAgenticCursorManager {
     this.supersede(entry);
     this.finishAnimation(entry, false);
     this.setTrackedElement(entry, null);
+    clearTimeout(entry.noticeTimer);
     this._cursors.delete(id);
     this.emitChange(id);
     if (!this.needsFrames()) this.stopLoop();
@@ -461,6 +493,7 @@ export class UpmadeAgenticCursorManager {
   /** Stops the animation loop and resolves pending moves. Cursors are kept. */
   cleanup(): void {
     this._cursors.forEach(entry => {
+      clearTimeout(entry.noticeTimer);
       this.supersede(entry);
       this.finishAnimation(entry, false);
       this.releaseUnattachedElement(entry);
@@ -718,8 +751,10 @@ export class UpmadeAgenticCursorManager {
       id: entry.id,
       name: entry.appearance.name,
       color: entry.appearance.color,
+      ...(entry.appearance.cursorIcon ? { cursorIcon: entry.appearance.cursorIcon } : {}),
       status: entry.appearance.status || undefined,
       visible: entry.appearance.visible,
+      ...(entry.appearance.cursorActions?.length ? { cursorActions: [...entry.appearance.cursorActions] } : {}),
       position: { ...entry.position },
       attachedTo: entry.attachedTo ? { ...entry.attachedTo, offset: { ...entry.attachedTo.offset } } : null,
       isMoving: entry.animation !== null,
@@ -730,6 +765,7 @@ export class UpmadeAgenticCursorManager {
       queueLength: entry.queueLength,
       canUndo: history.canUndo,
       canRedo: history.canRedo,
+      ...(entry.notice ? { notice: { ...entry.notice, objectIds: [...entry.notice.objectIds] } } : {}),
     };
   }
 

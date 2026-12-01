@@ -6,8 +6,12 @@ import type * as Preset from "@docusaurus/preset-classic";
 import type { PluginOptions as LlmsPluginOptions } from "docusaurus-plugin-llms";
 // The origins come from the environment (see site-urls.mjs), so the site can be built for another domain.
 import { APP_URL, SITE_URL } from "./site-urls.mjs";
+import { REPO_URL, SOCIAL_LINKS } from "./src/components/Brand/links";
 
 const SITE_BASE_URL = process.env.Docusaurus_BASE_URL || "/";
+// The footers' copyright year, fixed at build time (customFields.copyrightYear), so the server and client render the
+// same year.
+const COPYRIGHT_YEAR = new Date().getFullYear();
 const IS_PRODUCTION = process.env.NODE_ENV === "production";
 const USE_RSPACK = IS_PRODUCTION || process.platform !== "win32";
 const DEFAULT_DEMO_BASE_URLS = IS_PRODUCTION
@@ -63,6 +67,7 @@ const config: Config = {
   customFields: {
     demoBaseUrls: DEMO_BASE_URLS,
     appUrl: APP_URL,
+    copyrightYear: COPYRIGHT_YEAR,
   },
   clientModules: [require.resolve("./src/clientModules/pageTransition.ts")],
   themes: ["@docusaurus/theme-mermaid"],
@@ -75,6 +80,8 @@ const config: Config = {
         blog: {
           showReadingTime: true,
           blogSidebarTitle: 'All posts',
+          blogTitle: 'Blog',
+          blogDescription: 'Updates, guides and deep dives on building infinite and agentic canvases with Upmade.',
           routeBasePath: 'blog',
         },
         sitemap: {
@@ -91,7 +98,14 @@ const config: Config = {
             require.resolve("./src/css/hero.css"),
             require.resolve("./src/css/buttons.css"),
             require.resolve("./src/css/general.css"),
+            // the --lp-* tokens of the config-driven landing pages (scoped to html.landing-page)
+            require.resolve("./src/components/LandingPage/tokens.css"),
             require.resolve("./src/css/footer.css"),
+            // the blog in the landing pages' art style (scoped to html.plugin-blog; reads the --lp-* tokens)
+            require.resolve("./src/css/blog.css"),
+            // the docs in the landing pages' style, with each framework's agent colour as its accent
+            // (scoped to html.plugin-docs; reads the --lp-* tokens)
+            require.resolve("./src/css/docs.css"),
           ],
         },
       } satisfies Preset.Options,
@@ -319,7 +333,7 @@ const config: Config = {
         },
         {
           label: 'GitHub',
-          href: 'https://github.com/kasual1/upmade',
+          href: REPO_URL,
           position: 'right',
           className: 'navbar-main-github-link',
         },
@@ -368,29 +382,12 @@ const config: Config = {
         },
         {
           title: 'Community',
-          items: [
-            {
-              html: '<a href="https://x.com/upmade_io" target="_blank" rel="noopener noreferrer" class="footer__link-item">X</a>',
-            },
-            {
-              html: '<a href="https://www.linkedin.com/in/upmade-io-26721b40b" target="_blank" rel="noopener noreferrer" class="footer__link-item">LinkedIn</a>',
-            },
-            {
-              html: '<a href="https://mastodon.social/@upmade" target="_blank" rel="me noopener noreferrer" class="footer__link-item">Mastodon</a>',
-            },
-            {
-              html: '<a href="https://bsky.app/profile/upmade.bsky.social" target="_blank" rel="noopener noreferrer" class="footer__link-item">Bluesky</a>',
-            },
-            {
-              html: '<a href="https://github.com/kasual1/upmade" target="_blank" rel="noopener noreferrer" class="footer__link-item">GitHub</a>',
-            },
-            {
-              html: '<a href="https://www.npmjs.com/package/@upmade/core" target="_blank" rel="noopener noreferrer" class="footer__link-item">NPM</a>',
-            },
-          ],
+          // `rel` is a custom field: theme/Footer/Links renders these in a new tab with that rel (Mastodon's `me`
+          // verifies the profile) and without Docusaurus' external-link icon; the landing footer honours it too.
+          items: SOCIAL_LINKS.map(({ label, href, rel }) => ({ label, href, rel })),
         },
       ],
-      copyright: `<span class="footer__meta"><span class="footer__meta-item">Copyright © ${new Date().getFullYear()} Upmade</span></span>`,
+      copyright: `<span class="footer__meta"><span class="footer__meta-item">Copyright © ${COPYRIGHT_YEAR} Upmade</span></span>`,
     },
   } satisfies Preset.ThemeConfig,
   headTags: [
@@ -445,7 +442,7 @@ const config: Config = {
         name: "Upmade",
         url: ABSOLUTE_URL("/"),
         logo: ABSOLUTE_URL("/img/logo.svg"),
-        sameAs: ["https://github.com/kasual1/upmade"],
+        sameAs: [REPO_URL],
       }),
     },
     // Structured data: SiteNavigationElement list (helps Google surface Sitelinks)

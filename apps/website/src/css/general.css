@@ -50,7 +50,8 @@ nav[aria-label="Breadcrumbs"] {
 
 html:not(.plugin-docs)::selection,
 html:not(.plugin-docs) ::selection {
-  background-color: #4a7dff;
+  /* Pink everywhere but the docs, whose selection follows the chosen framework's colour (below). */
+  background-color: #ec4899;
   color: #ffffff;
 }
 
@@ -58,22 +59,6 @@ html.plugin-docs::selection,
 html.plugin-docs ::selection {
   background-color: var(--ifm-link-color);
   color: #ffffff;
-}
-
-article a[aria-label^="Read more about "] {
-  font-size: 0.93rem;
-}
-
-.blog-wrapper aside nav .clean-list a,
-.blog-wrapper article .markdown:not([id]) {
-  display: -webkit-box;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
-  overflow: hidden;
-}
-
-.blog-wrapper article .markdown:not([id]) > p {
-  margin-bottom: 0;
 }
 
 /* Doc overview cards */
@@ -272,7 +257,7 @@ input[type="radio"],
 select,
 label[for],
 label:has(input[type="checkbox"], input[type="radio"]),
-[class*="wordmarkLetter"] {
+.upmade-wordmark-letter {
   cursor: var(--upmade-site-pointer-cursor) !important;
 }
 

@@ -1,10 +1,26 @@
 import { Component, Host, Prop, State, h } from '@stencil/core';
-import { UpmadeCore, UpmadePath, UpmadeLine, UpmadeRemoteCursorState, IUpmadeUser, UpmadeViewportOverlayHelper } from '@upmade/core';
+import {
+  UpmadeCore,
+  UpmadePath,
+  UpmadeLine,
+  UpmadePoint,
+  UpmadeRemoteCursorState,
+  UpmadeSelectionGroup,
+  UpmadeCursorLabelAction,
+  runCursorLabelAction,
+  IUpmadeUser,
+  UpmadeViewportOverlayHelper,
+} from '@upmade/core';
 import { CursorArrow, CursorLabel, EdgeIndicator } from '../shared/cursor/cursor-visuals';
+import { getSelectionTopLeft } from '../shared/cursor/selection-anchor';
 
 const STALE_THRESHOLD_MS = 10_000;
+/** How long the cursor of a collaborator with a selection may rest before it hides; their label stays above the selection. */
+const SELECTION_IDLE_THRESHOLD_MS = 1_500;
 const REMOVE_THRESHOLD_MS = 30_000;
 const CLEANUP_INTERVAL_MS = 3_000;
+/** Color of a collaborator whose user state has none. */
+const DEFAULT_CURSOR_COLOR = '#6B7280';
 
 @Component({
   tag: 'upmade-awareness-cursors',
@@ -15,12 +31,19 @@ export class UpmadeAwarenessCursors {
   @Prop() core!: UpmadeCore;
   @Prop() showEdgeIndicators: boolean = true;
   @Prop() edgeIndicatorPadding: number = 8;
+  /** Buttons after the name or status on collaborators' cursor labels. None by default. */
+  @Prop() labelActions?: UpmadeCursorLabelAction[];
 
   @State() remoteCursors: Map<number, UpmadeRemoteCursorState> = new Map();
   @State() objectVersion: number = 0;
 
+  /** IDs of the objects each collaborator has selected, by awareness client ID (from their selection groups). */
+  private remoteSelections: Map<number, string[]> = new Map();
+
   private cleanupIntervalId: ReturnType<typeof setInterval> | undefined;
   private objectChangeRafId: ReturnType<typeof requestAnimationFrame> | null = null;
+  /** Re-renders when the next cursor resting at a selection becomes idle. */
+  private idleTimeoutId: ReturnType<typeof setTimeout> | undefined;
   private removeAwarenessChangeListener: (() => void) | undefined;
   private removeObjectsChangeListener: (() => void) | undefined;
 
@@ -59,6 +82,7 @@ export class UpmadeAwarenessCursors {
       globalThis.cancelAnimationFrame(this.objectChangeRafId);
       this.objectChangeRafId = null;
     }
+    this.clearIdleTimeout();
   }
 
   private handleAwarenessChange(states: Map<number, Record<string, unknown>>) {
@@ -77,6 +101,7 @@ export class UpmadeAwarenessCursors {
 
       const user = state.user as IUpmadeUser;
       const cursor = state.cursor as { x: number; y: number } | null;
+      const status = typeof state.status === 'string' && state.status ? state.status.slice(0, 200) : null;
       const activeObjectId = (state.activeObjectId as string) || null;
       const selectionBox = (state.selectionBox as { x: number; y: number; width: number; height: number }) || null;
 
@@ -90,6 +115,7 @@ export class UpmadeAwarenessCursors {
         clientId,
         user,
         cursor,
+        status,
         activeObjectId,
         selectionBox,
         lastUpdated: now,
@@ -104,7 +130,38 @@ export class UpmadeAwarenessCursors {
       }
     }
 
+    this.refreshRemoteSelections(updated);
     this.remoteCursors = updated;
+    this.scheduleIdleCheck();
+  }
+
+  /**
+   * Finds the selection group of each collaborator. A group stamped with a client ID belongs to that tab;
+   * an older group without one belongs to the user with its user ID.
+   */
+  private refreshRemoteSelections(cursors: Map<number, UpmadeRemoteCursorState>): void {
+    const groups = (this.core.store.objects?.filter?.(object => object instanceof UpmadeSelectionGroup) ?? []) as UpmadeSelectionGroup[];
+    const next = new Map<number, string[]>();
+    if (groups.length > 0) {
+      for (const cursor of cursors.values()) {
+        const group = groups.find(
+          candidate =>
+            candidate.objectIds.length > 0 &&
+            (candidate.clientId != null ? candidate.clientId === cursor.clientId : candidate.userId != null && candidate.userId === cursor.user.id),
+        );
+        if (group) next.set(cursor.clientId, group.objectIds);
+      }
+    }
+    this.remoteSelections = next;
+  }
+
+  /** World point where a collaborator's label sits while they have objects selected: above the selection's top-left corner. */
+  private getSelectionAnchor(cursor: UpmadeRemoteCursorState): UpmadePoint | null {
+    const objectIds = this.remoteSelections.get(cursor.clientId);
+    if (!objectIds || objectIds.length === 0) return null;
+    const objects = this.core.store.objects;
+    if (!objects) return null;
+    return getSelectionTopLeft(objectIds.map(id => objects.findById(id)));
   }
 
   private cleanupStaleCursors() {
@@ -126,24 +183,58 @@ export class UpmadeAwarenessCursors {
     }
   }
 
+  /**
+   * A cursor that hasn't moved for a while fades out. While its collaborator has objects selected (their label
+   * sits above the selection), it fades out sooner: it shows only while they move it, e.g. to drag the selection.
+   */
   private isStale(cursor: UpmadeRemoteCursorState): boolean {
-    return Date.now() - cursor.lastCursorMove > STALE_THRESHOLD_MS;
+    const restingFor = Date.now() - cursor.lastCursorMove;
+    if (this.isIdleAtSelection(cursor, restingFor)) return true;
+    // A collaborator showing a status (e.g. "typing…") is active, though the pointer rests.
+    return restingFor > STALE_THRESHOLD_MS && !cursor.status;
   }
 
-  private hasActiveDrawingCursors(): boolean {
+  private isIdleAtSelection(cursor: UpmadeRemoteCursorState, restingFor: number): boolean {
+    return restingFor > SELECTION_IDLE_THRESHOLD_MS && !cursor.activeObjectId && !!this.getSelectionAnchor(cursor);
+  }
+
+  /** Re-renders once the next moving cursor of a collaborator with a selection has rested long enough to hide. */
+  private scheduleIdleCheck(): void {
+    this.clearIdleTimeout();
+    const now = Date.now();
+    let delay = Infinity;
     for (const cursor of this.remoteCursors.values()) {
-      if (cursor.activeObjectId) return true;
+      if (!this.remoteSelections.has(cursor.clientId)) continue;
+      const idleIn = cursor.lastCursorMove + SELECTION_IDLE_THRESHOLD_MS - now;
+      if (idleIn >= 0) delay = Math.min(delay, idleIn);
     }
-    return false;
+    if (delay === Infinity) return;
+    this.idleTimeoutId = setTimeout(() => {
+      this.idleTimeoutId = undefined;
+      this.objectVersion++;
+    }, delay + 1);
   }
 
+  private clearIdleTimeout(): void {
+    if (this.idleTimeoutId !== undefined) {
+      clearTimeout(this.idleTimeoutId);
+      this.idleTimeoutId = undefined;
+    }
+  }
+
+  /**
+   * Remote changes move drawing tips and selected objects, and select or deselect objects
+   * (selection groups live in the document), so labels and cursors are re-derived.
+   */
   private handleRemoteObjectChange(): void {
-    if (!this.hasActiveDrawingCursors()) return;
+    if (this.remoteCursors.size === 0) return;
 
     // Debounce via rAF to batch multiple rapid Yjs updates into a single re-render
     if (this.objectChangeRafId !== null) return;
     this.objectChangeRafId = requestAnimationFrame(() => {
       this.objectChangeRafId = null;
+      this.refreshRemoteSelections(this.remoteCursors);
+      this.scheduleIdleCheck();
       this.objectVersion++;
     });
   }
@@ -183,6 +274,17 @@ export class UpmadeAwarenessCursors {
     return UpmadeViewportOverlayHelper.isInViewport(this.core.store.state, screenX, screenY);
   }
 
+  /** A button on a collaborator's label was clicked. */
+  private handleAction(cursor: UpmadeRemoteCursorState, action: UpmadeCursorLabelAction, button: HTMLElement) {
+    runCursorLabelAction(this.core, action, {
+      actionId: action.id,
+      cursorKind: 'user',
+      userId: cursor.user.id,
+      clientId: cursor.clientId,
+      anchorRect: button.getBoundingClientRect(),
+    });
+  }
+
   private getUserDisplayName(user: IUpmadeUser): string {
     if (user.displayName) return user.displayName;
     if (user.firstName || user.lastName) {
@@ -210,6 +312,10 @@ export class UpmadeAwarenessCursors {
         {cursors.map(remoteCursor => {
           if (!remoteCursor.cursor) return null;
 
+          const color = remoteCursor.user.color || DEFAULT_CURSOR_COLOR;
+          // While the collaborator has objects selected, the label sits above the selection instead
+          const showLabel = !this.getSelectionAnchor(remoteCursor);
+
           // When a remote user is actively drawing, derive cursor position from
           // the object's latest coordinates (synced via Yjs) instead of the
           // throttled awareness cursor position
@@ -229,10 +335,9 @@ export class UpmadeAwarenessCursors {
 
           const inViewport = this.isInViewport(screen.x, screen.y);
           const stale = this.isStale(remoteCursor);
-          const color = remoteCursor.user.color || '#6B7280';
 
           if (inViewport) {
-            return this.renderCursor(remoteCursor, screen.x, screen.y, color, stale, trackingObject);
+            return this.renderCursor(remoteCursor, screen.x, screen.y, color, stale, trackingObject, showLabel);
           }
 
           if (this.showEdgeIndicators) {
@@ -242,9 +347,32 @@ export class UpmadeAwarenessCursors {
           return null;
         })}
         {cursors.map(remoteCursor => {
+          // A collaborator's label sits above the top-left corner of their selection, while the cursor stays with the pointer
+          const selectionAnchor = this.getSelectionAnchor(remoteCursor);
+          if (!selectionAnchor) return null;
+
+          const anchor = this.worldToScreen(selectionAnchor.x, selectionAnchor.y);
+          return (
+            <div
+              key={`selection-label-${remoteCursor.clientId}`}
+              class="awareness-selection-label"
+              style={{ transform: `translate(${anchor.x}px, ${anchor.y}px)` }}
+            >
+              <CursorLabel
+                text={this.getUserDisplayName(remoteCursor.user)}
+                status={remoteCursor.status}
+                icon={remoteCursor.user.cursorIcon}
+                color={remoteCursor.user.color || DEFAULT_CURSOR_COLOR}
+                actions={this.labelActions}
+                onAction={(action, button) => this.handleAction(remoteCursor, action, button)}
+              />
+            </div>
+          );
+        })}
+        {cursors.map(remoteCursor => {
           if (!remoteCursor.selectionBox) return null;
 
-          const color = remoteCursor.user.color || '#6B7280';
+          const color = remoteCursor.user.color || DEFAULT_CURSOR_COLOR;
           const box = remoteCursor.selectionBox;
           const topLeft = this.worldToScreen(box.x, box.y);
           const { scale } = this.core.store.state;
@@ -276,15 +404,25 @@ export class UpmadeAwarenessCursors {
     color: string,
     stale: boolean,
     trackingObject: boolean,
+    showLabel: boolean = true,
   ) {
     return (
       <div
         key={`cursor-${cursor.clientId}`}
-        class={{ 'awareness-cursor': true, stale, 'tracking-object': trackingObject }}
+        class={{ 'awareness-cursor': true, stale, 'tracking-object': trackingObject, 'is-selecting': !showLabel }}
         style={{ transform: `translate(${screenX}px, ${screenY}px)` }}
       >
         <CursorArrow color={color} />
-        <CursorLabel color={color} text={this.getUserDisplayName(cursor.user)} />
+        {showLabel && (
+          <CursorLabel
+            text={this.getUserDisplayName(cursor.user)}
+            status={cursor.status}
+            icon={cursor.user.cursorIcon}
+            color={color}
+            actions={this.labelActions}
+            onAction={(action, button) => this.handleAction(cursor, action, button)}
+          />
+        )}
       </div>
     );
   }
@@ -309,6 +447,7 @@ export class UpmadeAwarenessCursors {
         edge={clamped.edge}
         color={color}
         label={UpmadeViewportOverlayHelper.getInitials(displayName)}
+        icon={cursor.user.cursorIcon}
         classes={{ stale, 'tracking-object': trackingObject }}
       />
     );

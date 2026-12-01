@@ -5,24 +5,35 @@
  * It contains typing information for all components that exist in this project.
  */
 import { HTMLStencilElement, JSXBase } from "@stencil/core/internal";
-import { ContextMenuItem, IUpmadeUser, LocaleCode, ObjectsAddedEvent, ObjectsInViewportChangeEvent, ObjectsRemovedEvent, ObjectsUpdatedEvent, ThemeName, UpmadeAgent, UpmadeAgentsChangeEvent, UpmadeAlignment, UpmadeAssetStorageConfig, UpmadeBaseObject, UpmadeBaseTool, UpmadeBrushToolConfig, UpmadeChatSession, UpmadeContextMenuState, UpmadeCore, UpmadeDebugInfo, UpmadeEngineState, UpmadeGroup, UpmadeIconName, UpmadeLineToolConfig, UpmadeLocale, UpmadeNotification, UpmadeObjectConfig, UpmadeObjectElementClickEvent, UpmadeObjectElementHighlight, UpmadeObjectElementHoverEvent, UpmadeObjectElementInfo, UpmadeObjectElementPickEvent, UpmadeObjectElementPickingOptions, UpmadeObjectExportFormat, UpmadeObjectTitlebarActionEvent, UpmadeObjectTitlebarConfig, UpmadeObjectTitlebarMenuState, UpmadeRemoteAgentPresence, UpmadeResolvedTitlebar, UpmadeSettingsConfig, UpmadeShapeToolConfig, UpmadeShortcut, UpmadeSyncConfig, UpmadeTermKey, UpmadeTermVars, UpmadeTextToolConfig, UpmadeTheme, UpmadeToolDefinition, UpmadeUndoState, UpmadeViewportState, UpmadeWorkspace } from "@upmade/core";
+import { ContextMenuItem, IUpmadeUser, LocaleCode, ObjectsAddedEvent, ObjectsInViewportChangeEvent, ObjectsRemovedEvent, ObjectsUpdatedEvent, ThemeName, UpmadeAgent, UpmadeAgentsChangeEvent, UpmadeAlignment, UpmadeAssetStorageConfig, UpmadeBaseObject, UpmadeBaseTool, UpmadeBrushToolConfig, UpmadeChatSession, UpmadeContextMenuState, UpmadeCore, UpmadeCursorLabelAction, UpmadeCursorLabelActionEvent, UpmadeCursorLabelClickEvent, UpmadeDebugInfo, UpmadeEngineState, UpmadeGroup, UpmadeIconName, UpmadeLineToolConfig, UpmadeLocale, UpmadeNotification, UpmadeObjectConfig, UpmadeObjectElementClickEvent, UpmadeObjectElementHighlight, UpmadeObjectElementHoverEvent, UpmadeObjectElementInfo, UpmadeObjectElementPickEvent, UpmadeObjectElementPickingOptions, UpmadeObjectExportFormat, UpmadeObjectTitlebarActionEvent, UpmadeObjectTitlebarConfig, UpmadeObjectTitlebarMenuState, UpmadeRemoteAgentPresence, UpmadeResolvedTitlebar, UpmadeSettingsConfig, UpmadeShapeToolConfig, UpmadeShortcut, UpmadeSyncConfig, UpmadeTermKey, UpmadeTermVars, UpmadeTextToolConfig, UpmadeTheme, UpmadeToolDefinition, UpmadeUndoState, UpmadeViewportState, UpmadeWorkspace } from "@upmade/core";
 import { Element, Event } from "@stencil/core";
 import { UpmadeTitlebarElementClickHandler, UpmadeTitlebarTitleEditHandlers } from "./components/upmade-object-titlebar-layer/upmade-object-titlebar-layer";
-export { ContextMenuItem, IUpmadeUser, LocaleCode, ObjectsAddedEvent, ObjectsInViewportChangeEvent, ObjectsRemovedEvent, ObjectsUpdatedEvent, ThemeName, UpmadeAgent, UpmadeAgentsChangeEvent, UpmadeAlignment, UpmadeAssetStorageConfig, UpmadeBaseObject, UpmadeBaseTool, UpmadeBrushToolConfig, UpmadeChatSession, UpmadeContextMenuState, UpmadeCore, UpmadeDebugInfo, UpmadeEngineState, UpmadeGroup, UpmadeIconName, UpmadeLineToolConfig, UpmadeLocale, UpmadeNotification, UpmadeObjectConfig, UpmadeObjectElementClickEvent, UpmadeObjectElementHighlight, UpmadeObjectElementHoverEvent, UpmadeObjectElementInfo, UpmadeObjectElementPickEvent, UpmadeObjectElementPickingOptions, UpmadeObjectExportFormat, UpmadeObjectTitlebarActionEvent, UpmadeObjectTitlebarConfig, UpmadeObjectTitlebarMenuState, UpmadeRemoteAgentPresence, UpmadeResolvedTitlebar, UpmadeSettingsConfig, UpmadeShapeToolConfig, UpmadeShortcut, UpmadeSyncConfig, UpmadeTermKey, UpmadeTermVars, UpmadeTextToolConfig, UpmadeTheme, UpmadeToolDefinition, UpmadeUndoState, UpmadeViewportState, UpmadeWorkspace } from "@upmade/core";
+export { ContextMenuItem, IUpmadeUser, LocaleCode, ObjectsAddedEvent, ObjectsInViewportChangeEvent, ObjectsRemovedEvent, ObjectsUpdatedEvent, ThemeName, UpmadeAgent, UpmadeAgentsChangeEvent, UpmadeAlignment, UpmadeAssetStorageConfig, UpmadeBaseObject, UpmadeBaseTool, UpmadeBrushToolConfig, UpmadeChatSession, UpmadeContextMenuState, UpmadeCore, UpmadeCursorLabelAction, UpmadeCursorLabelActionEvent, UpmadeCursorLabelClickEvent, UpmadeDebugInfo, UpmadeEngineState, UpmadeGroup, UpmadeIconName, UpmadeLineToolConfig, UpmadeLocale, UpmadeNotification, UpmadeObjectConfig, UpmadeObjectElementClickEvent, UpmadeObjectElementHighlight, UpmadeObjectElementHoverEvent, UpmadeObjectElementInfo, UpmadeObjectElementPickEvent, UpmadeObjectElementPickingOptions, UpmadeObjectExportFormat, UpmadeObjectTitlebarActionEvent, UpmadeObjectTitlebarConfig, UpmadeObjectTitlebarMenuState, UpmadeRemoteAgentPresence, UpmadeResolvedTitlebar, UpmadeSettingsConfig, UpmadeShapeToolConfig, UpmadeShortcut, UpmadeSyncConfig, UpmadeTermKey, UpmadeTermVars, UpmadeTextToolConfig, UpmadeTheme, UpmadeToolDefinition, UpmadeUndoState, UpmadeViewportState, UpmadeWorkspace } from "@upmade/core";
 export { Element, Event } from "@stencil/core";
 export { UpmadeTitlebarElementClickHandler, UpmadeTitlebarTitleEditHandlers } from "./components/upmade-object-titlebar-layer/upmade-object-titlebar-layer";
 export namespace Components {
     /**
      * Renders the cursors of the local agents (`UpmadeAgenticCursorManager`) and of collaborators' agents
-     * (`UpmadeRemoteAgentManager`), the outlines of the objects each agent has selected and, like a person's
-     * selection of one object, its rotation handle. Everything is keyed by the cursor key, so the same agent ID
+     * (`UpmadeRemoteAgentManager`), the outlines of the objects each agent has selected and, while an agent rotates an
+     * object, its rotation handle (with `showRotationHandles`, like a person's selection of one object, always). While an agent has objects selected, its labels sit above
+     * the top-left corner of the selection, while the arrow stays at the cursor until the agent is idle (no action,
+     * movement or press); on deselect the labels return to the arrow, which shows again. Everything is keyed by the cursor key, so the same agent ID
      * in two tabs never collides.
-     * Structural changes (added/removed cursors, name, color, status, selections) re-render through
+     * Like a person's cursor, the cursor of an agent that has been idle for a while (no action, movement, press or status,
+     * for `--upmade-agentic-cursor-fade-delay`, 3.5s by default) fades, its edge indicator and labels with it. Unlike a
+     * person's, it stays faintly visible (`--upmade-agentic-cursor-faded-opacity`, 0.5) and clickable, and so do the
+     * outlines and handle of its selection. It shows fully again
+     * as soon as the agent acts. The `activeAgentId` agent never fades.
+     * Structural changes (added/removed cursors, name, color, icon, status, selections) re-render through
      * Stencil. Per-frame movement of on-screen cursors, outlines and handles is written directly to the
      * elements, in Stencil's write phase: the engine renders objects there too, so an outline is drawn in
      * the same frame as the object state it follows and never runs ahead of the object.
      */
     interface UpmadeAgenticCursors {
+        /**
+          * The local agent the user works with (in the editor: the one selected above the chat box); its cursor never fades.
+         */
+        "activeAgentId"?: string | null;
         "core": UpmadeCore;
         /**
           * @default 8
@@ -32,6 +43,11 @@ export namespace Components {
           * @default true
          */
         "showEdgeIndicators": boolean;
+        /**
+          * Whether a selection of one object shows its rotation handle, like a person's. Off by default: an agent's selection shows the handle only while the agent rotates the object.
+          * @default false
+         */
+        "showRotationHandles": boolean;
     }
     interface UpmadeAwarenessCursors {
         "core": UpmadeCore;
@@ -39,6 +55,10 @@ export namespace Components {
           * @default 8
          */
         "edgeIndicatorPadding": number;
+        /**
+          * Buttons after the name or status on collaborators' cursor labels. None by default.
+         */
+        "labelActions"?: UpmadeCursorLabelAction[];
         /**
           * @default true
          */
@@ -48,6 +68,10 @@ export namespace Components {
         "core": UpmadeCore;
     }
     interface UpmadeEngine {
+        /**
+          * The ID of the agent the user works with, e.g. the one a chat box addresses: its cursor never fades out, and the cursor of the agent it replaces fades out at once (unless that one is at work). The cursors of other agents fade out once they have been idle for `--upmade-agentic-cursor-fade-delay` (3.5s by default). The editor sets it to the agent selected above its chat box.
+         */
+        "activeAgentId"?: string | null;
         /**
           * Optional workspace ID to load. If provided, the engine will look up and load this workspace by ID.
          */
@@ -70,6 +94,10 @@ export namespace Components {
           * @returns The added objects.
          */
         "addObjects": <T extends UpmadeBaseObject>(objects: T[]) => Promise<T[]>;
+        /**
+          * An element on top of the engine that agents come out from behind when added and go back behind when removed, e.g. a chat box: added agents appear at its center and fly out to just above it, removed agents fly back there before they disappear, and cursors are hidden while behind it. The editor sets it to its chat box. Unset, agents appear at the viewport center and disappear where they are.
+         */
+        "agentHome"?: HTMLElement;
         /**
           * Aligns the currently selected objects according to the specified alignment.
           * @param alignment - The alignment direction (e.g., `CenterHorizontal`, `StartVertical`).
@@ -458,11 +486,12 @@ export namespace Components {
          */
         "reinitSync": () => Promise<void>;
         /**
-          * Removes an agent: its running action is rolled back, its queued actions resolve with `'agent-removed'`, and its cursor and history are dropped. The agent can be added again.
+          * Removes an agent: its running action is rolled back, its queued actions resolve with `'agent-removed'`, and its cursor and history are dropped. The agent can be added again. With an `agentHome` (in the editor: the chat box), the cursor first flies back behind it; the promise resolves once the agent is gone. `immediate: true` removes it at once.
           * @param agent - The agent or its ID.
+          * @param options - `immediate`: skip the flight home.
           * @returns `false` if the agent was not added.
          */
-        "removeAgent": (agent: UpmadeAgent | string) => Promise<boolean>;
+        "removeAgent": (agent: UpmadeAgent | string, options?: { immediate?: boolean; }) => Promise<boolean>;
         /**
           * Removes an object from the canvas.
           * @param object - The object to remove.
@@ -605,6 +634,14 @@ export namespace Components {
          */
         "user"?: IUpmadeUser;
         /**
+          * Buttons after the name or status on collaborators' cursor labels, e.g. to follow a user. None by default. Clicks call the action's `onClick` and emit `cursorLabelAction`.
+         */
+        "userCursorActions"?: UpmadeCursorLabelAction[];
+        /**
+          * What the current user is doing, e.g. `'typing…'` or a message they typed. Collaborators see it in place of the user's name on the cursor label, like an agent's status; unset or `''` shows the name.
+         */
+        "userStatus"?: string;
+        /**
           * Bottom boundary of the viewport in world coordinates. Objects beyond this Y position cannot be panned to.
           * @default Infinity
          */
@@ -695,10 +732,11 @@ export namespace Components {
         "titlebars": UpmadeResolvedTitlebar[];
     }
     /**
-     * Watermark shown in the bottom-right corner of the engine: the Upmade mark and "upmade.io".
-     * Rendered inside the engine's Shadow DOM unless the engine's
-     * `isWatermarkVisible` prop is set to false. The badge links to the Upmade
-     * website, and its tooltip reads "Powered by Upmade" in the active locale.
+     * Watermark shown in the bottom-right corner of the engine: the Upmade logo (the pink agent) and "upmade.io".
+     * Now and then the agent glances around, blinks or hops, and it notices the pointer coming onto the badge; with
+     * reduced motion it stands still. Rendered inside the engine's Shadow DOM unless the engine's `isWatermarkVisible`
+     * prop is set to false. The badge links to the Upmade website, and screen readers announce it as "Powered by Upmade" in the
+     * active locale.
      */
     interface UpmadeWatermark {
         /**
@@ -706,7 +744,7 @@ export namespace Components {
          */
         "core": UpmadeCore;
         /**
-          * Resolved "Powered by Upmade" label, shown as the badge's tooltip. Passed in by the engine so the badge re-renders when the active locale changes. Falls back to resolving the term from the core when not provided.
+          * Resolved "Powered by Upmade" label, the badge's accessible name (no tooltip). Passed in by the engine so the badge re-renders when the active locale changes. Falls back to resolving the term from the core when not provided.
          */
         "label"?: string;
     }
@@ -718,10 +756,17 @@ export interface UpmadeEngineCustomEvent<T> extends CustomEvent<T> {
 declare global {
     /**
      * Renders the cursors of the local agents (`UpmadeAgenticCursorManager`) and of collaborators' agents
-     * (`UpmadeRemoteAgentManager`), the outlines of the objects each agent has selected and, like a person's
-     * selection of one object, its rotation handle. Everything is keyed by the cursor key, so the same agent ID
+     * (`UpmadeRemoteAgentManager`), the outlines of the objects each agent has selected and, while an agent rotates an
+     * object, its rotation handle (with `showRotationHandles`, like a person's selection of one object, always). While an agent has objects selected, its labels sit above
+     * the top-left corner of the selection, while the arrow stays at the cursor until the agent is idle (no action,
+     * movement or press); on deselect the labels return to the arrow, which shows again. Everything is keyed by the cursor key, so the same agent ID
      * in two tabs never collides.
-     * Structural changes (added/removed cursors, name, color, status, selections) re-render through
+     * Like a person's cursor, the cursor of an agent that has been idle for a while (no action, movement, press or status,
+     * for `--upmade-agentic-cursor-fade-delay`, 3.5s by default) fades, its edge indicator and labels with it. Unlike a
+     * person's, it stays faintly visible (`--upmade-agentic-cursor-faded-opacity`, 0.5) and clickable, and so do the
+     * outlines and handle of its selection. It shows fully again
+     * as soon as the agent acts. The `activeAgentId` agent never fades.
+     * Structural changes (added/removed cursors, name, color, icon, status, selections) re-render through
      * Stencil. Per-frame movement of on-screen cursors, outlines and handles is written directly to the
      * elements, in Stencil's write phase: the engine renders objects there too, so an outline is drawn in
      * the same frame as the object state it follows and never runs ahead of the object.
@@ -763,6 +808,8 @@ declare global {
         "contextMenuStateChange": UpmadeContextMenuState;
         "isLoadingChange": boolean;
         "agentsChange": UpmadeAgentsChangeEvent;
+        "cursorLabelAction": UpmadeCursorLabelActionEvent;
+        "cursorLabelClick": UpmadeCursorLabelClickEvent;
         "objectTitlebarAction": UpmadeObjectTitlebarActionEvent;
         "objectTitlebarMenuStateChange": UpmadeObjectTitlebarMenuState;
         "objectElementHover": UpmadeObjectElementHoverEvent;
@@ -803,10 +850,11 @@ declare global {
         new (): HTMLUpmadeObjectTitlebarLayerElement;
     };
     /**
-     * Watermark shown in the bottom-right corner of the engine: the Upmade mark and "upmade.io".
-     * Rendered inside the engine's Shadow DOM unless the engine's
-     * `isWatermarkVisible` prop is set to false. The badge links to the Upmade
-     * website, and its tooltip reads "Powered by Upmade" in the active locale.
+     * Watermark shown in the bottom-right corner of the engine: the Upmade logo (the pink agent) and "upmade.io".
+     * Now and then the agent glances around, blinks or hops, and it notices the pointer coming onto the badge; with
+     * reduced motion it stands still. Rendered inside the engine's Shadow DOM unless the engine's `isWatermarkVisible`
+     * prop is set to false. The badge links to the Upmade website, and screen readers announce it as "Powered by Upmade" in the
+     * active locale.
      */
     interface HTMLUpmadeWatermarkElement extends Components.UpmadeWatermark, HTMLStencilElement {
     }
@@ -827,15 +875,26 @@ declare global {
 declare namespace LocalJSX {
     /**
      * Renders the cursors of the local agents (`UpmadeAgenticCursorManager`) and of collaborators' agents
-     * (`UpmadeRemoteAgentManager`), the outlines of the objects each agent has selected and, like a person's
-     * selection of one object, its rotation handle. Everything is keyed by the cursor key, so the same agent ID
+     * (`UpmadeRemoteAgentManager`), the outlines of the objects each agent has selected and, while an agent rotates an
+     * object, its rotation handle (with `showRotationHandles`, like a person's selection of one object, always). While an agent has objects selected, its labels sit above
+     * the top-left corner of the selection, while the arrow stays at the cursor until the agent is idle (no action,
+     * movement or press); on deselect the labels return to the arrow, which shows again. Everything is keyed by the cursor key, so the same agent ID
      * in two tabs never collides.
-     * Structural changes (added/removed cursors, name, color, status, selections) re-render through
+     * Like a person's cursor, the cursor of an agent that has been idle for a while (no action, movement, press or status,
+     * for `--upmade-agentic-cursor-fade-delay`, 3.5s by default) fades, its edge indicator and labels with it. Unlike a
+     * person's, it stays faintly visible (`--upmade-agentic-cursor-faded-opacity`, 0.5) and clickable, and so do the
+     * outlines and handle of its selection. It shows fully again
+     * as soon as the agent acts. The `activeAgentId` agent never fades.
+     * Structural changes (added/removed cursors, name, color, icon, status, selections) re-render through
      * Stencil. Per-frame movement of on-screen cursors, outlines and handles is written directly to the
      * elements, in Stencil's write phase: the engine renders objects there too, so an outline is drawn in
      * the same frame as the object state it follows and never runs ahead of the object.
      */
     interface UpmadeAgenticCursors {
+        /**
+          * The local agent the user works with (in the editor: the one selected above the chat box); its cursor never fades.
+         */
+        "activeAgentId"?: string | null;
         "core": UpmadeCore;
         /**
           * @default 8
@@ -845,6 +904,11 @@ declare namespace LocalJSX {
           * @default true
          */
         "showEdgeIndicators"?: boolean;
+        /**
+          * Whether a selection of one object shows its rotation handle, like a person's. Off by default: an agent's selection shows the handle only while the agent rotates the object.
+          * @default false
+         */
+        "showRotationHandles"?: boolean;
     }
     interface UpmadeAwarenessCursors {
         "core": UpmadeCore;
@@ -852,6 +916,10 @@ declare namespace LocalJSX {
           * @default 8
          */
         "edgeIndicatorPadding"?: number;
+        /**
+          * Buttons after the name or status on collaborators' cursor labels. None by default.
+         */
+        "labelActions"?: UpmadeCursorLabelAction[];
         /**
           * @default true
          */
@@ -862,9 +930,17 @@ declare namespace LocalJSX {
     }
     interface UpmadeEngine {
         /**
+          * The ID of the agent the user works with, e.g. the one a chat box addresses: its cursor never fades out, and the cursor of the agent it replaces fades out at once (unless that one is at work). The cursors of other agents fade out once they have been idle for `--upmade-agentic-cursor-fade-delay` (3.5s by default). The editor sets it to the agent selected above its chat box.
+         */
+        "activeAgentId"?: string | null;
+        /**
           * Optional workspace ID to load. If provided, the engine will look up and load this workspace by ID.
          */
         "activeWorkspaceId"?: string;
+        /**
+          * An element on top of the engine that agents come out from behind when added and go back behind when removed, e.g. a chat box: added agents appear at its center and fly out to just above it, removed agents fly back there before they disappear, and cursors are hidden while behind it. The editor sets it to its chat box. Unset, agents appear at the viewport center and disappear where they are.
+         */
+        "agentHome"?: HTMLElement;
         /**
           * Configuration for binary asset storage (e.g., images).  The Yjs document only persists asset ids; the actual bytes are stored by the providers listed here. Defaults to IndexedDB-only storage. To support cross-device image sync alongside a networked sync provider (Hocuspocus, WebSocket), configure at least one remote asset provider such as `HttpAssetProvider` or `PresignedAssetProvider`.
          */
@@ -944,7 +1020,7 @@ declare namespace LocalJSX {
          */
         "onActiveWorkspaceChange"?: (event: UpmadeEngineCustomEvent<UpmadeWorkspace>) => void;
         /**
-          * Emitted when agents are added or removed, or when what the avatar stack shows of them changes (name, color, avatar, status, visibility, activity). Lists the local agents first, then the agents of collaborators (`isRemote: true`). Never emitted for plain cursor motion.
+          * Emitted when agents are added or removed, or when what is shown of them changes (name, color, avatar, status, visibility, activity). Lists the local agents first, then the agents of collaborators (`isRemote: true`). Never emitted for plain cursor motion.
          */
         "onAgentsChange"?: (event: UpmadeEngineCustomEvent<UpmadeAgentsChangeEvent>) => void;
         /**
@@ -955,6 +1031,14 @@ declare namespace LocalJSX {
           * Emitted when context-menu visibility, items, or position changes.
          */
         "onContextMenuStateChange"?: (event: UpmadeEngineCustomEvent<UpmadeContextMenuState>) => void;
+        /**
+          * Emitted when a button on a cursor label is clicked (after the button's own `onClick`), e.g. the "X" that sends an agent back behind its chip in the chat box. See `UpmadeAgent.cursorActions` and the `userCursorActions` prop.
+         */
+        "onCursorLabelAction"?: (event: UpmadeEngineCustomEvent<UpmadeCursorLabelActionEvent>) => void;
+        /**
+          * Emitted when the label of a local agent's cursor is clicked (not one of its buttons).
+         */
+        "onCursorLabelClick"?: (event: UpmadeEngineCustomEvent<UpmadeCursorLabelClickEvent>) => void;
         /**
           * Emitted when the engine has fully initialized and is ready for interaction.
          */
@@ -1060,6 +1144,14 @@ declare namespace LocalJSX {
          */
         "user"?: IUpmadeUser;
         /**
+          * Buttons after the name or status on collaborators' cursor labels, e.g. to follow a user. None by default. Clicks call the action's `onClick` and emit `cursorLabelAction`.
+         */
+        "userCursorActions"?: UpmadeCursorLabelAction[];
+        /**
+          * What the current user is doing, e.g. `'typing…'` or a message they typed. Collaborators see it in place of the user's name on the cursor label, like an agent's status; unset or `''` shows the name.
+         */
+        "userStatus"?: string;
+        /**
           * Bottom boundary of the viewport in world coordinates. Objects beyond this Y position cannot be panned to.
           * @default Infinity
          */
@@ -1124,10 +1216,11 @@ declare namespace LocalJSX {
         "titlebars"?: UpmadeResolvedTitlebar[];
     }
     /**
-     * Watermark shown in the bottom-right corner of the engine: the Upmade mark and "upmade.io".
-     * Rendered inside the engine's Shadow DOM unless the engine's
-     * `isWatermarkVisible` prop is set to false. The badge links to the Upmade
-     * website, and its tooltip reads "Powered by Upmade" in the active locale.
+     * Watermark shown in the bottom-right corner of the engine: the Upmade logo (the pink agent) and "upmade.io".
+     * Now and then the agent glances around, blinks or hops, and it notices the pointer coming onto the badge; with
+     * reduced motion it stands still. Rendered inside the engine's Shadow DOM unless the engine's `isWatermarkVisible`
+     * prop is set to false. The badge links to the Upmade website, and screen readers announce it as "Powered by Upmade" in the
+     * active locale.
      */
     interface UpmadeWatermark {
         /**
@@ -1135,14 +1228,16 @@ declare namespace LocalJSX {
          */
         "core": UpmadeCore;
         /**
-          * Resolved "Powered by Upmade" label, shown as the badge's tooltip. Passed in by the engine so the badge re-renders when the active locale changes. Falls back to resolving the term from the core when not provided.
+          * Resolved "Powered by Upmade" label, the badge's accessible name (no tooltip). Passed in by the engine so the badge re-renders when the active locale changes. Falls back to resolving the term from the core when not provided.
          */
         "label"?: string;
     }
 
     interface UpmadeAgenticCursorsAttributes {
+        "activeAgentId": string | null;
         "showEdgeIndicators": boolean;
         "edgeIndicatorPadding": number;
+        "showRotationHandles": boolean;
     }
     interface UpmadeAwarenessCursorsAttributes {
         "showEdgeIndicators": boolean;
@@ -1151,8 +1246,10 @@ declare namespace LocalJSX {
     interface UpmadeEngineAttributes {
         "editorId": string;
         "activeWorkspaceId": string;
+        "userStatus": string;
         "scaleMax": number;
         "scaleMin": number;
+        "activeAgentId": string | null;
         "lockDrawingScale": boolean;
         "theme": ThemeName;
         "isWatermarkVisible": boolean;
@@ -1193,10 +1290,17 @@ declare module "@stencil/core" {
         interface IntrinsicElements {
             /**
              * Renders the cursors of the local agents (`UpmadeAgenticCursorManager`) and of collaborators' agents
-             * (`UpmadeRemoteAgentManager`), the outlines of the objects each agent has selected and, like a person's
-             * selection of one object, its rotation handle. Everything is keyed by the cursor key, so the same agent ID
+             * (`UpmadeRemoteAgentManager`), the outlines of the objects each agent has selected and, while an agent rotates an
+             * object, its rotation handle (with `showRotationHandles`, like a person's selection of one object, always). While an agent has objects selected, its labels sit above
+             * the top-left corner of the selection, while the arrow stays at the cursor until the agent is idle (no action,
+             * movement or press); on deselect the labels return to the arrow, which shows again. Everything is keyed by the cursor key, so the same agent ID
              * in two tabs never collides.
-             * Structural changes (added/removed cursors, name, color, status, selections) re-render through
+             * Like a person's cursor, the cursor of an agent that has been idle for a while (no action, movement, press or status,
+             * for `--upmade-agentic-cursor-fade-delay`, 3.5s by default) fades, its edge indicator and labels with it. Unlike a
+             * person's, it stays faintly visible (`--upmade-agentic-cursor-faded-opacity`, 0.5) and clickable, and so do the
+             * outlines and handle of its selection. It shows fully again
+             * as soon as the agent acts. The `activeAgentId` agent never fades.
+             * Structural changes (added/removed cursors, name, color, icon, status, selections) re-render through
              * Stencil. Per-frame movement of on-screen cursors, outlines and handles is written directly to the
              * elements, in Stencil's write phase: the engine renders objects there too, so an outline is drawn in
              * the same frame as the object state it follows and never runs ahead of the object.
@@ -1215,10 +1319,11 @@ declare module "@stencil/core" {
              */
             "upmade-object-titlebar-layer": LocalJSX.IntrinsicElements["upmade-object-titlebar-layer"] & JSXBase.HTMLAttributes<HTMLUpmadeObjectTitlebarLayerElement>;
             /**
-             * Watermark shown in the bottom-right corner of the engine: the Upmade mark and "upmade.io".
-             * Rendered inside the engine's Shadow DOM unless the engine's
-             * `isWatermarkVisible` prop is set to false. The badge links to the Upmade
-             * website, and its tooltip reads "Powered by Upmade" in the active locale.
+             * Watermark shown in the bottom-right corner of the engine: the Upmade logo (the pink agent) and "upmade.io".
+             * Now and then the agent glances around, blinks or hops, and it notices the pointer coming onto the badge; with
+             * reduced motion it stands still. Rendered inside the engine's Shadow DOM unless the engine's `isWatermarkVisible`
+             * prop is set to false. The badge links to the Upmade website, and screen readers announce it as "Powered by Upmade" in the
+             * active locale.
              */
             "upmade-watermark": LocalJSX.IntrinsicElements["upmade-watermark"] & JSXBase.HTMLAttributes<HTMLUpmadeWatermarkElement>;
         }

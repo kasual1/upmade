@@ -1162,6 +1162,53 @@ export class EditorPage {
     return this.page.locator('upmade-chat-box .chat-chip');
   }
 
+  /** The rows of the shown level of the chat box's "@" menu: the agents it offers. */
+  get chatAgentMentionOptions(): Locator {
+    return this.page.locator('upmade-chat-box .chat-agent-mention-menu .drilldown-level.current .drilldown-item');
+  }
+
+  /** The highlighted row of the chat box's "@" menu. */
+  get activeChatAgentMentionOption(): Locator {
+    return this.page.locator('upmade-chat-box .chat-agent-mention-menu .drilldown-level.current .drilldown-item.active');
+  }
+
+  /** The back button of a level the chat box's "@" menu opened, for entries with children. */
+  get chatAgentMentionBackButton(): Locator {
+    return this.page.locator('upmade-chat-box .chat-agent-mention-menu .drilldown-level.current .drilldown-back');
+  }
+
+  /** The agents above the chat box. */
+  get chatAgents(): Locator {
+    return this.page.locator('upmade-chat-box upmade-chat-agents .agent');
+  }
+
+  /** The selected agent above the chat box, which the chat box's prompts are addressed to. */
+  get chatAgent(): Locator {
+    return this.page.locator('upmade-chat-box upmade-chat-agents .agent.selected');
+  }
+
+  /** The remove button of the selected agent, which removes it from the board. */
+  get chatAgentRemoveButton(): Locator {
+    return this.page.locator('upmade-chat-box upmade-chat-agents .agent.selected .agent-remove');
+  }
+
+  /** The remove buttons of the chips above the chat box. */
+  get chatChipRemoveButtons(): Locator {
+    return this.page.locator('upmade-chat-box .chat-chip-remove');
+  }
+
+  /** Focuses the chat box and types at the caret key by key, like a user, so menus such as "@" react. */
+  async typeInChat(text: string) {
+    await this.chatInput.focus();
+    await this.chatInput.pressSequentially(text);
+  }
+
+  /** Opens the chat box's "+" menu and picks an item by its label. */
+  async pickChatMenuItem(label: string) {
+    await this.page.locator('upmade-chat-box .chat-menu-button').click();
+    await this.page.getByRole('menuitem', { name: label }).click();
+  }
+
   /** Types a prompt and sends it with Enter. */
   async sendChatPrompt(text: string) {
     await this.chatInput.fill(text);

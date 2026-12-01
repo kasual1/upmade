@@ -1,0 +1,64 @@
+/* The design's .btn (.dark / .light). */
+.btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  border: 0;
+  border-radius: var(--lp-r-s);
+  font-weight: 600;
+  line-height: 1.2;
+  text-decoration: none;
+  transition:
+    box-shadow 0.2s,
+    background 0.15s;
+}
+
+.btn:hover {
+  text-decoration: none;
+}
+
+.btn svg {
+  width: 16px;
+  height: 16px;
+  stroke-width: 2.2;
+}
+
+.l {
+  padding: 14px 24px;
+  font-size: var(--lp-fs-btn);
+}
+
+.m {
+  padding: 12px 20px;
+  font-size: var(--lp-fs-btn-s);
+  line-height: 20px; /* the design's inherited 20px line box: 44px tall */
+}
+
+.dark,
+.dark:hover {
+  background: var(--lp-ink);
+  color: var(--lp-on-ink);
+}
+
+.dark {
+  box-shadow: var(--lp-shadow-btn-dark);
+}
+
+.light,
+.light:hover {
+  color: var(--lp-ink);
+}
+
+.light {
+  background: var(--lp-chip);
+}
+
+.light:hover {
+  background: var(--lp-chip-h);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .btn {
+    transition: none;
+  }
+}

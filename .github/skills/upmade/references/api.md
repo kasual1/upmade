@@ -1,6 +1,6 @@
 # Upmade component API
 
-Source version: @upmade/engine and @upmade/editor 0.6.2.
+Source version: @upmade/engine and @upmade/editor 0.6.3.
 
 Generated from Stencil docs JSON. For framework bindings, use the matching setup and events references.
 
@@ -10,7 +10,9 @@ Generated from Stencil docs JSON. For framework bindings, use the matching setup
 
 | Name | Type | Required | Description |
 | --- | --- | --- | --- |
+| activeAgentId | string |  | The ID of the agent the user works with, e.g. the one a chat box addresses: its cursor never fades out, and the cursor of the agent it replaces fades out at once (unless that one is at work). The cursors of other agents fade out once they have been idle for \`--upmade-agentic-cursor-fade-delay\` (3.5s by default). The editor sets it to the agent selected above its chat box. |
 | activeWorkspaceId | string |  | Optional workspace ID to load. If provided, the engine will look up and load this workspace by ID. |
+| agentHome | HTMLElement |  | An element on top of the engine that agents come out from behind when added and go back behind when removed, e.g. a chat box: added agents appear at its center and fly out to just above it, removed agents fly back there before they disappear, and cursors are hidden while behind it. The editor sets it to its chat box. Unset, agents appear at the viewport center and disappear where they are. |
 | assetStorageConfig | UpmadeAssetStorageConfig |  | Configuration for binary asset storage (e.g., images). The Yjs document only persists asset ids; the actual bytes are stored by the providers listed here. Defaults to IndexedDB-only storage. To support cross-device image sync alongside a networked sync provider (Hocuspocus, WebSocket), configure at least one remote asset provider such as \`HttpAssetProvider\` or \`PresignedAssetProvider\`. |
 | chatSession | UpmadeChatSession |  | A chat session bound to this engine: its tools act on this canvas. With an agent, the agent is added here. A session replaced by another one is unbound once its running prompt ends. |
 | cursorTarget | HTMLElement |  | The HTML element to apply cursor styles to. Defaults to \`document.body\` if not set. |
@@ -34,6 +36,8 @@ Generated from Stencil docs JSON. For framework bindings, use the matching setup
 | themes | UpmadeTheme[] |  | An array of available themes for the editor. |
 | tools | UpmadeToolDefinition[] |  | Tool definitions to register with this engine instance. |
 | user | IUpmadeUser |  | The current user for awareness broadcasting (name, id, cursor position). |
+| userCursorActions | UpmadeCursorLabelAction[] |  | Buttons after the name or status on collaborators' cursor labels, e.g. to follow a user. None by default. Clicks call the action's \`onClick\` and emit \`cursorLabelAction\`. |
+| userStatus | string |  | What the current user is doing, e.g. \`'typing…'\` or a message they typed. Collaborators see it in place of the user's name on the cursor label, like an agent's status; unset or \`''\` shows the name. |
 | viewportBoundaryBottom | number |  | Bottom boundary of the viewport in world coordinates. Objects beyond this Y position cannot be panned to. |
 | viewportBoundaryLeft | number |  | Left boundary of the viewport in world coordinates. Objects beyond this X position cannot be panned to. |
 | viewportBoundaryRight | number |  | Right boundary of the viewport in world coordinates. Objects beyond this X position cannot be panned to. |
@@ -112,7 +116,7 @@ Generated from Stencil docs JSON. For framework bindings, use the matching setup
 | registerLocales | registerLocales(locales: UpmadeLocale[]) => Promise<void> | Registers additional locale definitions (with optional partial term overrides). |
 | registerTool | registerTool(toolName: string, toolClass: any, toolConfig?: UpmadeTextToolConfig \| UpmadeBrushToolConfig \| UpmadeLineToolConfig \| UpmadeShapeToolConfig) => Promise<UpmadeBaseTool \| null> | Registers a new drawing tool with the engine. |
 | reinitSync | reinitSync() => Promise<void> | Reinitializes sync by performing a full teardown and re-initialization. Destroys the current Yjs documents and providers, then rebuilds everything from the current syncConfig. Data reloads from IndexedDB nearly instantly. Call this after updating the syncConfig prop (e.g. after authentication state changes). |
-| removeAgent | removeAgent(agent: UpmadeAgent \| string) => Promise<boolean> | Removes an agent: its running action is rolled back, its queued actions resolve with \`'agent-removed'\`, and its cursor and history are dropped. The agent can be added again. |
+| removeAgent | removeAgent(agent: UpmadeAgent \| string, options?: { immediate?: boolean; }) => Promise<boolean> | Removes an agent: its running action is rolled back, its queued actions resolve with \`'agent-removed'\`, and its cursor and history are dropped. The agent can be added again. With an \`agentHome\` (in the editor: the chat box), the cursor first flies back behind it; the promise resolves once the agent is gone. \`immediate: true\` removes it at once. |
 | removeObject | removeObject<T extends UpmadeBaseObject>(object: T) => Promise<T \| null> | Removes an object from the canvas. |
 | removeObjects | removeObjects<T extends UpmadeBaseObject>(objects: T[]) => Promise<T[]> | Removes multiple objects from the canvas in a single batch operation. All removals happen within one Yjs transaction (single undo step), triggering only one rerender cycle. Intended for programmatic streaming scenarios where per-object overhead would cause stutter. |
 | saveSettings | saveSettings(settings: UpmadeSettingsConfig) => Promise<void> | Persists the given settings object to localStorage using the namespaced storage key. |
@@ -144,9 +148,11 @@ Generated from Stencil docs JSON. For framework bindings, use the matching setup
 | --- | --- | --- |
 | activeToolChange | UpmadeBaseTool | Emitted when the active drawing tool changes. |
 | activeWorkspaceChange | UpmadeWorkspace | Emitted when the active workspace changes (e.g., after import). |
-| agentsChange | UpmadeAgentsChangeEvent | Emitted when agents are added or removed, or when what the avatar stack shows of them changes (name, color, avatar, status, visibility, activity). Lists the local agents first, then the agents of collaborators (\`isRemote: true\`). Never emitted for plain cursor motion. |
+| agentsChange | UpmadeAgentsChangeEvent | Emitted when agents are added or removed, or when what is shown of them changes (name, color, avatar, status, visibility, activity). Lists the local agents first, then the agents of collaborators (\`isRemote: true\`). Never emitted for plain cursor motion. |
 | awarenessChange | Map<number, Record<string, any>> | Emitted when the awareness state changes (remote user cursors, presence). |
 | contextMenuStateChange | UpmadeContextMenuState | Emitted when context-menu visibility, items, or position changes. |
+| cursorLabelAction | UpmadeCursorLabelActionEvent | Emitted when a button on a cursor label is clicked (after the button's own \`onClick\`), e.g. the "X" that removes an agent. See \`UpmadeAgent.cursorActions\` and the \`userCursorActions\` prop. |
+| cursorLabelClick | UpmadeCursorLabelClickEvent | Emitted when the label of a local agent's cursor is clicked (not one of its buttons). |
 | isEngineReady | UpmadeEngineState | Emitted when the engine has fully initialized and is ready for interaction. |
 | isLoadingChange | boolean | Emitted while the selected workspace's objects are being initialized and synchronized. |
 | longpress | PointerEvent | Emitted on long-press (touch/pen). Useful for showing custom context menus on mobile. |
@@ -175,17 +181,17 @@ Generated from Stencil docs JSON. For framework bindings, use the matching setup
 | activeUsers | IUpmadeUser[] |  |  |
 | activeWorkspaceId | string |  | Optional workspace ID to set as active. If provided, the editor will automatically activate the workspace with this ID. |
 | assetStorageConfig | UpmadeAssetStorageConfig |  |  |
-| chatBoxChips | UpmadeChatBoxChip[] |  | Chips shown above the chat box, e.g. the selected object or the element the next prompt refers to. Up to three share one row as wide as the box; the rest are summarized as "+N more". Pass a new array to change them. The editor never removes chips itself: update the array when \`chatChipRemove\` fires. |
+| chatBoxMenuItems | IUpmadeMenuItem<any>[] |  | Items of the chat box's "+" menu, left of the input. An item with \`children\` drills down: the menu stays open and slides in its children (any depth) with a back button. Defaults to "Objects", "File" and "Mention" (\`UPMADE_DEFAULT_CHAT_BOX_MENU_ITEMS\`). "Objects" (\`UPMADE_CHAT_BOX_MENU_SELECTION_ITEM\`) turns chips for the selected objects on or off and shows a check mark while they are on; \`chatContext.fromSelection\` sets whether they start on. "File" (\`UPMADE_CHAT_BOX_MENU_FILE_ITEM\`) does nothing of its own: handle it in \`chatBoxMenuItemSelect\`, e.g. to let the user choose a file. "Mention" (\`UPMADE_CHAT_BOX_MENU_MENTION_ITEM\`) types \`@\` at the caret, after a space where the text before it does not end in one, as if the user typed it, which opens the \`@\` menu of agents; it is shown only while \`@\` mentions are on (\`chatContext.agentMentions\`). Agents are not in this menu: "Add agent" above the chat box (a row of the agents' faces, a small "+" after the agents once there are some) and \`@\` offer pink, green and yellow (\`UPMADE_CHAT_BOX_MENU_AGENT_ITEMS\`). Picking one of these adds a new agent of that kind to the agents above the chat box right away, numbered while its name is taken (ID and \`agentId\` \`upmade-chat-box-agent-<color>\`, then \`-2\`, ...), and addresses the chat box's prompts to it; picking another adds that one too and addresses it instead. Sending a prompt to it adds that agent to the board unless it is there and, with a \`chatSession\`, runs the prompt as the agent (\`chatSession.forAgent(agent)\`). The agent stays addressed for the next prompts until the user lets go of it (clicking it again, Backspace in the empty input); its remove button above the chat box removes the agent from the board, as the "X" on its cursor does. An item's \`action\` runs with its parent when it is picked. \`[]\` hides the "+". |
 | chatBoxMode | "collapsed" \| "expanded" |  | Initial chat box mode. A collapsed chat box expands automatically when its text overflows one row. |
-| chatSession | UpmadeChatSession |  | A chat session the chat box sends its prompts to, with \`chatBoxChips\` as what they refer to. While it runs, the chat box shows its progress and the stop button stops it. Call \`preventDefault()\` on \`chatSubmit\` to send a prompt yourself. |
+| chatContext | UpmadeChatContextConfig |  | Configures the chips above the chat box, which name what the next prompt refers to. Without it, selected objects get chips only once the user turns on "Objects" in the "+" menu (or with \`fromSelection\`), and elements picked inside a selected object then replace its chip with one chip per element. Which objects can become chips is decided by \`objectConfig.isReferenceable\`. The editor's agent chip (picked with "Add agent" above the chat box or with \`@\`) is shown before these chips. |
+| chatSession | UpmadeChatSession |  | A chat session the chat box sends its prompts to, with the chat box chips as what they refer to. A prompt sent with the agent chip goes to \`forAgent(agent)\` instead. While the session or one of its \`forAgent()\` sessions runs, the chat box shows its progress and the stop button stops them. Call \`preventDefault()\` on \`chatSubmit\` to send a prompt yourself. |
 | cursorTarget | HTMLElement |  | The element to use as the target for the cursor. Defaults to the editor container if not set. |
 | customFonts | { [x: string]: UpmadeFontRegistration; } |  | Registers fonts for runtime usage (for example custom object rendering). Text-tool config tooltip options are controlled via toolbarItems[].config.availableFonts. |
-| customSvgIcons | Partial<Record<"info" \| "type" \| "image" \| "download" \| "command" \| "cursor" \| "square" \| "x" \| "copy" \| "check" \| "arrowUp" \| "pen" \| "arrow" \| "arrowUpFromDot" \| "arrowDownFromDot" \| "highlighter" \| "eraser" \| "shapes" \| "shapeRectangle" \| "shapeEllipse" \| "shapeTriangle" \| "imageOff" \| "chevronDown" \| "chevronUp" \| "chevronLeft" \| "chevronRight" \| "chevronsLeft" \| "paste" \| "cut" \| "delete" \| "bringToFront" \| "sendToBack" \| "selectAll" \| "upload" \| "undo" \| "redo" \| "plus" \| "play" \| "minus" \| "ellipsisVertical" \| "group" \| "ungroup" \| "moveVertical" \| "hand" \| "handGrab" \| "mousePointer" \| "pointer" \| "settings" \| "share" \| "palette" \| "ordering" \| "layoutTemplate" \| "align" \| "alignStartHorizontal" \| "alignCenterHorizontal" \| "alignEndHorizontal" \| "alignStartVertical" \| "alignCenterVertical" \| "alignEndVertical" \| "viewport" \| "logOut" \| "usersRound" \| "google" \| "facebook" \| "github" \| "braces" \| "heart", string>> & Record<string, string> |  |  |
+| customSvgIcons | Partial<Record<"info" \| "type" \| "image" \| "download" \| "file" \| "command" \| "cursor" \| "square" \| "x" \| "copy" \| "check" \| "arrowUp" \| "pen" \| "arrow" \| "arrowUpFromDot" \| "arrowDownFromDot" \| "highlighter" \| "eraser" \| "shapes" \| "shapeRectangle" \| "shapeEllipse" \| "shapeTriangle" \| "imageOff" \| "bot" \| "atSign" \| "chevronDown" \| "chevronUp" \| "chevronLeft" \| "chevronRight" \| "chevronsLeft" \| "paste" \| "cut" \| "delete" \| "bringToFront" \| "sendToBack" \| "selectAll" \| "upload" \| "undo" \| "redo" \| "plus" \| "play" \| "minus" \| "ellipsisVertical" \| "group" \| "ungroup" \| "moveVertical" \| "hand" \| "handGrab" \| "mousePointer" \| "pointer" \| "settings" \| "share" \| "palette" \| "ordering" \| "layoutTemplate" \| "align" \| "alignStartHorizontal" \| "alignCenterHorizontal" \| "alignEndHorizontal" \| "alignStartVertical" \| "alignCenterVertical" \| "alignEndVertical" \| "viewport" \| "logOut" \| "usersRound" \| "google" \| "facebook" \| "github" \| "braces" \| "heart", string>> & Record<string, string> |  |  |
 | debugInfo | UpmadeDebugInfo |  |  |
 | editorId | string |  | Optional unique identifier for namespacing storage keys across multiple editor instances. |
 | fallbackLocale | "de" \| "en" \| "fr" \| string & {} |  | The locale used to resolve terms missing from the active locale. |
 | globalContextMenuItems | ContextMenuItem[] |  |  |
-| isAgentAvatarsVisible | boolean |  | Whether the avatar stack shows agents (local ones and those of collaborators) after the active users. |
 | isChatBoxLoading | boolean |  | Whether the chat box shows its progress ring and turns its send button into a stop button. |
 | isChatBoxVisible | boolean |  |  |
 | isMoreMenuVisible | boolean |  |  |
@@ -211,6 +217,8 @@ Generated from Stencil docs JSON. For framework bindings, use the matching setup
 | themes | UpmadeTheme[] |  |  |
 | toolbarItems | UpmadeToolbarItem[] |  |  |
 | user | IUpmadeUser |  |  |
+| userCursorActions | UpmadeCursorLabelAction[] |  | Buttons after the name or status on collaborators' cursor labels, e.g. to follow a user. None by default. Clicks call the action's \`onClick\` and emit \`cursorLabelAction\`. |
+| userStatus | string |  | What the current user is doing, e.g. \`'typing…'\` or a message they typed. Collaborators see it in place of the user's name on the cursor label, like an agent's status; unset or \`''\` shows the name. |
 | viewportBoundaryBottom | number |  |  |
 | viewportBoundaryLeft | number |  |  |
 | viewportBoundaryRight | number |  |  |
@@ -222,6 +230,7 @@ Generated from Stencil docs JSON. For framework bindings, use the matching setup
 | Name | Signature | Description |
 | --- | --- | --- |
 | addAgent | addAgent(agent: UpmadeAgent) => Promise<UpmadeAgent> | Adds an agent and shows its cursor. Adding the same agent again does nothing. An agent belongs to one editor at a time; an agent of an editor that was removed from the page moves here. Call it after the editor emitted \`isReady\`. |
+| addChatChips | addChatChips(items: (string \| UpmadeChatBoxChip)[]) => Promise<void> | Adds chips above the chat box. Pass an object ID for a chip built like the selection chips, or a chip of your own. Added chips stay until the user closes them or they are removed with \`removeChatChips()\`. IDs of objects that don't exist or can't be referenced are skipped. |
 | addObject | addObject<T extends UpmadeBaseObject>(object: T) => Promise<T \| null> |  |
 | addObjects | addObjects<T extends UpmadeBaseObject>(objects: T[]) => Promise<T[]> |  |
 | alignObjects | alignObjects(alignment: UpmadeAlignment) => Promise<void> |  |
@@ -233,6 +242,7 @@ Generated from Stencil docs JSON. For framework bindings, use the matching setup
 | centerAllObjects | centerAllObjects(animate?: boolean) => Promise<boolean> |  |
 | centerObjectInViewport | centerObjectInViewport(object: UpmadeBaseObject) => Promise<UpmadeBaseObject<HTMLElement \| SVGElement>> |  |
 | centerObjects | centerObjects(objects: UpmadeBaseObject[], animate?: boolean) => Promise<boolean> |  |
+| clearChatChips | clearChatChips() => Promise<void> | Removes every chip, as if the user closed them all: selected objects get their chips back when they are selected again. |
 | clearObjectElementHighlights | clearObjectElementHighlights(objectId?: string) => Promise<void> | Removes element highlights. |
 | clearSelection | clearSelection() => Promise<void> |  |
 | closeExportDialog | closeExportDialog() => Promise<void> |  |
@@ -262,6 +272,7 @@ Generated from Stencil docs JSON. For framework bindings, use the matching setup
 | getAgents | getAgents() => Promise<UpmadeAgent[]> | Returns the added agents. |
 | getAllObjects | getAllObjects<T extends UpmadeBaseObject>() => Promise<T[]> |  |
 | getAvailableLocales | getAvailableLocales() => Promise<LocaleCode[]> | Gets the list of available locale codes (built-in and registered). |
+| getChatChips | getChatChips() => Promise<UpmadeChatBoxChip[]> | Returns the chips above the chat box, in the order they are shown. |
 | getDisplayableShortcuts | getDisplayableShortcuts() => Promise<Omit<UpmadeShortcut, "action" \| "condition">[]> |  |
 | getLocale | getLocale() => Promise<LocaleCode> | Gets the currently active locale code. |
 | getObjectById | getObjectById<T extends UpmadeBaseObject>(id: string) => Promise<T \| null> |  |
@@ -298,7 +309,8 @@ Generated from Stencil docs JSON. For framework bindings, use the matching setup
 | registerLocales | registerLocales(locales: UpmadeLocale[]) => Promise<void> | Registers additional locale definitions (with optional partial term overrides). |
 | registerTool | registerTool(toolName: string, toolClass: any, toolConfig?: UpmadeTextToolConfig \| UpmadeBrushToolConfig \| UpmadeLineToolConfig \| UpmadeShapeToolConfig) => Promise<UpmadeBaseTool \| null> |  |
 | reinitSync | reinitSync() => Promise<void> |  |
-| removeAgent | removeAgent(agent: UpmadeAgent \| string) => Promise<boolean> | Removes an agent: its running action is rolled back, its queued actions resolve with \`'agent-removed'\`, and its cursor and history are dropped. The agent can be added again. |
+| removeAgent | removeAgent(agent: UpmadeAgent \| string, options?: { immediate?: boolean; }) => Promise<boolean> | Removes an agent: its running action is rolled back, its queued actions resolve with \`'agent-removed'\`, and its cursor and history are dropped. The agent can be added again. While the chat box shows, the cursor first flies back behind it; the promise resolves once the agent is gone. \`immediate: true\` removes it at once. |
+| removeChatChips | removeChatChips(ids: string[]) => Promise<void> | Removes chips by ID, as if the user closed them: a selection chip stays hidden until its object is selected again, and the chip of a picked element forgets that element. |
 | removeObject | removeObject<T extends UpmadeBaseObject>(object: T) => Promise<T \| null> |  |
 | removeObjects | removeObjects<T extends UpmadeBaseObject>(objects: T[]) => Promise<T[]> |  |
 | screenToWorld | screenToWorld(x: number, y: number) => Promise<{ x: number; y: number; }> |  |
@@ -329,11 +341,16 @@ Generated from Stencil docs JSON. For framework bindings, use the matching setup
 | Name | Detail | Description |
 | --- | --- | --- |
 | activeWorkspaceChange | ActiveWorkspaceChangeEvent |  |
-| agentsChange | UpmadeAgentsChangeEvent | Emitted when agents are added or removed, or when what the avatar stack shows of them changes (name, color, avatar, status, visibility, activity). Never emitted for plain cursor motion. |
+| agentsChange | UpmadeAgentsChangeEvent | Emitted when agents are added or removed, or when what is shown of them changes (name, color, avatar, status, visibility, activity). Never emitted for plain cursor motion. |
 | awarenessChange | Map<number, Record<string, any>> |  |
-| chatChipRemove | UpmadeChatBoxChip | Emitted with the chat box chip whose remove button the user activated. The chip stays until \`chatBoxChips\` no longer contains it. |
-| chatStop | void | Emitted when the user stops the current chat response. A \`chatSession\` is stopped too. |
-| chatSubmit | string | Emitted with the chat box text when the user submits it. With a \`chatSession\`, the prompt is sent to it unless a listener calls \`preventDefault()\`. |
+| chatBoxAgentChipChange | UpmadeChatBoxChip | Emitted with the editor's agent chip whenever the agent the chat box's prompts are addressed to changes: the user picked one with "Add agent" or with \`@\`, or clicked an agent above the chat box or the label of its cursor; and with \`null\` when they let go of it (its remove button, Backspace in the empty input) or the agent left the board. The agent stays addressed across prompts. Its \`agentId\` is the agent the prompts are addressed to. Use it to route prompts yourself, without a \`chatSession\` or after \`preventDefault()\` on \`chatSubmit\`. |
+| chatBoxMenuItemSelect | IUpmadeMenuItemSelectEvent | Emitted when an item of the chat box's "+" menu is picked, after its \`action\` (for "Objects", once selection chips were switched on or off). \`detail.item.id\` is \`'selection'\`, \`'file'\` or \`'mention'\` (after \`@\` was typed) for the default items; \`detail.parent\` is the item's parent (\`null\` on the top level). |
+| chatChipRemove | UpmadeChatBoxChip | Emitted with the chat box chip whose remove button the user activated. The editor removes the chip unless a listener calls \`preventDefault()\`. |
+| chatChipsChange | UpmadeChatChipsChangeEvent | Emitted whenever the chat box chips change, for any reason. |
+| chatStop | void | Emitted when the user stops the current chat response: the response of the agent the chat box addresses (its \`forAgent()\` session), or without one the \`chatSession\`'s own. Other agents keep working. |
+| chatSubmit | string | Emitted with the chat box text when the user submits it. With a \`chatSession\`, the prompt is sent to it unless a listener calls \`preventDefault()\`. With the agent chip, the agent is added to the board unless it is there, and the prompt runs as that agent (\`chatSession.forAgent(agent)\`); \`preventDefault()\` stops both. \`chatBoxAgentChipChange\` tells which agent chip (if any) the prompt is sent with; it stays for the next prompts. |
+| cursorLabelAction | UpmadeCursorLabelActionEvent | Emitted when a button on a cursor label is clicked (after the button's own \`onClick\`), e.g. the "X" that removes an agent. See \`UpmadeAgent.cursorActions\` and the \`userCursorActions\` prop. |
+| cursorLabelClick | UpmadeCursorLabelClickEvent | Emitted when the label of a local agent's cursor is clicked (not one of its buttons). While the chat box shows, the agent becomes the selected one above it, and the chat box's prompts go to it. |
 | isPublicChange | IUpmadeIsPublicChangeEvent |  |
 | isReady | EditorIsReadyEvent |  |
 | localeChange | "de" \| "en" \| "fr" \| string & {} |  |

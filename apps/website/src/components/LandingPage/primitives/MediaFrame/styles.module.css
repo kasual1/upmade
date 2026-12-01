@@ -1,0 +1,92 @@
+.media {
+  min-width: 0;
+}
+
+/* Room for the corner agent (see index.tsx): sideways, what it hangs past the room already free beside the content
+   column, i.e. the page gutter or, on wide screens, the centred column's margin (100vw counts the scrollbar, so
+   16px are taken off for it), but at least the design's own padding; below, a fixed amount set from index.tsx. */
+.gutterLeft,
+.gutterRight {
+  --free: max(var(--free-gutter), (100vw - 16px - var(--lp-w-content)) / 2);
+  --gutter-side: max(var(--gutter-min), var(--overhang) - var(--free));
+}
+
+/* Below: side by side (wider than 960px) the agent hangs into the section's padding, as in the design, so only a
+   design minimum is kept (--gutter-bottom-wide); stacked, the copy follows the media closely, so the room the agent
+   hangs past FREE_BELOW is kept too. */
+.gutterLeft {
+  --free-gutter: var(--lp-gutter-left);
+  padding: 0 0 var(--gutter-bottom-wide) var(--gutter-side);
+}
+
+.gutterRight {
+  --free-gutter: var(--lp-gutter-right);
+  padding: 0 var(--gutter-side) var(--gutter-bottom-wide) 0;
+}
+
+@media (max-width: 960px) {
+  .gutterLeft {
+    padding-bottom: var(--gutter-bottom);
+  }
+
+  .gutterRight {
+    padding-bottom: var(--gutter-bottom);
+  }
+}
+
+/* the corner agent is positioned against the frame, not the gutter */
+.anchor {
+  position: relative;
+}
+
+.frame {
+  position: relative;
+  max-width: 100%;
+  overflow: hidden;
+  isolation: isolate;
+}
+
+.panel,
+.window {
+  border: var(--lp-stroke) solid var(--lp-ink);
+  border-radius: var(--lp-r-frame);
+}
+
+.panel {
+  background: var(--lp-panel);
+}
+
+.window {
+  background: var(--lp-grad-window);
+}
+
+@media (max-width: 620px) {
+  .gutterLeft,
+  .gutterRight {
+    --gutter-side: max(var(--gutter-min-phone), var(--overhang-phone) - var(--free));
+  }
+
+  .gutterLeft {
+    padding: 0 0 var(--gutter-bottom-phone) var(--gutter-side);
+  }
+
+  .gutterRight {
+    padding: 0 var(--gutter-side) var(--gutter-bottom-phone) 0;
+  }
+}
+
+/* the smallest phones: corner sizes with a `small` step (CornerAgent) shrink again, and so does their room */
+@media (max-width: 420px) {
+  .gutterLeft,
+  .gutterRight {
+    --gutter-side: max(var(--gutter-min-phone), var(--overhang-small) - var(--free));
+  }
+
+  .gutterLeft {
+    padding: 0 0 var(--gutter-bottom-small) var(--gutter-side);
+  }
+
+  .gutterRight {
+    padding: 0 var(--gutter-side) var(--gutter-bottom-small) 0;
+  }
+}

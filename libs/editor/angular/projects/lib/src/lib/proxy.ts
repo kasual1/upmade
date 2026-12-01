@@ -15,22 +15,30 @@ import { defineCustomElement as defineUpmadeSplitButton } from '@upmade/editor/d
 import { defineCustomElement as defineUpmadeStrokeSize } from '@upmade/editor/dist/components/upmade-stroke-size.js';
 @ProxyCmp({
   defineCustomElementFn: defineUpmadeChatBox,
-  inputs: ['chips', 'disabled', 'loading', 'mode', 'placeholder', 'terms', 'value']
+  inputs: ['agent', 'agentMentionItems', 'agentMentionsEnabled', 'agents', 'busyAgentIds', 'chips', 'disabled', 'loading', 'mentionItems', 'menuItems', 'mode', 'placeholder', 'terms', 'value'],
+  methods: ['setFocus', 'startMention']
 })
 @Component({
   selector: 'upmade-chat-box',
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: '<ng-content></ng-content>',
   // eslint-disable-next-line @angular-eslint/no-inputs-metadata-property
-  inputs: ['chips', 'disabled', 'loading', 'mode', 'placeholder', 'terms', 'value'],
-  outputs: ['chatSubmit', 'chatStop', 'modeChange', 'chatChipRemove'],
+  inputs: ['agent', 'agentMentionItems', 'agentMentionsEnabled', 'agents', 'busyAgentIds', 'chips', 'disabled', 'loading', 'mentionItems', 'menuItems', 'mode', 'placeholder', 'terms', 'value'],
+  outputs: ['menuItemSelect', 'agentMentionQueryChange', 'agentMentionItemSelect', 'mentionItemSelect', 'mentionItemRemove', 'chatSubmit', 'chatStop', 'modeChange', 'chatChipRemove', 'agentSelect', 'agentRemove'],
 })
 export class UpmadeChatBox {
   protected el: HTMLUpmadeChatBoxElement;
+  @Output() menuItemSelect = new EventEmitter<UpmadeChatBoxCustomEvent<IUpmadeChatBoxIUpmadeMenuItemSelectEvent>>();
+  @Output() agentMentionQueryChange = new EventEmitter<UpmadeChatBoxCustomEvent<string | null>>();
+  @Output() agentMentionItemSelect = new EventEmitter<UpmadeChatBoxCustomEvent<IUpmadeChatBoxUpmadeChatBoxAgentMentionSelectEvent>>();
+  @Output() mentionItemSelect = new EventEmitter<UpmadeChatBoxCustomEvent<IUpmadeChatBoxUpmadeChatBoxAgentMentionSelectEvent>>();
+  @Output() mentionItemRemove = new EventEmitter<UpmadeChatBoxCustomEvent<IUpmadeChatBoxUpmadeChatBoxAgentMentionItem>>();
   @Output() chatSubmit = new EventEmitter<UpmadeChatBoxCustomEvent<string>>();
   @Output() chatStop = new EventEmitter<UpmadeChatBoxCustomEvent<void>>();
   @Output() modeChange = new EventEmitter<UpmadeChatBoxCustomEvent<IUpmadeChatBoxUpmadeChatBoxMode>>();
   @Output() chatChipRemove = new EventEmitter<UpmadeChatBoxCustomEvent<IUpmadeChatBoxUpmadeChatBoxChip>>();
+  @Output() agentSelect = new EventEmitter<UpmadeChatBoxCustomEvent<IUpmadeChatBoxUpmadeChatBoxAgent | null>>();
+  @Output() agentRemove = new EventEmitter<UpmadeChatBoxCustomEvent<IUpmadeChatBoxUpmadeChatBoxAgent>>();
   constructor(c: ChangeDetectorRef, r: ElementRef, protected z: NgZone) {
     c.detach();
     this.el = r.nativeElement;
@@ -39,10 +47,39 @@ export class UpmadeChatBox {
 
 
 import type { UpmadeChatBoxCustomEvent } from '@upmade/editor/dist/components';
+import type { IUpmadeMenuItemSelectEvent as IUpmadeChatBoxIUpmadeMenuItemSelectEvent } from '@upmade/editor/dist/components';
+import type { UpmadeChatBoxAgentMentionSelectEvent as IUpmadeChatBoxUpmadeChatBoxAgentMentionSelectEvent } from '@upmade/editor/dist/components';
+import type { UpmadeChatBoxAgentMentionItem as IUpmadeChatBoxUpmadeChatBoxAgentMentionItem } from '@upmade/editor/dist/components';
 import type { UpmadeChatBoxMode as IUpmadeChatBoxUpmadeChatBoxMode } from '@upmade/editor/dist/components';
 import type { UpmadeChatBoxChip as IUpmadeChatBoxUpmadeChatBoxChip } from '@upmade/editor/dist/components';
+import type { UpmadeChatBoxAgent as IUpmadeChatBoxUpmadeChatBoxAgent } from '@upmade/editor/dist/components';
 
 export declare interface UpmadeChatBox extends Components.UpmadeChatBox {
+  /**
+   * Emitted when an item of the "+" menu is picked, after its `action`.
+   */
+  menuItemSelect: EventEmitter<UpmadeChatBoxCustomEvent<IUpmadeChatBoxIUpmadeMenuItemSelectEvent>>;
+  /**
+   * Emitted with what is typed after `@` while the caret is in a mention being typed, e.g. `''` right after typing
+`@`, and with `null` once it is not.
+   */
+  agentMentionQueryChange: EventEmitter<UpmadeChatBoxCustomEvent<string | null>>;
+  /**
+   * Emitted when an agent of the agents row's picker ("Add agent") is picked, with `parent: null`.
+   */
+  agentMentionItemSelect: EventEmitter<UpmadeChatBoxCustomEvent<IUpmadeChatBoxUpmadeChatBoxAgentMentionSelectEvent>>;
+  /**
+   * Emitted when an entry of the `@` menu is picked, after its mention was written into the text, with the entry whose
+level showed it (`null` on the first level). Also for each entry whose mention is pasted back in, copied from a
+chat box's text (with `parent: null`), so the app can act on it again.
+   */
+  mentionItemSelect: EventEmitter<UpmadeChatBoxCustomEvent<IUpmadeChatBoxUpmadeChatBoxAgentMentionSelectEvent>>;
+  /**
+   * Emitted when a mention written by picking an entry of the `@` menu leaves the text as the user edits it, e.g. with
+Backspace, which removes a mention as a whole, with that entry, so the app can let go of it too (e.g. of the chip of a
+mentioned object). Not when the text is cleared as it is sent.
+   */
+  mentionItemRemove: EventEmitter<UpmadeChatBoxCustomEvent<IUpmadeChatBoxUpmadeChatBoxAgentMentionItem>>;
   /**
    * Emitted with the current text when the user submits the chat box.
    */
@@ -59,21 +96,30 @@ export declare interface UpmadeChatBox extends Components.UpmadeChatBox {
    * Emitted with the chip whose remove button the user activated. The chip stays until `chips` no longer contains it.
    */
   chatChipRemove: EventEmitter<UpmadeChatBoxCustomEvent<IUpmadeChatBoxUpmadeChatBoxChip>>;
+  /**
+   * Emitted with an agent of `agents` the user clicked, and with `null` when they let go of the selected one with
+Backspace in the empty input.
+   */
+  agentSelect: EventEmitter<UpmadeChatBoxCustomEvent<IUpmadeChatBoxUpmadeChatBoxAgent | null>>;
+  /**
+   * Emitted with an agent of `agents` whose remove button the user clicked.
+   */
+  agentRemove: EventEmitter<UpmadeChatBoxCustomEvent<IUpmadeChatBoxUpmadeChatBoxAgent>>;
 }
 
 
 @ProxyCmp({
   defineCustomElementFn: defineUpmadeEditor,
-  inputs: ['activeUsers', 'activeWorkspaceId', 'assetStorageConfig', 'chatBoxChips', 'chatBoxMode', 'chatSession', 'cursorTarget', 'customFonts', 'customSvgIcons', 'debugInfo', 'editorId', 'fallbackLocale', 'globalContextMenuItems', 'isAgentAvatarsVisible', 'isChatBoxLoading', 'isChatBoxVisible', 'isMoreMenuVisible', 'isPanningEnabled', 'isToolbarVisible', 'isUtilityPanelVisible', 'isWatermarkVisible', 'isWorkspaceManagerVisible', 'isZoomPanelVisible', 'isZoomingEnabled', 'locale', 'locales', 'lockDrawingScale', 'loginConfig', 'moreMenuItems', 'objectConfig', 'objectContextMenuItems', 'objectTitlebar', 'scaleMax', 'scaleMin', 'syncConfig', 'theme', 'themes', 'toolbarItems', 'user', 'viewportBoundaryBottom', 'viewportBoundaryLeft', 'viewportBoundaryRight', 'viewportBoundaryTop', 'workspaces'],
-  methods: ['getObjectById', 'addObject', 'addObjects', 'updateObject', 'removeObject', 'removeObjects', 'getSelectedObjects', 'selectObjects', 'selectAllObjectsInViewport', 'clearSelection', 'centerObjectInViewport', 'panToObject', 'backToContent', 'centerAllObjects', 'centerObjects', 'setViewport', 'panTo', 'zoomTo', 'zoomIn', 'zoomOut', 'getViewport', 'screenToWorld', 'worldToScreen', 'setActiveWorkspace', 'createWorkspace', 'updateWorkspace', 'deleteWorkspace', 'getWorkspaces', 'getActiveWorkspace', 'loadSharedWorkspace', 'reinitSync', 'registerTool', 'setActiveTool', 'disable', 'enable', 'copy', 'cut', 'paste', 'delete', 'bringForward', 'sendBackward', 'bringToFront', 'sendToBack', 'alignObjects', 'group', 'ungroup', 'undo', 'redo', 'getScreenshot', 'exportViewportAsPng', 'exportViewportAsSvg', 'getSelectedObjectSupportedExportFormats', 'canExportSelectedObjectAs', 'exportSelectedObject', 'exportAsJson', 'importFromJson', 'downloadAsJson', 'importFromFile', 'loadObjectsFromJson', 'getObjectsTotalCount', 'getAllObjects', 'findObjects', 'getObjectsInViewport', 'addAgent', 'removeAgent', 'getAgent', 'getAgents', 'getRemoteAgents', 'setObjectElementPicking', 'highlightObjectElements', 'clearObjectElementHighlights', 'queryObjectElements', 'hideContextMenu', 'openContextMenu', 'openWorkspaceManagerMenu', 'closeWorkspaceManagerMenu', 'openMoreMenu', 'closeMoreMenu', 'openUserDialog', 'closeUserDialog', 'openExportDialog', 'closeExportDialog', 'openImportDialog', 'closeImportDialog', 'openSettingsDialog', 'closeSettingsDialog', 'openShareDialog', 'closeShareDialog', 'triggerSelectionChange', 'beginSceneBootstrap', 'endSceneBootstrap', 'getDisplayableShortcuts', 'openLoginDialog', 'closeLoginDialog', 'setLoginLoading', 'setLocale', 'getLocale', 'getAvailableLocales', 'registerLocales', 'registerFonts', 't', 'triggerNotification']
+  inputs: ['activeUsers', 'activeWorkspaceId', 'assetStorageConfig', 'chatBoxMenuItems', 'chatBoxMode', 'chatContext', 'chatSession', 'cursorTarget', 'customFonts', 'customSvgIcons', 'debugInfo', 'editorId', 'fallbackLocale', 'globalContextMenuItems', 'isChatBoxLoading', 'isChatBoxVisible', 'isMoreMenuVisible', 'isPanningEnabled', 'isToolbarVisible', 'isUtilityPanelVisible', 'isWatermarkVisible', 'isWorkspaceManagerVisible', 'isZoomPanelVisible', 'isZoomingEnabled', 'locale', 'locales', 'lockDrawingScale', 'loginConfig', 'moreMenuItems', 'objectConfig', 'objectContextMenuItems', 'objectTitlebar', 'scaleMax', 'scaleMin', 'syncConfig', 'theme', 'themes', 'toolbarItems', 'user', 'userCursorActions', 'userStatus', 'viewportBoundaryBottom', 'viewportBoundaryLeft', 'viewportBoundaryRight', 'viewportBoundaryTop', 'workspaces'],
+  methods: ['getObjectById', 'addObject', 'addObjects', 'updateObject', 'removeObject', 'removeObjects', 'getSelectedObjects', 'selectObjects', 'selectAllObjectsInViewport', 'clearSelection', 'centerObjectInViewport', 'panToObject', 'backToContent', 'centerAllObjects', 'centerObjects', 'setViewport', 'panTo', 'zoomTo', 'zoomIn', 'zoomOut', 'getViewport', 'screenToWorld', 'worldToScreen', 'setActiveWorkspace', 'createWorkspace', 'updateWorkspace', 'deleteWorkspace', 'getWorkspaces', 'getActiveWorkspace', 'loadSharedWorkspace', 'reinitSync', 'registerTool', 'setActiveTool', 'disable', 'enable', 'copy', 'cut', 'paste', 'delete', 'bringForward', 'sendBackward', 'bringToFront', 'sendToBack', 'alignObjects', 'group', 'ungroup', 'undo', 'redo', 'getScreenshot', 'exportViewportAsPng', 'exportViewportAsSvg', 'getSelectedObjectSupportedExportFormats', 'canExportSelectedObjectAs', 'exportSelectedObject', 'exportAsJson', 'importFromJson', 'downloadAsJson', 'importFromFile', 'loadObjectsFromJson', 'getObjectsTotalCount', 'getAllObjects', 'findObjects', 'getObjectsInViewport', 'addAgent', 'removeAgent', 'getAgent', 'getAgents', 'getRemoteAgents', 'setObjectElementPicking', 'getChatChips', 'addChatChips', 'removeChatChips', 'clearChatChips', 'highlightObjectElements', 'clearObjectElementHighlights', 'queryObjectElements', 'hideContextMenu', 'openContextMenu', 'openWorkspaceManagerMenu', 'closeWorkspaceManagerMenu', 'openMoreMenu', 'closeMoreMenu', 'openUserDialog', 'closeUserDialog', 'openExportDialog', 'closeExportDialog', 'openImportDialog', 'closeImportDialog', 'openSettingsDialog', 'closeSettingsDialog', 'openShareDialog', 'closeShareDialog', 'triggerSelectionChange', 'beginSceneBootstrap', 'endSceneBootstrap', 'getDisplayableShortcuts', 'openLoginDialog', 'closeLoginDialog', 'setLoginLoading', 'setLocale', 'getLocale', 'getAvailableLocales', 'registerLocales', 'registerFonts', 't', 'triggerNotification']
 })
 @Component({
   selector: 'upmade-editor',
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: '<ng-content></ng-content>',
   // eslint-disable-next-line @angular-eslint/no-inputs-metadata-property
-  inputs: ['activeUsers', 'activeWorkspaceId', 'assetStorageConfig', 'chatBoxChips', 'chatBoxMode', 'chatSession', 'cursorTarget', 'customFonts', 'customSvgIcons', 'debugInfo', 'editorId', 'fallbackLocale', 'globalContextMenuItems', 'isAgentAvatarsVisible', 'isChatBoxLoading', 'isChatBoxVisible', 'isMoreMenuVisible', 'isPanningEnabled', 'isToolbarVisible', 'isUtilityPanelVisible', 'isWatermarkVisible', 'isWorkspaceManagerVisible', 'isZoomPanelVisible', 'isZoomingEnabled', 'locale', 'locales', 'lockDrawingScale', 'loginConfig', 'moreMenuItems', 'objectConfig', 'objectContextMenuItems', 'objectTitlebar', 'scaleMax', 'scaleMin', 'syncConfig', 'theme', 'themes', 'toolbarItems', 'user', 'viewportBoundaryBottom', 'viewportBoundaryLeft', 'viewportBoundaryRight', 'viewportBoundaryTop', 'workspaces'],
-  outputs: ['isReady', 'activeWorkspaceChange', 'objectsChange', 'objectsAdded', 'objectsRemoved', 'objectsUpdated', 'objectsSelectionChange', 'undoStateChange', 'themeChange', 'localeChange', 'viewportChange', 'logout', 'login', 'isPublicChange', 'awarenessChange', 'chatSubmit', 'chatStop', 'chatChipRemove', 'agentsChange', 'objectTitlebarAction', 'objectElementHover', 'objectElementClick', 'objectElementPick'],
+  inputs: ['activeUsers', 'activeWorkspaceId', 'assetStorageConfig', 'chatBoxMenuItems', 'chatBoxMode', 'chatContext', 'chatSession', 'cursorTarget', 'customFonts', 'customSvgIcons', 'debugInfo', 'editorId', 'fallbackLocale', 'globalContextMenuItems', 'isChatBoxLoading', 'isChatBoxVisible', 'isMoreMenuVisible', 'isPanningEnabled', 'isToolbarVisible', 'isUtilityPanelVisible', 'isWatermarkVisible', 'isWorkspaceManagerVisible', 'isZoomPanelVisible', 'isZoomingEnabled', 'locale', 'locales', 'lockDrawingScale', 'loginConfig', 'moreMenuItems', 'objectConfig', 'objectContextMenuItems', 'objectTitlebar', 'scaleMax', 'scaleMin', 'syncConfig', 'theme', 'themes', 'toolbarItems', 'user', 'userCursorActions', 'userStatus', 'viewportBoundaryBottom', 'viewportBoundaryLeft', 'viewportBoundaryRight', 'viewportBoundaryTop', 'workspaces'],
+  outputs: ['isReady', 'activeWorkspaceChange', 'objectsChange', 'objectsAdded', 'objectsRemoved', 'objectsUpdated', 'objectsSelectionChange', 'undoStateChange', 'themeChange', 'localeChange', 'viewportChange', 'logout', 'login', 'isPublicChange', 'awarenessChange', 'chatSubmit', 'chatStop', 'chatBoxAgentChipChange', 'chatChipRemove', 'chatChipsChange', 'agentsChange', 'objectTitlebarAction', 'cursorLabelAction', 'cursorLabelClick', 'chatBoxMenuItemSelect', 'objectElementHover', 'objectElementClick', 'objectElementPick'],
 })
 export class UpmadeEditor {
   protected el: HTMLUpmadeEditorElement;
@@ -94,9 +140,14 @@ export class UpmadeEditor {
   @Output() awarenessChange = new EventEmitter<UpmadeEditorCustomEvent<Map<number, Record<string, any>>>>();
   @Output() chatSubmit = new EventEmitter<UpmadeEditorCustomEvent<string>>();
   @Output() chatStop = new EventEmitter<UpmadeEditorCustomEvent<void>>();
+  @Output() chatBoxAgentChipChange = new EventEmitter<UpmadeEditorCustomEvent<IUpmadeEditorUpmadeChatBoxChip | null>>();
   @Output() chatChipRemove = new EventEmitter<UpmadeEditorCustomEvent<IUpmadeEditorUpmadeChatBoxChip>>();
+  @Output() chatChipsChange = new EventEmitter<UpmadeEditorCustomEvent<IUpmadeEditorUpmadeChatChipsChangeEvent>>();
   @Output() agentsChange = new EventEmitter<UpmadeEditorCustomEvent<IUpmadeEditorUpmadeAgentsChangeEvent>>();
   @Output() objectTitlebarAction = new EventEmitter<UpmadeEditorCustomEvent<IUpmadeEditorUpmadeObjectTitlebarActionEvent>>();
+  @Output() cursorLabelAction = new EventEmitter<UpmadeEditorCustomEvent<IUpmadeEditorUpmadeCursorLabelActionEvent>>();
+  @Output() cursorLabelClick = new EventEmitter<UpmadeEditorCustomEvent<IUpmadeEditorUpmadeCursorLabelClickEvent>>();
+  @Output() chatBoxMenuItemSelect = new EventEmitter<UpmadeEditorCustomEvent<IUpmadeEditorIUpmadeMenuItemSelectEvent>>();
   @Output() objectElementHover = new EventEmitter<UpmadeEditorCustomEvent<IUpmadeEditorUpmadeObjectElementHoverEvent>>();
   @Output() objectElementClick = new EventEmitter<UpmadeEditorCustomEvent<IUpmadeEditorUpmadeObjectElementClickEvent>>();
   @Output() objectElementPick = new EventEmitter<UpmadeEditorCustomEvent<IUpmadeEditorUpmadeObjectElementPickEvent>>();
@@ -121,8 +172,12 @@ import type { UpmadeViewportState as IUpmadeEditorUpmadeViewportState } from '@u
 import type { LoginEvent as IUpmadeEditorLoginEvent } from '@upmade/editor/dist/components';
 import type { IUpmadeIsPublicChangeEvent as IUpmadeEditorIUpmadeIsPublicChangeEvent } from '@upmade/editor/dist/components';
 import type { UpmadeChatBoxChip as IUpmadeEditorUpmadeChatBoxChip } from '@upmade/editor/dist/components';
+import type { UpmadeChatChipsChangeEvent as IUpmadeEditorUpmadeChatChipsChangeEvent } from '@upmade/editor/dist/components';
 import type { UpmadeAgentsChangeEvent as IUpmadeEditorUpmadeAgentsChangeEvent } from '@upmade/editor/dist/components';
 import type { UpmadeObjectTitlebarActionEvent as IUpmadeEditorUpmadeObjectTitlebarActionEvent } from '@upmade/editor/dist/components';
+import type { UpmadeCursorLabelActionEvent as IUpmadeEditorUpmadeCursorLabelActionEvent } from '@upmade/editor/dist/components';
+import type { UpmadeCursorLabelClickEvent as IUpmadeEditorUpmadeCursorLabelClickEvent } from '@upmade/editor/dist/components';
+import type { IUpmadeMenuItemSelectEvent as IUpmadeEditorIUpmadeMenuItemSelectEvent } from '@upmade/editor/dist/components';
 import type { UpmadeObjectElementHoverEvent as IUpmadeEditorUpmadeObjectElementHoverEvent } from '@upmade/editor/dist/components';
 import type { UpmadeObjectElementClickEvent as IUpmadeEditorUpmadeObjectElementClickEvent } from '@upmade/editor/dist/components';
 import type { UpmadeObjectElementPickEvent as IUpmadeEditorUpmadeObjectElementPickEvent } from '@upmade/editor/dist/components';
@@ -166,19 +221,35 @@ export declare interface UpmadeEditor extends Components.UpmadeEditor {
   awarenessChange: EventEmitter<UpmadeEditorCustomEvent<Map<number, Record<string, any>>>>;
   /**
    * Emitted with the chat box text when the user submits it. With a `chatSession`, the prompt is sent to it
-unless a listener calls `preventDefault()`.
+unless a listener calls `preventDefault()`. With the agent chip, the agent is added to the board unless it is
+there, and the prompt runs as that agent (`chatSession.forAgent(agent)`); `preventDefault()` stops both.
+`chatBoxAgentChipChange` tells which agent chip (if any) the prompt is sent with; it stays for the next prompts.
    */
   chatSubmit: EventEmitter<UpmadeEditorCustomEvent<string>>;
   /**
-   * Emitted when the user stops the current chat response. A `chatSession` is stopped too.
+   * Emitted when the user stops the current chat response: the response of the agent the chat box addresses (its
+`forAgent()` session), or without one the `chatSession`'s own. Other agents keep working.
    */
   chatStop: EventEmitter<UpmadeEditorCustomEvent<void>>;
   /**
-   * Emitted with the chat box chip whose remove button the user activated. The chip stays until `chatBoxChips` no longer contains it.
+   * Emitted with the editor's agent chip whenever the agent the chat box's prompts are addressed to changes: the user
+picked one in the "+" menu (before `chatBoxMenuItemSelect`) or with `@`, or clicked an agent above the chat box or
+the label of its cursor; and with `null` when they let go of it (its remove button, Backspace in the empty input) or the
+agent left the board. The agent stays addressed across prompts. Its `agentId` is the agent the prompts are
+addressed to. Use it to route prompts yourself, without a `chatSession` or after `preventDefault()` on `chatSubmit`.
+   */
+  chatBoxAgentChipChange: EventEmitter<UpmadeEditorCustomEvent<IUpmadeEditorUpmadeChatBoxChip | null>>;
+  /**
+   * Emitted with the chat box chip whose remove button the user activated. The editor removes the chip
+unless a listener calls `preventDefault()`.
    */
   chatChipRemove: EventEmitter<UpmadeEditorCustomEvent<IUpmadeEditorUpmadeChatBoxChip>>;
   /**
-   * Emitted when agents are added or removed, or when what the avatar stack shows of them changes
+   * Emitted whenever the chat box chips change, for any reason.
+   */
+  chatChipsChange: EventEmitter<UpmadeEditorCustomEvent<IUpmadeEditorUpmadeChatChipsChangeEvent>>;
+  /**
+   * Emitted when agents are added or removed, or when what is shown of them changes
 (name, color, avatar, status, visibility, activity). Never emitted for plain cursor motion.
    */
   agentsChange: EventEmitter<UpmadeEditorCustomEvent<IUpmadeEditorUpmadeAgentsChangeEvent>>;
@@ -186,6 +257,22 @@ unless a listener calls `preventDefault()`.
    * Emitted when a button or a menu item in an object titlebar is clicked.
    */
   objectTitlebarAction: EventEmitter<UpmadeEditorCustomEvent<IUpmadeEditorUpmadeObjectTitlebarActionEvent>>;
+  /**
+   * Emitted when a button on a cursor label is clicked (after the button's own `onClick`), e.g. the "X" that
+sends an agent back behind its chip in the chat box. See `UpmadeAgent.cursorActions` and the `userCursorActions` prop.
+   */
+  cursorLabelAction: EventEmitter<UpmadeEditorCustomEvent<IUpmadeEditorUpmadeCursorLabelActionEvent>>;
+  /**
+   * Emitted when the label of a local agent's cursor is clicked (not one of its buttons). While the chat box shows, the
+agent becomes the selected one above it, and the chat box's prompts go to it.
+   */
+  cursorLabelClick: EventEmitter<UpmadeEditorCustomEvent<IUpmadeEditorUpmadeCursorLabelClickEvent>>;
+  /**
+   * Emitted when an item of the chat box's "+" menu is picked, after its `action` (for "Objects", once selection chips
+were switched on or off; for "Mention", once `@` was typed). `detail.item.id` is `'selection'`, `'file'` or
+`'mention'` for the default items; `detail.parent` is the item's parent (`null` on the top level).
+   */
+  chatBoxMenuItemSelect: EventEmitter<UpmadeEditorCustomEvent<IUpmadeEditorIUpmadeMenuItemSelectEvent>>;
   /**
    * Emitted when the pointer moves onto another element inside the content of an interactive (selected) object,
 such as an iframe object, and with `element: null` when it leaves the content or the object stops being interactive.

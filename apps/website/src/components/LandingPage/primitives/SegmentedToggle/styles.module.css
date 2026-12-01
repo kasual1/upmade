@@ -1,0 +1,45 @@
+/* The design's .toggle. */
+.toggle {
+  display: inline-flex;
+  gap: 2px;
+  padding: 4px;
+  border-radius: var(--lp-r-pill);
+  background: var(--lp-chip);
+  font-size: var(--lp-fs-toggle);
+  font-weight: 600;
+  /* the design's toggle inherits body's `normal` line height (36px tall in all) */
+  line-height: normal;
+}
+
+.item,
+.item:hover {
+  text-decoration: none;
+}
+
+.item {
+  padding: 6px 14px;
+  border-radius: var(--lp-r-pill);
+  color: var(--lp-soft);
+  transition: color 0.15s;
+}
+
+.item[aria-current="page"],
+.item[aria-current="page"]:hover {
+  color: var(--lp-ink);
+}
+
+.item[aria-current="page"] {
+  background: var(--lp-paper);
+  /* outlined in ink, like the live demos' Preview/Code switch (components/LiveDemo) */
+  box-shadow: inset 0 0 0 var(--lp-stroke-s) var(--lp-ink);
+}
+
+.item:not([aria-current]):hover {
+  color: var(--lp-ink);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .item {
+    transition: none;
+  }
+}

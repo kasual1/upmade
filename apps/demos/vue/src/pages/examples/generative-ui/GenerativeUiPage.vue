@@ -5,7 +5,6 @@ import {
   UpmadeEditor,
   UpmadeWorkspace,
   type UpmadeBaseObject,
-  type UpmadeChatBoxChip,
   type UpmadeChatSession,
   type UpmadeObjectTitlebarActionEvent,
 } from '@upmade/vue-editor'
@@ -13,10 +12,10 @@ import { vueThemeDark } from '../../../const/vue-theme-dark'
 import { vueThemeLight } from '../../../const/vue-theme-light'
 import { createBrowserTransport, type Credentials } from './browser-transport'
 import {
+  chatContext,
   createGenerativeUiSession,
   createUiDocument,
   getErrorMessage,
-  getUiChips,
   getUiTitle,
   isUi,
   objectConfig,
@@ -53,7 +52,6 @@ const credentials = shallowRef<Credentials | null>(null)
 const keyError = ref('')
 const isWorking = ref(false)
 const hasUis = ref(false)
-const chips = ref<UpmadeChatBoxChip[]>([])
 const preview = shallowRef<{ title: string; document: string } | null>(null)
 const session = computed(() => (mode.value ? sessions[mode.value] : null))
 
@@ -108,14 +106,6 @@ function onObjectsChange(event: CustomEvent<UpmadeBaseObject[]>) {
   hasUis.value = event.detail.some(isUi)
 }
 
-function onSelectionChange(event: CustomEvent<UpmadeBaseObject[]>) {
-  chips.value = getUiChips(event.detail)
-}
-
-function onChipRemove(event: CustomEvent<UpmadeChatBoxChip>) {
-  chips.value = chips.value.filter(chip => chip.id !== event.detail.id)
-}
-
 async function onTitlebarAction(event: CustomEvent<UpmadeObjectTitlebarActionEvent>) {
   const { elementId, objectId } = event.detail
   const ui = await editor.value?.getObjectById(objectId)
@@ -137,13 +127,11 @@ async function onTitlebarAction(event: CustomEvent<UpmadeObjectTitlebarActionEve
       :objectConfig="objectConfig"
       :objectTitlebar="objectTitlebar"
       :chatSession="session"
-      :chatBoxChips="chips"
+      :chatContext="chatContext"
       :isChatBoxVisible="mode === 'mock' || credentials !== null"
       :isToolbarVisible="false"
       :isWorkspaceManagerVisible="false"
       @objectsChange="onObjectsChange"
-      @objectsSelectionChange="onSelectionChange"
-      @chatChipRemove="onChipRemove"
       @objectTitlebarAction="onTitlebarAction"
     />
     <WelcomePanel

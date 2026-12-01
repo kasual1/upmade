@@ -64,6 +64,25 @@ export {
 
 export type { HTMLUpmadeEditorElement } from '@upmade/editor';
 
+export {
+    UPMADE_DEFAULT_CHAT_BOX_MENU_ITEMS,
+    UPMADE_CHAT_BOX_MENU_SELECTION_ITEM,
+    UPMADE_CHAT_BOX_MENU_AGENT_ITEMS,
+    UPMADE_CHAT_BOX_MENU_FILE_ITEM,
+    UPMADE_CHAT_BOX_MENU_MENTION_ITEM,
+} from '@upmade/editor/dist/components';
+
+export type {
+    UpmadeChatChipContext,
+    UpmadeChatChipAppearance,
+    UpmadeChatContextConfig,
+    UpmadeChatChipsChangeEvent,
+    UpmadeChatBoxAgent,
+    UpmadeChatBoxAgentMentionItem,
+    UpmadeChatBoxAgentMentionSelectEvent,
+    UpmadeAgentShape,
+} from '@upmade/editor/dist/components';
+
 export type {
     HTMLUpmadeEngineElement,
     UpmadeToolDefinition,
@@ -230,6 +249,7 @@ export type {
     UpmadeObjectElementClickEvent,
     UpmadeObjectElementPickEvent,
     UpmadeChatBoxChip,
+    UpmadeChatChipSource,
     UpmadeTitlebarElement,
     UpmadeTitlebarTitle,
     UpmadeTitlebarText,

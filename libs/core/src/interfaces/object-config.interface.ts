@@ -28,4 +28,10 @@ export interface UpmadeObjectConfig {
    * the group and all objects inside it can be resized.
    */
   isResizable?: boolean | ((object: UpmadeBaseObject) => boolean);
+  /**
+   * Whether an object can be referenced in the chat, e.g. as a chat box chip while it is selected.
+   * Defaults to `true`. Called for every selected object whenever the chips are rebuilt.
+   * Objects inside a group are not referenced on their own; the group is passed in instead.
+   */
+  isReferenceable?: boolean | ((object: UpmadeBaseObject) => boolean);
 }

@@ -105,10 +105,32 @@ export interface UpmadeTerms {
 
   // Chat box
   'chatBox.placeholder': string;
+  'chatBox.agentPlaceholder': string;
+  'chatBox.removeAgent': string;
+  'chatBox.agentWorking': string;
   'chatBox.submit': string;
   'chatBox.stop': string;
+  'chatBox.thinking': string;
+  'chatBox.addAgent': string;
+  'chatBox.agentMenu.close': string;
   'chatBox.removeChip': string;
   'chatBox.moreChips': string;
+  'chatBox.menu': string;
+  'chatBox.menu.agent': string;
+  'chatBox.menu.agent.pink': string;
+  'chatBox.menu.agent.green': string;
+  'chatBox.menu.agent.yellow': string;
+  /** On an agent's cursor label when it could not edit an object because the user has it selected. */
+  'agentCursor.notice.userSelected': string;
+  /** On an agent's cursor label when it could not edit an object because the user is working on it. */
+  'agentCursor.notice.userInteraction': string;
+  'chatBox.menu.back': string;
+  'chatBox.menu.selection': string;
+  'chatBox.menu.file': string;
+  'chatBox.menu.mention': string;
+  'chatBox.mention.empty': string;
+  'chatBox.mention.noMatch': string;
+  'chatBox.agentMentions': string;
 
   // Utility panel
   'utility.undo': string;

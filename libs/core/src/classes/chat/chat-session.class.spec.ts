@@ -1688,6 +1688,17 @@ describe('UpmadeChatSession', () => {
       expect(JSON.parse(resultsOf(session.messages[2])[0].output)).toMatchObject({ completed: true, objects: [{ createdBy: 'claude' }] });
     });
 
+    it('keeps what the agent worked on selected once the prompt ends, e.g. the objects it created', async () => {
+      const agent = core.agentManager.add(new UpmadeAgent({ id: 'claude', name: 'Claude' }));
+      const session = new UpmadeChatSession({ agent, instant: true, transport: createScriptedTransport([{ toolCalls: [shapeCall(0)] }, 'Done.']) });
+      session._attach(core);
+
+      await expect(settle(session.send('Draw'))).resolves.toEqual({ status: 'completed' });
+
+      const [created] = JSON.parse(resultsOf(session.messages[2])[0].output).objects;
+      expect(core.agenticActionManager.getSelection('claude')).toEqual([created.id]);
+    });
+
     it('lets app tools act as the agent', async () => {
       const agent = core.agentManager.add(new UpmadeAgent({ id: 'claude', name: 'Claude' }));
       const seen: { kind?: string } = {};
@@ -1710,6 +1721,65 @@ describe('UpmadeChatSession', () => {
       expect(map.getAgentUndoStackLength('claude')).toBe(1);
     });
 
+    it('ends the prompt with blocked when an action meets objects the user is working on, without running the calls after it', async () => {
+      const blockedTool = (reason: string): UpmadeChatTool => ({
+        name: 'touch_selected',
+        description: 'Acts on an object the user has.',
+        inputSchema: { type: 'object', properties: {} },
+        run: async () => formatAgentToolResult({ completed: false, reason: reason as any, objectIds: ['a'] }),
+      });
+      for (const stream of [false, true]) {
+        for (const reason of ['user-selected', 'user-interaction']) {
+          const agent = core.agentManager.add(new UpmadeAgent({ id: `claude-${stream}-${reason}`, name: 'Claude' }));
+          const requests: number[] = [];
+          const script = createScriptedTransport([{ toolCalls: [{ tool: 'touch_selected' }, shapeCall(0)] }, 'unreachable'], { stream });
+          const session = new UpmadeChatSession({
+            agent,
+            instant: true,
+            tools: [blockedTool(reason)],
+            transport: (request, options) => {
+              requests.push(request.messages.length);
+              return script(request, options);
+            },
+          });
+          session._attach(core);
+
+          await expect(settle(session.send('Move it'))).resolves.toEqual({ status: 'blocked' });
+
+          expect(requests).toHaveLength(1);
+          const [blocked, skipped] = resultsOf(session.messages[2]);
+          expect(JSON.parse(blocked.output)).toMatchObject({ completed: false, reason });
+          if (stream) {
+            // The model was still writing the next call when the prompt ended: it is dropped with the rest of the answer.
+            expect(skipped).toBeUndefined();
+            expect(session.messages[1].parts.filter(part => part.type === 'tool-call')).toHaveLength(1);
+          } else {
+            expect(JSON.parse(skipped.output)).toMatchObject({ completed: false, reason: 'aborted', hint: expect.stringContaining('user is working on') });
+          }
+          expect(map.getAgentUndoStackLength(agent.id)).toBe(0);
+          expect(agent.state.status).toBeNull();
+          core.agentManager.remove(agent, { immediate: true });
+        }
+      }
+    });
+
+    it('goes on after other refusals, and as the user after any', async () => {
+      const refusing = (reason: string): UpmadeChatTool => ({
+        name: 'refuse',
+        description: 'Refuses.',
+        inputSchema: { type: 'object', properties: {} },
+        run: async () => formatAgentToolResult({ completed: false, reason: reason as any }),
+      });
+      const agent = core.agentManager.add(new UpmadeAgent({ id: 'claude', name: 'Claude' }));
+      const asAgent = new UpmadeChatSession({ agent, tools: [refusing('claimed-by-agent')], transport: createScriptedTransport([{ toolCalls: [{ tool: 'refuse' }] }, 'ok']) });
+      asAgent._attach(core);
+      await expect(settle(asAgent.send('go'))).resolves.toEqual({ status: 'completed' });
+
+      const asUser = new UpmadeChatSession({ tools: [refusing('user-interaction')], transport: createScriptedTransport([{ toolCalls: [{ tool: 'refuse' }] }, 'ok']) });
+      asUser._attach(core);
+      await expect(settle(asUser.send('go'))).resolves.toEqual({ status: 'completed' });
+    });
+
     it('ends with detached when the agent is removed', async () => {
       const agent = core.agentManager.add(new UpmadeAgent({ id: 'claude', name: 'Claude' }));
       const session = new UpmadeChatSession({ agent, transport: createScriptedTransport(['slow'], { delayMs: 30 }) });
@@ -1719,6 +1789,147 @@ describe('UpmadeChatSession', () => {
       core.agentManager.remove(agent);
       await expect(running).resolves.toEqual({ status: 'detached' });
       await expect(session.send('again')).resolves.toEqual({ status: 'detached' });
+    });
+
+    it('stops when the agent is sent home, and takes the next prompt', async () => {
+      const agent = core.agentManager.add(new UpmadeAgent({ id: 'claude', name: 'Claude' }));
+      const session = new UpmadeChatSession({ agent, transport: createScriptedTransport(['slow', 'Again.'], { delayMs: 30 }) });
+      session._attach(core);
+      const running = session.send('hi');
+      await flushMicrotasks();
+      agent._sentHome();
+      await expect(running).resolves.toEqual({ status: 'stopped' });
+      expect(agent.isAdded).toBe(true);
+      await expect(settle(session.send('again'))).resolves.toEqual({ status: 'completed' });
+    });
+  });
+
+  describe('forAgent', () => {
+    it('returns one session per agent with the options, its own conversation and the parent itself for its agent', async () => {
+      const pink = core.agentManager.add(new UpmadeAgent({ id: 'pink', name: 'Pink' }));
+      const green = core.agentManager.add(new UpmadeAgent({ id: 'green', name: 'Green' }));
+      const requests: UpmadeChatRequest[] = [];
+      const script = createScriptedTransport(['Hi.', 'Hi again.']);
+      const options: UpmadeChatSessionOptions = {
+        system: 'Be brief.',
+        context: { board: 'test' },
+        maxSteps: 3,
+        instant: true,
+        thinkingStatus: false,
+        eagerToolCalls: false,
+        canvasTools: { images: false },
+        tools: [placeBoxTool({})],
+        messages: [{ role: 'user', parts: [{ type: 'text', text: 'Earlier' }] }],
+        transport: (request, transportOptions) => {
+          requests.push(request);
+          return script(request, transportOptions);
+        },
+      };
+      const parent = new UpmadeChatSession(options);
+      const child = parent.forAgent(pink);
+
+      expect(parent.forAgent(pink)).toBe(child);
+      expect(parent.forAgent(green)).not.toBe(child);
+      expect(child.agent).toBe(pink);
+      expect(child.mode).toBe('agent');
+      expect(child.messages).toEqual([]);
+      const { messages: _messages, ...copied } = options;
+      expect((child as any)._options).toEqual({ ...copied, agent: pink, messages: [] });
+      expect(child.tools.map(tool => tool.name)).toContain('place_box');
+
+      const agentSession = new UpmadeChatSession({ agent: pink, transport: script });
+      expect(agentSession.forAgent(pink)).toBe(agentSession);
+
+      parent._attach(core);
+      await expect(settle(child.send('Hello'))).resolves.toEqual({ status: 'completed' });
+      expect(child.messages.map(message => message.role)).toEqual(['user', 'assistant']);
+      expect(parent.messages).toHaveLength(1);
+      expect(requests[0]).toMatchObject({ system: 'Be brief.', mode: 'agent', context: { board: 'test' } });
+      expect(requests[0].messages).toHaveLength(1);
+    });
+
+    it('is bound and unbound with its parent', async () => {
+      const agent = core.agentManager.add(new UpmadeAgent({ id: 'pink', name: 'Pink' }));
+      const parent = new UpmadeChatSession({ transport: createScriptedTransport(['slow', 'slow', 'slow'], { delayMs: 20 }) });
+      const early = parent.forAgent(agent);
+      expect(early.isAttached).toBe(false);
+
+      parent._attach(core);
+      expect(early.isAttached).toBe(true);
+      const other = parent.forAgent(core.agentManager.add(new UpmadeAgent({ id: 'green', name: 'Green' })));
+      expect(other.isAttached).toBe(true);
+
+      const running = early.send('hi');
+      parent._detach();
+      await expect(running).resolves.toEqual({ status: 'detached' });
+      expect(early.isAttached).toBe(false);
+      expect(other.isAttached).toBe(false);
+
+      parent._attach(core);
+      expect(early.isAttached).toBe(true);
+      const second = early.send('again');
+      parent._detachWhenIdle();
+      expect(parent.isAttached).toBe(false);
+      expect(early.isAttached).toBe(true);
+      await expect(second).resolves.toEqual({ status: 'completed' });
+      expect(early.isAttached).toBe(false);
+    });
+
+    it('lists its sessions and emits agent-session when it creates one', () => {
+      const parent = new UpmadeChatSession({ transport: createScriptedTransport([]) });
+      const created: UpmadeChatSession[] = [];
+      parent.on('agent-session', session => created.push(session));
+      const pink = parent.forAgent(new UpmadeAgent({ id: 'pink', name: 'Pink' }));
+      parent.forAgent(pink.agent!);
+      const green = parent.forAgent(new UpmadeAgent({ id: 'green', name: 'Green' }), {
+        messages: [{ role: 'user', parts: [{ type: 'text', text: 'Restored' }] }],
+      });
+
+      expect(created).toEqual([pink, green]);
+      expect(parent.agentSessions).toEqual([pink, green]);
+      expect(green.messages).toEqual([{ role: 'user', parts: [{ type: 'text', text: 'Restored' }] }]);
+    });
+
+    it('replaces the session of an earlier instance of the agent, keeping its conversation', async () => {
+      const first = core.agentManager.add(new UpmadeAgent({ id: 'pink', name: 'Pink' }));
+      const parent = new UpmadeChatSession({ transport: createScriptedTransport(['Hi.', 'Hi again.']) });
+      parent._attach(core);
+      const old = parent.forAgent(first);
+      await settle(old.send('Hello'));
+      core.agentManager.remove(first, { immediate: true });
+
+      const second = core.agentManager.add(new UpmadeAgent({ id: 'pink', name: 'Pink' }));
+      const created: UpmadeChatSession[] = [];
+      parent.on('agent-session', session => created.push(session));
+      const replacement = parent.forAgent(second);
+
+      expect(replacement).not.toBe(old);
+      expect(created).toEqual([replacement]);
+      expect(replacement.agent).toBe(second);
+      expect(replacement.messages).toEqual(old.messages);
+      expect(old.isAttached).toBe(false);
+      expect(replacement.isAttached).toBe(true);
+      expect(parent.agentSessions).toEqual([replacement]);
+      expect(parent.forAgent(second)).toBe(replacement);
+      await expect(settle(replacement.send('Again'))).resolves.toEqual({ status: 'completed' });
+      expect(replacement.messages).toHaveLength(4);
+    });
+
+    it('leaves agent chips out of what the prompt refers to', async () => {
+      const session = new UpmadeChatSession({ transport: createScriptedTransport(['ok', 'ok']) });
+      session._attach(core);
+      await settle(session.send({ text: 'Go', chips: [{ id: 'a', label: 'Pink', agentId: 'pink', color: '#FF6AB5' }] }));
+      expect(session.messages[0].parts).toEqual([{ type: 'text', text: 'Go' }]);
+      await settle(
+        session.send({
+          text: 'Again',
+          chips: [
+            { id: 'a', label: 'Pink', agentId: 'pink' },
+            { id: 'c1', label: 'Login form', objectId: 'obj-1' },
+          ],
+        }),
+      );
+      expect(session.messages[2].parts[1]).toEqual({ type: 'text', text: 'The prompt refers to:\n- Login form (objectId: obj-1)' });
     });
   });
 });

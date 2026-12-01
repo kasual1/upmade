@@ -6,6 +6,7 @@ import {
   type HTMLUpmadeEditorElement,
   type UpmadeBaseObject,
   type UpmadeChatBoxChip,
+  type UpmadeChatContextConfig,
   type UpmadeObjectConfig,
   type UpmadeObjectElementInfo,
   type UpmadeObjectElementPickEvent,
@@ -23,9 +24,7 @@ const WORKSPACE_ID = 'generative-ui';
 const PICKABLE_SELECTOR = ':not(svg *):not(button svg):not(a svg)';
 
 /** The page the next prompt changes: the selected iframe object, and the elements of it the user picked. */
-interface Reference extends PageReference {
-  title: string;
-}
+type Reference = PageReference;
 
 const hostStyle = {
   position: 'relative',
@@ -35,10 +34,11 @@ const hostStyle = {
   '--upmade-selection-resize-handle-visibility': 'hidden',
 } as CSSProperties;
 
-/** The pages Claude adds get a titlebar and keep their orientation. */
+/** The pages Claude adds get a titlebar and keep their orientation. Only pages get a chat box chip. */
 const objectConfig: UpmadeObjectConfig = {
   hasTitlebar: isIframe,
   isRotatable: false,
+  isReferenceable: isIframe,
 };
 
 /** The titlebar shows the page's name, which users can rename by clicking it while the page is selected. */
@@ -46,8 +46,18 @@ const objectTitlebar: UpmadeObjectTitlebarConfig = {
   left: [{ id: 'title', type: 'title', isEditable: true }],
 };
 
-/** Chips of picked elements get this id prefix, so they can't be confused with the page chip. */
-const ELEMENT_CHIP_PREFIX = 'element:';
+/**
+ * The chips above the chat box name what the next prompt changes: the selected page, or each element picked in it.
+ * The editor adds them; this only names the page and tells the user how to pick elements.
+ */
+const chatContext: UpmadeChatContextConfig = {
+  fromSelection: true,
+  chip: ({ object, source, isPicking }) => ({
+    label: isIframe(object) ? object.name || object.title : undefined,
+    icon: 'cursor',
+    hint: source === 'selection' && isPicking ? 'Click an element to pick it, Shift-click for more' : undefined,
+  }),
+};
 
 /** Name of a picked element for the chat box chip and its highlight, e.g. `play-button`. Its text is left out. */
 function getElementName(element: UpmadeObjectElementInfo): string {
@@ -66,9 +76,8 @@ export function GenerativeUiInfographic() {
   const editorRef = useRef<HTMLUpmadeEditorElement | null>(null);
   const agentRef = useRef<GenerativeUiAgent | null>(null);
   const abortRef = useRef<AbortController | null>(null);
-  // Mirrors `reference` for the event handlers, which can run before React renders again.
+  // Not state: only the event handlers read it, and the editor renders the chips.
   const referenceRef = useRef<Reference | null>(null);
-  const [reference, setReferenceState] = useState<Reference | null>(null);
   const [isWorking, setIsWorking] = useState(false);
   const [musicPlayer] = useState(createMusicPlayer);
   // Claude works on the canvas as an agent: its own cursor, status and undo history.
@@ -79,7 +88,6 @@ export function GenerativeUiInfographic() {
 
   function setReference(next: Reference | null) {
     referenceRef.current = next;
-    setReferenceState(next);
   }
 
   async function onReady() {
@@ -112,7 +120,7 @@ export function GenerativeUiInfographic() {
       return;
     }
 
-    setReference(page ? { objectId: page.id, title: page.name || page.title, elements: [] } : null);
+    setReference(page ? { objectId: page.id, elements: [] } : null);
     const editor = editorRef.current;
     if (previous) {
       // Rejects when the page was deleted, which removed its picking and highlights anyway.
@@ -144,18 +152,20 @@ export function GenerativeUiInfographic() {
   }
 
   /** An element chip's remove button drops that element; the page chip's deselects the page. */
-  async function onChipRemove(chip: UpmadeChatBoxChip) {
+  async function onChipRemove(event: CustomEvent<UpmadeChatBoxChip>) {
+    const chip = event.detail;
     const current = referenceRef.current;
     const editor = editorRef.current;
     if (!current || !editor) {
       return;
     }
-    if (!chip.id.startsWith(ELEMENT_CHIP_PREFIX)) {
+    if (chip.source !== 'element') {
+      // Deselecting removes the chip, so the editor needn't hide it first.
+      event.preventDefault();
       await editor.clearSelection();
       return;
     }
-    const selector = chip.id.slice(ELEMENT_CHIP_PREFIX.length);
-    const elements = current.elements.filter(element => element.selector !== selector);
+    const elements = current.elements.filter(element => element.selector !== chip.selector);
     setReference({ ...current, elements });
     await highlightElements(current.objectId, elements);
   }
@@ -178,6 +188,13 @@ export function GenerativeUiInfographic() {
     const elements = found.filter((element): element is UpmadeObjectElementInfo => !!element);
     setReference({ ...current, elements });
     await highlightElements(objectId, elements);
+    // The editor keeps a chip for every element it saw picked: drop the chips of those that are gone.
+    const gone = new Set(picked.filter((_, index) => !found[index]).map(element => element.selector));
+    if (gone.size > 0) {
+      const chips = (await editorRef.current?.getChatChips()) ?? [];
+      const ids = chips.filter(chip => chip.objectId === objectId && chip.selector && gone.has(chip.selector)).map(chip => chip.id);
+      await editorRef.current?.removeChatChips(ids);
+    }
   }
 
   async function onChatSubmit(prompt: string) {
@@ -215,26 +232,6 @@ export function GenerativeUiInfographic() {
     }
   }
 
-  /** The chips above the chat box name what the next prompt changes: the selected page, or each element picked in it. */
-  let chatBoxChips: UpmadeChatBoxChip[] = [];
-  if (reference && reference.elements.length) {
-    chatBoxChips = reference.elements.map(element => ({
-      id: ELEMENT_CHIP_PREFIX + element.selector,
-      label: reference.title,
-      icon: 'cursor',
-      detail: getElementName(element),
-    }));
-  } else if (reference) {
-    chatBoxChips = [
-      {
-        id: reference.objectId,
-        label: reference.title,
-        icon: 'cursor',
-        hint: 'Click an element to pick it, Shift-click for more',
-      },
-    ];
-  }
-
   return (
     <div style={hostStyle}>
       <UpmadeEditor
@@ -247,7 +244,7 @@ export function GenerativeUiInfographic() {
         objectTitlebar={objectTitlebar}
         isChatBoxVisible
         isChatBoxLoading={isWorking}
-        chatBoxChips={chatBoxChips}
+        chatContext={chatContext}
         isWorkspaceManagerVisible={false}
         style={{ display: 'block', height: '100%' }}
         onIsReady={() => void onReady()}
@@ -255,7 +252,7 @@ export function GenerativeUiInfographic() {
         onObjectElementPick={event => void onElementPick(event.detail)}
         onChatSubmit={event => void onChatSubmit(event.detail)}
         onChatStop={() => abortRef.current?.abort()}
-        onChatChipRemove={event => void onChipRemove(event.detail)}
+        onChatChipRemove={event => void onChipRemove(event)}
       />
     </div>
   );

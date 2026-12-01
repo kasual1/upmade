@@ -1,5 +1,6 @@
 import { Component, Host, h, Listen, Element, Prop, Method, State, Event, EventEmitter, Watch } from '@stencil/core';
 import {
+  UpmadeAgentHomeRect,
   UpmadeViewport,
   UpmadePath,
   UpmadeLine,
@@ -94,6 +95,10 @@ import {
   UpmadeResolvedTitlebar,
   normalizeLegacyClassName,
   migrateLegacyStorageKeys,
+  UpmadeCursorLabelAction,
+  UpmadeCursorLabelActionEvent,
+  UpmadeCursorLabelClickEvent,
+  isOverlayControlEvent,
 } from '@upmade/core';
 import throttle from 'lodash/throttle';
 import { toPng, toSvg } from 'html-to-image';
@@ -216,6 +221,22 @@ export class UpmadeEngine implements UpmadeEngineHost {
   }
 
   /**
+   * What the current user is doing, e.g. `'typing…'` or a message they typed. Collaborators see it in place of the
+   * user's name on the cursor label, like an agent's status; unset or `''` shows the name.
+   */
+  @Prop() userStatus?: string;
+
+  /**
+   * Buttons after the name or status on collaborators' cursor labels, e.g. to follow a user. None by default.
+   * Clicks call the action's `onClick` and emit `cursorLabelAction`.
+   */
+  @Prop() userCursorActions?: UpmadeCursorLabelAction[];
+  @Watch('userStatus')
+  onUserStatusChange(newValue: string | undefined) {
+    this.core.setUserStatus(newValue);
+  }
+
+  /**
    * A chat session bound to this engine: its tools act on this canvas. With an agent, the agent is added here.
    * A session replaced by another one is unbound once its running prompt ends.
    */
@@ -299,6 +320,74 @@ export class UpmadeEngine implements UpmadeEngineHost {
       this.core.store.state.scaleMin = newValue;
     }
   }
+  /**
+   * An element on top of the engine that agents come out from behind when added and go back behind when removed,
+   * e.g. a chat box: added agents appear at its center and fly out to just above it, removed agents fly back there
+   * before they disappear, and cursors are hidden while behind it. The editor sets it to its chat box. Unset, agents
+   * appear at the viewport center and disappear where they are.
+   */
+  @Prop() agentHome?: HTMLElement;
+  /**
+   * The ID of the agent the user works with, e.g. the one a chat box addresses: its cursor never fades out, and the
+   * cursor of the agent it replaces fades out at once (unless that one is at work). The cursors of other agents fade out
+   * once they have been idle for `--upmade-agentic-cursor-fade-delay` (3.5s by default). The
+   * editor sets it to the agent selected above its chat box.
+   */
+  @Prop() activeAgentId?: string | null;
+  @Watch('agentHome')
+  onAgentHomeChange() {
+    this.syncAgentHome();
+  }
+
+  /**
+   * Lets the agent manager read where `agentHome` is. The core only works with the box it is given; reading the DOM
+   * (whether the element is shown, and where it is relative to the host) stays here.
+   */
+  private syncAgentHome() {
+    const home = this.agentHome;
+    this.agentHomeChips.clear();
+    this.core.agentManager.setHomeRectProvider(home ? (agentId?: string) => this.getAgentHomeRect(home, agentId) : null);
+  }
+
+  /** The chip element found last per agent in `agentHome`, so that frames don't search the home again. */
+  private readonly agentHomeChips = new Map<string, Element>();
+
+  /**
+   * The box of `home` relative to the host element, or `null` while it is detached or not shown. With `agentId`, the
+   * box of that agent's chip in the home (an element with `data-agent-id`, also inside shadow roots) while it shows.
+   */
+  private getAgentHomeRect(home: HTMLElement, agentId?: string): UpmadeAgentHomeRect | null {
+    const host = this.host;
+    if (!host || !home.isConnected || typeof home.getBoundingClientRect !== 'function') {
+      return null;
+    }
+    const rect = (agentId !== undefined ? this.getAgentChipRect(home, agentId) : null) ?? home.getBoundingClientRect();
+    if (rect.width <= 0 || rect.height <= 0) {
+      return null;
+    }
+    const origin = host.getBoundingClientRect();
+    return { left: rect.left - origin.left, top: rect.top - origin.top, right: rect.right - origin.left, bottom: rect.bottom - origin.top };
+  }
+
+  /** Lets go of the chip elements of agents that are no longer added. */
+  private forgetRemovedAgentChips() {
+    this.agentHomeChips.forEach((_, id) => {
+      if (!this.core.agentManager.get(id)) this.agentHomeChips.delete(id);
+    });
+  }
+
+  /** The box of the agent's chip in `home`, or `null` while it doesn't show. */
+  private getAgentChipRect(home: HTMLElement, agentId: string): DOMRect | null {
+    let chip = this.agentHomeChips.get(agentId);
+    if (!chip?.isConnected || !isInsideNode(home, chip)) {
+      chip = findAgentChip(home, agentId) ?? undefined;
+      if (chip) this.agentHomeChips.set(agentId, chip);
+      else this.agentHomeChips.delete(agentId);
+    }
+    const rect = chip?.getBoundingClientRect();
+    return rect && rect.width > 0 && rect.height > 0 ? rect : null;
+  }
+
   /** The HTML element to apply cursor styles to. Defaults to `document.body` if not set. */
   @Prop() cursorTarget?: HTMLElement;
   @Watch('cursorTarget')
@@ -454,11 +543,20 @@ export class UpmadeEngine implements UpmadeEngineHost {
   @Event() isLoadingChange!: EventEmitter<boolean>;
 
   /**
-   * Emitted when agents are added or removed, or when what the avatar stack shows of them changes
+   * Emitted when agents are added or removed, or when what is shown of them changes
    * (name, color, avatar, status, visibility, activity). Lists the local agents first, then the agents of
    * collaborators (`isRemote: true`). Never emitted for plain cursor motion.
    */
   @Event() agentsChange!: EventEmitter<UpmadeAgentsChangeEvent>;
+
+  /**
+   * Emitted when a button on a cursor label is clicked (after the button's own `onClick`), e.g. the "X" that
+   * sends an agent back behind its chip in the chat box. See `UpmadeAgent.cursorActions` and the `userCursorActions` prop.
+   */
+  @Event() cursorLabelAction!: EventEmitter<UpmadeCursorLabelActionEvent>;
+
+  /** Emitted when the label of a local agent's cursor is clicked (not one of its buttons). */
+  @Event() cursorLabelClick!: EventEmitter<UpmadeCursorLabelClickEvent>;
 
   /** Emitted when a button or a menu item in an object titlebar is clicked. */
   @Event() objectTitlebarAction!: EventEmitter<UpmadeObjectTitlebarActionEvent>;
@@ -568,8 +666,9 @@ export class UpmadeEngine implements UpmadeEngineHost {
       return;
     }
 
-    // Titlebar controls handle their own clicks and must not start drags or selections.
-    if (this.core.objectTitlebarManager.isControlEvent(ev)) {
+    // Titlebar controls and overlay controls (cursor label buttons) handle their own clicks and must not start
+    // drags or selections.
+    if (this.core.objectTitlebarManager.isControlEvent(ev) || isOverlayControlEvent(ev)) {
       return;
     }
 
@@ -1552,12 +1651,19 @@ export class UpmadeEngine implements UpmadeEngineHost {
   /**
    * Removes an agent: its running action is rolled back, its queued actions resolve with
    * `'agent-removed'`, and its cursor and history are dropped. The agent can be added again.
+   * With an `agentHome` (in the editor: the chat box), the cursor first flies back behind it; the promise
+   * resolves once the agent is gone. `immediate: true` removes it at once.
    * @param agent - The agent or its ID.
+   * @param options - `immediate`: skip the flight home.
    * @returns `false` if the agent was not added.
    */
   @Method()
-  async removeAgent(agent: UpmadeAgent | string): Promise<boolean> {
-    return this.core.agentManager.remove(agent);
+  async removeAgent(agent: UpmadeAgent | string, options: { immediate?: boolean } = {}): Promise<boolean> {
+    const removed = this.core.agentManager.remove(agent, options);
+    if (removed) {
+      await this.core.agentManager.whenRemoved(agent);
+    }
+    return removed;
   }
 
   /**
@@ -2761,10 +2867,32 @@ export class UpmadeEngine implements UpmadeEngineHost {
       this.agentsChange?.emit({ agents: [...this.core.agentManager.getPresences(), ...this.core.remoteAgentManager.getPresences()] });
     this.core.agentManager.onChange(emitAgents);
     this.core.remoteAgentManager.onChange(emitAgents);
+    this.core.agentManager.onChange(() => this.forgetRemovedAgentChips());
+    // Titlebars are highlighted in the color of the agent that has their object selected.
+    const refreshAgentTitlebars = () => {
+      if (!this.core.objectTitlebarManager.isEnabled) return;
+      const key = this.getAgentSelectionKey();
+      if (key === this._agentSelectionKey) return;
+      this._agentSelectionKey = key;
+      this.forceUpdate++;
+    };
+    this.core.agenticCursorManager.onChange?.(refreshAgentTitlebars);
+    this.core.remoteAgentManager.onChange?.(refreshAgentTitlebars);
+  }
+
+  /** What agents have selected, and in which colors: a change re-renders the titlebars. */
+  private _agentSelectionKey = '';
+
+  private getAgentSelectionKey(): string {
+    return [...this.core.agenticCursorManager.getAll(), ...this.core.remoteAgentManager.getAll()]
+      .filter(cursor => cursor.visible && cursor.selectedObjectIds.length > 0)
+      .map(cursor => `${cursor.color}:${cursor.selectedObjectIds.join(',')}`)
+      .join('|');
   }
 
   connectedCallback() {
     this.core.agentManager.setDisposed(false);
+    this.syncAgentHome();
     this.bindChatSession();
   }
 
@@ -2832,6 +2960,7 @@ export class UpmadeEngine implements UpmadeEngineHost {
     this.core.localizationManager.setLocale(this.core.localizationManager.resolveActiveLocale(this.locale));
 
     this.core.setUser(this.user);
+    this.core.setUserStatus(this.userStatus);
     this.validateScaleMax(this.scaleMax);
     this.validateScaleMin(this.scaleMin);
     this.core.store.state.lockDrawingScale = this.lockDrawingScale;
@@ -3259,6 +3388,14 @@ export class UpmadeEngine implements UpmadeEngineHost {
 
   emitAwarenessChange(states: Map<number, Record<string, any>>) {
     this.awarenessChange.emit(states);
+  }
+
+  emitCursorLabelAction(detail: UpmadeCursorLabelActionEvent) {
+    this.cursorLabelAction.emit(detail);
+  }
+
+  emitCursorLabelClick(detail: UpmadeCursorLabelClickEvent) {
+    this.cursorLabelClick.emit(detail);
   }
 
   emitObjectTitlebarAction(detail: UpmadeObjectTitlebarActionEvent) {
@@ -4706,9 +4843,9 @@ export class UpmadeEngine implements UpmadeEngineHost {
           })()}
         </div>
 
-        {this.core.store.objects?.hasAwareness && <upmade-awareness-cursors core={this.core}></upmade-awareness-cursors>}
+        {this.core.store.objects?.hasAwareness && <upmade-awareness-cursors core={this.core} labelActions={this.userCursorActions}></upmade-awareness-cursors>}
 
-        <upmade-agentic-cursors core={this.core}></upmade-agentic-cursors>
+        <upmade-agentic-cursors core={this.core} activeAgentId={this.activeAgentId}></upmade-agentic-cursors>
 
         {this.core.store.state?.activeTool?.toolType === 'eraser' && !this.core.store.state.isScaling && <upmade-cursor-trail core={this.core}></upmade-cursor-trail>}
 
@@ -4729,4 +4866,30 @@ function parseCssTime(value: string, fallback: number): number {
   }
   const amount = parseFloat(match[1]);
   return match[2].toLowerCase() === 's' ? amount * 1000 : amount;
+}
+
+/** The element of the agent's chip (`data-agent-id`) in `root` or the shadow roots inside it, or `null`. */
+function findAgentChip(root: Element, agentId: string): Element | null {
+  const selector = `[data-agent-id="${typeof CSS !== 'undefined' && CSS.escape ? CSS.escape(agentId) : agentId.replace(/["\\]/g, '\\$&')}"]`;
+  const search = (node: Element | ShadowRoot): Element | null => {
+    const found = node.querySelector?.(selector);
+    if (found) return found;
+    const elements = node.querySelectorAll?.('*') ?? [];
+    for (const element of Array.from(elements)) {
+      if (element.shadowRoot) {
+        const inShadow = search(element.shadowRoot);
+        if (inShadow) return inShadow;
+      }
+    }
+    return null;
+  };
+  return (root.shadowRoot && search(root.shadowRoot)) || search(root);
+}
+
+/** Whether `node` is `root` or inside it, also inside shadow roots below it. */
+function isInsideNode(root: Node, node: Node): boolean {
+  for (let current: Node | null = node; current; current = current.parentNode ?? (current as ShadowRoot).host ?? null) {
+    if (current === root) return true;
+  }
+  return false;
 }

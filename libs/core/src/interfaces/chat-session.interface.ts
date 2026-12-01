@@ -2,6 +2,7 @@ import type { UpmadeAgent } from '../classes/agent/agent.class';
 import type { UpmadeAgentTool, UpmadeAgentToolCall, UpmadeAgentToolContext, UpmadeAgentToolSchema, UpmadeAgentToolsOptions, UpmadeCanvasSnapshot, UpmadeObserveOptions } from './agent.interface';
 import type { UpmadeAgenticAction, UpmadeAgenticActionOptions, UpmadeAgenticActionResult } from './agentic-action.interface';
 import type { UpmadeChatBoxChip } from './chat-box.interface';
+import type { UpmadeChatSession } from '../classes/chat/chat-session.class';
 
 /** Version of the chat protocol between an `UpmadeChatSession` and your server. */
 export const UPMADE_CHAT_PROTOCOL_VERSION = 1;
@@ -245,9 +246,11 @@ export interface UpmadeChatSendResult {
    * `'completed'`: the model answered without more tool calls. `'stopped'`: `stop()` was called. `'step-limit'`:
    * `maxSteps` was reached. `'error'`: the transport or a tool threw (see `error`). `'busy'`: this session, its
    * agent or (working as the user) another session of the editor was already running. `'detached'`: the session
-   * is not bound to an editor, or its agent was removed, or the workspace changed while it ran.
+   * is not bound to an editor, or its agent was removed, or the workspace changed while it ran. `'blocked'`: working
+   * as an agent, an action met objects the user has selected or is working on (`'user-selected'`,
+   * `'user-interaction'`); the prompt ended there, and the agent's cursor label tells the user why.
    */
-  status: 'completed' | 'stopped' | 'step-limit' | 'error' | 'busy' | 'detached';
+  status: 'completed' | 'stopped' | 'step-limit' | 'error' | 'busy' | 'detached' | 'blocked';
   error?: unknown;
 }
 
@@ -293,4 +296,9 @@ export interface UpmadeChatSessionEventMap {
   'tool-call': UpmadeChatToolCallUpdate;
   /** A prompt ended. */
   end: UpmadeChatSendResult;
+  /**
+   * `forAgent()` created a session for an agent, e.g. when the editor's agent chip first sends a prompt as that
+   * agent. Its events are its own: subscribe to it to follow its conversation.
+   */
+  'agent-session': UpmadeChatSession;
 }

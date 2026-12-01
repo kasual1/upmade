@@ -156,10 +156,23 @@ export function Editor() {
 | Key | Default text |
 |------|--------------|
 | chatBox.placeholder | Ask the AI... |
+| chatBox.agentPlaceholder | Message {name}... |
+| chatBox.removeAgent | Remove agent |
+| chatBox.agentWorking | working |
 | chatBox.submit | Send |
 | chatBox.stop | Stop |
 | chatBox.removeChip | Remove |
 | chatBox.moreChips | more |
+| chatBox.menu | Add |
+| chatBox.menu.selection | Objects |
+| chatBox.menu.file | File |
+| chatBox.menu.mention | Mention |
+| chatBox.menu.agent | Agents |
+| chatBox.menu.agent.pink | Pink |
+| chatBox.menu.agent.green | Green |
+| chatBox.menu.agent.yellow | Yellow |
+| chatBox.menu.back | Back |
+| chatBox.agentMentions | Agents to mention |
 
 ### Utility panel
 

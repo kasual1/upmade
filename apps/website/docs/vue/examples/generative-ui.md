@@ -69,7 +69,7 @@ const session = computed(() => (mode.value ? sessions[mode.value] : null))
 
 ### Connecting the chat box
 
-The `chatSession` prop binds the session to the chat box: the chat box sends its prompts to the session, shows its progress, and its stop button stops it. `chatBoxChips` shows the selected UIs as chips, and the session tells the model which objects they refer to.
+The `chatSession` prop binds the session to the chat box: the chat box sends its prompts to the session, shows its progress, and its stop button stops it. With `fromSelection: true` in `chatContext`, the editor shows a chip for every selected UI from the start ("Objects" in the chat box's "+" menu turns this off), since `isReferenceable` in `objectConfig` leaves out everything else, and `chatContext` shows each UI's title on its chip. The session tells the model which objects the chips refer to.
 
 ```html
 <UpmadeEditor
@@ -80,12 +80,19 @@ The `chatSession` prop binds the session to the chat box: the chat box sends its
   :objectConfig="objectConfig"
   :objectTitlebar="objectTitlebar"
   :chatSession="session"
-  :chatBoxChips="chips"
+  :chatContext="chatContext"
   :isChatBoxVisible="mode === 'mock' || credentials !== null"
-  @objectsSelectionChange="onSelectionChange"
-  @chatChipRemove="onChipRemove"
   @objectTitlebarAction="onTitlebarAction"
 />
+```
+
+`chatContext` lives next to the other configuration:
+
+```ts
+export const chatContext: UpmadeChatContextConfig = {
+  fromSelection: true,
+  chip: ({ object }) => (isUi(object) ? { label: getUiTitle(object), icon: 'cursor' } : null),
+}
 ```
 
 The chat box shows that a prompt is running, but not why it failed, for example because the provider rejected the key. A `watch` follows the bound session: it mirrors whether the session runs, and shows an error as a notification when the session's `end` event reports one.
@@ -159,12 +166,13 @@ return createScriptedTransport(
 
 ### Titlebars and fullscreen
 
-`objectConfig` gives only the UIs a titlebar and keeps them from rotating. `objectTitlebar` describes its contents: an editable title and the current size on the left, and a play button on the right. The themes give the UIs rounded corners and a soft shadow through their [`iframe`](../api-reference/theming.md#iframe) variables.
+`objectConfig` gives only the UIs a titlebar, keeps them from rotating, and makes them the only objects that get a chat box chip. `objectTitlebar` describes its contents: an editable title and the current size on the left, and a play button on the right. The themes give the UIs rounded corners and a soft shadow through their [`iframe`](../api-reference/theming.md#iframe) variables.
 
 ```ts
 export const objectConfig: UpmadeObjectConfig = {
   hasTitlebar: object => isUi(object),
   isRotatable: false,
+  isReferenceable: isUi,
 }
 
 export const objectTitlebar: UpmadeObjectTitlebarConfig = {

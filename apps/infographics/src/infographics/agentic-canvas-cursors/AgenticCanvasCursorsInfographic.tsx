@@ -52,8 +52,6 @@ export function AgenticCanvasCursorsInfographic() {
         isWorkspaceManagerVisible={false}
         isMoreMenuVisible={false}
         isZoomPanelVisible={false}
-        // The scene shows Studio by its cursor only, not in the avatar stack.
-        isAgentAvatarsVisible={false}
         style={{ display: 'block', height: '100%' }}
         onIsReady={onReady}
       />

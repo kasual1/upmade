@@ -412,8 +412,11 @@ interface UpmadeObjectConfig {
   hasTitlebar?: boolean | ((object: UpmadeBaseObject) => boolean); // defaults to false
   isRotatable?: boolean | ((object: UpmadeBaseObject) => boolean); // defaults to true
   isResizable?: boolean | ((object: UpmadeBaseObject) => boolean); // defaults to true
+  isReferenceable?: boolean | ((object: UpmadeBaseObject) => boolean); // defaults to true
 }
 ```
+
+`isReferenceable` decides which objects can be referenced in the chat, such as with a [chip above the chat box](./editor.md#chat-box-chips) while they are selected. Objects inside a group are not referenced on their own; the group is passed in instead.
 
 `hasTitlebar` also requires the `objectTitlebar` prop. It is called for every visible top-level object on every render. Objects inside a group never get their own titlebar; the group is passed in instead.
 

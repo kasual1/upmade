@@ -1,4 +1,5 @@
 import { UpmadeBaseObject } from '../classes/objects/base-object.class';
+import { UpmadeTermKey } from '../interfaces/localization.interface';
 
 /** Viewport transform needed to place titlebars inside the world-space origin layer. */
 export interface UpmadeTitlebarViewportState {
@@ -17,6 +18,46 @@ export interface UpmadeTitlebarAnchor {
   width: number;
   /** Rotation of the titlebar in degrees. */
   rotationDegrees: number;
+}
+
+/** Localized labels of the built-in object types, used as the title of an object without a name. */
+export const UPMADE_OBJECT_TYPE_TERMS: Record<string, UpmadeTermKey> = {
+  UpmadeShape: 'objectType.shape',
+  UpmadeText: 'objectType.text',
+  UpmadeImage: 'objectType.image',
+  UpmadePath: 'objectType.path',
+  UpmadeLine: 'objectType.line',
+  UpmadeGroup: 'objectType.group',
+  UpmadeIframeObject: 'objectType.iframe',
+  UpmadeDynamicObject: 'objectType.dynamic',
+};
+
+/**
+ * Resolves an object's title: the `title` resolver of the titlebar config, then the object's name, then the
+ * localized label of its type. A resolver that throws or returns no text falls through to the next step.
+ */
+export function resolveObjectTitle(
+  object: UpmadeBaseObject<any>,
+  resolver: ((object: UpmadeBaseObject) => string | undefined) | undefined,
+  translate: (key: UpmadeTermKey) => string,
+  onError?: (error: unknown) => void,
+): string {
+  if (resolver) {
+    try {
+      const title = resolver(object);
+      if (typeof title === 'string' && title.length > 0) {
+        return title;
+      }
+    } catch (error) {
+      onError?.(error);
+    }
+  }
+
+  if (typeof object.name === 'string' && object.name.length > 0) {
+    return object.name;
+  }
+
+  return translate(UPMADE_OBJECT_TYPE_TERMS[object.__class__] ?? 'objectType.object');
 }
 
 export const UPMADE_TITLEBAR_DEFAULT_HEIGHT = 28;

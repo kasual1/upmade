@@ -1,4 +1,4 @@
-import { AGENTIC_CURSOR_MAX_DURATION, AGENTIC_CURSOR_MIN_DURATION, UpmadeAgenticCursorManager } from './agentic-cursor.manager';
+import { AGENTIC_CURSOR_MAX_DURATION, AGENTIC_CURSOR_MIN_DURATION, UpmadeAgenticCursorManager, UPMADE_AGENTIC_CURSOR_NOTICE_MS } from './agentic-cursor.manager';
 import type { UpmadeAgenticCursorOptions } from '../../interfaces/agentic-cursor.interface';
 
 jest.mock('../core/core.class');
@@ -69,6 +69,40 @@ describe('UpmadeAgenticCursorManager', () => {
       addCursor({ id: 'one' });
       expect(() => addCursor({ id: 'one' })).toThrow();
       expect(() => addCursor({ position: { objectId: 'missing' } })).toThrow();
+    });
+  });
+
+  describe('setNotice', () => {
+    it('shows a notice with a new key each time, also for the same reason, and clears it after a few seconds or on request', () => {
+      jest.useFakeTimers();
+      try {
+        const cursor = addCursor();
+        const listener = jest.fn();
+        manager.onChange(listener);
+
+        manager.setNotice(cursor.id, { reason: 'user-selected', objectIds: ['a'] });
+        const first = manager.get(cursor.id)!.notice!;
+        manager.setNotice(cursor.id, { reason: 'user-selected', objectIds: ['a'] });
+        const second = manager.get(cursor.id)!.notice!;
+        expect(first).toEqual({ reason: 'user-selected', objectIds: ['a'], key: expect.any(Number) });
+        expect(second.key).toBeGreaterThan(first.key);
+        expect(listener).toHaveBeenCalledTimes(2);
+
+        // The second notice restarted the time it shows.
+        jest.advanceTimersByTime(UPMADE_AGENTIC_CURSOR_NOTICE_MS - 1);
+        expect(manager.get(cursor.id)!.notice).toBeDefined();
+        jest.advanceTimersByTime(1);
+        expect(manager.get(cursor.id)!.notice).toBeUndefined();
+
+        manager.setNotice(cursor.id, { reason: 'user-interaction', objectIds: ['a'] });
+        manager.setNotice(cursor.id, null);
+        expect(manager.get(cursor.id)!.notice).toBeUndefined();
+        listener.mockClear();
+        manager.setNotice(cursor.id, null);
+        expect(listener).not.toHaveBeenCalled();
+      } finally {
+        jest.useRealTimers();
+      }
     });
   });
 

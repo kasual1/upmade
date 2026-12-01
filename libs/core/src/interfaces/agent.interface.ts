@@ -1,3 +1,4 @@
+import type { UpmadeCursorLabelAction } from './cursor-label.interface';
 import type { UpmadePoint } from './point.interface';
 import type { UpmadeObjectElementState } from './object-element.interface';
 import type { UpmadeAgenticAttachment, UpmadeAgenticTarget } from './agentic-cursor.interface';
@@ -17,15 +18,29 @@ export interface UpmadeAgentOptions {
   color?: string;
   /** URL of an avatar image. Initials of the name are shown when omitted. */
   avatarUrl?: string;
+  /**
+   * Icon shown before the name on the cursor label: SVG markup or an image URL (http(s), `data:image/` or
+   * relative). When omitted, a circle in the agent's `color` is shown. Shared with collaborators, so keep it small (at most 8192 characters).
+   */
+  cursorIcon?: string;
   /** Default speed of moves and actions in screen pixels per second (1200 when omitted). */
   speed?: number;
   /** Whether collaborators see the agent. Defaults to `true`. */
   broadcast?: boolean;
-  /** Status message shown below the cursor label (e.g. "Thinking…"). */
+  /** What the agent is doing (e.g. "Thinking…"), shown in place of its name on the cursor label. */
   status?: string;
+  /**
+   * Buttons after the name or status on the cursor label. Defaults to `[UPMADE_REMOVE_AGENT_CURSOR_ACTION]`: an "X"
+   * that removes the agent. `[]` shows none. Only this editor shows them; collaborators don't.
+   */
+  cursorActions?: UpmadeCursorLabelAction[];
   /** Whether the cursor is visible. Defaults to `true`. */
   visible?: boolean;
-  /** Where the cursor appears when the agent is added. Defaults to the center of the viewport. */
+  /**
+   * Where the cursor appears when the agent is added. Defaults to the center of the agent's chip in the engine's
+   * `agentHome` (in the editor: its chip in the chat box's agents row, hidden behind the chat box until its first
+   * action), else the center of the viewport.
+   */
   position?: UpmadeAgenticTarget;
 }
 
@@ -83,9 +98,14 @@ export interface UpmadeAgentEventMap {
   interrupted: UpmadeAgentInterruptedEvent;
   /** The agent was removed from its editor. */
   removed: void;
+  /**
+   * The agent was sent back behind its chip in the editor's chat box (`agentManager.sendHome()`, e.g. with the "X" on
+   * its cursor label): it stopped working, and a chat session running a prompt for it stops. It stays added.
+   */
+  'sent-home': void;
 }
 
-/** An agent as shown in the avatar stack and in `agentsChange`. */
+/** An agent as reported in `agentsChange`. */
 export interface UpmadeAgentPresence {
   id: string;
   kind: 'agent';
@@ -100,6 +120,11 @@ export interface UpmadeAgentPresence {
   visible: boolean;
   activeAction: UpmadeAgenticActionType | null;
   queueLength: number;
+  /**
+   * The agent was removed and its cursor is flying back to its chip in the editor's home (the chat box); it is gone
+   * once it lands there. It accepts no actions meanwhile. See `removeAgent()`. Omitted otherwise.
+   */
+  isLeaving?: boolean;
   /** `false`: an agent added to this editor. Agents of collaborators are `UpmadeRemoteAgentPresence` (`true`). */
   isRemote: false;
 }
@@ -305,6 +330,8 @@ export interface UpmadeAwarenessAgent {
   name: string;
   color: string;
   avatarUrl?: string;
+  /** SVG markup or image URL shown on the cursor label. */
+  cursorIcon?: string;
   status: string | null;
   visible: boolean;
   activeAction: string | null;
@@ -321,7 +348,7 @@ export interface UpmadeAwarenessAgent {
   claimedObjectIds: string[];
 }
 
-/** An agent of a collaborator as shown in avatar stacks and `agentsChange` (`isRemote: true`). */
+/** An agent of a collaborator as reported in `agentsChange` (`isRemote: true`). */
 export interface UpmadeRemoteAgentPresence extends Omit<UpmadeAgentPresence, 'isRemote'> {
   isRemote: true;
   /** Awareness client ID of the collaborator's tab. */
@@ -329,3 +356,20 @@ export interface UpmadeRemoteAgentPresence extends Omit<UpmadeAgentPresence, 'is
   /** The collaborator whose tab runs the agent, when known. */
   hostUser?: { id: string; displayName?: string; color?: string };
 }
+
+/**
+ * A box in pixels, relative to the engine's host element (the coordinates agent cursors are drawn in). Used for the
+ * home agents come out from behind and go back behind, e.g. the editor's chat box.
+ */
+export interface UpmadeAgentHomeRect {
+  left: number;
+  top: number;
+  right: number;
+  bottom: number;
+}
+
+/**
+ * Reports where the agents' home is right now, or `null` when there is none or it is not shown. With an agent ID, the
+ * box of that agent's chip in the home while it shows, else the home's box.
+ */
+export type UpmadeAgentHomeRectProvider = (agentId?: string) => UpmadeAgentHomeRect | null;

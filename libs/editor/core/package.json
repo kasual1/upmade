@@ -29,7 +29,7 @@
       "require": "./loader/index.cjs"
     },
     "./dist/components": {
-      "types": "./dist/types/components.d.ts",
+      "types": "./dist/components/index.d.ts",
       "import": "./dist/components/index.js",
       "require": "./dist/components/index.js"
     },
