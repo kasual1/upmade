@@ -1,5 +1,6 @@
 ﻿import { UpmadeEditor } from './upmade-editor';
-import { UpmadeBaseObject, UPMADE_CHAT_BOX_MENU_SELECTION_ITEM } from '@upmade/core';
+import { UpmadeBaseObject } from '@upmade/core';
+import { UPMADE_CHAT_BOX_MENU_SELECTION_ITEM } from '../../utils/chat/chat-box.interface';
 import { UpmadeWorkspace } from '@upmade/core';
 import { UpmadeFontRegistry } from '@upmade/core';
 import { UpmadeIconRegistry } from '@upmade/core';

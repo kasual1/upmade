@@ -4,7 +4,7 @@ import {
   findAgentMentionTrigger,
   UPMADE_AGENT_MENTION_MAX_QUERY_LENGTH,
 } from './chat-agent-mention.helper';
-import type { UpmadeChatBoxAgentMentionItem } from '../interfaces/chat-box.interface';
+import type { UpmadeChatBoxAgentMentionItem } from './chat-box.interface';
 
 describe('chat mention helpers', () => {
   describe('findAgentMentionTrigger', () => {

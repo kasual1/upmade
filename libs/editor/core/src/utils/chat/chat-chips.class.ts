@@ -1,6 +1,5 @@
-import type { UpmadeBaseObject } from '../objects/base-object.class';
-import type { UpmadeObjectElementInfo } from '../../interfaces/object-element.interface';
-import type { UpmadeChatBoxChip, UpmadeChatChipSource, UpmadeChatChipsChangeEvent } from '../../interfaces/chat-box.interface';
+import type { UpmadeBaseObject, UpmadeChatBoxChip, UpmadeChatChipSource, UpmadeObjectElementInfo } from '@upmade/core';
+import type { UpmadeChatChipsChangeEvent } from './chat-box.interface';
 
 /** Chips added on request rather than derived from the selection. */
 export type UpmadeAddedChatChipSource = Extract<UpmadeChatChipSource, 'api'>;

@@ -35,7 +35,6 @@ export * from './helpers/html.helper';
 export * from './helpers/tool-config.helper';
 export * from './helpers/object-titlebar.helper';
 export * from './helpers/object-config.helper';
-export * from './helpers/chat-agent-mention.helper';
 export * from './helpers/partial-json.helper';
 export * from './classes/tools/selection-tool.class';
 
@@ -67,7 +66,6 @@ export * from './classes/agent/agent-action-error.class';
 export { formatAgentToolResult, AGENT_TOOL_REASON_HINTS, MODEL_IFRAME_CONTENT_SECURITY_POLICY } from './classes/agent/agent-tools';
 
 export * from './classes/chat/chat-session.class';
-export * from './classes/chat/chat-chips.class';
 export * from './classes/chat/scripted-transport';
 export * from './classes/chat/http-transport';
 

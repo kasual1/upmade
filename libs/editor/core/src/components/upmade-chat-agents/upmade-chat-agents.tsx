@@ -1,5 +1,6 @@
 import { Component, Event, EventEmitter, h, Host, Prop } from '@stencil/core';
-import { UpmadeChatBoxAgent, UpmadeTermKey } from '@upmade/core';
+import { UpmadeTermKey } from '@upmade/core';
+import { UpmadeChatBoxAgent } from '../../utils/chat/chat-box.interface';
 
 /**
  * The agents above the chat box, each a circle with a dot in the agent's colour, like the one on its cursor label; its

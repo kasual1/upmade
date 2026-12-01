@@ -1,4 +1,4 @@
-import type { UpmadeChatBoxAgentMentionItem } from '../interfaces/chat-box.interface';
+import type { UpmadeChatBoxAgentMentionItem } from './chat-box.interface';
 
 /** An `@` the caret is typing a mention after, and what was typed after it. */
 export interface UpmadeAgentMentionTrigger {

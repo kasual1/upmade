@@ -1,7 +1,6 @@
 import { UpmadeChatChips, getElementChatChipId } from './chat-chips.class';
-import type { UpmadeBaseObject } from '../objects/base-object.class';
-import type { UpmadeObjectElementInfo } from '../../interfaces/object-element.interface';
-import type { UpmadeChatBoxChip, UpmadeChatChipsChangeEvent } from '../../interfaces/chat-box.interface';
+import type { UpmadeBaseObject, UpmadeChatBoxChip, UpmadeObjectElementInfo } from '@upmade/core';
+import type { UpmadeChatChipsChangeEvent } from './chat-box.interface';
 
 const createObject = (id: string, name = id): UpmadeBaseObject => ({ id, name, __class__: 'UpmadeShape' }) as unknown as UpmadeBaseObject;
 

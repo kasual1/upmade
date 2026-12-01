@@ -1,16 +1,7 @@
 import { Component, Element, Event, EventEmitter, h, Host, Listen, Method, Prop, State, Watch } from '@stencil/core';
-import {
-  IUpmadeMenuItem,
-  IUpmadeMenuItemSelectEvent,
-  UpmadeChatBoxAgent,
-  UpmadeChatBoxChip,
-  UpmadeChatBoxAgentMentionItem,
-  UpmadeChatBoxAgentMentionSelectEvent,
-  UpmadeAgentMentionTrigger,
-  UpmadeTermKey,
-  filterAgentMentionMenu,
-  findAgentMentionTrigger,
-} from '@upmade/core';
+import { IUpmadeMenuItem, IUpmadeMenuItemSelectEvent, UpmadeChatBoxChip, UpmadeTermKey } from '@upmade/core';
+import { UpmadeChatBoxAgent, UpmadeChatBoxAgentMentionItem, UpmadeChatBoxAgentMentionSelectEvent } from '../../utils/chat/chat-box.interface';
+import { UpmadeAgentMentionTrigger, filterAgentMentionMenu, findAgentMentionTrigger } from '../../utils/chat/chat-agent-mention.helper';
 
 export type UpmadeChatBoxMode = 'collapsed' | 'expanded';
 

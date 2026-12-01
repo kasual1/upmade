@@ -40,9 +40,6 @@ import {
   UpmadeObjectTitlebarActionEvent,
   UpmadeCursorLabelAction,
   IUpmadeMenuItemSelectEvent,
-  UPMADE_DEFAULT_CHAT_BOX_MENU_ITEMS,
-  UPMADE_CHAT_BOX_MENU_AGENT_ITEMS,
-  UPMADE_CHAT_BOX_MENU_SELECTION_ITEM,
   UpmadeCursorLabelActionEvent,
   UpmadeCursorLabelClickEvent,
   UpmadeObjectElementClickEvent,
@@ -114,17 +111,22 @@ import { UpmadeSvgIconMap } from "@upmade/core";
 import {
   EN_LOCALE,
   UPMADE_OBJECT_TYPE_ICONS,
-  UpmadeChatBoxAgent,
-  UpmadeChatBoxAgentMentionItem,
-  UpmadeChatBoxAgentMentionSelectEvent,
   UpmadeChatBoxChip,
-  UpmadeChatChips,
   UpmadeChatChipSource,
-  UpmadeChatChipsChangeEvent,
-  UpmadeChatContextConfig,
   isObjectReferenceable,
   resolveObjectTitle,
 } from "@upmade/core";
+import {
+  UPMADE_DEFAULT_CHAT_BOX_MENU_ITEMS,
+  UPMADE_CHAT_BOX_MENU_AGENT_ITEMS,
+  UPMADE_CHAT_BOX_MENU_SELECTION_ITEM,
+  UpmadeChatBoxAgent,
+  UpmadeChatBoxAgentMentionItem,
+  UpmadeChatBoxAgentMentionSelectEvent,
+  UpmadeChatChipsChangeEvent,
+  UpmadeChatContextConfig,
+} from "../../utils/chat/chat-box.interface";
+import { UpmadeChatChips } from "../../utils/chat/chat-chips.class";
 import { UpmadeChatSession, isUpmadeChatSession } from "@upmade/core";
 import { UpmadeChatBoxMode } from "../upmade-chat-box/upmade-chat-box";
 
