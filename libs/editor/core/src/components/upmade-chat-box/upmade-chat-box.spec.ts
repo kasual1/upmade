@@ -215,7 +215,7 @@ describe('upmade-chat-box', () => {
       const pick = Object.assign(document.createElement('button'), { blur: jest.fn() });
       (component as any).agentMenuRef = { contains: (node: any) => node === pick, querySelector: () => pick };
       const openWithShortcut = () => (component as any).toggleAgentMenu(new KeyboardEvent('keydown'), plus as any);
-      const escape = () => (component as any).handleAgentMenuKeyDown({ key: 'Escape', preventDefault: jest.fn(), stopPropagation: jest.fn() });
+      const escape = () => component.handleWindowKeyDownCapture({ key: 'Escape', isComposing: false, preventDefault: jest.fn(), stopPropagation: jest.fn() } as any);
 
       // Opened with nothing focused: the agent it focused lets go of focus.
       openWithShortcut();
@@ -235,6 +235,32 @@ describe('upmade-chat-box', () => {
       expect(input.focus).toHaveBeenCalled();
       expect(plus.focus).not.toHaveBeenCalled();
       input.remove();
+    });
+
+    it('closes with Escape wherever focus is, e.g. opened with the pointer while typing, and keeps the key from the rest of the page', () => {
+      const component = new UpmadeChatBox();
+      component.agentMentionsEnabled = true;
+      component.agentMentionItems = items;
+      component.agents = added;
+      const plus = { id: 'plus' };
+      (component as any).agentMenuButtonRef = plus;
+      const key = (init: Partial<KeyboardEvent>) => {
+        const event = { key: 'Escape', isComposing: false, preventDefault: jest.fn(), stopPropagation: jest.fn(), ...init } as any;
+        component.handleWindowKeyDownCapture(event);
+        return event;
+      };
+
+      // Closed: Escape is left alone, e.g. for the input to let go of focus.
+      expect(key({}).stopPropagation).not.toHaveBeenCalled();
+
+      // Opened with a click, focus stays in the input.
+      (component as any).toggleAgentMenu({ stopPropagation: jest.fn() } as any, plus as any);
+      expect(key({ key: 'a' }).stopPropagation).not.toHaveBeenCalled();
+      expect(key({ isComposing: true }).stopPropagation).not.toHaveBeenCalled();
+      const escape = key({});
+      expect(escape.preventDefault).toHaveBeenCalled();
+      expect(escape.stopPropagation).toHaveBeenCalled();
+      expect(isOpen(component)).toBe(false);
     });
 
     it('opens a row of agent faces centred over the agents and emits the picked one without changing the text', () => {

@@ -411,6 +411,20 @@ export class UpmadeChatBox {
    * Blur the textarea explicitly on any pointerdown outside the chat box.
    */
   /** Another menu of the editor opening closes the agent picker. */
+  /**
+   * Escape closes the open agent picker wherever focus is, also when it was opened with the pointer and focus stayed in
+   * the input or on the page. It does nothing else then: the input keeps focus, and nothing else on the page reacts.
+   */
+  @Listen('keydown', { target: 'window', capture: true })
+  handleWindowKeyDownCapture(event: KeyboardEvent): void {
+    if (event.key !== 'Escape' || isComposingKey(event) || !this.agentMenuAnchor || this.isAgentMenuClosing) {
+      return;
+    }
+    event.preventDefault();
+    event.stopPropagation();
+    this.closeAgentMenu();
+  }
+
   @Listen('upmade-dismiss-menus', { target: 'window' })
   handleDismissMenus(): void {
     this.closeAgentMenu();
@@ -1719,14 +1733,8 @@ export class UpmadeChatBox {
     this.textareaRef?.focus();
   }
 
-  /** Left and right (and Home and End) move between the agents, Escape closes the picker. */
+  /** Left and right (and Home and End) move between the agents; Escape is handled for the whole page (`handleWindowKeyDownCapture`). */
   private handleAgentMenuKeyDown = (event: KeyboardEvent): void => {
-    if (event.key === 'Escape') {
-      event.preventDefault();
-      event.stopPropagation();
-      this.closeAgentMenu();
-      return;
-    }
     const buttons = Array.from(this.agentMenuRef?.querySelectorAll<HTMLButtonElement>('.chat-agent-pick') ?? []);
     const index = buttons.indexOf(this.host.shadowRoot?.activeElement as HTMLButtonElement);
     const target =
