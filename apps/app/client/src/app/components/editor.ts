@@ -78,7 +78,7 @@ export class Editor {
 
   assetStorageConfig!: UpmadeAssetStorageConfig;
 
-  /** The chat box's session, for guests and signed-in users alike, when the API has a model (see /api/config). */
+  /** The chat box's session on the /agentic routes, for guests and signed-in users alike, when the API has a model (see /api/config). */
   chatSession: UpmadeChatSession | null = null;
 
   // Widgets the model builds (create_iframe) get a titlebar to grab them by and stay upright.
@@ -88,6 +88,16 @@ export class Editor {
   };
 
   readonly objectTitlebar = UPMADE_DEFAULT_OBJECT_TITLEBAR;
+
+  /** Whether this is the agentic variant (/agentic), which shows the chat box. */
+  private get isAgentic(): boolean {
+    return this.route.snapshot.data?.['agentic'] === true;
+  }
+
+  /** The URL prefix workspace ids are appended to, so the address bar stays on the current variant. */
+  private get basePath(): string {
+    return this.isAgentic ? '/agentic' : '';
+  }
 
   loginConfig = {
     providers: [
@@ -133,7 +143,7 @@ export class Editor {
       ],
     };
 
-    if (await this.configService.isChatEnabled()) {
+    if (this.isAgentic && await this.configService.isChatEnabled()) {
       this.chatSession = new UpmadeChatSession({
         // The API holds the model key: it forwards each step to Gemini and streams the answer back.
         transport: createHttpTransport({ url: `${apiOrigin}/api/chat`, credentials: 'same-origin' }),
@@ -157,7 +167,7 @@ export class Editor {
     }
 
     this.activeWorkspaceId = editorState.activeWorkspace.id;
-    window.history.replaceState(null, '', `/${editorState.activeWorkspace.id}`);
+    window.history.replaceState(null, '', `${this.basePath}/${editorState.activeWorkspace.id}`);
     await this.animateWorkspaceWelcome();
   }
 
@@ -230,7 +240,7 @@ export class Editor {
     console.log('Active workspace changed:', workspace);
 
     this.activeWorkspaceId = workspace.id;
-    window.history.replaceState(null, '', `/${workspace.id}`);
+    window.history.replaceState(null, '', `${this.basePath}/${workspace.id}`);
     if (this.isEditorReady) {
       await this.animateWorkspaceWelcome();
     }
@@ -246,7 +256,7 @@ export class Editor {
 
   async onLogout() {
     await this.auth.logout();
-    window.location.assign('/');
+    window.location.assign(this.basePath || '/');
   }
 
   onAwarenessChange(event: CustomEvent<Map<number, Record<string, unknown>>>) {
