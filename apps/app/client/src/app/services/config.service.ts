@@ -4,6 +4,8 @@ import { firstValueFrom, timeout } from 'rxjs';
 
 interface PublicConfig {
   assetBaseUrl: string;
+  /** Whether the API can reach a model for the editor's chat box. */
+  chatEnabled?: boolean;
 }
 
 const CONFIG_CACHE_KEY = 'upmade_public_config';
@@ -39,11 +41,16 @@ export class ConfigService {
         // ignore malformed cache
       }
     }
-    return { assetBaseUrl: '' };
+    return { assetBaseUrl: '', chatEnabled: false };
   }
 
   async getAssetBaseUrl(): Promise<string> {
     const cfg = await this.load();
     return (cfg.assetBaseUrl ?? '').replace(/\/+$/, '');
+  }
+
+  async isChatEnabled(): Promise<boolean> {
+    const cfg = await this.load();
+    return cfg.chatEnabled === true;
   }
 }

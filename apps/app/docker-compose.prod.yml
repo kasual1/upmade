@@ -35,6 +35,10 @@ services:
       R2_BUCKET: ${R2_BUCKET}
       R2_PUBLIC_BASE_URL: ${R2_PUBLIC_BASE_URL}
       ASSET_MAX_SIZE_BYTES: ${ASSET_MAX_SIZE_BYTES}
+      GEMINI_API_KEY: ${GEMINI_API_KEY}
+      GEMINI_MODEL: ${GEMINI_MODEL}
+      GEMINI_FALLBACK_MODELS: ${GEMINI_FALLBACK_MODELS}
+      CHAT_STEPS_PER_HOUR: ${CHAT_STEPS_PER_HOUR}
     # GET / only answers once TypeORM has run the pending migrations (migrationsRun), so the websocket
     # server, which waits for a healthy api, never serves a half-migrated database (busybox wget).
     healthcheck:
