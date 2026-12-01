@@ -1,7 +1,7 @@
 import type { UpmadeCore } from '../core/core.class';
 import { UpmadeAgent, isUpmadeAgent } from '../agent/agent.class';
-import type { UpmadeAgentPresence } from '../../interfaces/agent.interface';
 import { UpmadeEventHelper } from '../../helpers/event.helper';
+import type { UpmadeAgentHomeRect, UpmadeAgentHomeRectProvider, UpmadeAgentPresence } from '../../interfaces/agent.interface';
 
 /** How far above the home's top edge (in screen pixels) an added agent flies to. */
 const HOME_EXIT_DISTANCE_PX = 72;
@@ -23,8 +23,8 @@ export class UpmadeAgentManager {
   private readonly _changeListeners = new Set<() => void>();
   private _changeScheduled = false;
   private _disposed = false;
-  /** Element agents come out from behind and go back behind (the editor's chat box), or `null`. */
-  private _home: HTMLElement | null = null;
+  /** Reports the box agents come out from behind and go back behind (the editor's chat box), or `null`. */
+  private _homeRectProvider: UpmadeAgentHomeRectProvider | null = null;
   /** Agents flying home before they are removed, with what resolves once they are gone. */
   private readonly _leaving = new Map<string, { done: Promise<void>; resolve: () => void }>();
 
@@ -49,37 +49,34 @@ export class UpmadeAgentManager {
   // ─── Home ───────────────────────────────────────────────────────────────────
 
   /**
-   * The element agents come out from behind when added and go back behind when removed, e.g. the editor's chat box.
-   * `null` (the default) keeps agents appearing at the viewport center and disappearing where they are.
+   * Reports the box agents come out from behind when added and go back behind when removed, e.g. the editor's chat
+   * box. `null` (the default) keeps agents appearing at the viewport center and disappearing where they are.
    */
-  get home(): HTMLElement | null {
-    return this._home;
-  }
-
-  /** Sets the home element, see `home`. @internal */
-  setHome(element: HTMLElement | null): void {
-    this._home = element ?? null;
+  get homeRectProvider(): UpmadeAgentHomeRectProvider | null {
+    return this._homeRectProvider;
   }
 
   /**
-   * The home element's box, relative to the engine's host element (the coordinates cursors are drawn in), or `null`
-   * when there is no home or it is not shown.
+   * Sets what reports the home's box, see `homeRectProvider`. The engine sets it from its `agentHome` element, so
+   * that reading the DOM stays out of the core. @internal
    */
-  getHomeRect(): { left: number; top: number; right: number; bottom: number } | null {
-    const home = this._home;
-    const host = this._core.engine?.host;
-    if (!home || !host || !home.isConnected || typeof home.getBoundingClientRect !== 'function') {
-      return null;
-    }
-    const rect = home.getBoundingClientRect();
-    if (rect.width <= 0 || rect.height <= 0) {
-      return null;
-    }
-    const origin = host.getBoundingClientRect();
-    return { left: rect.left - origin.left, top: rect.top - origin.top, right: rect.right - origin.left, bottom: rect.bottom - origin.top };
+  setHomeRectProvider(provider: UpmadeAgentHomeRectProvider | null): void {
+    this._homeRectProvider = provider ?? null;
   }
 
-  /** The center of the home element in world coordinates, where agents appear and leave; `null` without a home. */
+  /**
+   * The home's box, relative to the engine's host element (the coordinates cursors are drawn in), or `null` when there
+   * is no home or it is not shown.
+   */
+  getHomeRect(): UpmadeAgentHomeRect | null {
+    const rect = this._homeRectProvider?.() ?? null;
+    if (!rect || !(rect.right > rect.left) || !(rect.bottom > rect.top)) {
+      return null;
+    }
+    return { left: rect.left, top: rect.top, right: rect.right, bottom: rect.bottom };
+  }
+
+  /** The center of the home in world coordinates, where agents appear and leave; `null` without a home. */
   getHomePoint(): { x: number; y: number } | null {
     const rect = this.getHomeRect();
     const state = this._core.store?.state;

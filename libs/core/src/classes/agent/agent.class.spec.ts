@@ -234,12 +234,8 @@ describe('UpmadeAgent', () => {
   });
 
   describe('home (the chat box)', () => {
-    const rect = (left: number, top: number, width: number, height: number) =>
-      ({ left, top, right: left + width, bottom: top + height, width, height }) as DOMRect;
-    const setHome = () => {
-      (core.engine as any).host = { getBoundingClientRect: () => rect(0, 0, 2000, 2000) };
-      core.agentManager.setHome({ isConnected: true, getBoundingClientRect: () => rect(900, 1800, 200, 100) } as unknown as HTMLElement);
-    };
+    // The engine reports the home's box relative to its host; here the home spans x 900–1100 and y 1800–1900.
+    const setHome = () => core.agentManager.setHomeRectProvider(() => ({ left: 900, top: 1800, right: 1100, bottom: 1900 }));
 
     it('lets agents appear at the center of the home, unless they have a position of their own', () => {
       setHome();

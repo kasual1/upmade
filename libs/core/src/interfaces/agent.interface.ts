@@ -345,3 +345,17 @@ export interface UpmadeRemoteAgentPresence extends Omit<UpmadeAgentPresence, 'is
   /** The collaborator whose tab runs the agent, when known. */
   hostUser?: { id: string; displayName?: string; color?: string };
 }
+
+/**
+ * A box in pixels, relative to the engine's host element (the coordinates agent cursors are drawn in). Used for the
+ * home agents come out from behind and go back behind, e.g. the editor's chat box.
+ */
+export interface UpmadeAgentHomeRect {
+  left: number;
+  top: number;
+  right: number;
+  bottom: number;
+}
+
+/** Reports where the agents' home is right now, or `null` when there is none or it is not shown. */
+export type UpmadeAgentHomeRectProvider = () => UpmadeAgentHomeRect | null;

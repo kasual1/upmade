@@ -195,7 +195,7 @@ describe('UpmadeEngine', () => {
       getPresences: jest.fn().mockReturnValue([]),
       onChange: jest.fn(),
       setDisposed: jest.fn(),
-      setHome: jest.fn(),
+      setHomeRectProvider: jest.fn(),
       whenRemoved: jest.fn().mockResolvedValue(undefined),
     },
     agentBroadcaster: {
@@ -3223,6 +3223,47 @@ describe('UpmadeEngine', () => {
       expect(core.agentManager.add).toHaveBeenCalledWith(agent);
       expect(core.agentManager.remove).toHaveBeenCalledWith('planner', {});
       expect(core.agentManager.whenRemoved).toHaveBeenCalledWith('planner');
+    });
+
+    describe('agentHome', () => {
+      const rect = (left: number, top: number, width: number, height: number) =>
+        ({ left, top, right: left + width, bottom: top + height, width, height }) as DOMRect;
+      const homeRect = () => {
+        const calls = core.agentManager.setHomeRectProvider.mock.calls;
+        const provider = calls[calls.length - 1][0];
+        return provider ? provider() : undefined;
+      };
+
+      beforeEach(() => {
+        (engine as any).host = { getBoundingClientRect: () => rect(100, 50, 2000, 2000) };
+      });
+
+      it('reports the box of the home relative to the host', () => {
+        engine.agentHome = { isConnected: true, getBoundingClientRect: () => rect(900, 1800, 200, 100) } as unknown as HTMLElement;
+        engine.onAgentHomeChange();
+        expect(homeRect()).toEqual({ left: 800, top: 1750, right: 1000, bottom: 1850 });
+      });
+
+      it('reports no box while the home is detached or has no size', () => {
+        const home = { isConnected: false, getBoundingClientRect: () => rect(900, 1800, 200, 100) };
+        engine.agentHome = home as unknown as HTMLElement;
+        engine.onAgentHomeChange();
+        expect(homeRect()).toBeNull();
+
+        home.isConnected = true;
+        home.getBoundingClientRect = () => rect(900, 1800, 0, 0);
+        expect(homeRect()).toBeNull();
+      });
+
+      it('clears the provider without a home, and sets it again on connect', () => {
+        engine.agentHome = undefined;
+        engine.onAgentHomeChange();
+        expect(core.agentManager.setHomeRectProvider).toHaveBeenLastCalledWith(null);
+
+        engine.agentHome = { isConnected: true, getBoundingClientRect: () => rect(900, 1800, 200, 100) } as unknown as HTMLElement;
+        engine.connectedCallback();
+        expect(homeRect()).toEqual({ left: 800, top: 1750, right: 1000, bottom: 1850 });
+      });
     });
 
     it('emits agentsChange with local agents first, then remote ones, when either manager changes', () => {

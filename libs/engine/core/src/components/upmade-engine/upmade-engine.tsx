@@ -1,5 +1,6 @@
 import { Component, Host, h, Listen, Element, Prop, Method, State, Event, EventEmitter, Watch } from '@stencil/core';
 import {
+  UpmadeAgentHomeRect,
   UpmadeViewport,
   UpmadePath,
   UpmadeLine,
@@ -334,8 +335,31 @@ export class UpmadeEngine implements UpmadeEngineHost {
    */
   @Prop() activeAgentId?: string | null;
   @Watch('agentHome')
-  onAgentHomeChange(newValue: HTMLElement | undefined) {
-    this.core.agentManager.setHome(newValue ?? null);
+  onAgentHomeChange() {
+    this.syncAgentHome();
+  }
+
+  /**
+   * Lets the agent manager read where `agentHome` is. The core only works with the box it is given; reading the DOM
+   * (whether the element is shown, and where it is relative to the host) stays here.
+   */
+  private syncAgentHome() {
+    const home = this.agentHome;
+    this.core.agentManager.setHomeRectProvider(home ? () => this.getAgentHomeRect(home) : null);
+  }
+
+  /** The box of `home` relative to the host element, or `null` while it is detached or not shown. */
+  private getAgentHomeRect(home: HTMLElement): UpmadeAgentHomeRect | null {
+    const host = this.host;
+    if (!host || !home.isConnected || typeof home.getBoundingClientRect !== 'function') {
+      return null;
+    }
+    const rect = home.getBoundingClientRect();
+    if (rect.width <= 0 || rect.height <= 0) {
+      return null;
+    }
+    const origin = host.getBoundingClientRect();
+    return { left: rect.left - origin.left, top: rect.top - origin.top, right: rect.right - origin.left, bottom: rect.bottom - origin.top };
   }
 
   /** The HTML element to apply cursor styles to. Defaults to `document.body` if not set. */
@@ -2821,7 +2845,7 @@ export class UpmadeEngine implements UpmadeEngineHost {
 
   connectedCallback() {
     this.core.agentManager.setDisposed(false);
-    this.core.agentManager.setHome(this.agentHome ?? null);
+    this.syncAgentHome();
     this.bindChatSession();
   }
 
