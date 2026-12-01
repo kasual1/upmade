@@ -264,10 +264,13 @@ export class UpmadeChatBox {
 
   /**
    * Ctrl+I toggles chat focus, and Alt+Q selects the next of the `agents`, unless another editable element owns the
-   * keystroke. Ctrl+Shift+"+" toggles the "Add agent" menu instead of zooming the page.
+   * keystroke. The right Alt key (AltGr, or the right Option key on macOS) with "+" toggles the agent picker.
    */
   @Listen('keydown', { target: 'window' })
   handleWindowKeyDown(event: KeyboardEvent): void {
+    if (event.code === 'AltRight') {
+      this.isRightAltDown = true;
+    }
     if (this.handleAddAgentShortcut(event)) {
       return;
     }
@@ -312,14 +315,32 @@ export class UpmadeChatBox {
     }
   }
 
+  @Listen('keyup', { target: 'window' })
+  handleWindowKeyUp(event: KeyboardEvent): void {
+    if (event.code === 'AltRight') {
+      this.isRightAltDown = false;
+    }
+  }
+
+  /** A key let go of while the page had no focus never reaches `keyup`. */
+  @Listen('blur', { target: 'window' })
+  handleWindowBlur(): void {
+    this.isRightAltDown = false;
+  }
+
+  /** Whether the right Alt key (AltGr, or the right Option key on macOS) is held down. */
+  private isRightAltDown = false;
+
   /**
-   * Ctrl+Shift+"+" (Cmd+Shift+"+" on macOS) opens or closes the "Add agent" menu at the visible "Add agent" or "+"
-   * button. The browser's zoom, its default, never happens while agents can be added, unless a dialog owns the keystroke.
-   * Returns whether the key was the shortcut.
+   * The right Alt key with "+" (AltGr+"+" on layouts with AltGr, the right Option key with "+" on macOS, with or
+   * without Shift) opens or closes the agent picker at the visible "Add agent" or "+" button, wherever focus is, unless
+   * a dialog owns the keystroke. Whatever the key would type, e.g. "~" on German layouts, is not typed. Returns whether
+   * the key was the shortcut.
    */
   private handleAddAgentShortcut(event: KeyboardEvent): boolean {
-    const isPlusKey = UpmadeChatBox.isPlusKey(event);
-    if (!isPlusKey || !event.shiftKey || !(event.ctrlKey || event.metaKey) || event.altKey) {
+    // Which Alt is held is only told by its own key events; AltGr also reports the AltGraph modifier.
+    const isRightAlt = this.isRightAltDown || !!event.getModifierState?.('AltGraph');
+    if (!isRightAlt || event.metaKey || !UpmadeChatBox.isPlusKey(event)) {
       return false;
     }
     if (this.disabled || !this.hasAgentMenu) {
@@ -348,7 +369,8 @@ export class UpmadeChatBox {
     if (event.key === '+' || event.code === 'Equal' || event.code === 'NumpadAdd') {
       return true;
     }
-    if (event.code === 'BracketRight' && event.key === '*') {
+    // German and Nordic "+": "*" with Shift, "~" with AltGr.
+    if (event.code === 'BracketRight' && (event.key === '*' || event.key === '~')) {
       return true;
     }
     return UpmadeChatBox.plusKeyCodes.has(event.code);
@@ -1573,6 +1595,7 @@ export class UpmadeChatBox {
         aria-label={label}
         title={label}
         aria-haspopup="menu"
+        aria-keyshortcuts="AltGraph+Plus"
         aria-expanded={String(isOpen)}
         disabled={this.disabled}
         onMouseDown={this.preventFocusChange}
@@ -1601,6 +1624,7 @@ export class UpmadeChatBox {
         class={{ 'chat-add-agent-pill': true, 'is-open': isOpen }}
         type="button"
         aria-haspopup="menu"
+        aria-keyshortcuts="AltGraph+Plus"
         aria-expanded={String(isOpen)}
         disabled={this.disabled}
         onMouseDown={this.preventFocusChange}
@@ -1625,6 +1649,16 @@ export class UpmadeChatBox {
 
   private agentMenuRef?: HTMLElement;
 
+  /** Where focus was when the picker opened from the keyboard; it goes back there when the picker closes. */
+  private agentMenuReturnFocus: HTMLElement | null = null;
+
+  /** The focused element, inside this chat box or on the page. */
+  private getFocusedElement(): HTMLElement | null {
+    const inside = this.host?.shadowRoot?.activeElement;
+    const focused = inside ?? document.activeElement;
+    return focused instanceof HTMLElement ? focused : null;
+  }
+
   private agentMenuCloseTimer?: ReturnType<typeof setTimeout>;
 
   private static readonly AGENT_MENU_CLOSE_DURATION = 180;
@@ -1644,21 +1678,32 @@ export class UpmadeChatBox {
     // Opened from the keyboard (the shortcut, or Enter or Space on its button), the first agent takes focus, so the
     // arrow keys and Enter pick one right away; a pointer leaves focus where it is.
     const isFromKeyboard = !(event instanceof MouseEvent) || event.detail === 0;
+    this.agentMenuReturnFocus = isFromKeyboard ? this.getFocusedElement() : null;
     if (isFromKeyboard) {
       requestAnimationFrame(() => this.agentMenuRef?.querySelector<HTMLButtonElement>('.chat-agent-pick')?.focus({ preventScroll: true }));
     }
   };
 
-  /** Closes the picker after its closing animation; focus inside it returns to the button that opened it. */
+  /**
+   * Closes the picker after its closing animation. Focus inside it goes back to where it was before the picker opened
+   * from the keyboard, e.g. the input or nowhere after the shortcut, or the button the picker was opened with; never
+   * to the "+" or "Add agent" button otherwise, which would show its focus ring.
+   */
   private closeAgentMenu = (): void => {
     if (!this.agentMenuAnchor || this.isAgentMenuClosing) {
       return;
     }
-    const anchor = this.agentMenuAnchor;
-    const hadFocus = !!this.agentMenuRef && this.agentMenuRef.contains(this.host.shadowRoot?.activeElement ?? null);
+    const focused = this.host?.shadowRoot?.activeElement ?? null;
+    const hadFocus = !!this.agentMenuRef && !!focused && this.agentMenuRef.contains(focused);
+    const returnTo = this.agentMenuReturnFocus;
+    this.agentMenuReturnFocus = null;
     this.isAgentMenuClosing = true;
-    if (hadFocus && anchor.isConnected) {
-      anchor.focus({ preventScroll: true });
+    if (hadFocus) {
+      if (returnTo?.isConnected && returnTo !== document.body) {
+        returnTo.focus({ preventScroll: true });
+      } else {
+        (focused as HTMLElement).blur();
+      }
     }
     clearTimeout(this.agentMenuCloseTimer);
     this.agentMenuCloseTimer = setTimeout(() => {
@@ -1696,7 +1741,7 @@ export class UpmadeChatBox {
     }
   };
 
-  /** The horizontal agent picker, opened by "Add agent", the "+" after the agents or Ctrl+Shift+"+". */
+  /** The horizontal agent picker, opened by "Add agent", the "+" after the agents or the right Alt key with "+". */
   private renderAgentMenu() {
     const anchor = this.agentMenuAnchor;
     if (!this.hasAgentMenu || !anchor) {

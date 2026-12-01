@@ -138,42 +138,103 @@ describe('upmade-chat-box', () => {
       expect(row().props.class['is-menu-open']).toBe(false);
     });
 
-    it('toggles the menu with Ctrl+Shift+"+" instead of zooming, at the visible button', () => {
+    it('toggles the menu with the right Alt key and "+", at the visible button, without typing the key', () => {
       const component = new UpmadeChatBox();
       component.agentMentionsEnabled = true;
       component.agentMentionItems = items;
       component.agents = [];
       (component as any).addAgentPillRef = { id: 'pill' };
       (component as any).agentMenuButtonRef = { id: 'plus' };
-      const press = (init: Partial<KeyboardEvent>) => {
-        const event = { key: '+', code: 'Equal', shiftKey: true, ctrlKey: true, metaKey: false, altKey: false, repeat: false, isComposing: false, preventDefault: jest.fn(), stopPropagation: jest.fn(), composedPath: () => [], ...init } as any;
-        component.handleWindowKeyDown(event);
-        return event;
+      const event = (init: Partial<KeyboardEvent> & { altGraph?: boolean }) =>
+        ({
+          key: '+',
+          code: 'Equal',
+          shiftKey: false,
+          ctrlKey: false,
+          metaKey: false,
+          altKey: true,
+          repeat: false,
+          isComposing: false,
+          getModifierState: (name: string) => name === 'AltGraph' && !!init.altGraph,
+          preventDefault: jest.fn(),
+          stopPropagation: jest.fn(),
+          composedPath: () => [],
+          ...init,
+        }) as any;
+      const press = (init: Partial<KeyboardEvent> & { altGraph?: boolean }) => {
+        const pressed = event(init);
+        component.handleWindowKeyDown(pressed);
+        return pressed;
       };
+      const holdRightAlt = () => component.handleWindowKeyDown(event({ key: 'Alt', code: 'AltRight' }));
+      const releaseRightAlt = () => component.handleWindowKeyUp(event({ key: 'Alt', code: 'AltRight', altKey: false }));
 
-      expect(press({}).preventDefault).toHaveBeenCalled();
+      // The left Alt key with "+" is not the shortcut.
+      expect(press({}).preventDefault).not.toHaveBeenCalled();
+      expect(component.agentMenuAnchor).toBeNull();
+
+      // US layout: the right Alt key with "=" or Shift+"=".
+      holdRightAlt();
+      expect(press({ key: '=' }).preventDefault).toHaveBeenCalled();
       expect(component.agentMenuAnchor).toEqual({ id: 'pill' });
-      press({});
+      press({ shiftKey: true });
       expect(isOpen(component)).toBe(false);
       jest.runAllTimers();
       expect(component.agentMenuAnchor).toBeNull();
+      releaseRightAlt();
+      expect(press({}).preventDefault).not.toHaveBeenCalled();
 
+      // German layout: AltGr (Ctrl+Alt, AltGraph) on the "+" key types "~", which it does not.
       component.agents = added;
-      press({ metaKey: true, ctrlKey: false, key: '=', code: 'Equal' });
+      expect(press({ key: '~', code: 'BracketRight', ctrlKey: true, altGraph: true }).preventDefault).toHaveBeenCalled();
       expect(component.agentMenuAnchor).toEqual({ id: 'plus' });
 
-      // German layout: "+" has its own key, which types "*" with Shift.
+      // The right Option key with "+" on macOS.
       reset(component);
-      press({ key: '*', code: 'BracketRight' });
+      holdRightAlt();
+      press({ key: '≠' });
       expect(component.agentMenuAnchor).toEqual({ id: 'plus' });
 
-      // Ctrl+Shift+"]" on a US layout is not the shortcut.
+      // Any other key with the right Alt key, and the right Alt key let go of with the page's focus, are not.
       reset(component);
-      expect(press({ key: '}', code: 'BracketRight' }).preventDefault).not.toHaveBeenCalled();
-
-      reset(component);
-      expect(press({ shiftKey: false }).preventDefault).not.toHaveBeenCalled();
+      expect(press({ key: ']', code: 'BracketRight' }).preventDefault).not.toHaveBeenCalled();
+      component.handleWindowBlur();
+      expect(press({}).preventDefault).not.toHaveBeenCalled();
       expect(component.agentMenuAnchor).toBeNull();
+    });
+
+    it('gives focus back to where it was when Escape closes the picker, never to the "+" it was opened at', () => {
+      const component = new UpmadeChatBox();
+      component.agentMentionsEnabled = true;
+      component.agentMentionItems = items;
+      component.agents = added;
+      const plus = { id: 'plus', isConnected: true, focus: jest.fn() };
+      (component as any).agentMenuButtonRef = plus;
+      const shadowRoot = { activeElement: null as any };
+      (component as any).host = { shadowRoot };
+      const pick = Object.assign(document.createElement('button'), { blur: jest.fn() });
+      (component as any).agentMenuRef = { contains: (node: any) => node === pick, querySelector: () => pick };
+      const openWithShortcut = () => (component as any).toggleAgentMenu(new KeyboardEvent('keydown'), plus as any);
+      const escape = () => (component as any).handleAgentMenuKeyDown({ key: 'Escape', preventDefault: jest.fn(), stopPropagation: jest.fn() });
+
+      // Opened with nothing focused: the agent it focused lets go of focus.
+      openWithShortcut();
+      shadowRoot.activeElement = pick;
+      escape();
+      expect(pick.blur).toHaveBeenCalled();
+      expect(plus.focus).not.toHaveBeenCalled();
+
+      // Opened while typing: back to the input.
+      jest.runAllTimers();
+      const input = Object.assign(document.createElement('textarea'), { focus: jest.fn() });
+      document.body.append(input);
+      shadowRoot.activeElement = input;
+      openWithShortcut();
+      shadowRoot.activeElement = pick;
+      escape();
+      expect(input.focus).toHaveBeenCalled();
+      expect(plus.focus).not.toHaveBeenCalled();
+      input.remove();
     });
 
     it('opens a row of agent faces centred over the agents and emits the picked one without changing the text', () => {
