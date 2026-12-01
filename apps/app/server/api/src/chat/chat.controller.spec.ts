@@ -5,7 +5,6 @@ import { Test } from '@nestjs/testing';
 import cookieParser from 'cookie-parser';
 import request from 'supertest';
 import type { App } from 'supertest/types';
-import { JwtAuthGuard } from '../auth/jwt.guard';
 import { ChatController } from './chat.controller';
 import { ChatRateLimiter } from './chat-rate-limiter';
 import type { ChatStreamEvent } from './chat-protocol';
@@ -43,13 +42,14 @@ describe('ChatController', () => {
     process.env.GEMINI_MODEL = 'model-a';
     process.env.GEMINI_FALLBACK_MODELS = 'model-b';
     process.env.CHAT_STEPS_PER_HOUR = '2';
+    process.env.CHAT_GUEST_STEPS_PER_HOUR = '1';
     const moduleRef = await Test.createTestingModule({
       imports: [
         ConfigModule.forRoot({ ignoreEnvFile: true }),
         JwtModule.register({ secret: 'secret' }),
       ],
       controllers: [ChatController],
-      providers: [GeminiService, ChatRateLimiter, JwtAuthGuard],
+      providers: [GeminiService, ChatRateLimiter],
     }).compile();
     app = moduleRef.createNestApplication();
     app.use(cookieParser());
@@ -65,12 +65,44 @@ describe('ChatController', () => {
     await app.close();
   });
 
-  it('rejects requests without a session', async () => {
+  const ok = () =>
+    sse({
+      candidates: [
+        { finishReason: 'STOP', content: { parts: [{ text: 'Hi' }] } },
+      ],
+    });
+
+  it('lets guests chat, with their own lower limit', async () => {
+    fetchMock.mockImplementation(() => Promise.resolve(ok()));
+    const res = await request(app.getHttpServer())
+      .post('/chat')
+      .send(chatRequest)
+      .expect(200);
+    expect(res.text).toContain('"stopReason":"end"');
+    const limited = await request(app.getHttpServer())
+      .post('/chat')
+      .send(chatRequest)
+      .expect(429);
+    expect(limited.text).toContain('Sign in for more.');
+    // A signed-in user from the same address has their own budget.
+    await request(app.getHttpServer())
+      .post('/chat')
+      .set('Cookie', `token=${token}`)
+      .send(chatRequest)
+      .expect(200);
+  });
+
+  it('treats an invalid session as a guest', async () => {
+    fetchMock.mockImplementation(() => Promise.resolve(ok()));
+    await request(app.getHttpServer())
+      .post('/chat')
+      .set('Cookie', 'token=not-a-jwt')
+      .send(chatRequest)
+      .expect(200);
     await request(app.getHttpServer())
       .post('/chat')
       .send(chatRequest)
-      .expect(401);
-    expect(fetchMock).not.toHaveBeenCalled();
+      .expect(429);
   });
 
   it('rejects malformed requests', async () => {
@@ -185,12 +217,6 @@ describe('ChatController', () => {
   });
 
   it('limits the steps per user', async () => {
-    const ok = () =>
-      sse({
-        candidates: [
-          { finishReason: 'STOP', content: { parts: [{ text: 'Hi' }] } },
-        ],
-      });
     fetchMock.mockImplementation(() => Promise.resolve(ok()));
     for (let i = 0; i < 2; i++) {
       await request(app.getHttpServer())

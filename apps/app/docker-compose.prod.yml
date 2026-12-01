@@ -39,6 +39,7 @@ services:
       GEMINI_MODEL: ${GEMINI_MODEL}
       GEMINI_FALLBACK_MODELS: ${GEMINI_FALLBACK_MODELS}
       CHAT_STEPS_PER_HOUR: ${CHAT_STEPS_PER_HOUR}
+      CHAT_GUEST_STEPS_PER_HOUR: ${CHAT_GUEST_STEPS_PER_HOUR}
     # GET / only answers once TypeORM has run the pending migrations (migrationsRun), so the websocket
     # server, which waits for a healthy api, never serves a half-migrated database (busybox wget).
     healthcheck:

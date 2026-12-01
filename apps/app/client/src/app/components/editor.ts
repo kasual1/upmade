@@ -78,7 +78,7 @@ export class Editor {
 
   assetStorageConfig!: UpmadeAssetStorageConfig;
 
-  /** The chat box's session; only for signed-in users, and only when the API has a model (see /api/config). */
+  /** The chat box's session, for guests and signed-in users alike, when the API has a model (see /api/config). */
   chatSession: UpmadeChatSession | null = null;
 
   // Widgets the model builds (create_iframe) get a titlebar to grab them by and stay upright.
@@ -133,7 +133,7 @@ export class Editor {
       ],
     };
 
-    if (!this.user.isGuest && await this.configService.isChatEnabled()) {
+    if (await this.configService.isChatEnabled()) {
       this.chatSession = new UpmadeChatSession({
         // The API holds the model key: it forwards each step to Gemini and streams the answer back.
         transport: createHttpTransport({ url: `${apiOrigin}/api/chat`, credentials: 'same-origin' }),

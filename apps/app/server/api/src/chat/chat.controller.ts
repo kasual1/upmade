@@ -8,11 +8,10 @@ import {
   Post,
   Req,
   Res,
-  UseGuards,
 } from '@nestjs/common';
+import { JwtService } from '@nestjs/jwt';
 import type { Request, Response } from 'express';
-import { JwtAuthGuard } from '../auth/jwt.guard';
-import { ChatRateLimiter } from './chat-rate-limiter';
+import { ChatRateLimiter, type ChatCaller } from './chat-rate-limiter';
 import { validateChatRequest, type ChatRequest } from './chat-protocol';
 import { GeminiError, GeminiService } from './gemini.service';
 
@@ -24,21 +23,22 @@ interface JwtPayload {
 /**
  * The chat endpoint of the editor's chat box. The client's `UpmadeChatSession` posts one model step per request
  * (`createHttpTransport('/api/chat')`); the answer streams back as newline-delimited JSON chat stream events.
- * Signed-in users only, so the shared model key can't be used by anyone on the internet.
+ * Open to guests too, so anyone can try the agents; `ChatRateLimiter` caps the steps per signed-in user and per guest
+ * IP address, so the shared model key's quota can't be used up by one caller.
  */
 @Controller('chat')
-@UseGuards(JwtAuthGuard)
 export class ChatController {
   private readonly logger = new Logger(ChatController.name);
 
   constructor(
     private readonly gemini: GeminiService,
     private readonly rateLimiter: ChatRateLimiter,
+    private readonly jwtService: JwtService,
   ) {}
 
   @Post()
   async chat(
-    @Req() req: Request & { user: JwtPayload },
+    @Req() req: Request,
     @Res() res: Response,
     @Body() body: unknown,
   ): Promise<void> {
@@ -52,11 +52,13 @@ export class ChatController {
         HttpStatus.SERVICE_UNAVAILABLE,
       );
     }
-    const retryAfter = this.rateLimiter.take(req.user.sub);
+    const caller = this.callerOf(req);
+    const retryAfter = this.rateLimiter.take(caller);
     if (retryAfter !== undefined) {
       res.setHeader('Retry-After', String(retryAfter));
+      const signInHint = caller.kind === 'guest' ? ' Sign in for more.' : '';
       throw new HttpException(
-        `You have used up the chat for now. Try again in ${Math.ceil(retryAfter / 60)} min.`,
+        `You have used up the chat for now. Try again in ${Math.ceil(retryAfter / 60)} min.${signInHint}`,
         HttpStatus.TOO_MANY_REQUESTS,
       );
     }
@@ -110,6 +112,25 @@ export class ChatController {
     } finally {
       res.end();
     }
+  }
+
+  /** The signed-in user of the request's session cookie, else a guest identified by IP address. */
+  private callerOf(req: Request): ChatCaller {
+    const token = (req.cookies as Record<string, string> | undefined)?.[
+      'token'
+    ];
+    if (token) {
+      try {
+        const payload = this.jwtService.verify<JwtPayload>(token);
+        if (payload?.sub) {
+          return { kind: 'user', id: payload.sub };
+        }
+      } catch {
+        // An expired or invalid session: chat as a guest.
+      }
+    }
+    // Behind nginx, req.ip is the client's address (see `trust proxy` in main.ts).
+    return { kind: 'guest', ip: req.ip ?? req.socket.remoteAddress ?? '' };
   }
 }
 

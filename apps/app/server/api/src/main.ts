@@ -8,6 +8,8 @@ async function bootstrap() {
   // Chat requests carry the whole conversation, tool schemas and pasted images.
   app.useBodyParser('json', { limit: '10mb' });
   app.use(cookieParser());
+  // The API sits behind nginx: req.ip is the client's address from X-Forwarded-For (used to rate-limit guest chats).
+  app.set('trust proxy', 1);
   app.enableCors({
     origin: process.env.CLIENT_URL || 'http://localhost:4200',
     credentials: true,
