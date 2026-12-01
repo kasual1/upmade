@@ -42,7 +42,7 @@ const customSvgIcons: UpmadeSvgIconMap = {
 | image | Image tool or available image |
 | imageOff | Missing or unavailable image |
 | bot | Add an agent in the chat box |
-| atSign | At sign, e.g. for mentions |
+| atSign | At sign, e.g. for mentions and the "Mention" item in the chat box's "+" menu |
 | arrowUp | Send a chat prompt |
 | square | Stop a running chat response |
 | chevronDown | Expand menu or dropdown |
@@ -58,6 +58,7 @@ const customSvgIcons: UpmadeSvgIconMap = {
 | sendToBack | Send selected object to back |
 | selectAll | Select all action |
 | download | Download or import action |
+| file | The "File" item in the chat box's "+" menu |
 | upload | Upload or export action |
 | undo | Undo action |
 | redo | Redo action |

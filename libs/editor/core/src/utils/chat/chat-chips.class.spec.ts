@@ -193,6 +193,20 @@ describe('UpmadeChatChips', () => {
 
       expect(ids(chips.chips)).toEqual(['b', 'custom']);
     });
+
+    it('removes only the added chips of the given source', () => {
+      chips.addObjects([a], 'mention');
+      chips.addObjects([b], 'api');
+      changes = [];
+
+      chips.removeAdded(['a', 'b'], 'mention');
+      expect(ids(chips.chips)).toEqual(['b']);
+      expect(ids(changes[0].removed)).toEqual(['a']);
+
+      // Nothing of that source left: no change.
+      chips.removeAdded(['b'], 'mention');
+      expect(changes).toHaveLength(1);
+    });
   });
 
   describe('objects', () => {

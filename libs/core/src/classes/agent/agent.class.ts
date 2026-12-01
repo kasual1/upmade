@@ -190,7 +190,8 @@ export class UpmadeAgent implements IUpmadeUser {
 
   /**
    * Buttons after the name or status on the cursor label. Defaults to `[UPMADE_REMOVE_AGENT_CURSOR_ACTION]`: an "X"
-   * that removes the agent. `[]` shows none. Clicks call the action's `onClick` and emit the engine's `cursorLabelAction`.
+   * that sends the agent back behind its chip in the editor's chat box (`sendHome()`), or removes it without one.
+   * `[]` shows none. Clicks call the action's `onClick` and emit the engine's `cursorLabelAction`.
    */
   get cursorActions(): readonly UpmadeCursorLabelAction[] {
     return this._cursorActions;
@@ -605,7 +606,7 @@ export class UpmadeAgent implements IUpmadeUser {
     return () => listeners!.delete(listener as (payload: unknown) => void);
   }
 
-  /** How the agent is shown in avatar stacks and `agentsChange`. */
+  /** How the agent is reported in `agentsChange`. */
   toPresence(): UpmadeAgentPresence {
     const state = this.state;
     return {
@@ -619,6 +620,7 @@ export class UpmadeAgent implements IUpmadeUser {
       visible: state.visible,
       activeAction: state.activeAction,
       queueLength: state.queueLength,
+      ...(this._core?.agentManager.isLeaving(this.id) ? { isLeaving: true } : {}),
       isRemote: false,
     };
   }
@@ -640,9 +642,9 @@ export class UpmadeAgent implements IUpmadeUser {
     // target: the cursor then starts at the viewport center.
     const initial = this._initialPosition;
     const start = initial && canStartAt(core, initial) ? core.agenticCursorManager.resolveTarget(initial) : null;
-    // Without a start position of its own, the agent comes out from behind its home (the editor's chat box).
+    // Without a start position of its own, the agent appears behind its chip in its home (the editor's chat box).
     const ownStart = start && Number.isFinite(start.x) && Number.isFinite(start.y) ? initial : undefined;
-    const home = ownStart ? null : core.agentManager.getHomePoint();
+    const home = ownStart ? null : core.agentManager.getHomePoint(this.id);
     const position = ownStart ?? home ?? undefined;
     // The cursor reads how it looks from the agent, so name, color, icon, status and visibility live only here.
     const agent = this;
@@ -726,6 +728,11 @@ export class UpmadeAgent implements IUpmadeUser {
     this._lastStateKey = null;
     this.notifyChange();
     this.emit('removed', undefined);
+  }
+
+  /** Emits `'sent-home'`: the agent was sent back behind its chip and stopped working. @internal */
+  _sentHome(): void {
+    this.emit('sent-home', undefined);
   }
 
   // ─── Internals ──────────────────────────────────────────────────────────────

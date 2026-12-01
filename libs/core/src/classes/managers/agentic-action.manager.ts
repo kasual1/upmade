@@ -295,6 +295,21 @@ export class UpmadeAgenticActionManager implements UpmadeAgenticRunHost {
     }
     run.settled = true;
     const cursors = this._core.agenticCursorManager;
+    // The user has the objects or is working on them: the agent stops, and its label says why.
+    if (run.actorKind === 'agent' && outcome.kind === 'abort' && (outcome.reason === 'user-selected' || outcome.reason === 'user-interaction')) {
+      const notice = { reason: outcome.reason, objectIds: outcome.objectIds ?? [] };
+      // Refused before it started, e.g. while waiting behind its chip: the cursor goes to the object first, and the
+      // label says why (and wiggles) once it is there, where the user sees it. A run that started is there already.
+      if (!run.executing && notice.objectIds.length > 0 && cursors.resolveTarget({ objectId: notice.objectIds[0] })) {
+        const cursorId = run.cursorId;
+        void cursors
+          .fly(cursorId, { objectId: notice.objectIds[0] }, { speed: run.options.speed, attach: false, ...(run.instant ? { duration: 0 } : {}) })
+          // Not when something else moved the cursor on the way, e.g. its next action.
+          .then(result => result.completed && cursors.setNotice(cursorId, notice));
+      } else {
+        cursors.setNotice(run.cursorId, notice);
+      }
+    }
     // Stop the run's own flight, never a move the host started.
     if (run.isFlying && cursors.getHostMoveGeneration(run.cursorId) === run.hostMoveGeneration) {
       cursors.stopAnimation(run.cursorId);
@@ -375,8 +390,9 @@ export class UpmadeAgenticActionManager implements UpmadeAgenticRunHost {
       if (run.deselectOnPress) this.applyDeselect(run);
       this.selectCreatedObjects(run, map, outcome.objectIds, createdIds);
     } else if (run.clearedSelection && !(keep && run.hasMutated) && this.getSelection(run.cursorId).length === 0) {
-      // Nothing happened: the selection the action cleared comes back (without objects deleted meanwhile).
-      const existing = map ? run.clearedSelection.filter(id => !!map.findById(id)) : [];
+      // Nothing happened: the selection the action cleared comes back, without objects deleted meanwhile or
+      // claimed by another cursor since the press (two cursors must never hold the same object).
+      const existing = map ? run.clearedSelection.filter(id => !!map.findById(id) && !this.isClaimedByOther(id, run.cursorId, 'target')) : [];
       if (existing.length > 0) this.setSelection(run.cursorId, existing);
     }
     if (outcome.kind === 'commit' && run.finalAttachment) {
@@ -524,6 +540,8 @@ export class UpmadeAgenticActionManager implements UpmadeAgenticRunHost {
       run.map = map;
       this.bindMap(map);
 
+      // A new action: the label no longer says why the last one stopped.
+      cursors.setNotice(run.cursorId, null);
       // Take over the cursor: a host move still running is cancelled.
       run.hostMoveGeneration = cursors.getHostMoveGeneration(run.cursorId);
       cursors.stopAnimation(run.cursorId);
@@ -790,6 +808,8 @@ export class UpmadeAgenticActionManager implements UpmadeAgenticRunHost {
       return;
     }
     if (SELECTION_RULE_EXEMPT_ACTIONS.has(run.action.type)) return;
+    // Hovering or scrolling over an element only moves the cursor (it never presses), like a person's mouse.
+    if (run.action.type === 'interactWithElement' && (run.action.interaction.type === 'hover' || run.action.interaction.type === 'scroll')) return;
     const touched = this.getTouchedObjectIds(run, preparation);
     if (touched.length > 0 && touched.every(id => selection.expanded.has(id))) return;
     run.deselectOnPress = true;

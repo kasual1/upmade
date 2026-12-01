@@ -261,6 +261,53 @@ describe('UpmadeObjectTitlebarManager', () => {
     });
   });
 
+  describe('agent selections', () => {
+    const setAgents = (local: unknown[], remote: unknown[] = []) => {
+      mockCore.agenticCursorManager = { getAll: () => local };
+      mockCore.remoteAgentManager = { getAll: () => remote };
+    };
+
+    it("gives the titlebar of an object an agent has selected that agent's color, the first agent winning", () => {
+      createObject('a');
+      createObject('b');
+      createObject('c');
+      setAgents(
+        [
+          { visible: true, color: 'gold', selectedObjectIds: ['a'] },
+          { visible: false, color: 'hidden', selectedObjectIds: ['c'] },
+        ],
+        [{ visible: true, color: 'pink', selectedObjectIds: ['a', 'b'] }],
+      );
+
+      const titlebars = manager.resolveTitlebars(Array.from(objects.values()));
+
+      expect(titlebars.map(titlebar => [titlebar.owner.id, titlebar.agentColor, titlebar.isActive])).toEqual([
+        ['a', 'gold', false],
+        ['b', 'pink', false],
+        ['c', undefined, false],
+      ]);
+    });
+
+    it('colors a group whose child an agent has selected', () => {
+      createObject('child');
+      createGroup('group', ['child']);
+      setAgents([{ visible: true, color: 'gold', selectedObjectIds: ['child'] }]);
+
+      expect(manager.resolveTitlebars(Array.from(objects.values())).map(titlebar => titlebar.agentColor)).toEqual(['gold']);
+    });
+
+    it("shows an agent's selected titlebar in active visibility mode, and lifts its labels above it", () => {
+      setConfig({ visibility: 'active' });
+      const a = createObject('a');
+      const b = createObject('b');
+      setAgents([{ visible: true, color: 'gold', selectedObjectIds: ['a'] }]);
+
+      expect(manager.resolveTitlebars(Array.from(objects.values())).map(titlebar => titlebar.owner.id)).toEqual(['a']);
+      expect(manager.getTitlebarLift(a)).toBe(28 + 6);
+      expect(manager.getTitlebarLift(b)).toBe(0);
+    });
+  });
+
   describe('getRotationHandleDistance', () => {
     let originalGetComputedStyle: unknown;
     let tokens: Record<string, string>;

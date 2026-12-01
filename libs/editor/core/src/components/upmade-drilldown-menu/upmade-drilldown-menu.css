@@ -230,6 +230,15 @@ upmade-icon {
   line-height: 0;
 }
 
+/* An image in place of the icon (`iconSrc`), e.g. an agent's face: a little larger than an icon, as its details are finer. */
+.drilldown-item-image {
+  width: 20px;
+  height: 20px;
+  margin: -2px;
+  object-fit: contain;
+  pointer-events: none;
+}
+
 /* With virtual focus, the highlighted row stands in for the focused one; the pointer moves the highlight, so a hovered
    row that is not highlighted (while the keys moved it) keeps its plain background. */
 .drilldown-item.active,

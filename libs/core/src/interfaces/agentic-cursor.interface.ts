@@ -144,6 +144,18 @@ export interface UpmadeAgenticCursor {
   canUndo: boolean;
   /** Whether `{ type: 'redo' }` has a step to redo. */
   canRedo: boolean;
+  /** Why the agent could not do what it was about to, for a few seconds after: shown on its label in place of its status or name. */
+  notice?: UpmadeAgenticCursorNotice;
+}
+
+/** Why an agent could not do what it was about to, e.g. the user has the object selected. */
+export interface UpmadeAgenticCursorNotice {
+  /** `'user-selected'`: the user has the objects selected; `'user-interaction'`: the user is working on them. */
+  reason: 'user-selected' | 'user-interaction';
+  /** The objects the agent could not work on. */
+  objectIds: string[];
+  /** Increases with every notice, so the label can draw attention to each one. */
+  key: number;
 }
 
 /** Emitted when an agent's cursor is detached from an object. @internal */

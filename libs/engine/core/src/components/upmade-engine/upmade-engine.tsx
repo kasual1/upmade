@@ -345,21 +345,47 @@ export class UpmadeEngine implements UpmadeEngineHost {
    */
   private syncAgentHome() {
     const home = this.agentHome;
-    this.core.agentManager.setHomeRectProvider(home ? () => this.getAgentHomeRect(home) : null);
+    this.agentHomeChips.clear();
+    this.core.agentManager.setHomeRectProvider(home ? (agentId?: string) => this.getAgentHomeRect(home, agentId) : null);
   }
 
-  /** The box of `home` relative to the host element, or `null` while it is detached or not shown. */
-  private getAgentHomeRect(home: HTMLElement): UpmadeAgentHomeRect | null {
+  /** The chip element found last per agent in `agentHome`, so that frames don't search the home again. */
+  private readonly agentHomeChips = new Map<string, Element>();
+
+  /**
+   * The box of `home` relative to the host element, or `null` while it is detached or not shown. With `agentId`, the
+   * box of that agent's chip in the home (an element with `data-agent-id`, also inside shadow roots) while it shows.
+   */
+  private getAgentHomeRect(home: HTMLElement, agentId?: string): UpmadeAgentHomeRect | null {
     const host = this.host;
     if (!host || !home.isConnected || typeof home.getBoundingClientRect !== 'function') {
       return null;
     }
-    const rect = home.getBoundingClientRect();
+    const rect = (agentId !== undefined ? this.getAgentChipRect(home, agentId) : null) ?? home.getBoundingClientRect();
     if (rect.width <= 0 || rect.height <= 0) {
       return null;
     }
     const origin = host.getBoundingClientRect();
     return { left: rect.left - origin.left, top: rect.top - origin.top, right: rect.right - origin.left, bottom: rect.bottom - origin.top };
+  }
+
+  /** Lets go of the chip elements of agents that are no longer added. */
+  private forgetRemovedAgentChips() {
+    this.agentHomeChips.forEach((_, id) => {
+      if (!this.core.agentManager.get(id)) this.agentHomeChips.delete(id);
+    });
+  }
+
+  /** The box of the agent's chip in `home`, or `null` while it doesn't show. */
+  private getAgentChipRect(home: HTMLElement, agentId: string): DOMRect | null {
+    let chip = this.agentHomeChips.get(agentId);
+    if (!chip?.isConnected || !isInsideNode(home, chip)) {
+      chip = findAgentChip(home, agentId) ?? undefined;
+      if (chip) this.agentHomeChips.set(agentId, chip);
+      else this.agentHomeChips.delete(agentId);
+    }
+    const rect = chip?.getBoundingClientRect();
+    return rect && rect.width > 0 && rect.height > 0 ? rect : null;
   }
 
   /** The HTML element to apply cursor styles to. Defaults to `document.body` if not set. */
@@ -517,7 +543,7 @@ export class UpmadeEngine implements UpmadeEngineHost {
   @Event() isLoadingChange!: EventEmitter<boolean>;
 
   /**
-   * Emitted when agents are added or removed, or when what the avatar stack shows of them changes
+   * Emitted when agents are added or removed, or when what is shown of them changes
    * (name, color, avatar, status, visibility, activity). Lists the local agents first, then the agents of
    * collaborators (`isRemote: true`). Never emitted for plain cursor motion.
    */
@@ -525,7 +551,7 @@ export class UpmadeEngine implements UpmadeEngineHost {
 
   /**
    * Emitted when a button on a cursor label is clicked (after the button's own `onClick`), e.g. the "X" that
-   * removes an agent. See `UpmadeAgent.cursorActions` and the `userCursorActions` prop.
+   * sends an agent back behind its chip in the chat box. See `UpmadeAgent.cursorActions` and the `userCursorActions` prop.
    */
   @Event() cursorLabelAction!: EventEmitter<UpmadeCursorLabelActionEvent>;
 
@@ -2841,6 +2867,27 @@ export class UpmadeEngine implements UpmadeEngineHost {
       this.agentsChange?.emit({ agents: [...this.core.agentManager.getPresences(), ...this.core.remoteAgentManager.getPresences()] });
     this.core.agentManager.onChange(emitAgents);
     this.core.remoteAgentManager.onChange(emitAgents);
+    this.core.agentManager.onChange(() => this.forgetRemovedAgentChips());
+    // Titlebars are highlighted in the color of the agent that has their object selected.
+    const refreshAgentTitlebars = () => {
+      if (!this.core.objectTitlebarManager.isEnabled) return;
+      const key = this.getAgentSelectionKey();
+      if (key === this._agentSelectionKey) return;
+      this._agentSelectionKey = key;
+      this.forceUpdate++;
+    };
+    this.core.agenticCursorManager.onChange?.(refreshAgentTitlebars);
+    this.core.remoteAgentManager.onChange?.(refreshAgentTitlebars);
+  }
+
+  /** What agents have selected, and in which colors: a change re-renders the titlebars. */
+  private _agentSelectionKey = '';
+
+  private getAgentSelectionKey(): string {
+    return [...this.core.agenticCursorManager.getAll(), ...this.core.remoteAgentManager.getAll()]
+      .filter(cursor => cursor.visible && cursor.selectedObjectIds.length > 0)
+      .map(cursor => `${cursor.color}:${cursor.selectedObjectIds.join(',')}`)
+      .join('|');
   }
 
   connectedCallback() {
@@ -4819,4 +4866,30 @@ function parseCssTime(value: string, fallback: number): number {
   }
   const amount = parseFloat(match[1]);
   return match[2].toLowerCase() === 's' ? amount * 1000 : amount;
+}
+
+/** The element of the agent's chip (`data-agent-id`) in `root` or the shadow roots inside it, or `null`. */
+function findAgentChip(root: Element, agentId: string): Element | null {
+  const selector = `[data-agent-id="${typeof CSS !== 'undefined' && CSS.escape ? CSS.escape(agentId) : agentId.replace(/["\\]/g, '\\$&')}"]`;
+  const search = (node: Element | ShadowRoot): Element | null => {
+    const found = node.querySelector?.(selector);
+    if (found) return found;
+    const elements = node.querySelectorAll?.('*') ?? [];
+    for (const element of Array.from(elements)) {
+      if (element.shadowRoot) {
+        const inShadow = search(element.shadowRoot);
+        if (inShadow) return inShadow;
+      }
+    }
+    return null;
+  };
+  return (root.shadowRoot && search(root.shadowRoot)) || search(root);
+}
+
+/** Whether `node` is `root` or inside it, also inside shadow roots below it. */
+function isInsideNode(root: Node, node: Node): boolean {
+  for (let current: Node | null = node; current; current = current.parentNode ?? (current as ShadowRoot).host ?? null) {
+    if (current === root) return true;
+  }
+  return false;
 }

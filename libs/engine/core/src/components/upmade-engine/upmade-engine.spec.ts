@@ -3228,10 +3228,10 @@ describe('UpmadeEngine', () => {
     describe('agentHome', () => {
       const rect = (left: number, top: number, width: number, height: number) =>
         ({ left, top, right: left + width, bottom: top + height, width, height }) as DOMRect;
-      const homeRect = () => {
+      const homeRect = (agentId?: string) => {
         const calls = core.agentManager.setHomeRectProvider.mock.calls;
         const provider = calls[calls.length - 1][0];
-        return provider ? provider() : undefined;
+        return provider ? provider(agentId) : undefined;
       };
 
       beforeEach(() => {
@@ -3253,6 +3253,32 @@ describe('UpmadeEngine', () => {
         home.isConnected = true;
         home.getBoundingClientRect = () => rect(900, 1800, 0, 0);
         expect(homeRect()).toBeNull();
+      });
+
+      it("reports an agent's chip in the home, also inside shadow roots, and the home while it has none", () => {
+        const chip = { isConnected: true, parentNode: null as unknown, getBoundingClientRect: () => rect(920, 1810, 40, 20) };
+        const inner = { querySelector: (selector: string) => (selector === '[data-agent-id="a"]' ? chip : null), querySelectorAll: () => [] };
+        const row = { shadowRoot: inner };
+        const home = {
+          isConnected: true,
+          shadowRoot: { querySelector: () => null, querySelectorAll: () => [row] },
+          getBoundingClientRect: () => rect(900, 1800, 200, 100),
+        };
+        // The chip sits in the row's shadow root, which sits in the home's.
+        (inner as any).host = row;
+        (row as any).parentNode = home.shadowRoot;
+        (home.shadowRoot as any).host = home;
+        chip.parentNode = inner;
+        engine.agentHome = home as unknown as HTMLElement;
+        engine.onAgentHomeChange();
+
+        expect(homeRect('a')).toEqual({ left: 820, top: 1760, right: 860, bottom: 1780 });
+        expect(homeRect('b')).toEqual({ left: 800, top: 1750, right: 1000, bottom: 1850 });
+
+        // A chip that left the home is looked up again, and the home is used while there is none.
+        chip.isConnected = false;
+        inner.querySelector = () => null;
+        expect(homeRect('a')).toEqual({ left: 800, top: 1750, right: 1000, bottom: 1850 });
       });
 
       it('clears the provider without a home, and sets it again on connect', () => {

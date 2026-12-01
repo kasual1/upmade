@@ -165,6 +165,8 @@ export function Editor() {
 | chatBox.moreChips | more |
 | chatBox.menu | Add |
 | chatBox.menu.selection | Objects |
+| chatBox.menu.file | File |
+| chatBox.menu.mention | Mention |
 | chatBox.menu.agent | Agents |
 | chatBox.menu.agent.pink | Pink |
 | chatBox.menu.agent.green | Green |

@@ -2,7 +2,7 @@ import type { UpmadeBaseObject, UpmadeChatBoxChip, UpmadeChatChipSource, UpmadeO
 import type { UpmadeChatChipsChangeEvent } from './chat-box.interface';
 
 /** Chips added on request rather than derived from the selection. */
-export type UpmadeAddedChatChipSource = Extract<UpmadeChatChipSource, 'api'>;
+export type UpmadeAddedChatChipSource = Extract<UpmadeChatChipSource, 'api' | 'mention'>;
 
 export interface UpmadeChatChipsOptions {
   /**
@@ -154,6 +154,19 @@ export class UpmadeChatChips {
     }
     this._added = this._added.filter(entry => !removing.has(getEntryId(entry)));
     this.refresh();
+  }
+
+  /**
+   * Removes the chips added with `source` (`addObjects()`, `addChips()`) by id, e.g. the chip of an object whose mention
+   * left the chat box's text. Chips of other sources stay, also a selection chip of the same object.
+   */
+  removeAdded(ids: string[], source: UpmadeAddedChatChipSource): void {
+    const removing = new Set(ids);
+    const before = this._added.length;
+    this._added = this._added.filter(entry => !removing.has(getEntryId(entry)) || getEntrySource(entry) !== source);
+    if (this._added.length !== before) {
+      this.refresh();
+    }
   }
 
   /** Hides a selection or element chip until its object is selected again; added chips are left alone. */

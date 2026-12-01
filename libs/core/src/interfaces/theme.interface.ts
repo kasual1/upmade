@@ -127,17 +127,25 @@ export interface UpmadeTheme {
 
   /** Chat box variables */
   chatBox?: {
+    /** Colour of the chip icons and focus outlines; the button background colour if unset */
+    accentColor?: string;
     backgroundColor?: string;
     border?: string;
     borderRadius?: string;
     boxShadow?: string;
     buttonBackgroundColor?: string;
+    /** Corner radius of the send button; 50% (a circle) if unset */
+    buttonBorderRadius?: string;
+    /** Distance of the "+" and send buttons from the left and right inner edges; 10px if unset */
+    buttonInset?: string;
     buttonColor?: string;
     buttonHoverBackgroundColor?: string;
     caretColor?: string;
     caretWidth?: string;
     chipBoxShadow?: string;
     chipMutedTextColor?: string;
+    /** Top and bottom padding of the input in the single-row (collapsed) mode; 14px if unset */
+    collapsedPaddingY?: string;
     fontSize?: string;
     inputBackgroundColor?: string;
     inputBorderRadius?: string;

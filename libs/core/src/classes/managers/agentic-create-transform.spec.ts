@@ -1366,6 +1366,62 @@ describe('agentic create and transform actions', () => {
       expect(selection()).toEqual([a.id]);
     });
 
+    it('does not restore objects another agent claimed after the press', async () => {
+      const a = addShape(0, 0, 100, 50);
+      const b = addShape(200, 0, 100, 50);
+      cursors.add({ appearance: AGENT_APPEARANCE, id: 'other', position: { x: 0, y: 0 } });
+      await perform({ type: 'select', objectIds: [a.id, b.id] });
+      const controller = new AbortController();
+      const promise = actions.perform('agent', { type: 'createShape', x: 300, y: 300, width: 400, height: 400 }, { signal: controller.signal });
+      await flushMicrotasks();
+      for (let i = 0; i < 200 && map.allObjects().length < 3; i++) {
+        now += 16;
+        cursors.tick(now);
+        await flushMicrotasks();
+      }
+      expect(selection()).toEqual([]);
+      // The press freed a and b: another agent takes a.
+      await expect(settle(actions.perform('other', { type: 'select', objectIds: [a.id] }, { instant: true }))).resolves.toMatchObject({ completed: true });
+
+      controller.abort();
+      await expect(settle(promise)).resolves.toEqual({ completed: false, reason: 'aborted' });
+      // Only b comes back: a stays with the other agent, which can still work on it.
+      expect(selection()).toEqual([b.id]);
+      expect(actions.getSelection('other')).toEqual([a.id]);
+      await expect(settle(actions.perform('other', { type: 'moveObject', objectId: a.id, to: { x: 600, y: 600 } }, { instant: true }))).resolves.toMatchObject({
+        completed: true,
+      });
+    });
+
+    it('does not restore objects another agent is working on when the action ends', async () => {
+      const a = addShape(0, 0, 100, 50);
+      cursors.add({ appearance: AGENT_APPEARANCE, id: 'other', position: { x: 0, y: 0 } });
+      await perform({ type: 'select', objectIds: [a.id] });
+      const controller = new AbortController();
+      const promise = actions.perform('agent', { type: 'createShape', x: 300, y: 300, width: 400, height: 400 }, { signal: controller.signal });
+      await flushMicrotasks();
+      for (let i = 0; i < 200 && map.allObjects().length < 2; i++) {
+        now += 16;
+        cursors.tick(now);
+        await flushMicrotasks();
+      }
+      expect(selection()).toEqual([]);
+      // The other agent starts moving a while the first agent is still drawing.
+      const move = actions.perform('other', { type: 'moveObject', objectId: a.id, to: { x: 1200, y: 1200 } });
+      for (let i = 0; i < 200 && actions.getClaimedObjectIds('other').length === 0; i++) {
+        now += 16;
+        cursors.tick(now);
+        await flushMicrotasks();
+      }
+      expect(actions.getClaimedObjectIds('other')).toContain(a.id);
+
+      controller.abort();
+      await expect(settle(promise)).resolves.toEqual({ completed: false, reason: 'aborted' });
+      expect(selection()).toEqual([]);
+      // The move is not aborted by a restored selection.
+      await expect(settle(move)).resolves.toMatchObject({ completed: true });
+    });
+
     it('leaves the selection alone on undo', async () => {
       const a = addShape(0, 0, 100, 50);
       const created = (await perform({ type: 'createShape', x: 300, y: 0, width: 50, height: 50 })).objectIds![0];

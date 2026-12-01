@@ -1721,6 +1721,65 @@ describe('UpmadeChatSession', () => {
       expect(map.getAgentUndoStackLength('claude')).toBe(1);
     });
 
+    it('ends the prompt with blocked when an action meets objects the user is working on, without running the calls after it', async () => {
+      const blockedTool = (reason: string): UpmadeChatTool => ({
+        name: 'touch_selected',
+        description: 'Acts on an object the user has.',
+        inputSchema: { type: 'object', properties: {} },
+        run: async () => formatAgentToolResult({ completed: false, reason: reason as any, objectIds: ['a'] }),
+      });
+      for (const stream of [false, true]) {
+        for (const reason of ['user-selected', 'user-interaction']) {
+          const agent = core.agentManager.add(new UpmadeAgent({ id: `claude-${stream}-${reason}`, name: 'Claude' }));
+          const requests: number[] = [];
+          const script = createScriptedTransport([{ toolCalls: [{ tool: 'touch_selected' }, shapeCall(0)] }, 'unreachable'], { stream });
+          const session = new UpmadeChatSession({
+            agent,
+            instant: true,
+            tools: [blockedTool(reason)],
+            transport: (request, options) => {
+              requests.push(request.messages.length);
+              return script(request, options);
+            },
+          });
+          session._attach(core);
+
+          await expect(settle(session.send('Move it'))).resolves.toEqual({ status: 'blocked' });
+
+          expect(requests).toHaveLength(1);
+          const [blocked, skipped] = resultsOf(session.messages[2]);
+          expect(JSON.parse(blocked.output)).toMatchObject({ completed: false, reason });
+          if (stream) {
+            // The model was still writing the next call when the prompt ended: it is dropped with the rest of the answer.
+            expect(skipped).toBeUndefined();
+            expect(session.messages[1].parts.filter(part => part.type === 'tool-call')).toHaveLength(1);
+          } else {
+            expect(JSON.parse(skipped.output)).toMatchObject({ completed: false, reason: 'aborted', hint: expect.stringContaining('user is working on') });
+          }
+          expect(map.getAgentUndoStackLength(agent.id)).toBe(0);
+          expect(agent.state.status).toBeNull();
+          core.agentManager.remove(agent, { immediate: true });
+        }
+      }
+    });
+
+    it('goes on after other refusals, and as the user after any', async () => {
+      const refusing = (reason: string): UpmadeChatTool => ({
+        name: 'refuse',
+        description: 'Refuses.',
+        inputSchema: { type: 'object', properties: {} },
+        run: async () => formatAgentToolResult({ completed: false, reason: reason as any }),
+      });
+      const agent = core.agentManager.add(new UpmadeAgent({ id: 'claude', name: 'Claude' }));
+      const asAgent = new UpmadeChatSession({ agent, tools: [refusing('claimed-by-agent')], transport: createScriptedTransport([{ toolCalls: [{ tool: 'refuse' }] }, 'ok']) });
+      asAgent._attach(core);
+      await expect(settle(asAgent.send('go'))).resolves.toEqual({ status: 'completed' });
+
+      const asUser = new UpmadeChatSession({ tools: [refusing('user-interaction')], transport: createScriptedTransport([{ toolCalls: [{ tool: 'refuse' }] }, 'ok']) });
+      asUser._attach(core);
+      await expect(settle(asUser.send('go'))).resolves.toEqual({ status: 'completed' });
+    });
+
     it('ends with detached when the agent is removed', async () => {
       const agent = core.agentManager.add(new UpmadeAgent({ id: 'claude', name: 'Claude' }));
       const session = new UpmadeChatSession({ agent, transport: createScriptedTransport(['slow'], { delayMs: 30 }) });
@@ -1730,6 +1789,18 @@ describe('UpmadeChatSession', () => {
       core.agentManager.remove(agent);
       await expect(running).resolves.toEqual({ status: 'detached' });
       await expect(session.send('again')).resolves.toEqual({ status: 'detached' });
+    });
+
+    it('stops when the agent is sent home, and takes the next prompt', async () => {
+      const agent = core.agentManager.add(new UpmadeAgent({ id: 'claude', name: 'Claude' }));
+      const session = new UpmadeChatSession({ agent, transport: createScriptedTransport(['slow', 'Again.'], { delayMs: 30 }) });
+      session._attach(core);
+      const running = session.send('hi');
+      await flushMicrotasks();
+      agent._sentHome();
+      await expect(running).resolves.toEqual({ status: 'stopped' });
+      expect(agent.isAdded).toBe(true);
+      await expect(settle(session.send('again'))).resolves.toEqual({ status: 'completed' });
     });
   });
 

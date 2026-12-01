@@ -70,6 +70,20 @@ describe('UpmadeObjectTitlebarLayer', () => {
     expect(anchors[1].$attrs$.style).toEqual(expect.objectContaining({ '--upmade-object-appear-index': '3' }));
   });
 
+  it('highlights a titlebar in the color of the agent that has its object selected, unless the user has', () => {
+    component.titlebars = [
+      { ...createTitlebar('a'), agentColor: '#f5c400' },
+      { ...createTitlebar('b', true), agentColor: '#e879b9' },
+    ];
+
+    const bars = findAll(component.render(), byClass('object-titlebar'));
+
+    expect(bars.map(byClass('is-agent-selected'))).toEqual([true, false]);
+    expect(bars[0].$attrs$.style).toEqual(expect.objectContaining({ '--upmade-titlebar-agent-color': '#f5c400' }));
+    expect(bars[0].$attrs$.part).toBe('titlebar titlebar-inactive titlebar-agent-selected');
+    expect(bars[1].$attrs$.part).toBe('titlebar titlebar-active');
+  });
+
   it('applies the surface pointer events to the drag surface', () => {
     component.titlebars = [createTitlebar('a')];
     component.surfacePointerEvents = 'auto';

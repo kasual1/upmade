@@ -1,7 +1,6 @@
 import { Component, Element, Host, Prop, State, Watch, h, writeTask } from '@stencil/core';
-import { UpmadeCore, UpmadeAgenticCursor, UpmadeLine, UpmadePoint, UpmadeViewportOverlayHelper } from '@upmade/core';
+import { UpmadeCore, UpmadeAgenticCursor, UpmadeLine, UpmadePoint, UpmadeViewportOverlayHelper, getSelectionLabelPoint } from '@upmade/core';
 import { CursorArrow, CursorLabel, EdgeIndicator } from '../shared/cursor/cursor-visuals';
-import { getSelectionTopLeft } from '../shared/cursor/selection-anchor';
 import { runCursorLabelAction, UpmadeCursorLabelAction } from '@upmade/core';
 
 /** A cursor to draw: a local agent (key = its ID) or a collaborator's agent (key = `r:<client>:<id>`). */
@@ -153,7 +152,6 @@ export class UpmadeAgenticCursors {
     const state = this.core.store.state;
     let needsRender = false;
     const cursorsList = this.getCursors();
-    const homeRect = this.getHomeRect();
     // Read on render only: frames must not recompute styles.
     const fadeDelay = this.fadeDelay;
 
@@ -212,10 +210,12 @@ export class UpmadeAgenticCursors {
       const inViewport = UpmadeViewportOverlayHelper.isInViewport(state, screen.x, screen.y);
       const previous = this.renderedPositions.get(cursor.key);
       const idle = !!label && this.isIdle(cursor);
-      const behindHome = this.isBehindHome(cursor, screen, homeRect);
+      const behindHome = this.isBehindHome(cursor, screen);
       const faded = this.isFaded(cursor, Date.now(), fadeDelay);
 
       if (previous && (previous.idle !== idle || previous.behindHome !== behindHome || previous.faded !== faded)) {
+        // Hidden in this very frame as the tip reaches the chip, not a frame later with the re-render.
+        if (behindHome && !previous.behindHome) this.cursorElements.get(cursor.key)?.classList.add('is-behind-home');
         needsRender = true;
         continue;
       }
@@ -253,7 +253,6 @@ export class UpmadeAgenticCursors {
     const fadeDelay = (this.fadeDelay = this.getFadeDelay());
     const fadedKeys = new Set(cursors.filter(cursor => this.isFaded(cursor, now, fadeDelay)).map(cursor => cursor.key));
     this.scheduleFade(cursors, now, fadeDelay);
-    const homeRect = this.getHomeRect();
     const labels = cursors
       .map(cursor => ({ cursor, position: this.getSelectionLabelPosition(cursor) }))
       .filter((label): label is { cursor: DrawnCursor; position: UpmadePoint } => !!label.position && this.hasLabels(label.cursor));
@@ -342,7 +341,7 @@ export class UpmadeAgenticCursors {
           const labelsAtSelection = this.renderedLabelPositions.has(cursor.key);
           // With its labels above the selection, an idle agent's arrow hides until it acts again.
           const idle = labelsAtSelection && this.isIdle(cursor);
-          const behindHome = this.isBehindHome(cursor, screen, homeRect);
+          const behindHome = this.isBehindHome(cursor, screen);
           const faded = fadedKeys.has(cursor.key);
           this.renderedPositions.set(cursor.key, { x: screen.x, y: screen.y, inViewport, idle, behindHome, faded });
 
@@ -358,15 +357,19 @@ export class UpmadeAgenticCursors {
     );
   }
 
-  /** Screen point of the top-left corner of the agent's selection, where its labels sit; `null` without a selection. */
+  /**
+   * Screen point of the top-left corner of the agent's selection, where its labels sit; `null` without a selection.
+   * When a selected object on the selection's top edge shows a titlebar, the labels sit above the titlebar instead
+   * (`getSelectionLabelPoint`, which also starts the agent's flight home there).
+   */
   private getSelectionLabelPosition(cursor: DrawnCursor): UpmadePoint | null {
     const objects = this.core.store.objects;
     if (!objects || cursor.selectedObjectIds.length === 0) return null;
-    const topLeft = getSelectionTopLeft(cursor.selectedObjectIds.map(id => objects.findById(id)));
-    return topLeft ? UpmadeViewportOverlayHelper.worldToScreen(this.core.store.state, topLeft.x, topLeft.y) : null;
+    const point = getSelectionLabelPoint(this.core, cursor.selectedObjectIds.map(id => objects.findById(id)));
+    return point ? UpmadeViewportOverlayHelper.worldToScreen(this.core.store.state, point.x, point.y) : null;
   }
 
-  /** A button on the label of a local agent was clicked: runs it (by default, the "X" removes the agent). */
+  /** A button on the label of a local agent was clicked: runs it (by default, the "X" sends the agent back behind its chip, or removes it without a home). */
   private handleAction(cursor: DrawnCursor, action: UpmadeCursorLabelAction, button: HTMLElement) {
     runCursorLabelAction(this.core, action, { actionId: action.id, cursorKind: 'agent', agentId: cursor.id, anchorRect: button.getBoundingClientRect() });
   }
@@ -384,6 +387,7 @@ export class UpmadeAgenticCursors {
         <CursorLabel
           text={cursor.name ?? ''}
           status={cursor.status}
+          notice={this.getNotice(cursor)}
           icon={cursor.cursorIcon}
           color={cursor.color}
           actions={cursor.isRemote ? undefined : cursor.cursorActions}
@@ -394,17 +398,31 @@ export class UpmadeAgenticCursors {
     );
   }
 
-  /** The agents' home (the editor's chat box) in screen coordinates, or `null`. */
-  private getHomeRect() {
-    return this.core.agentManager?.getHomeRect?.() ?? null;
+  /** Why the agent could not do what it was about to, as its label says it, e.g. that the user has the object selected. */
+  private getNotice(cursor: DrawnCursor): { text: string; key: number } | null {
+    const notice = cursor.notice;
+    if (!notice) return null;
+    const term = notice.reason === 'user-selected' ? 'agentCursor.notice.userSelected' : 'agentCursor.notice.userInteraction';
+    return { text: this.core.localizationManager.translate(term), key: notice.key };
   }
 
   /**
-   * Whether a local agent's cursor is behind its home: it is hidden there entirely, label included, so it comes out
-   * from behind the chat box when added and disappears behind it when removed.
+   * Where an agent's cursor hides, in screen coordinates: its chip in the agents' home (in the editor: its chip above
+   * the chat box), or the whole home while the chip doesn't show; `null` without a home.
    */
-  private isBehindHome(cursor: DrawnCursor, screen: UpmadePoint, rect: { left: number; top: number; right: number; bottom: number } | null): boolean {
-    return !!rect && !cursor.isRemote && screen.x >= rect.left && screen.x <= rect.right && screen.y >= rect.top && screen.y <= rect.bottom;
+  private getHomeRect(agentId: string) {
+    return this.core.agentManager?.getHomeRect?.(agentId) ?? null;
+  }
+
+  /**
+   * Whether a local agent's cursor is behind its chip in its home: it is hidden there entirely, label included, so it
+   * comes out from under its chip when it starts working and disappears under it when sent back or removed. Elsewhere
+   * over the chat box it stays visible.
+   */
+  private isBehindHome(cursor: DrawnCursor, screen: UpmadePoint): boolean {
+    if (cursor.isRemote) return false;
+    const rect = this.getHomeRect(cursor.id);
+    return !!rect && screen.x >= rect.left && screen.x <= rect.right && screen.y >= rect.top && screen.y <= rect.bottom;
   }
 
   /** Whether the agent is doing nothing: no running or queued action, no movement and no press. */

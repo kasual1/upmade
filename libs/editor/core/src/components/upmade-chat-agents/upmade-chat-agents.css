@@ -69,6 +69,48 @@
   background-color: var(--chat-agent-color, var(--upmade-chat-box-chip-muted-text-color, #71717a));
 }
 
+/* With a shape, the agent's face takes the dot's place: 20px, so the agent stays a 32px circle. */
+.agent.has-face .agent-button {
+  padding: 0 5px;
+}
+
+.agent.has-face.selected .agent-button {
+  padding-left: 6px;
+}
+
+.agent-face {
+  display: flex;
+  flex-shrink: 0;
+  width: 20px;
+  height: 20px;
+}
+
+.agent-face .chat-agent-face {
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  transition: transform 180ms cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+.agent-face .chat-agent-happy {
+  display: none;
+}
+
+/* Hovered, or picked, the agent smiles; its hands stay down (only the picker's agents lift a hand). */
+.agent-button:hover .chat-agent-eyes,
+.agent.selected .chat-agent-eyes {
+  display: none;
+}
+
+.agent-button:hover .chat-agent-happy,
+.agent.selected .chat-agent-happy {
+  display: inline;
+}
+
+.agent-button:hover:not(:disabled) .chat-agent-face {
+  transform: translateY(-1px) scale(1.08);
+}
+
 .agent-label {
   min-width: 0;
   max-width: 0;
@@ -128,8 +170,14 @@
   opacity: 0.5;
 }
 
-/* An agent working on a prompt: its dot pulses, as on its cursor label while it shows a status. */
-.agent.busy .agent-dot {
+/* An agent working on a prompt: its dot (or face) pulses, as on its cursor label while it shows a status. */
+/* Removed: it looks as it did, but takes no clicks, until its cursor has flown back behind it; then it goes. */
+.agent.leaving {
+  pointer-events: none;
+}
+
+.agent.busy .agent-dot,
+.agent.busy .agent-face {
   animation: agent-dot-pulse 1.2s ease-in-out infinite;
 }
 
@@ -149,7 +197,12 @@
     transition: none;
   }
 
-  .agent.busy .agent-dot {
+  .agent-face .chat-agent-face {
+    transition: none;
+  }
+
+  .agent.busy .agent-dot,
+  .agent.busy .agent-face {
     animation: none;
     opacity: 0.6;
   }
