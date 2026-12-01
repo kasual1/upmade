@@ -95,6 +95,7 @@ describe('UpmadeAgenticCursors', () => {
         objects: { findById: (id: string) => objects.get(id) },
       },
       objectConfigManager: { isRotatable },
+      localizationManager: { translate: (key: string) => `t:${key}` },
       agenticCursorManager: {
         getAll: () => cursors,
         getRotationHandle: (id: string) => objects.get(id)?.rotationHandle() ?? null,
@@ -266,6 +267,24 @@ describe('UpmadeAgenticCursors', () => {
     root = component.render() as unknown as VNode;
     expect(byClass(root, 'agentic-selection-label')).toHaveLength(0);
     expect(byClass(byClass(root, 'agentic-cursor')[0], 'agentic-cursor-labels')).toHaveLength(1);
+  });
+
+  it('shows a notice in place of the status, shaking the label anew for each new notice', () => {
+    const cursor = createCursor({ status: 'Moving', notice: { reason: 'user-selected', objectIds: ['a'], key: 1 } });
+    cursors = [cursor];
+    const label = () => byClass(component.render() as unknown as VNode, 'cursor-label')[0];
+
+    expect(label().$attrs$!.class.split(' ')).toContain('has-notice');
+    expect(label().$key$).toBe('notice-1');
+    expect(byClass(label(), 'cursor-label-text')[0].$children$?.[0]).toMatchObject({ $text$: 't:agentCursor.notice.userSelected' });
+
+    cursor.notice = { reason: 'user-interaction', objectIds: ['a'], key: 2 };
+    expect(label().$key$).toBe('notice-2');
+    expect(byClass(label(), 'cursor-label-text')[0].$children$?.[0]).toMatchObject({ $text$: 't:agentCursor.notice.userInteraction' });
+
+    cursor.notice = undefined;
+    expect(label().$attrs$!.class.split(' ')).not.toContain('has-notice');
+    expect(byClass(label(), 'cursor-label-text')[0].$children$?.[0]).toMatchObject({ $text$: 'Moving' });
   });
 
   it('shows the labels above the titlebar of a selected object on the top edge of the selection', () => {

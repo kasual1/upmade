@@ -113,6 +113,8 @@ export const FR_LOCALE: UpmadeLocale = {
     'chatBox.menu.agent.pink': 'Rose',
     'chatBox.menu.agent.green': 'Vert',
     'chatBox.menu.agent.yellow': 'Jaune',
+    'agentCursor.notice.userSelected': 'Sélectionné par vous',
+    'agentCursor.notice.userInteraction': 'Utilisé par vous',
     'chatBox.menu.back': 'Retour',
     'chatBox.menu.selection': 'Objets',
     'chatBox.menu.file': 'Fichier',

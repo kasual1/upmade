@@ -198,7 +198,7 @@ export class GuidedBoardComponent {
 
 ## Conflicts
 
-Agents never take an object away from a person. Every action resolves with `{ completed, reason?, objectIds? }`. An action on an object that the user or a collaborator is working on, or that another agent has claimed, is refused or stops, with a `reason` such as `'user-selected'`. The canvas tools give the model the same reason, with a hint to leave the object alone. See [UpmadeAgenticActionFailureReason](../api-reference/agent.md#upmadeagenticactionfailurereason) for all reasons.
+Agents never take an object away from a person. Every action resolves with `{ completed, reason?, objectIds? }`. An action on an object that the user or a collaborator is working on, or that another agent has claimed, is refused or stops, with a `reason` such as `'user-selected'`. When the user has the object selected or is working on it, the agent's cursor label says so for a few seconds ("Selected by you") and wiggles, and its cursor goes to the object if the action had not started yet. In a chat session working as the agent, such a conflict also ends the prompt, with the status `'blocked'`. The canvas tools give the model the same reason, with a hint to leave the object alone. See [UpmadeAgenticActionFailureReason](../api-reference/agent.md#upmadeagenticactionfailurereason) for all reasons.
 
 Objects that an agent creates get its `id` as their `userId`, and `objectsAdded`, `objectsUpdated`, and `objectsRemoved` carry a `source` that names the agent.
 

@@ -192,7 +192,7 @@ Chips are sent as a text part after the prompt that names their labels, `objectI
 
 | Property | Type | Description |
 |----------|------|-------------|
-| status | 'completed' \| 'stopped' \| 'step-limit' \| 'error' \| 'busy' \| 'detached' | How the prompt ended. See the table below. |
+| status | 'completed' \| 'stopped' \| 'step-limit' \| 'error' \| 'busy' \| 'detached' \| 'blocked' | How the prompt ended. See the table below. |
 | error | unknown | Set with `'error'`: what the transport threw. |
 
 | status | Meaning |
@@ -203,6 +203,7 @@ Chips are sent as a text part after the prompt that names their labels, `objectI
 | `'error'` | The transport threw, for example because your server failed. `error` holds the error. A tool that throws does not end the prompt: the model gets an error result and can try something else. |
 | `'busy'` | Another prompt of this session, its agent, or (working as the user) the editor was running. |
 | `'detached'` | The session is not bound to an editor, or its agent was removed or the workspace changed while it ran. |
+| `'blocked'` | Working as an agent, an action met objects the user has selected or is working on (`'user-selected'`, `'user-interaction'`). The prompt ends there: the tool calls after it don't run, and the agent's cursor label tells the user for a few seconds why it stopped. |
 
 ### UpmadeChatTool
 

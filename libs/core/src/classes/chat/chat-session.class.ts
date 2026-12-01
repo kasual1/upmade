@@ -30,6 +30,13 @@ const DEFAULT_MAX_STEPS = 25;
 const DEFAULT_THINKING_STATUS = 'Thinking…';
 const STOPPED_OUTPUT = JSON.stringify({ completed: false, reason: 'aborted', hint: 'The user stopped the response. Do not retry unless asked.' });
 const INTERRUPTED_OUTPUT = JSON.stringify({ completed: false, reason: 'aborted', hint: 'The tool call was interrupted and did not run.' });
+const BLOCKED_OUTPUT = JSON.stringify({
+  completed: false,
+  reason: 'aborted',
+  hint: 'Not run: an earlier call met objects the user is working on, so the response ended there.',
+});
+/** Reasons of an agent's tool result that end its prompt: the user has the objects or is working on them. */
+const BLOCKING_REASONS: ReadonlySet<string> = new Set(['user-selected', 'user-interaction']);
 
 /** Running sessions per agent and, working as the user, per editor. */
 const busyAgents = new WeakSet<object>();
@@ -81,7 +88,7 @@ export class UpmadeChatSession {
   private _idleWaiters: (() => void)[] = [];
   private _pendingDetach = false;
   /** Why the running prompt was ended from outside. */
-  private _endReason: 'stopped' | 'detached' | null = null;
+  private _endReason: 'stopped' | 'detached' | 'blocked' | null = null;
   /** Sessions of `forAgent()`, per agent ID. They are bound wherever this session is. */
   private readonly _agentSessions = new Map<string, UpmadeChatSession>();
   private readonly _listeners = new Map<keyof UpmadeChatSessionEventMap, Set<SessionListener<any>>>();
@@ -302,7 +309,7 @@ export class UpmadeChatSession {
   // ─── Loop ───────────────────────────────────────────────────────────────────
 
   /** Ends the running prompt: the abort reaches the transport and the running action, which is rolled back. */
-  private endRun(reason: 'stopped' | 'detached'): void {
+  private endRun(reason: 'stopped' | 'detached' | 'blocked'): void {
     if (!this._running || !this._abort) {
       return;
     }
@@ -347,7 +354,16 @@ export class UpmadeChatSession {
         stoppedOutput: STOPPED_OUTPUT,
         interruptedOutput: INTERRUPTED_OUTPUT,
         report: update => this.emit('tool-call', update),
-        run: (call, onRunning, handle) => this.runCall(call, byName, signal, onRunning, handle),
+        run: async (call, onRunning, handle) => {
+          const outcome = await this.runCall(call, byName, signal, onRunning, handle);
+          // Working as an agent, an action that met objects the user has selected or is working on ends the prompt:
+          // the calls after it don't run, and the agent's label tells the user why.
+          if (this._options.agent && isBlockedByUser(outcome.result.output)) {
+            answer.halt(BLOCKED_OUTPUT);
+            this.endRun('blocked');
+          }
+          return outcome;
+        },
         begin: call => {
           const tool = byName.get(call.name);
           return tool?.begin ? tool.begin({ signal, toolCallId: call.id }) : null;
@@ -665,4 +681,17 @@ function cloneMessage(message: UpmadeChatMessage): UpmadeChatMessage {
 
 function isAsyncIterable(value: unknown): value is AsyncIterable<UpmadeChatStreamEvent> {
   return typeof value === 'object' && value !== null && typeof (value as AsyncIterable<unknown>)[Symbol.asyncIterator] === 'function';
+}
+
+/** Whether a tool's output tells that the user has its objects selected or is working on them. */
+function isBlockedByUser(output: unknown): boolean {
+  if (typeof output !== 'string' || !output.includes('"reason"')) {
+    return false;
+  }
+  try {
+    const parsed = JSON.parse(output) as { completed?: unknown; reason?: unknown } | null;
+    return parsed?.completed === false && typeof parsed.reason === 'string' && BLOCKING_REASONS.has(parsed.reason);
+  } catch {
+    return false;
+  }
 }

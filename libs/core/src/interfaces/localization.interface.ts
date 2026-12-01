@@ -120,6 +120,10 @@ export interface UpmadeTerms {
   'chatBox.menu.agent.pink': string;
   'chatBox.menu.agent.green': string;
   'chatBox.menu.agent.yellow': string;
+  /** On an agent's cursor label when it could not edit an object because the user has it selected. */
+  'agentCursor.notice.userSelected': string;
+  /** On an agent's cursor label when it could not edit an object because the user is working on it. */
+  'agentCursor.notice.userInteraction': string;
   'chatBox.menu.back': string;
   'chatBox.menu.selection': string;
   'chatBox.menu.file': string;

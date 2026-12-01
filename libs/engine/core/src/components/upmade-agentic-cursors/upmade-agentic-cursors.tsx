@@ -387,6 +387,7 @@ export class UpmadeAgenticCursors {
         <CursorLabel
           text={cursor.name ?? ''}
           status={cursor.status}
+          notice={this.getNotice(cursor)}
           icon={cursor.cursorIcon}
           color={cursor.color}
           actions={cursor.isRemote ? undefined : cursor.cursorActions}
@@ -395,6 +396,14 @@ export class UpmadeAgenticCursors {
         />
       </div>
     );
+  }
+
+  /** Why the agent could not do what it was about to, as its label says it, e.g. that the user has the object selected. */
+  private getNotice(cursor: DrawnCursor): { text: string; key: number } | null {
+    const notice = cursor.notice;
+    if (!notice) return null;
+    const term = notice.reason === 'user-selected' ? 'agentCursor.notice.userSelected' : 'agentCursor.notice.userInteraction';
+    return { text: this.core.localizationManager.translate(term), key: notice.key };
   }
 
   /**
