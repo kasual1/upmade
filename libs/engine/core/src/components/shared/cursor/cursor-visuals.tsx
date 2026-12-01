@@ -23,6 +23,11 @@ interface CursorLabelProps {
   icon?: string | null;
   /** Color of the user or agent, for the default icon: a filled circle. No icon without one. */
   color?: string;
+  /**
+   * Why the user or agent could not do something, e.g. an agent that could not edit an object the user has selected:
+   * shown in place of the status or name, and the label shakes once each time a notice with a new `key` shows.
+   */
+  notice?: { text: string; key: number } | null;
   /** Buttons after the name or status. */
   actions?: readonly UpmadeCursorLabelAction[];
   /** Called when one of `actions` is clicked, with the clicked button. */
@@ -35,20 +40,25 @@ interface CursorLabelProps {
 
 /**
  * Label rendered next to a cursor arrow: a white pill with an icon before the name, by default a circle in the
- * cursor's color. While a status is set, it shows in place of the name (the dot pulses), then the name comes back.
+ * cursor's color. While a status is set, it shows in place of the name (the dot pulses), then the name comes back. A
+ * notice shows in place of both, and the label shakes once when it appears.
  * A custom icon is drawn as an image (never as markup), so icons from collaborators cannot run scripts.
  */
-export const CursorLabel: FunctionalComponent<CursorLabelProps> = ({ text, status, icon, color, actions, onAction, onLabelClick, classes, style }) => {
+export const CursorLabel: FunctionalComponent<CursorLabelProps> = ({ text, status, notice, icon, color, actions, onAction, onLabelClick, classes, style }) => {
   const iconSrc = UpmadeViewportOverlayHelper.getCursorIconSrc(icon);
   const showDot = !iconSrc && !!color;
-  const statusText = status || null;
+  const noticeText = notice?.text || null;
+  const statusText = noticeText ?? (status || null);
   return (
     <span
+      // Re-created for each new notice, so its shake plays again.
+      key={noticeText ? `notice-${notice!.key}` : 'label'}
       class={{
         'cursor-label': true,
         'has-icon': !!iconSrc,
         'has-dot': showDot,
         'has-status': !!statusText,
+        'has-notice': !!noticeText,
         'has-actions': !!actions?.length,
         clickable: !!onLabelClick,
         ...classes,
@@ -69,7 +79,7 @@ export const CursorLabel: FunctionalComponent<CursorLabelProps> = ({ text, statu
       {iconSrc && <img class="cursor-label-icon" src={iconSrc} alt="" aria-hidden="true" draggable={false} />}
       {showDot && <span class="cursor-label-icon cursor-label-dot" style={{ backgroundColor: color }} aria-hidden="true"></span>}
       {/* Re-keyed between name and status, so the switch fades in; a new status text keeps the element. */}
-      <span key={statusText ? 'status' : 'name'} class="cursor-label-text">
+      <span key={noticeText ? 'notice' : statusText ? 'status' : 'name'} class="cursor-label-text">
         {statusText ?? text}
       </span>
       {actions?.map(action => (

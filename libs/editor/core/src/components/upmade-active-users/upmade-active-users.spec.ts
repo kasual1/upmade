@@ -32,54 +32,24 @@ const textOf = (node: any): string =>
         ? textOf(node.children ?? [])
         : '';
 
-const wrappers = (tree: any) => collect(tree, node => node.props?.class?.['avatar-wrapper'] === true);
-
-const agent = (overrides: Record<string, unknown> = {}) => ({
-  id: 'writer',
-  kind: 'agent',
-  name: 'Writer',
-  displayName: 'Writer',
-  color: '#7C3AED',
-  status: null,
-  visible: true,
-  activeAction: null,
-  queueLength: 0,
-  isRemote: false,
-  ...overrides,
-});
+const wrappers = (tree: any) => collect(tree, node => node.props?.class === 'avatar-wrapper');
 
 describe('upmade-active-users', () => {
-  it('shows agents after the users, local agents before remote ones', () => {
+  it('shows the users, with the ones beyond maxVisible behind an overflow count', () => {
     const component = new UpmadeActiveUsers();
-    component.users = [{ id: 'ana', displayName: 'Ana' }] as any;
-    component.agents = [
-      agent({ id: 'remote', name: 'Remote', isRemote: true, clientId: 2, hostUser: { id: 'bo', displayName: 'Bo' } }),
-      agent(),
-    ] as any;
+    component.users = [{ id: 'ana', displayName: 'Ana' }, { id: 'bo', displayName: 'Bo' }, { id: 'cy', displayName: 'Cy' }] as any;
+    component.maxVisible = 2;
 
-    const entries = wrappers(component.render());
+    const tree = component.render();
+    const entries = wrappers(tree);
 
-    expect(entries.map(entry => entry.props['data-agent-id'] ?? 'user')).toEqual(['user', 'writer', 'remote']);
-    expect(entries[2].props.class['is-remote']).toBe(true);
-    expect(textOf(entries[2])).toContain('via Bo');
+    expect(entries.map(entry => textOf(entry))).toEqual(['Ana', 'Bo']);
+    expect(textOf(collect(tree, node => node.props?.class === 'overflow-count'))).toBe('+1Cy');
   });
 
-  it('marks busy agents, shows their status and lists an agent the host passes as a user only once', () => {
-    const component = new UpmadeActiveUsers();
-    component.users = [{ id: 'writer', displayName: 'Writer' }] as any;
-    component.agents = [agent(), agent({ id: 'planner', name: 'Planner', status: 'Planning', activeAction: 'moveObject' })] as any;
-
-    const entries = wrappers(component.render());
-
-    expect(entries).toHaveLength(2);
-    expect(entries[1].props.class['is-busy']).toBe(true);
-    expect(textOf(entries[1])).toContain('Planning');
-  });
-
-  it('hides itself without users and agents', () => {
+  it('hides itself without users', () => {
     const component = new UpmadeActiveUsers();
     component.users = [];
-    component.agents = [];
 
     expect(component.render().props).toEqual({ style: { display: 'none' } });
   });

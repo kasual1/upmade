@@ -8,7 +8,8 @@ export interface UpmadeCursorLabelAction {
   label?: string;
   /**
    * Called when the button is clicked, before the engine emits `cursorLabelAction`. Without it, the built-in
-   * `'remove'` action of an agent removes the agent.
+   * `'remove'` action of an agent sends the agent back behind its chip in the editor's chat box (removing it there
+   * takes the chip's remove button), or removes it when the engine has no `agentHome`.
    */
   onClick?: (event: UpmadeCursorLabelActionEvent) => void;
 }
@@ -37,9 +38,12 @@ export interface UpmadeCursorLabelClickEvent {
   agentId: string;
 }
 
-/** The built-in action of agents: an "X" that removes the agent from the editor. Agents show it by default. */
+/**
+ * The built-in action of agents: an "X" that sends the agent back behind its chip in the editor's chat box, where it
+ * stops working and waits for its next prompt, or removes it when the engine has no `agentHome`. Agents show it by default.
+ */
 export const UPMADE_REMOVE_AGENT_CURSOR_ACTION: Readonly<UpmadeCursorLabelAction> = Object.freeze({
   id: 'remove',
   icon: 'x',
-  label: 'Remove agent',
+  label: 'Send agent back',
 });

@@ -1,5 +1,5 @@
 ﻿import { UpmadeEditor } from './upmade-editor';
-import { UpmadeBaseObject, UPMADE_CHAT_BOX_MENU_SELECTION_ITEM } from '@upmade/core';
+import { UpmadeBaseObject, UPMADE_CHAT_BOX_MENU_SELECTION_ITEM, UPMADE_CHAT_BOX_MENU_AGENT_ITEMS } from '@upmade/core';
 import { UpmadeWorkspace } from '@upmade/core';
 import { UpmadeFontRegistry } from '@upmade/core';
 import { UpmadeIconRegistry } from '@upmade/core';
@@ -132,26 +132,29 @@ describe('UpmadeEditor', () => {
       expect(mockEngine.getAgents).toHaveBeenCalled();
     });
 
-    it('ships the chat box "+" menu with a selection item and an agent item with one child per agent', () => {
+    it('ships the chat box "+" menu with the selection, file and mention items: agents are added from the agents row and the @ menu', () => {
       expect(component.chatBoxMenuItems.map(item => [item.id, item.label, item.icon])).toEqual([
         ['selection', 'chatBox.menu.selection', 'mousePointer'],
-        ['agent', 'chatBox.menu.agent', 'bot'],
+        ['file', 'chatBox.menu.file', 'file'],
+        ['mention', 'chatBox.menu.mention', 'atSign'],
       ]);
-      // "Agents" opens one child per agent, its icon in the agent's colour.
-      expect(component.chatBoxMenuItems[1].children.map(item => [item.id, item.label, item.icon, item.iconColor, item.value])).toEqual([
-        ['pink', 'chatBox.menu.agent.pink', 'bot', '#FF6AB5', '#FF6AB5'],
-        ['green', 'chatBox.menu.agent.green', 'bot', '#4ADE80', '#4ADE80'],
-        ['yellow', 'chatBox.menu.agent.yellow', 'bot', '#FFD60A', '#FFD60A'],
-      ]);
-      // No actions: the editor turns the default agents into its agent chip (see below), the app decides about the rest.
-      const all = component.chatBoxMenuItems.flatMap(item => [item, ...(item.children ?? [])]);
-      expect(all.every(item => !item.action)).toBe(true);
+      expect(component.chatBoxMenuItems.every(item => !item.action && !item.children)).toBe(true);
     });
 
-    describe('picking a chat box menu item', () => {
+    it('shows "Mention" only while @ mentions are on', () => {
+      const shownIds = () => (component as any).getRenderedChatBoxMenuItems().map((item: any) => item.id);
+      expect(shownIds()).toEqual(['selection', 'file', 'mention']);
+      component.chatContext = { agentMentions: false };
+      expect(shownIds()).toEqual(['selection', 'file']);
+    });
+
+    describe('picking agents and chat box menu items', () => {
       const pick = (item: any, parent: any = null) => (component as any).handleChatBoxMenuItemSelect({ item, parent });
-      const agentItem = () => component.chatBoxMenuItems.find(item => item.id === 'agent');
-      const child = (id: string) => agentItem().children.find(item => item.id === id);
+      /** A default agent picked in the chat box (the agents row's picker or the `@` menu), by its colour. */
+      const pickAgent = (color: string) => {
+        const item = (component as any).getChatAgentMentionItems().find((entry: any) => entry.id.startsWith(`upmade-chat-box-agent-${color}`));
+        (component as any).handleAgentMentionItemSelect({ item, parent: null });
+      };
       const chips = () => (component as any).getRenderedChatBoxChips();
       /** The agent the chat box's prompts are addressed to, which the chat box shows apart from the chips. */
       const agent = () => (component as any).getChatBoxAgentChip();
@@ -164,61 +167,44 @@ describe('UpmadeEditor', () => {
         component.resolvedTerms = { 'chatBox.menu.agent.green': 'Grün' };
       });
 
-      it('shows an agent chip for a default agent item, named after it in its colour, without adding the agent, then emits', () => {
-        pick(child('green'), agentItem());
-
-        expect(agent()).toEqual({ id: 'upmade-chat-box-agent-green', agentId: 'upmade-chat-box-agent-green', label: 'Grün', icon: 'bot', color: '#4ADE80' });
-        // Among the chat box's agents, not its chips; it joins the board with the next prompt.
-        expect(chips()).toEqual([]);
-        expect((component as any).getChatBoxAgents()).toEqual([{ id: 'upmade-chat-box-agent-green', label: 'Grün', color: '#4ADE80' }]);
-        expect(mockEngine.addAgent).not.toHaveBeenCalled();
-        expect(emit).toHaveBeenCalledWith({ item: child('green'), parent: agentItem() });
-      });
-
-      it('names a new agent in the locale of when it was picked, falling back to the colour', () => {
-        pick(child('pink'));
-        expect(agent().label).toBe('pink');
-        component.resolvedTerms = { 'chatBox.menu.agent.pink': 'Rosa' };
-        expect(agent().label).toBe('pink');
-        pick(child('pink'));
-        expect(agent().label).toBe('Rosa');
-      });
-
-      it('adds a new agent above the chat box for each pick, numbered, without sending, and addresses the last', () => {
-        pick(child('pink'));
-        pick(child('pink'));
-        pick(child('yellow'));
-
-        expect((component as any).getChatBoxAgents().map((item: any) => [item.id, item.label])).toEqual([
-          ['upmade-chat-box-agent-pink', 'pink'],
-          ['upmade-chat-box-agent-pink-2', 'pink 2'],
-          ['upmade-chat-box-agent-yellow', 'yellow'],
-        ]);
-        expect(agent().id).toBe('upmade-chat-box-agent-yellow');
-        expect(mockEngine.addAgent).not.toHaveBeenCalled();
-        expect(emit).toHaveBeenCalledTimes(3);
-      });
-
       it('keeps the agent out of the chips, and leaves out an app chip of its ID', () => {
         const page = { id: 'page', label: 'Page' };
         const appChips = setAppChips([page, { id: 'upmade-chat-box-agent-green', label: 'Copy' }]);
         expect(chips()).toBe(appChips);
-        pick(child('green'));
+        pickAgent('green');
         expect(chips().map((chip: any) => chip.label)).toEqual(['Page']);
       });
 
-      it('does nothing special for other items, including copies of the defaults', () => {
+      it('adds no agent for a "+" menu item, not even a default agent item given as one, and emits it', () => {
         pick(component.chatBoxMenuItems[0]);
-        pick({ ...child('pink') });
+        pick(UPMADE_CHAT_BOX_MENU_AGENT_ITEMS[0]);
+        expect(agent()).toBeNull();
         expect(chips()).toEqual([]);
         expect(emit).toHaveBeenCalledTimes(2);
+      });
+
+      it('types "@" into the chat box for "Mention", then emits it', () => {
+        const startMention = jest.fn().mockResolvedValue(undefined);
+        (component as any).chatBoxElement = { startMention };
+        const mention = component.chatBoxMenuItems.find(item => item.id === 'mention');
+        pick(mention);
+        expect(startMention).toHaveBeenCalledTimes(1);
+        expect(emit).toHaveBeenCalledWith({ item: mention, parent: null });
+      });
+
+      it('only emits "File", for the app to handle', () => {
+        const file = component.chatBoxMenuItems.find(item => item.id === 'file');
+        pick(file);
+        expect(emit).toHaveBeenCalledWith({ item: file, parent: null });
+        expect(agent()).toBeNull();
+        expect(chips()).toEqual([]);
       });
 
       it('lets go of the agent with its remove button among the agents, without chatChipRemove', () => {
         const remove = jest.fn();
         (component as any).chatChipRemove = { emit: remove };
         const appChips = setAppChips([{ id: 'page', label: 'Page' }]);
-        pick(child('pink'));
+        pickAgent('pink');
 
         (component as any).handleChatBoxAgentRemove({ id: agent().id, label: agent().label });
 
@@ -479,11 +465,72 @@ describe('UpmadeEditor', () => {
         component.resolvedTerms = { 'chatBox.menu.agent.pink': 'Rosa', 'chatBox.menu.agent.green': 'Grün', 'chatBox.menu.agent.yellow': 'Gelb' };
       });
 
+      describe('what is on the board, in the @ menu', () => {
+        const openMention = async (objects: UpmadeBaseObject[]) => {
+          mockEngine.findObjects.mockResolvedValue(objects);
+          await (component as any).handleChatMentionQueryChange('');
+        };
+        const mentionItems = () => (component as any).getChatMentionItems();
+        const pickMention = (label: string) => {
+          const item = mentionItems().find((entry: any) => entry.label === label);
+          (component as any).handleChatMentionItemSelect({ item, parent: null });
+        };
+
+        it("offers this editor's agents, then the objects, read when the menu opens", async () => {
+          component.agents = [presence(PINK, 'Rosa', '#FF6AB5'), presence('theirs', 'Theirs', '#123456', true)];
+          expect(mentionItems().map((item: any) => item.label)).toEqual(['Rosa']);
+
+          await openMention([createObject('page', { name: 'Page' })]);
+
+          expect(mockEngine.findObjects).toHaveBeenCalledTimes(1);
+          expect(mentionItems().map((item: any) => [item.label, item.icon])).toEqual([
+            ['Rosa', 'bot'],
+            ['Page', expect.anything()],
+          ]);
+          expect(mentionItems()[0]).toMatchObject({ color: '#FF6AB5', shape: 'squircle' });
+          // Not read again while it stays open.
+          await (component as any).handleChatMentionQueryChange('pa');
+          expect(mockEngine.findObjects).toHaveBeenCalledTimes(1);
+        });
+
+        it('leaves the addressed agent alone for a mentioned agent, and adds a mention chip for an object', async () => {
+          component.isChatBoxVisible = true;
+          component.agents = [presence(PINK, 'Rosa', '#FF6AB5')];
+          await openMention([createObject('page', { name: 'Page' })]);
+
+          pickMention('Rosa');
+          expect(agentChip()).toBeNull();
+          expect((component as any).chatChipsState.chips).toEqual([]);
+
+          pickMention('Page');
+          expect((component as any).chatChipsState.chips).toEqual([expect.objectContaining({ id: 'page', label: 'Page', source: 'mention' })]);
+        });
+
+        it('brings back the chip of an object whose mention is pasted back in, looked up by its ID, and none once it is gone', async () => {
+          const page = createObject('page', { name: 'Page' });
+          mockEngine.getObjectById.mockImplementation(async (id: string) => (id === 'page' ? page : null));
+          // The `@` menu is closed: it lists no objects.
+          await (component as any).handleChatMentionItemSelect({ item: { id: 'object:gone', label: 'Gone' }, parent: null });
+          expect((component as any).chatChipsState.chips).toEqual([]);
+
+          await (component as any).handleChatMentionItemSelect({ item: { id: 'object:page', label: 'Page' }, parent: null });
+          expect(mockEngine.getObjectById).toHaveBeenCalledWith('page');
+          expect((component as any).chatChipsState.chips).toEqual([expect.objectContaining({ id: 'page', source: 'mention' })]);
+        });
+
+        it('offers nothing with mentions off', async () => {
+          component.agents = [presence(PINK, 'Rosa', '#FF6AB5')];
+          await openMention([createObject('page', { name: 'Page' })]);
+          component.chatContext = { agentMentions: false };
+          expect(mentionItems()).toEqual([]);
+        });
+      });
+
       it('offers every default agent, named and coloured like its chip', () => {
         expect((component as any).getChatAgentMentionItems()).toEqual([
-          { id: PINK, label: 'Rosa', mentionLabel: 'Rosa', icon: 'bot', color: '#FF6AB5' },
-          { id: GREEN, label: 'Grün', mentionLabel: 'Grün', icon: 'bot', color: '#4ADE80' },
-          { id: 'upmade-chat-box-agent-yellow', label: 'Gelb', mentionLabel: 'Gelb', icon: 'bot', color: '#FFD60A' },
+          { id: PINK, label: 'Rosa', mentionLabel: 'Rosa', icon: 'bot', color: '#FF6AB5', shape: 'squircle' },
+          { id: GREEN, label: 'Grün', mentionLabel: 'Grün', icon: 'bot', color: '#4ADE80', shape: 'circle' },
+          { id: 'upmade-chat-box-agent-yellow', label: 'Gelb', mentionLabel: 'Gelb', icon: 'bot', color: '#FFD60A', shape: 'triangle' },
         ]);
       });
 
@@ -552,25 +599,25 @@ describe('UpmadeEditor', () => {
         expect((component as any).getChatAgentMentionItems()).toEqual([]);
       });
 
-      it('adds a new agent picked in the menu to the board with its numbered name only once a prompt is sent', async () => {
-        (component as any).chatSubmit = { emit: jest.fn(() => ({ defaultPrevented: false })) };
+      it('adds a new agent picked in the menu to the board at once, with its numbered name', async () => {
         component.agents = [presence(GREEN, 'Grün', '#4ADE80')];
         const greenTwo = (component as any).getChatAgentMentionItems()[1];
         expect([greenTwo.id, greenTwo.mentionLabel]).toEqual([`${GREEN}-2`, 'Grün 2']);
 
-        // Picked: its chip shows; the board stays as it is.
+        // Picked: its chip shows at once, and it joins the board without a prompt.
         pickAgent(greenTwo);
-        await flush();
-        expect(mockEngine.addAgent).not.toHaveBeenCalled();
         expect(agentChip()).toEqual({ id: `${GREEN}-2`, agentId: `${GREEN}-2`, label: 'Grün 2', icon: 'bot', color: '#4ADE80' });
-
-        (component as any).handleChatSubmit('Hello');
         await flush();
 
         expect(mockEngine.getAgent).toHaveBeenCalledWith(`${GREEN}-2`);
         expect(mockEngine.addAgent).toHaveBeenCalledTimes(1);
         const [agent] = mockEngine.addAgent.mock.calls[0];
         expect([agent.id, agent.name, agent.color]).toEqual([`${GREEN}-2`, 'Grün 2', '#4ADE80']);
+        // Its cursor label shows its face (the green circle, with hands and no cheeks) in place of the dot.
+        expect(agent.cursorIcon).toMatch(/^<svg xmlns="http:\/\/www\.w3\.org\/2000\/svg"/);
+        expect(agent.cursorIcon).toContain('A19 19 0 0 1');
+        expect(agent.cursorIcon).toContain('fill="#4ADE80"');
+        expect(agent.cursorIcon).not.toContain('<ellipse');
       });
 
       it('addresses a new agent picked in the menu with its numbered name', () => {
@@ -880,12 +927,17 @@ describe('UpmadeEditor', () => {
         const flush = async () => {
           for (let i = 0; i < 5; i++) await Promise.resolve();
         };
+        /** A default agent picked in the chat box (the agents row's picker or the `@` menu), by its colour. */
+        const pickDefaultAgent = (color: string) => {
+          const item = (component as any).getChatAgentMentionItems().find((entry: any) => entry.id.startsWith(`upmade-chat-box-agent-${color}`));
+          (component as any).handleAgentMentionItemSelect({ item, parent: null });
+        };
         let session: any;
         let agentSession: any;
         const appChips = [{ id: 'a', label: 'Page', objectId: 'obj-1' }];
         const sentChips = appChips.map(chip => ({ ...chip, source: 'api' }));
 
-        beforeEach(() => {
+        beforeEach(async () => {
           session = createSession();
           agentSession = createSession();
           agentSession.agent = { id: 'upmade-chat-box-agent-pink' };
@@ -904,8 +956,11 @@ describe('UpmadeEditor', () => {
           (component as any).chatBoxMenuItemSelect = { emit: jest.fn() };
           (component as any).chatBoxAgentChipChange = { emit: jest.fn() };
           component.resolvedTerms = { 'chatBox.menu.agent.pink': 'Rosa' };
-          const agentItem = component.chatBoxMenuItems.find(item => item.id === 'agent');
-          (component as any).handleChatBoxMenuItemSelect({ item: agentItem.children[0], parent: agentItem });
+          pickDefaultAgent('pink');
+          // Picked, the agent joins the board at once; the tests below count what sending does.
+          await flush();
+          mockEngine.addAgent.mockClear();
+          mockEngine.getAgent.mockClear();
         });
 
         it('adds the missing agent, then runs the prompt as it with only the app chips', async () => {
@@ -1014,9 +1069,8 @@ describe('UpmadeEditor', () => {
         it('emits chatBoxAgentChipChange when the agent chip is picked, replaced and removed', () => {
           const change = (component as any).chatBoxAgentChipChange.emit;
           expect(change).toHaveBeenLastCalledWith(expect.objectContaining({ agentId: 'upmade-chat-box-agent-pink', label: 'Rosa' }));
-          const agentItem = component.chatBoxMenuItems.find(item => item.id === 'agent');
           expect(change).toHaveBeenCalledTimes(1);
-          (component as any).handleChatBoxMenuItemSelect({ item: agentItem.children[1], parent: agentItem });
+          pickDefaultAgent('green');
           expect(change).toHaveBeenLastCalledWith(expect.objectContaining({ agentId: 'upmade-chat-box-agent-green' }));
           // Removing Green selects Pink, the agent before it; removing Pink then leaves none.
           (component as any).handleChatBoxAgentRemove({ id: 'upmade-chat-box-agent-green', label: 'Green' });
@@ -1042,10 +1096,7 @@ describe('UpmadeEditor', () => {
             });
           });
 
-          const pickGreen = () => {
-            const agentItem = component.chatBoxMenuItems.find(item => item.id === 'agent');
-            (component as any).handleChatBoxMenuItemSelect({ item: agentItem.children[1], parent: agentItem });
-          };
+          const pickGreen = () => pickDefaultAgent('green');
 
           it('counts an agent as working from the send on, also while it joins the board', async () => {
             (component as any).handleChatSubmit('Draw a cat');

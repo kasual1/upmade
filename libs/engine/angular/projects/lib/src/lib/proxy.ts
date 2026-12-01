@@ -146,14 +146,14 @@ export declare interface UpmadeEngine extends Components.UpmadeEngine {
    */
   isLoadingChange: EventEmitter<UpmadeEngineCustomEvent<boolean>>;
   /**
-   * Emitted when agents are added or removed, or when what the avatar stack shows of them changes
+   * Emitted when agents are added or removed, or when what is shown of them changes
 (name, color, avatar, status, visibility, activity). Lists the local agents first, then the agents of
 collaborators (`isRemote: true`). Never emitted for plain cursor motion.
    */
   agentsChange: EventEmitter<UpmadeEngineCustomEvent<IUpmadeEngineUpmadeAgentsChangeEvent>>;
   /**
    * Emitted when a button on a cursor label is clicked (after the button's own `onClick`), e.g. the "X" that
-removes an agent. See `UpmadeAgent.cursorActions` and the `userCursorActions` prop.
+sends an agent back behind its chip in the chat box. See `UpmadeAgent.cursorActions` and the `userCursorActions` prop.
    */
   cursorLabelAction: EventEmitter<UpmadeEngineCustomEvent<IUpmadeEngineUpmadeCursorLabelActionEvent>>;
   /**

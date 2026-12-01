@@ -1,9 +1,11 @@
 import { Component, Event, EventEmitter, h, Host, Prop } from '@stencil/core';
 import { UpmadeChatBoxAgent, UpmadeTermKey } from '@upmade/core';
+import { renderAgentFace } from '../../helpers/agent-face';
 
 /**
- * The agents above the chat box, each a circle with a dot in the agent's colour, like the one on its cursor label; its
- * name is its tooltip. Only the
+ * The agents above the chat box, each a circle with a dot in the agent's colour, like the one on its cursor label (or
+ * the agent's face with its round hands, for an agent with a `shape`, which smiles while hovered or selected); its name
+ * is its tooltip. Only the
  * selected agent opens up into a pill with its name and a remove button. Clicking an agent selects it: the chat box's
  * prompts go to the selected agent. Nothing shows without agents.
  */
@@ -40,6 +42,7 @@ export class UpmadeChatAgents {
   };
 
   private renderAgent(agent: UpmadeChatBoxAgent) {
+    const isLeaving = !!agent.isLeaving;
     const isSelected = agent.id === this.selectedId;
     const isBusy = (this.busyIds ?? []).includes(agent.id);
     const removeLabel = this.terms['chatBox.removeAgent'] ?? 'Remove agent';
@@ -47,7 +50,7 @@ export class UpmadeChatAgents {
     return (
       <div
         key={agent.id}
-        class={{ agent: true, selected: isSelected, busy: isBusy }}
+        class={{ agent: true, 'has-face': !!agent.shape, selected: isSelected, busy: isBusy, leaving: isLeaving }}
         style={agent.color ? { '--chat-agent-color': agent.color } : undefined}
         data-agent-id={agent.id}
         onMouseDown={this.keepFocus}
@@ -58,10 +61,16 @@ export class UpmadeChatAgents {
           aria-pressed={isSelected ? 'true' : 'false'}
           aria-label={name}
           title={name}
-          disabled={this.disabled}
+          disabled={this.disabled || isLeaving}
           onClick={() => this.chatAgentSelect.emit(agent)}
         >
-          <span class="agent-dot" aria-hidden="true"></span>
+          {agent.shape ? (
+            <span class="agent-face" aria-hidden="true">
+              {renderAgentFace(agent.shape, agent.color ?? '#71717a', agent.id, { hands: true, cheeks: false })}
+            </span>
+          ) : (
+            <span class="agent-dot" aria-hidden="true"></span>
+          )}
           <span class="agent-label">{agent.label}</span>
         </button>
         <button
@@ -69,7 +78,7 @@ export class UpmadeChatAgents {
           type="button"
           aria-label={`${removeLabel}: ${agent.label}`}
           title={removeLabel}
-          disabled={this.disabled}
+          disabled={this.disabled || isLeaving}
           onClick={() => this.chatAgentRemove.emit(agent)}
         >
           <upmade-icon name="x" size={14} aria-hidden="true"></upmade-icon>
@@ -85,6 +94,8 @@ export class UpmadeChatAgents {
         {agents.length > 0 && (
           <div class="agents" role="group" aria-label={this.terms['chatBox.menu.agent'] ?? 'Agents'}>
             {agents.map(agent => this.renderAgent(agent))}
+            {/* E.g. the chat box's button that adds another agent, after the last one. */}
+            <slot />
           </div>
         )}
       </Host>

@@ -514,10 +514,16 @@ export class UpmadeDrilldownMenu {
         }
       >
         <span class="drilldown-item-content">
-          {item.icon && (
+          {item.iconSrc ? (
             <span class="drilldown-item-icon" title={item.iconTooltip}>
-              <upmade-icon name={item.icon} size={16} style={item.iconColor ?? item.color ? { '--upmade-icon-color': item.iconColor ?? item.color } : undefined}></upmade-icon>
+              <img class="drilldown-item-image" src={item.iconSrc} alt="" aria-hidden="true" draggable={false} />
             </span>
+          ) : (
+            item.icon && (
+              <span class="drilldown-item-icon" title={item.iconTooltip}>
+                <upmade-icon name={item.icon} size={16} style={item.iconColor ?? item.color ? { '--upmade-icon-color': item.iconColor ?? item.color } : undefined}></upmade-icon>
+              </span>
+            )
           )}
           <span class="drilldown-item-label" style={item.color ? { color: item.color } : undefined}>
             {item.label}

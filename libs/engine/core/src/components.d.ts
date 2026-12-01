@@ -1020,7 +1020,7 @@ declare namespace LocalJSX {
          */
         "onActiveWorkspaceChange"?: (event: UpmadeEngineCustomEvent<UpmadeWorkspace>) => void;
         /**
-          * Emitted when agents are added or removed, or when what the avatar stack shows of them changes (name, color, avatar, status, visibility, activity). Lists the local agents first, then the agents of collaborators (`isRemote: true`). Never emitted for plain cursor motion.
+          * Emitted when agents are added or removed, or when what is shown of them changes (name, color, avatar, status, visibility, activity). Lists the local agents first, then the agents of collaborators (`isRemote: true`). Never emitted for plain cursor motion.
          */
         "onAgentsChange"?: (event: UpmadeEngineCustomEvent<UpmadeAgentsChangeEvent>) => void;
         /**
@@ -1032,7 +1032,7 @@ declare namespace LocalJSX {
          */
         "onContextMenuStateChange"?: (event: UpmadeEngineCustomEvent<UpmadeContextMenuState>) => void;
         /**
-          * Emitted when a button on a cursor label is clicked (after the button's own `onClick`), e.g. the "X" that removes an agent. See `UpmadeAgent.cursorActions` and the `userCursorActions` prop.
+          * Emitted when a button on a cursor label is clicked (after the button's own `onClick`), e.g. the "X" that sends an agent back behind its chip in the chat box. See `UpmadeAgent.cursorActions` and the `userCursorActions` prop.
          */
         "onCursorLabelAction"?: (event: UpmadeEngineCustomEvent<UpmadeCursorLabelActionEvent>) => void;
         /**

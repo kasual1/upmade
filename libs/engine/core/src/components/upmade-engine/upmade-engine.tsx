@@ -493,7 +493,7 @@ export class UpmadeEngine implements UpmadeEngineHost {
   @Event() isLoadingChange!: EventEmitter<boolean>;
 
   /**
-   * Emitted when agents are added or removed, or when what the avatar stack shows of them changes
+   * Emitted when agents are added or removed, or when what is shown of them changes
    * (name, color, avatar, status, visibility, activity). Lists the local agents first, then the agents of
    * collaborators (`isRemote: true`). Never emitted for plain cursor motion.
    */
@@ -501,7 +501,7 @@ export class UpmadeEngine implements UpmadeEngineHost {
 
   /**
    * Emitted when a button on a cursor label is clicked (after the button's own `onClick`), e.g. the "X" that
-   * removes an agent. See `UpmadeAgent.cursorActions` and the `userCursorActions` prop.
+   * sends an agent back behind its chip in the chat box. See `UpmadeAgent.cursorActions` and the `userCursorActions` prop.
    */
   @Event() cursorLabelAction!: EventEmitter<UpmadeCursorLabelActionEvent>;
 
@@ -2817,6 +2817,26 @@ export class UpmadeEngine implements UpmadeEngineHost {
       this.agentsChange?.emit({ agents: [...this.core.agentManager.getPresences(), ...this.core.remoteAgentManager.getPresences()] });
     this.core.agentManager.onChange(emitAgents);
     this.core.remoteAgentManager.onChange(emitAgents);
+    // Titlebars are highlighted in the color of the agent that has their object selected.
+    const refreshAgentTitlebars = () => {
+      if (!this.core.objectTitlebarManager.isEnabled) return;
+      const key = this.getAgentSelectionKey();
+      if (key === this._agentSelectionKey) return;
+      this._agentSelectionKey = key;
+      this.forceUpdate++;
+    };
+    this.core.agenticCursorManager.onChange?.(refreshAgentTitlebars);
+    this.core.remoteAgentManager.onChange?.(refreshAgentTitlebars);
+  }
+
+  /** What agents have selected, and in which colors: a change re-renders the titlebars. */
+  private _agentSelectionKey = '';
+
+  private getAgentSelectionKey(): string {
+    return [...this.core.agenticCursorManager.getAll(), ...this.core.remoteAgentManager.getAll()]
+      .filter(cursor => cursor.visible && cursor.selectedObjectIds.length > 0)
+      .map(cursor => `${cursor.color}:${cursor.selectedObjectIds.join(',')}`)
+      .join('|');
   }
 
   connectedCallback() {

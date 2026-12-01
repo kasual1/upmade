@@ -295,6 +295,21 @@ export class UpmadeAgenticActionManager implements UpmadeAgenticRunHost {
     }
     run.settled = true;
     const cursors = this._core.agenticCursorManager;
+    // The user has the objects or is working on them: the agent stops, and its label says why.
+    if (run.actorKind === 'agent' && outcome.kind === 'abort' && (outcome.reason === 'user-selected' || outcome.reason === 'user-interaction')) {
+      const notice = { reason: outcome.reason, objectIds: outcome.objectIds ?? [] };
+      // Refused before it started, e.g. while waiting behind its chip: the cursor goes to the object first, and the
+      // label says why (and wiggles) once it is there, where the user sees it. A run that started is there already.
+      if (!run.executing && notice.objectIds.length > 0 && cursors.resolveTarget({ objectId: notice.objectIds[0] })) {
+        const cursorId = run.cursorId;
+        void cursors
+          .fly(cursorId, { objectId: notice.objectIds[0] }, { speed: run.options.speed, attach: false, ...(run.instant ? { duration: 0 } : {}) })
+          // Not when something else moved the cursor on the way, e.g. its next action.
+          .then(result => result.completed && cursors.setNotice(cursorId, notice));
+      } else {
+        cursors.setNotice(run.cursorId, notice);
+      }
+    }
     // Stop the run's own flight, never a move the host started.
     if (run.isFlying && cursors.getHostMoveGeneration(run.cursorId) === run.hostMoveGeneration) {
       cursors.stopAnimation(run.cursorId);
@@ -525,6 +540,8 @@ export class UpmadeAgenticActionManager implements UpmadeAgenticRunHost {
       run.map = map;
       this.bindMap(map);
 
+      // A new action: the label no longer says why the last one stopped.
+      cursors.setNotice(run.cursorId, null);
       // Take over the cursor: a host move still running is cancelled.
       run.hostMoveGeneration = cursors.getHostMoveGeneration(run.cursorId);
       cursors.stopAnimation(run.cursorId);

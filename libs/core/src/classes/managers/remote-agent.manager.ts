@@ -126,7 +126,7 @@ export class UpmadeRemoteAgentManager {
     }));
   }
 
-  /** Remote agents as shown in avatar stacks. */
+  /** Remote agents as reported in `agentsChange`. */
   getPresences(): UpmadeRemoteAgentPresence[] {
     return Array.from(this._entries.values()).map(entry => ({
       id: entry.agent.id,

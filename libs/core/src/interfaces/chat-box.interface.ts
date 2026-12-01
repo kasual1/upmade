@@ -8,8 +8,9 @@ import type { UpmadeObjectElementInfo } from './object-element.interface';
  * - `selection`: a selected object. Rebuilt whenever the selection changes.
  * - `element`: an element picked inside a selected object. Replaces the object's `selection` chip.
  * - `api`: added with the editor's `addChatChips()`. Stays until it is closed or removed.
+ * - `mention`: an object on the board the user mentioned with `@` in the chat box. Stays until it is closed or removed.
  */
-export type UpmadeChatChipSource = 'selection' | 'element' | 'api';
+export type UpmadeChatChipSource = 'selection' | 'element' | 'api' | 'mention';
 
 /**
  * A chip shown above the chat box, naming what the next prompt refers to, such as the selected object
@@ -38,8 +39,9 @@ export interface UpmadeChatBoxChip {
   source?: UpmadeChatChipSource;
   /**
    * Makes this an agent chip: the ID of the agent the prompt is addressed to. The chat box does not interpret it; a chat
-   * session leaves agent chips out of what the prompt refers to. The editor shows its own agent chip when an agent of the
-   * "+" menu is picked, and sending a prompt with it adds that agent to the board and runs the prompt as it.
+   * session leaves agent chips out of what the prompt refers to. The editor shows its own agent chip when an agent is
+   * picked above the chat box or with `@`, and sending a prompt with it adds that agent to the board and runs the prompt
+   * as it.
    */
   agentId?: string;
   /** Colour of the chip's icon, any CSS colour, e.g. an agent's colour. The theme's icon colour when omitted. */
@@ -93,14 +95,29 @@ export interface UpmadeChatContextConfig {
    */
   clearOnSubmit?: UpmadeChatChipSource[];
   /**
-   * Whether typing `@` in the chat box opens a menu of the default agents (`UPMADE_CHAT_BOX_MENU_AGENT_ITEMS`). Picking
-   * one takes out what was typed for it and addresses the prompts to a new agent of that kind, which joins the board with
-   * the next prompt. Defaults to `true`.
+   * Whether typing `@` in the chat box opens a menu of what is on the board: the agents of this editor first, then the
+   * objects that can become chips. Picking writes `@` and its name into the text in place of what was typed, drawn
+   * highlighted (an agent's in its colour); an object also gets a chip (`source: 'mention'`). Mentioning an agent does
+   * not address the prompts to it. With nothing on the board, or nothing matching what was typed, the menu says so.
+   * Defaults to `true`.
    */
   agentMentions?: boolean;
 }
 
-/** An agent the chat box shows above itself, as a circle with a dot in its colour that opens up into a pill with its name. */
+/** The body shapes of the agents, as drawn in the chat box's agent picker. */
+export type UpmadeAgentShape = 'squircle' | 'circle' | 'triangle' | 'bullet' | 'pill';
+
+/** The shapes of the default agents (`UPMADE_CHAT_BOX_MENU_AGENT_ITEMS`), by their ids. */
+export const UPMADE_CHAT_BOX_AGENT_SHAPES: Readonly<Record<string, UpmadeAgentShape>> = Object.freeze({
+  pink: 'squircle',
+  green: 'circle',
+  yellow: 'triangle',
+});
+
+/**
+ * An agent the chat box shows above itself, as a circle with a dot in its colour (or its face, with `shape`) that opens
+ * up into a pill with its name.
+ */
 export interface UpmadeChatBoxAgent {
   /** The agent's ID. */
   id: string;
@@ -108,6 +125,13 @@ export interface UpmadeChatBoxAgent {
   label: string;
   /** The agent's colour, any CSS colour, for its dot and the border of the selected agent. */
   color?: string;
+  /** The agent's body: with it, the agent shows its face in its colour instead of the dot. */
+  shape?: UpmadeAgentShape;
+  /**
+   * The agent is on its way out: its chip stays as it is but can't be picked or removed, until the agent is gone (in the
+   * editor: once its cursor has flown back behind the chip).
+   */
+  isLeaving?: boolean;
 }
 
 /** Emitted by the editor whenever its chat box chips change. */
@@ -138,8 +162,15 @@ export interface UpmadeChatBoxAgentMentionItem {
   icon?: UpmadeIconName;
   /** Colour of the icon, any CSS colour. The theme's icon colour when omitted. */
   color?: string;
+  /** The agent's body in the chat box's agent picker, as on the website's agents; `squircle` when omitted. */
+  shape?: UpmadeAgentShape;
   /** Further words the query matches, not shown, e.g. a localized kind (`'Agent'`). */
   keywords?: string[];
+  /**
+   * The ID of the chip (`UpmadeChatBoxChip.id`) that stands for what the item mentions, e.g. an object's: closing that
+   * chip in the chat box removes the item's mentions from the text too.
+   */
+  chipId?: string;
   /** Entries the item opens in place, sliding in as the next level of the menu; the item itself is not mentioned. */
   children?: UpmadeChatBoxAgentMentionItem[];
 }
@@ -164,9 +195,10 @@ export const UPMADE_CHAT_BOX_MENU_SELECTION_ITEM: Readonly<IUpmadeMenuItem> = Ob
 });
 
 /**
- * Children of the chat box's "agent" menu item: one per agent, in the agent's colour (`value`). Picking one makes the
- * editor show an agent chip for it (ID `upmade-chat-box-agent-<color>`, named after the item); sending a prompt with the
- * chip adds that agent to the board and, with a `chatSession`, runs the prompt as it.
+ * The editor's default agents: one per agent, in the agent's colour (`value`), named by its `label` term. The chat box
+ * offers them in its agent picker and its `@` menu; picking one makes the editor show an agent for it above the chat box
+ * (ID `upmade-chat-box-agent-<color>`, named after the item), and sending a prompt to it adds that agent to the board
+ * and, with a `chatSession`, runs the prompt as it.
  */
 export const UPMADE_CHAT_BOX_MENU_AGENT_ITEMS: readonly Readonly<IUpmadeMenuItem<string>>[] = Object.freeze([
   Object.freeze({ id: 'pink', label: 'chatBox.menu.agent.pink', icon: 'bot', iconColor: '#FF6AB5', value: '#FF6AB5' }),
@@ -175,20 +207,28 @@ export const UPMADE_CHAT_BOX_MENU_AGENT_ITEMS: readonly Readonly<IUpmadeMenuItem
 ]);
 
 /**
- * Item of the chat box's "+" menu that adds an agent. Shown by default; it opens its children, one per agent (pink,
- * green, yellow). Picking one makes the editor show an agent chip in that colour (replacing an earlier agent chip),
- * then emit `chatBoxMenuItemSelect` with this item as `parent`. The agent joins the board once a prompt is sent with
- * the chip.
+ * Item of the chat box's "+" menu for a file. Shown by default after "Objects"; the editor does nothing of its own when
+ * it is picked: it emits `chatBoxMenuItemSelect` with it, so the app can, e.g., let the user choose a file.
  */
-export const UPMADE_CHAT_BOX_MENU_AGENT_ITEM: Readonly<IUpmadeMenuItem> = Object.freeze({
-  id: 'agent',
-  label: 'chatBox.menu.agent',
-  icon: 'bot',
-  children: UPMADE_CHAT_BOX_MENU_AGENT_ITEMS as IUpmadeMenuItem[],
+export const UPMADE_CHAT_BOX_MENU_FILE_ITEM: Readonly<IUpmadeMenuItem> = Object.freeze({
+  id: 'file',
+  label: 'chatBox.menu.file',
+  icon: 'file',
 });
 
-/** The default items of the chat box's "+" menu. */
+/**
+ * Item of the chat box's "+" menu that mentions an agent. Shown by default after "File" while `@` mentions are on
+ * (`chatContext.agentMentions`): picking it types `@` into the chat box, as if the user had, which opens its `@` menu.
+ */
+export const UPMADE_CHAT_BOX_MENU_MENTION_ITEM: Readonly<IUpmadeMenuItem> = Object.freeze({
+  id: 'mention',
+  label: 'chatBox.menu.mention',
+  icon: 'atSign',
+});
+
+/** The default items of the chat box's "+" menu. Agents are added from the agents row above the chat box and its `@` menu. */
 export const UPMADE_DEFAULT_CHAT_BOX_MENU_ITEMS: readonly Readonly<IUpmadeMenuItem>[] = Object.freeze([
   UPMADE_CHAT_BOX_MENU_SELECTION_ITEM,
-  UPMADE_CHAT_BOX_MENU_AGENT_ITEM,
+  UPMADE_CHAT_BOX_MENU_FILE_ITEM,
+  UPMADE_CHAT_BOX_MENU_MENTION_ITEM,
 ]);

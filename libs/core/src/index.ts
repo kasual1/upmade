@@ -34,6 +34,7 @@ export * from './helpers/color.helper';
 export * from './helpers/html.helper';
 export * from './helpers/tool-config.helper';
 export * from './helpers/object-titlebar.helper';
+export * from './helpers/selection-label.helper';
 export * from './helpers/object-config.helper';
 export * from './helpers/chat-agent-mention.helper';
 export * from './helpers/partial-json.helper';

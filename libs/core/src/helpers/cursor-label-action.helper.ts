@@ -13,15 +13,18 @@ export function isOverlayControlEvent(event: { composedPath?: () => EventTarget[
 }
 
 /**
- * Runs a clicked cursor label button: its `onClick`, or for an agent's built-in `'remove'` action without one, the
- * agent's removal. Then the engine emits `cursorLabelAction`.
+ * Runs a clicked cursor label button: its `onClick`, or for an agent's built-in `'remove'` action without one, sends
+ * the agent back behind its chip in the home (the editor's chat box), or removes it when there is no home. Then the
+ * engine emits `cursorLabelAction`.
  */
 export function runCursorLabelAction(core: UpmadeCore, action: UpmadeCursorLabelAction, event: UpmadeCursorLabelActionEvent): void {
   try {
     if (action.onClick) {
       action.onClick(event);
     } else if (event.cursorKind === 'agent' && event.agentId && action.id === UPMADE_REMOVE_AGENT_CURSOR_ACTION.id) {
-      core.agentManager.remove(event.agentId);
+      if (!core.agentManager.sendHome(event.agentId)) {
+        core.agentManager.remove(event.agentId);
+      }
     }
   } catch (error) {
     console.error('[Upmade] A cursor label action failed:', error);
