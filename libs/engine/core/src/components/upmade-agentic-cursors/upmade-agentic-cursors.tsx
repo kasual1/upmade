@@ -1,7 +1,6 @@
 import { Component, Element, Host, Prop, State, Watch, h, writeTask } from '@stencil/core';
-import { UpmadeCore, UpmadeAgenticCursor, UpmadeBaseObject, UpmadeLine, UpmadePoint, UpmadeViewportOverlayHelper } from '@upmade/core';
+import { UpmadeCore, UpmadeAgenticCursor, UpmadeLine, UpmadePoint, UpmadeViewportOverlayHelper, getSelectionLabelPoint } from '@upmade/core';
 import { CursorArrow, CursorLabel, EdgeIndicator } from '../shared/cursor/cursor-visuals';
-import { getSelectionTopLeft } from '../shared/cursor/selection-anchor';
 import { runCursorLabelAction, UpmadeCursorLabelAction } from '@upmade/core';
 
 /** A cursor to draw: a local agent (key = its ID) or a collaborator's agent (key = `r:<client>:<id>`). */
@@ -360,29 +359,14 @@ export class UpmadeAgenticCursors {
 
   /**
    * Screen point of the top-left corner of the agent's selection, where its labels sit; `null` without a selection.
-   * When a selected object on the selection's top edge shows a titlebar, the labels sit above the titlebar instead.
+   * When a selected object on the selection's top edge shows a titlebar, the labels sit above the titlebar instead
+   * (`getSelectionLabelPoint`, which also starts the agent's flight home there).
    */
   private getSelectionLabelPosition(cursor: DrawnCursor): UpmadePoint | null {
     const objects = this.core.store.objects;
     if (!objects || cursor.selectedObjectIds.length === 0) return null;
-    const selected = cursor.selectedObjectIds.map(id => objects.findById(id));
-    const topLeft = getSelectionTopLeft(selected);
-    if (!topLeft) return null;
-    const screen = UpmadeViewportOverlayHelper.worldToScreen(this.core.store.state, topLeft.x, topLeft.y);
-    return { x: screen.x, y: screen.y - this.getTitlebarLift(selected, topLeft.y) };
-  }
-
-  /** Screen height of the tallest titlebar shown by a selected object whose top edge is the selection's top. */
-  private getTitlebarLift(selected: (UpmadeBaseObject<any> | null | undefined)[], top: number): number {
-    const titlebars = this.core.objectTitlebarManager;
-    if (!titlebars?.isEnabled) return 0;
-    const tolerance = 1 / (this.core.store.state.scale || 1);
-    let lift = 0;
-    for (const object of selected) {
-      if (!object || Math.abs(object.rotatedBoundingBox.y - top) > tolerance) continue;
-      lift = Math.max(lift, titlebars.getTitlebarLift(object));
-    }
-    return lift;
+    const point = getSelectionLabelPoint(this.core, cursor.selectedObjectIds.map(id => objects.findById(id)));
+    return point ? UpmadeViewportOverlayHelper.worldToScreen(this.core.store.state, point.x, point.y) : null;
   }
 
   /** A button on the label of a local agent was clicked: runs it (by default, the "X" sends the agent back behind its chip, or removes it without a home). */

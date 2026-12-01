@@ -42,6 +42,7 @@ export class UpmadeChatAgents {
   };
 
   private renderAgent(agent: UpmadeChatBoxAgent) {
+    const isLeaving = !!agent.isLeaving;
     const isSelected = agent.id === this.selectedId;
     const isBusy = (this.busyIds ?? []).includes(agent.id);
     const removeLabel = this.terms['chatBox.removeAgent'] ?? 'Remove agent';
@@ -49,7 +50,7 @@ export class UpmadeChatAgents {
     return (
       <div
         key={agent.id}
-        class={{ agent: true, 'has-face': !!agent.shape, selected: isSelected, busy: isBusy }}
+        class={{ agent: true, 'has-face': !!agent.shape, selected: isSelected, busy: isBusy, leaving: isLeaving }}
         style={agent.color ? { '--chat-agent-color': agent.color } : undefined}
         data-agent-id={agent.id}
         onMouseDown={this.keepFocus}
@@ -60,7 +61,7 @@ export class UpmadeChatAgents {
           aria-pressed={isSelected ? 'true' : 'false'}
           aria-label={name}
           title={name}
-          disabled={this.disabled}
+          disabled={this.disabled || isLeaving}
           onClick={() => this.chatAgentSelect.emit(agent)}
         >
           {agent.shape ? (
@@ -77,7 +78,7 @@ export class UpmadeChatAgents {
           type="button"
           aria-label={`${removeLabel}: ${agent.label}`}
           title={removeLabel}
-          disabled={this.disabled}
+          disabled={this.disabled || isLeaving}
           onClick={() => this.chatAgentRemove.emit(agent)}
         >
           <upmade-icon name="x" size={14} aria-hidden="true"></upmade-icon>

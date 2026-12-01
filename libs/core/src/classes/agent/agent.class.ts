@@ -620,6 +620,7 @@ export class UpmadeAgent implements IUpmadeUser {
       visible: state.visible,
       activeAction: state.activeAction,
       queueLength: state.queueLength,
+      ...(this._core?.agentManager.isLeaving(this.id) ? { isLeaving: true } : {}),
       isRemote: false,
     };
   }

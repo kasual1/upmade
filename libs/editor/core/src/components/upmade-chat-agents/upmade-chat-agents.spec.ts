@@ -78,14 +78,14 @@ describe('upmade-chat-agents', () => {
 
     expect(findNode(component.render(), byClass('agents')).props).toMatchObject({ role: 'group', 'aria-label': 'Agenten' });
     const [first, second] = agents();
-    expect(first.props.class).toEqual({ agent: true, 'has-face': false, selected: false, busy: false });
+    expect(first.props.class).toEqual({ agent: true, 'has-face': false, selected: false, busy: false, leaving: false });
     expect(first.props.style).toEqual({ '--chat-agent-color': '#FF6AB5' });
     expect(findNode(first, byClass('agent-dot')).props['aria-hidden']).toBe('true');
     expect(findNode(first, node => node?.type === 'upmade-icon' && node.props?.name !== 'x')).toBeNull();
     expect(findNode(first, byClass('agent-button')).props).toMatchObject({ 'aria-pressed': 'false', 'aria-label': 'Pink' });
     expect(findNode(first, byClass('agent-label')).children).toEqual(['Pink']);
 
-    expect(second.props.class).toEqual({ agent: true, 'has-face': false, selected: true, busy: false });
+    expect(second.props.class).toEqual({ agent: true, 'has-face': false, selected: true, busy: false, leaving: false });
     expect(second.props.style).toBeUndefined();
     expect(findNode(second, byClass('agent-button')).props['aria-pressed']).toBe('true');
   });
@@ -126,5 +126,16 @@ describe('upmade-chat-agents', () => {
 
     expect(press.preventDefault).toHaveBeenCalled();
     expect(findNodes(agent, node => node?.type === 'button').map(button => button.props.disabled)).toEqual([true, true]);
+  });
+
+  it('keeps an agent on its way out as it looks, selected if it was, with its buttons disabled', () => {
+    component.agents = [{ ...pink, isLeaving: true }, planner];
+    component.selectedId = 'pink';
+    const [leaving, other] = agents();
+
+    expect(leaving.props.class).toMatchObject({ leaving: true, selected: true });
+    expect(findNodes(leaving, node => node?.type === 'button').map(button => button.props.disabled)).toEqual([true, true]);
+    expect(other.props.class.leaving).toBe(false);
+    expect(findNodes(other, node => node?.type === 'button').map(button => button.props.disabled)).toEqual([false, false]);
   });
 });

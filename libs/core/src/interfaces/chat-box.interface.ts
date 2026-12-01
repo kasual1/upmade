@@ -8,8 +8,9 @@ import type { UpmadeObjectElementInfo } from './object-element.interface';
  * - `selection`: a selected object. Rebuilt whenever the selection changes.
  * - `element`: an element picked inside a selected object. Replaces the object's `selection` chip.
  * - `api`: added with the editor's `addChatChips()`. Stays until it is closed or removed.
+ * - `mention`: an object on the board the user mentioned with `@` in the chat box. Stays until it is closed or removed.
  */
-export type UpmadeChatChipSource = 'selection' | 'element' | 'api';
+export type UpmadeChatChipSource = 'selection' | 'element' | 'api' | 'mention';
 
 /**
  * A chip shown above the chat box, naming what the next prompt refers to, such as the selected object
@@ -38,8 +39,9 @@ export interface UpmadeChatBoxChip {
   source?: UpmadeChatChipSource;
   /**
    * Makes this an agent chip: the ID of the agent the prompt is addressed to. The chat box does not interpret it; a chat
-   * session leaves agent chips out of what the prompt refers to. The editor shows its own agent chip when an agent of the
-   * "+" menu is picked, and sending a prompt with it adds that agent to the board and runs the prompt as it.
+   * session leaves agent chips out of what the prompt refers to. The editor shows its own agent chip when an agent is
+   * picked above the chat box or with `@`, and sending a prompt with it adds that agent to the board and runs the prompt
+   * as it.
    */
   agentId?: string;
   /** Colour of the chip's icon, any CSS colour, e.g. an agent's colour. The theme's icon colour when omitted. */
@@ -93,9 +95,11 @@ export interface UpmadeChatContextConfig {
    */
   clearOnSubmit?: UpmadeChatChipSource[];
   /**
-   * Whether typing `@` in the chat box opens a menu of the default agents (`UPMADE_CHAT_BOX_MENU_AGENT_ITEMS`). Picking
-   * one takes out what was typed for it and addresses the prompts to a new agent of that kind, which joins the board with
-   * the next prompt. Defaults to `true`.
+   * Whether typing `@` in the chat box opens a menu of what is on the board: the agents of this editor first, then the
+   * objects that can become chips. Picking writes `@` and its name into the text in place of what was typed, drawn
+   * highlighted (an agent's in its colour); an object also gets a chip (`source: 'mention'`). Mentioning an agent does
+   * not address the prompts to it. With nothing on the board, or nothing matching what was typed, the menu says so.
+   * Defaults to `true`.
    */
   agentMentions?: boolean;
 }
@@ -123,6 +127,11 @@ export interface UpmadeChatBoxAgent {
   color?: string;
   /** The agent's body: with it, the agent shows its face in its colour instead of the dot. */
   shape?: UpmadeAgentShape;
+  /**
+   * The agent is on its way out: its chip stays as it is but can't be picked or removed, until the agent is gone (in the
+   * editor: once its cursor has flown back behind the chip).
+   */
+  isLeaving?: boolean;
 }
 
 /** Emitted by the editor whenever its chat box chips change. */

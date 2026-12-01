@@ -597,9 +597,13 @@ describe('upmade-chat-box', () => {
       const emit = jest.fn();
       Object.defineProperty(component, 'menuItemSelect', { value: { emit } });
       await open(component);
+      const textarea = { focus: jest.fn() };
+      (component as any).textareaRef = textarea;
 
       select(component, component.visibleMenuItems[0]);
 
+      // Focus goes back to the input, so the box stays as it was.
+      expect(textarea.focus).toHaveBeenCalledWith({ preventScroll: true });
       expect(action).toHaveBeenCalledWith(item, null);
       expect(emit).toHaveBeenCalledWith({ item, parent: null });
       expect(component.menuAnchor).toBeNull();
@@ -625,6 +629,51 @@ describe('upmade-chat-box', () => {
       expect(secondAction).toHaveBeenCalledWith(second, groupB.children[0]);
       expect(emit).toHaveBeenCalledWith({ item: second, parent: groupB.children[0] });
       expect(component.menuAnchor).toBeNull();
+    });
+
+    it('keeps a box that expanded as its text grew expanded while the "+" and its menu have focus, until focus leaves the box', async () => {
+      const component = new UpmadeChatBox() as any;
+      const shadowRoot = { activeElement: null as unknown };
+      Object.defineProperty(component, 'host', { value: { shadowRoot } });
+      component.menuItems = [{ id: 'plain', label: 'Plain' }];
+      const textarea = { scrollTop: 0, scrollLeft: 0 };
+      component.textareaRef = textarea;
+      component.mode = 'expanded';
+      component.isAutoExpanded = true;
+      // Runs the check after the menu closed at once; other frames (the input's height) are not part of this.
+      const raf = jest.spyOn(globalThis as any, 'requestAnimationFrame').mockImplementation((callback: any) => {
+        if (callback === component.collapseIfFocusLeft) callback(0);
+        return 0;
+      });
+      const button = menuButton(component);
+      const element = {} as HTMLButtonElement;
+      button.props.ref(element);
+
+      // Pressing the "+" keeps the focused input focused.
+      shadowRoot.activeElement = textarea;
+      const press = { preventDefault: jest.fn() };
+      button.props.onMouseDown(press);
+      expect(press.preventDefault).toHaveBeenCalled();
+
+      // Focus moving to the "+", then into its menu, keeps the box expanded.
+      component.handleBlur({ relatedTarget: element });
+      await button.props.onClick({ stopPropagation: jest.fn() });
+      shadowRoot.activeElement = null;
+      button.props.onBlur();
+      component.handleBlur({ relatedTarget: null });
+      expect(component.mode).toBe('expanded');
+
+      // Closed with focus back in the input (e.g. "Mention"): still expanded.
+      shadowRoot.activeElement = textarea;
+      component.closeMenu();
+      expect(component.mode).toBe('expanded');
+
+      // Closed with focus outside the box: it collapses.
+      await button.props.onClick({ stopPropagation: jest.fn() });
+      shadowRoot.activeElement = null;
+      component.closeMenu();
+      expect(component.mode).toBe('collapsed');
+      raf.mockRestore();
     });
 
     it('gives the drilldown menu new items on every opening, so it starts at the root level', async () => {
@@ -797,12 +846,12 @@ describe('upmade-chat-box', () => {
       (component as any).scheduleCaretUpdate = jest.fn();
       (component as any).expandIfOverflowing = jest.fn();
       component.agentMentionsEnabled = true;
-      component.agentMentionItems = items as any;
+      component.mentionItems = items as any;
       component.isFocused = true;
       const queries = jest.fn();
       const selects = jest.fn();
       Object.defineProperty(component, 'agentMentionQueryChange', { value: { emit: queries } });
-      Object.defineProperty(component, 'agentMentionItemSelect', { value: { emit: selects } });
+      Object.defineProperty(component, 'mentionItemSelect', { value: { emit: selects } });
 
       /** The drill-down the menu renders, as its props. */
       const drilldown = () => findNode(component.render(), node => node?.type === 'upmade-drilldown-menu' && node.props?.virtualFocus)?.props;
@@ -888,7 +937,7 @@ describe('upmade-chat-box', () => {
       ]);
     });
 
-    it('moves the highlight with the arrow keys and picks with Enter, taking out what was typed for it', () => {
+    it('moves the highlight with the arrow keys and picks with Enter, writing the mention in place of what was typed', () => {
       const { component, textarea, type, press, queries, options, selects } = setup();
       type('make @ti');
       press('ArrowDown');
@@ -900,9 +949,8 @@ describe('upmade-chat-box', () => {
       const enter = press('Enter');
 
       expect(enter.preventDefault).toHaveBeenCalled();
-      // The agent is not written into the text: the app addresses the prompt to it instead.
-      expect(textarea.value).toBe('make');
-      expect(component.value).toBe('make');
+      expect(textarea.value).toBe('make @Pomodoro Timer ');
+      expect(component.value).toBe('make @Pomodoro Timer ');
       expect(selects).toHaveBeenLastCalledWith({ item: items[0], parent: null });
       expect(queries).toHaveBeenLastCalledWith(null);
       expect(options()).toEqual([]);
@@ -913,19 +961,19 @@ describe('upmade-chat-box', () => {
       const { textarea, type, press, drilldown, pick } = setup();
       type('@sh');
       press('Tab');
-      expect(textarea.value).toBe('');
+      expect(textarea.value).toBe('@Shape ');
 
       type('draw it @');
       const shiftEnter = press('Enter', { shiftKey: true });
       expect(shiftEnter.preventDefault).not.toHaveBeenCalled();
 
       pick(drilldown().items[0]);
-      expect(textarea.value).toBe('draw it');
+      expect(textarea.value).toBe('@Shape draw it @Pomodoro Timer ');
     });
 
     it('shows the items in a drill-down that leaves the focus in the input, with entries that open their children', () => {
       const { component, type, drilldown, input } = setup();
-      component.agentMentionItems = [
+      component.mentionItems = [
         { id: 'board', label: 'Board agent', icon: 'bot', color: '#123456' },
         { id: 'new', label: 'New Agent', icon: 'plus', children: [{ id: 'pink', label: 'Pink', icon: 'bot', color: '#FF6AB5' }] },
       ];
@@ -947,7 +995,7 @@ describe('upmade-chat-box', () => {
 
     it('filters level by level, keeping an entry with children while some of them match', () => {
       const { component, type, drilldown } = setup();
-      component.agentMentionItems = [
+      component.mentionItems = [
         { id: 'grace', label: 'Grace' },
         { id: 'new', label: 'New Agent', children: [{ id: 'pink', label: 'Pink' }, { id: 'green', label: 'Green' }] },
       ];
@@ -960,18 +1008,18 @@ describe('upmade-chat-box', () => {
       type('ee');
       expect(drilldown().items.map((item: any) => item.label)).toEqual(['New Agent']);
       type('x');
-      expect(drilldown()).toBeUndefined();
+      expect(drilldown().items.map((item: any) => item.label)).toEqual(['No matches']);
     });
 
-    it('emits agentMentionItemSelect with the agent and the entry it was picked under, once what was typed left the text', () => {
+    it('emits mentionItemSelect with the entry and the entry it was picked under, once the mention was written', () => {
       const { component, textarea, type, drilldown, pick, selects } = setup();
       const pink = { id: 'pink-2', label: 'Pink', mentionLabel: 'Pink 2' };
       const newAgent = { id: 'new', label: 'New Agent', children: [pink] };
-      component.agentMentionItems = [newAgent];
+      component.mentionItems = [newAgent];
       type('ask @pi');
 
       const [shownNewAgent] = drilldown().items;
-      selects.mockImplementation(() => expect(textarea.value).toBe('ask'));
+      selects.mockImplementation(() => expect(textarea.value).toBe('ask @Pink 2 '));
       pick(shownNewAgent.children[0], shownNewAgent);
 
       expect(selects).toHaveBeenCalledWith({ item: pink, parent: newAgent });
@@ -979,7 +1027,7 @@ describe('upmade-chat-box', () => {
 
     it('gives each new mention a menu of its own, which starts on its first level, but keeps it while the query changes', () => {
       const { component, type, press, textarea } = setup();
-      const menuKey = () => findNode(component.render(), node => node?.props?.class === 'chat-agent-mention-menu')?.props?.key;
+      const menuKey = () => findNode(component.render(), node => node?.props?.class?.['chat-agent-mention-menu'])?.props?.key;
       type('@');
       const first = menuKey();
       type('t');
@@ -1003,21 +1051,56 @@ describe('upmade-chat-box', () => {
       expect(menu.forwarded).toEqual(['ArrowDown', 'ArrowRight']);
     });
 
-    it('takes out what was typed with one space next to it, so no double space stays', () => {
+    it('writes the mention with a space after it, unless one follows already', () => {
       const { textarea, type, press } = setup();
       type('ask @t to draw');
       textarea.setSelectionRange(6, 6);
       (textarea as any).dispatchEvent();
       press('Enter');
-      expect(textarea.value).toBe('ask to draw');
+      expect(textarea.value).toBe('ask @Tim to draw');
 
       textarea.value = '';
       textarea.setSelectionRange(0, 0);
-      type('@t draw');
+      type('@t,');
       textarea.setSelectionRange(2, 2);
       (textarea as any).dispatchEvent();
       press('Enter');
-      expect(textarea.value).toBe('draw');
+      expect(textarea.value).toBe('@Tim ,');
+    });
+
+    it('draws the written mentions highlighted behind the input, an agent\'s in its colour, until their text is edited', () => {
+      const { component, textarea, type, press, pick, drilldown } = setup();
+      const highlights = () => findNode(component.render(), (node: any) => node?.props?.class === 'chat-input-highlights-text');
+      const marks = () =>
+        (highlights()?.children ?? []).flat().filter((node: any) => node?.type === 'mark').map((node: any) => [node.children.flat().join(''), node.props.style?.['--chat-mention-color']]);
+      const input = () => findNode(component.render(), (node: any) => node?.type === 'textarea');
+      component.mentionItems = [{ id: 'pink', label: 'Pink', color: '#FF6AB5' }, ...items] as any;
+
+      type('ask @pi');
+      press('Enter');
+      type('to tidy @sh');
+      pick(drilldown().items[0]);
+      expect(textarea.value).toBe('ask @Pink to tidy @Shape ');
+      expect(marks()).toEqual([
+        ['@Pink', '#FF6AB5'],
+        ['@Shape', undefined],
+      ]);
+      expect(input().props.class['has-highlights']).toBe(true);
+
+      // Edited, a mention is plain text again; with none left, the input draws its text itself.
+      textarea.value = 'ask @Pinky to tidy';
+      (component as any).handleInput({ target: textarea });
+      expect(highlights()).toBeNull();
+      expect(input().props.class['has-highlights']).toBe(false);
+    });
+
+    it('forgets the mentions once the text is empty, e.g. after sending', () => {
+      const { component, type, press } = setup();
+      type('@ti');
+      press('Enter');
+      expect((component as any).mentionMarks).toHaveLength(1);
+      component.onValueChange('');
+      expect((component as any).mentionMarks).toEqual([]);
     });
 
     it('closes the menu with Escape without leaving the box, until another mention starts', () => {
@@ -1035,9 +1118,15 @@ describe('upmade-chat-box', () => {
       expect(options().length).toBe(3);
     });
 
-    it('closes once nothing matches and stays closed without mentions', () => {
-      const { component, type, options, queries } = setup();
+    it('says so once nothing matches, as a disabled row that takes no keys but Escape, and stays closed without mentions', () => {
+      const { component, type, options, queries, press, drilldown, menu } = setup();
       type('@zz');
+      expect(options()).toEqual([['No matches', true]]);
+      expect(drilldown().items[0].isDisabled).toBe(true);
+      // Enter and the arrows are the input's: nothing is forwarded to the menu.
+      press('ArrowDown');
+      expect(menu.forwarded).toEqual([]);
+      press('Escape');
       expect(options()).toEqual([]);
 
       component.agentMentionsEnabled = false;
@@ -1045,6 +1134,45 @@ describe('upmade-chat-box', () => {
       expect(queries).toHaveBeenLastCalledWith(null);
       type(' @');
       expect(options()).toEqual([]);
+    });
+
+    it('says there is nothing to mention while it offers nothing, in the terms given', () => {
+      const { component, type, options } = setup();
+      component.mentionItems = [];
+      type('@');
+      expect(options()).toEqual([['Nothing on the board to mention', true]]);
+      component.terms = { 'chatBox.mention.empty': 'Nichts zum Erwähnen' };
+      expect(options()).toEqual([['Nichts zum Erwähnen', true]]);
+    });
+
+    it('dims the agents row while it is open, as the "+" menu does', () => {
+      const { component, type, press } = setup();
+      component.agentMentionItems = [{ id: 'pink', label: 'Pink' }];
+      const row = () => findNode(component.render(), (node: any) => node?.props?.class?.['chat-agents-row']);
+      expect(row().props.class['is-menu-open']).toBe(false);
+      type('@');
+      expect(row().props.class['is-menu-open']).toBe(true);
+      press('Escape');
+      expect(row().props.class['is-menu-open']).toBe(false);
+    });
+
+    it("shows an agent's face, as the agents row does, and other entries' icons", () => {
+      const { component, type, drilldown } = setup();
+      component.mentionItems = [{ id: 'pink', label: 'Pink', icon: 'bot', color: '#FF6AB5', shape: 'squircle' }, items[2]] as any;
+      type('@');
+      const [agent, shape] = drilldown().items;
+      expect(agent.icon).toBeUndefined();
+      expect(agent.iconSrc).toMatch(/^data:image\/svg\+xml;charset=utf-8,/);
+      const svg = decodeURIComponent(agent.iconSrc.split(',')[1]);
+      expect(svg).toContain('fill="#FF6AB5"');
+      expect(svg).not.toContain('<ellipse');
+      expect([shape.icon, shape.iconSrc]).toEqual(['shapes', undefined]);
+    });
+
+    it('lists its entries in rows as short as the "+" menu\'s', () => {
+      const { type, drilldown } = setup();
+      type('@');
+      expect(drilldown().style['--upmade-menu-item-height']).toBe('var(--upmade-chat-box-menu-item-height, 32px)');
     });
 
     it('leaves the Enter that confirms an input method composition alone, also as Safari sends it', () => {
@@ -1098,7 +1226,7 @@ describe('upmade-chat-box', () => {
 
     it('lists at most 50 matches, which the arrow keys wrap around', () => {
       const { component, type, press, options } = setup();
-      component.agentMentionItems = Array.from({ length: 120 }, (_, index) => ({ id: `n${index}`, label: `Note ${index}` }));
+      component.mentionItems = Array.from({ length: 120 }, (_, index) => ({ id: `n${index}`, label: `Note ${index}` }));
       type('@');
       expect(options()).toHaveLength(50);
 

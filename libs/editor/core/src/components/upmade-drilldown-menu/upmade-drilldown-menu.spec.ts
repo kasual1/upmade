@@ -147,6 +147,15 @@ describe('upmade-drilldown-menu', () => {
     expect(red.querySelector<HTMLElement>('.drilldown-item-label').style.color).not.toBe('');
   });
 
+  it('shows an image in place of the icon with iconSrc', () => {
+    component.items = [{ id: 'pink', label: 'Pink', icon: 'bot', iconSrc: 'data:image/svg+xml,face' }];
+    component.onItemsChange();
+    render();
+    const pink = root.querySelector<HTMLElement>('.drilldown-item');
+    expect(pink.querySelector('img.drilldown-item-image').getAttribute('src')).toBe('data:image/svg+xml,face');
+    expect(pink.querySelector('upmade-icon')).toBeNull();
+  });
+
   it('marks parents and disabled items for assistive technology', () => {
     expect(row('group').getAttribute('aria-haspopup')).toBe('menu');
     expect(row('group').getAttribute('aria-expanded')).toBe('false');

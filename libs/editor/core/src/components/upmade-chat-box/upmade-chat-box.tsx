@@ -7,11 +7,12 @@ import {
   UpmadeChatBoxAgentMentionItem,
   UpmadeChatBoxAgentMentionSelectEvent,
   UpmadeAgentMentionTrigger,
+  UpmadeAgentShape,
   UpmadeTermKey,
   filterAgentMentionMenu,
   findAgentMentionTrigger,
 } from '@upmade/core';
-import { renderAgentFace } from '../../helpers/agent-face';
+import { agentFaceMarkup, renderAgentFace } from '../../helpers/agent-face';
 
 export type UpmadeChatBoxMode = 'collapsed' | 'expanded';
 
@@ -35,8 +36,8 @@ export class UpmadeChatBox {
   /** Time in ms after the last caret movement before the caret starts blinking again. */
   private static readonly CARET_IDLE_DELAY = 150;
 
-  /** Distance in px between the `@` menu and the line of its `@`, as between the "+" menu and its button. */
-  private static readonly AGENT_MENTION_MENU_OFFSET = 4;
+  /** Distance in px between the `@` menu and the chips above the box (or the box, below it), as for the "+" menu. */
+  private static readonly AGENT_MENTION_MENU_GAP = 8;
 
   /** Space in px the `@` menu keeps from the edges that clip it. */
   private static readonly AGENT_MENTION_MENU_MARGIN = 8;
@@ -100,21 +101,26 @@ export class UpmadeChatBox {
   @Prop() menuItems: IUpmadeMenuItem[] = [];
 
   /**
-   * Whether typing `@` at the start of the text or after a space opens the menu of `agentMentionItems` at the `@`.
-   * Picking an agent removes what was typed (the `@` and what follows it) and emits `agentMentionItemSelect`: the agent
-   * is not written into the text, the app addresses the prompts to it instead (see `agent`).
+   * Whether typing `@` at the start of the text or after a space opens the menu of `mentionItems` at the `@`, and whether
+   * the agents row offers "Add agent" with the agents of `agentMentionItems`. Picking an entry of the `@` menu writes
+   * `@` and its name into the text in place of what was typed, drawn highlighted (in the entry's `color` when it has
+   * one), and emits `mentionItemSelect`, so the app can act on it too (e.g. add a chip for a mentioned object).
    */
   @Prop() agentMentionsEnabled: boolean = false;
 
-  /**
-   * What the `@` menu offers: agents to mention and, with `children`, entries that open a further level in place, as a
-   * drill-down (e.g. a group of agents). The box filters them by what is typed after `@`, level by level: agents whose names
-   * start with it first, then names with a word that does, then names and `keywords` that contain it, then the entries
-   * with children that match or have children that do. The input keeps focus all along: ↑ and ↓ move the highlight,
-   * which reaches the back row of a level an entry opened, → or Enter opens an entry's children, ← or Enter on the back
-   * row goes back, Enter or Tab picks. A menu that is open follows later changes.
-   */
+  /** The agents "Add agent" (and the "+" after the agents) offers to add; picking one emits `agentMentionItemSelect`. */
   @Prop() agentMentionItems: UpmadeChatBoxAgentMentionItem[] = [];
+
+  /**
+   * What the `@` menu offers, e.g. what is on the board: entries to mention and, with `children`, entries that open a
+   * further level in place, as a drill-down. The box filters them by what is typed after `@`, level by level: entries whose
+   * names start with it first, then names with a word that does, then names and `keywords` that contain it, then the
+   * entries with children that match or have children that do. With nothing to offer, or nothing matching, the menu shows
+   * a short notice instead (Escape closes it). The input keeps focus all along: ↑ and ↓ move the highlight, which reaches
+   * the back row of a level an entry opened, → or Enter opens an entry's children, ← or Enter on the back row goes back,
+   * Enter or Tab picks. A menu that is open follows later changes.
+   */
+  @Prop() mentionItems: UpmadeChatBoxAgentMentionItem[] = [];
 
   /** Emitted when an item of the "+" menu is picked, after its `action`. */
   @Event() menuItemSelect!: EventEmitter<IUpmadeMenuItemSelectEvent>;
@@ -125,11 +131,14 @@ export class UpmadeChatBox {
    */
   @Event() agentMentionQueryChange!: EventEmitter<string | null>;
 
-  /**
-   * Emitted when an agent of the `@` menu is picked, after what was typed for it left the text, with the entry whose
-   * level showed it (`null` on the first level), e.g. to tell an agent picked inside a group from one on the first level.
-   */
+  /** Emitted when an agent of the agents row's picker ("Add agent") is picked, with `parent: null`. */
   @Event() agentMentionItemSelect!: EventEmitter<UpmadeChatBoxAgentMentionSelectEvent>;
+
+  /**
+   * Emitted when an entry of the `@` menu is picked, after its mention was written into the text, with the entry whose
+   * level showed it (`null` on the first level).
+   */
+  @Event() mentionItemSelect!: EventEmitter<UpmadeChatBoxAgentMentionSelectEvent>;
 
   /** Emitted with the current text when the user submits the chat box. */
   @Event() chatSubmit!: EventEmitter<string>;
@@ -157,6 +166,17 @@ export class UpmadeChatBox {
   private caretRef?: HTMLDivElement;
 
   private caretMirror?: HTMLDivElement;
+
+  /**
+   * The mentions picked in the `@` menu for the current text, as they were written into it (`@Name`): each occurrence
+   * is drawn highlighted, an agent's in its colour. A mention whose text is edited is no longer found; they are all
+   * forgotten once the text is empty, e.g. after sending.
+   */
+  @State() mentionMarks: UpmadeChatBoxMentionMark[] = [];
+
+  /** The layer behind the input that draws its text with the mentions highlighted, and the text inside it. */
+  private highlightsRef?: HTMLDivElement;
+  private highlightsTextRef?: HTMLDivElement;
 
   private caretFrame?: number;
 
@@ -345,7 +365,8 @@ export class UpmadeChatBox {
   private selectNextAgent(): void {
     const selectedId = this.agent ? (this.agent.agentId ?? this.agent.id) : null;
     const index = this.agents.findIndex(agent => agent.id === selectedId);
-    const next = this.agents[(index + 1) % this.agents.length];
+    // The ones after it, then from the first; never one on its way out.
+    const next = [...this.agents.slice(index + 1), ...this.agents.slice(0, index + 1)].find(agent => !agent.isLeaving);
     // Selecting the selected agent again would let go of it.
     if (next && next.id !== selectedId) {
       this.agentSelect.emit(next);
@@ -384,6 +405,9 @@ export class UpmadeChatBox {
     if (this.textareaRef && this.textareaRef.value !== newValue) {
       this.textareaRef.value = newValue ?? '';
     }
+    if (!newValue && this.mentionMarks.length > 0) {
+      this.mentionMarks = [];
+    }
     this.updateAgentMentionTrigger();
 
     if (this.isAutoExpanded && !newValue) {
@@ -408,23 +432,51 @@ export class UpmadeChatBox {
     this.expandIfOverflowing();
     this.scheduleCaretUpdate();
     this.fitAgentMentionMenu();
+    this.syncHighlights();
   }
 
   /**
-   * Places the `@` menu at its `@`, over the box like the "+" menu over its button: below the line of the `@` where the
-   * menu fits, above it otherwise, on the side with more room when it fits on neither, where the menu's level scrolls.
-   * The menu stays on its side while it still fits there. At least one row shows. The menu's height is the drill-down's
+   * Lays the highlight layer out like the input: the same padding, font and wrapping, as wide as its text area (without
+   * a scrollbar), scrolled as far. Called after rendering, on scrolling and when the input's height settles.
+   */
+  private syncHighlights(): void {
+    const layer = this.highlightsRef;
+    const text = this.highlightsTextRef;
+    const textarea = this.textareaRef;
+    if (!layer || !text || !textarea) {
+      return;
+    }
+    const style = getComputedStyle(textarea);
+    Object.assign(layer.style, {
+      width: `${textarea.clientWidth}px`,
+      height: `${textarea.clientHeight}px`,
+      padding: style.padding,
+      font: style.font,
+      letterSpacing: style.letterSpacing,
+      lineHeight: style.lineHeight,
+      textIndent: style.textIndent,
+      whiteSpace: style.whiteSpace === 'pre' ? 'pre' : 'pre-wrap',
+      overflowWrap: 'break-word',
+      wordBreak: style.wordBreak,
+    });
+    text.style.transform = `translate(${-textarea.scrollLeft}px, ${-textarea.scrollTop}px)`;
+  }
+
+  /**
+   * Places the `@` menu where the "+" menu opens: where the agents row is, at the box's left edge, above the chips, so
+   * it never covers the box. Where it does not fit there, it goes below the box if there is more room, and its level
+   * scrolls where it fits on neither side. At least one row shows. The menu's height is the drill-down's
    * (`--upmade-portal-max-height`), and its side tells the drill-down where it grows (`data-upmade-portal-placement`).
    */
   private fitAgentMentionMenu(): void {
     const drilldown = this.agentMentionMenuRef;
     const menu = drilldown?.parentElement;
     const box = menu?.parentElement;
-    const textarea = this.textareaRef;
+    const chips = this.chipsRef;
     const trigger = this.agentMentionTrigger;
     // The drill-down renders its levels after the box: until it did, there is nothing to measure.
     const level = drilldown?.shadowRoot?.querySelector<HTMLElement>('.drilldown-level.current');
-    if (!drilldown?.isConnected || !menu || !box || !textarea || !trigger || !level) {
+    if (!drilldown?.isConnected || !menu || !box || !chips || !trigger || !level) {
       if (!trigger) {
         this.agentMentionClipElement = undefined;
         this.agentMentionMenuPlacement = null;
@@ -434,8 +486,10 @@ export class UpmadeChatBox {
     if (this.agentMentionClipElement === undefined) {
       this.agentMentionClipElement = this.findClippingAncestor();
     }
-    const anchor = this.measureAgentMentionAnchor(textarea, box, trigger.start);
     const boxRect = box.getBoundingClientRect();
+    const chipsRect = chips.getBoundingClientRect();
+    // The box's padding edge, which `top`, `bottom` and `left` are relative to.
+    const originX = boxRect.left + box.clientLeft;
     const originY = boxRect.top + box.clientTop;
     const clip = this.agentMentionClipElement?.getBoundingClientRect();
     const viewport = window.visualViewport;
@@ -444,63 +498,37 @@ export class UpmadeChatBox {
     const clipTop = Math.max(clip?.top ?? viewTop, viewTop);
     const clipBottom = Math.min(clip?.bottom ?? viewBottom, viewBottom);
 
-    const offset = UpmadeChatBox.AGENT_MENTION_MENU_OFFSET;
+    const gap = UpmadeChatBox.AGENT_MENTION_MENU_GAP;
     const margin = UpmadeChatBox.AGENT_MENTION_MENU_MARGIN;
     // The drill-down's border, and the level's padding around its rows.
     const chrome = drilldown.offsetHeight - drilldown.clientHeight;
     const style = getComputedStyle(level);
     const padding = (parseFloat(style.paddingTop) || 0) + (parseFloat(style.paddingBottom) || 0);
-    const gap = parseFloat(style.rowGap) || 0;
+    const rowGap = parseFloat(style.rowGap) || 0;
     const row = level.querySelector<HTMLElement>('.drilldown-back, .drilldown-item')?.offsetHeight ?? 0;
     // The menu's height without the room limit: all rows of the shown level, up to eight.
-    const natural = Math.min(level.scrollHeight, 8 * row + 7 * gap + padding) + chrome;
-    const roomBelow = clipBottom - (originY + anchor.bottom + offset) - margin;
-    const roomAbove = originY + anchor.top - offset - clipTop - margin;
+    const natural = Math.min(level.scrollHeight, 8 * row + 7 * rowGap + padding) + chrome;
+    // Above: its bottom where the agents row's is, a gap above the chips. Below: a gap under the box.
+    const aboveBottom = chipsRect.top - gap;
+    const belowTop = boxRect.bottom + gap;
+    const roomAbove = aboveBottom - clipTop - margin;
+    const roomBelow = clipBottom - belowTop - margin;
 
-    let placement = this.agentMentionMenuPlacement;
-    const fits = (side: 'below' | 'above') => natural <= (side === 'below' ? roomBelow : roomAbove);
-    if (!placement || !fits(placement)) {
-      placement = fits('below') ? 'below' : fits('above') ? 'above' : roomBelow >= roomAbove ? 'below' : 'above';
-    }
+    const placement = natural <= roomAbove || roomAbove >= roomBelow ? 'above' : 'below';
     this.agentMentionMenuPlacement = placement;
 
-    const room = Math.floor(placement === 'below' ? roomBelow : roomAbove);
+    const room = Math.floor(placement === 'above' ? roomAbove : roomBelow);
     drilldown.style.setProperty('--upmade-portal-max-height', `${Math.max(row + padding + chrome, room)}px`);
     menu.setAttribute('data-upmade-portal-placement', placement);
-    menu.style.left = `${Math.max(0, Math.min(anchor.left, box.clientWidth - menu.offsetWidth))}px`;
-    if (placement === 'below') {
-      menu.style.top = `${anchor.bottom + offset}px`;
-      menu.style.bottom = 'auto';
-    } else {
+    menu.style.left = `${chipsRect.left - originX}px`;
+    if (placement === 'above') {
       menu.style.top = 'auto';
-      menu.style.bottom = `${box.clientHeight - anchor.top + offset}px`;
+      menu.style.bottom = `${originY + box.clientHeight - aboveBottom}px`;
+    } else {
+      menu.style.top = `${belowTop - originY}px`;
+      menu.style.bottom = 'auto';
     }
     menu.style.visibility = 'visible';
-  }
-
-  /**
-   * Where the `@` of a mention is drawn, relative to the box's padding edge: its left edge and the top and bottom of its
-   * line, kept within the visible part of the input when the text scrolled.
-   */
-  private measureAgentMentionAnchor(textarea: HTMLTextAreaElement, box: HTMLElement, start: number): { left: number; top: number; bottom: number } {
-    const mirror = this.getTextMirror(textarea);
-    const marker = document.createElement('span');
-    marker.textContent = textarea.value[start] ?? '@';
-    mirror.textContent = textarea.value.slice(0, start);
-    mirror.appendChild(marker);
-    // The rest of the text, so the line wraps as in the input.
-    mirror.appendChild(document.createTextNode(textarea.value.slice(start + 1)));
-
-    const inputRect = textarea.getBoundingClientRect();
-    const boxRect = box.getBoundingClientRect();
-    const originX = inputRect.left + textarea.clientLeft - textarea.scrollLeft - boxRect.left - box.clientLeft;
-    const inputTop = inputRect.top + textarea.clientTop - boxRect.top - box.clientTop;
-    const originY = inputTop - textarea.scrollTop;
-    const lineHeight = marker.offsetHeight;
-    const top = Math.min(Math.max(originY + marker.offsetTop, inputTop), inputTop + textarea.clientHeight - lineHeight);
-    const left = originX + marker.offsetLeft;
-    mirror.textContent = '';
-    return { left, top, bottom: top + lineHeight };
   }
 
   /**
@@ -603,6 +631,7 @@ export class UpmadeChatBox {
       this.caretFrame = undefined;
       this.updateInputHeight();
       this.updateCaret();
+      this.syncHighlights();
       this.updateAgentMentionTrigger();
     });
   };
@@ -749,6 +778,7 @@ export class UpmadeChatBox {
   /** The caret, and an open `@` menu with its `@`, follow the text when it scrolls. */
   private handleInputScroll = (): void => {
     this.scheduleCaretUpdate();
+    this.syncHighlights();
     if (this.isWatchingAgentMentionRoom) {
       this.scheduleAgentMentionMenuFit();
     }
@@ -802,18 +832,36 @@ export class UpmadeChatBox {
     });
   }
 
-  private handleBlur = (): void => {
+  private handleBlur = (event?: FocusEvent): void => {
     this.isFocused = false;
     this.updateAgentMentionTrigger();
-    if (this.isAutoExpanded) {
-      this.isAutoExpanded = false;
-      this.mode = 'collapsed';
-      if (this.textareaRef) {
-        this.textareaRef.scrollTop = 0;
-        this.textareaRef.scrollLeft = 0;
-      }
+    // Focus going to the "+" or into its menu stays in the box: it stays expanded until focus leaves the box.
+    if (!this.menuAnchor && (!event || event.relatedTarget !== this.menuButtonRef)) {
+      this.collapseAutoExpanded();
     }
     this.scheduleCaretUpdate();
+  };
+
+  /** Collapses a box that expanded on its own as its text grew past one row. */
+  private collapseAutoExpanded(): void {
+    if (!this.isAutoExpanded) {
+      return;
+    }
+    this.isAutoExpanded = false;
+    this.mode = 'collapsed';
+    if (this.textareaRef) {
+      this.textareaRef.scrollTop = 0;
+      this.textareaRef.scrollLeft = 0;
+    }
+  }
+
+  /** Collapses a box that expanded on its own once focus is no longer in it (its input, its "+" or the open menu). */
+  private collapseIfFocusLeft = (): void => {
+    const active = this.host?.shadowRoot?.activeElement;
+    if (this.menuAnchor || active === this.textareaRef || active === this.menuButtonRef) {
+      return;
+    }
+    this.collapseAutoExpanded();
   };
 
   private handleKeyDown = (event: KeyboardEvent): void => {
@@ -880,13 +928,13 @@ export class UpmadeChatBox {
       return null;
     }
     // The agent picker slides over the row, centred above the box; the agents behind it dim, as they do while the "+"
-    // menu, which opens over them, is open.
+    // menu or the `@` menu, which open over them, is open.
     return (
       <div
         class={{
           'chat-agents-row': true,
           'is-picking': !!this.agentMenuAnchor && !this.isAgentMenuClosing,
-          'is-menu-open': !!this.menuAnchor,
+          'is-menu-open': !!this.menuAnchor || (this.agentMentionsEnabled && !!this.agentMentionTrigger),
         }}
       >
         {row}
@@ -976,6 +1024,51 @@ export class UpmadeChatBox {
     );
   }
 
+  /**
+   * The text split into plain parts and the mentions of `mentionMarks`, found where they stand on their own: at the
+   * start or after a space, and followed by the end, a space or punctuation. Longer mentions win where they overlap.
+   * `null` while no mention is found.
+   */
+  private getHighlightedParts(): { text: string; mark?: UpmadeChatBoxMentionMark }[] | null {
+    const text = this.value ?? '';
+    const marks = this.mentionMarks;
+    if (!text || marks.length === 0) {
+      return null;
+    }
+    const cache = this.highlightCache;
+    if (cache?.text === text && cache.marks === marks) {
+      return cache.parts;
+    }
+    const found: { start: number; end: number; mark: UpmadeChatBoxMentionMark }[] = [];
+    for (const mark of [...marks].sort((a, b) => b.text.length - a.text.length)) {
+      let index = text.indexOf(mark.text);
+      while (index >= 0) {
+        const end = index + mark.text.length;
+        const standsAlone = (index === 0 || /\s/.test(text[index - 1])) && (end === text.length || !/[\p{L}\p{N}_]/u.test(text[end]));
+        if (standsAlone && !found.some(other => index < other.end && end > other.start)) {
+          found.push({ start: index, end, mark });
+        }
+        index = text.indexOf(mark.text, index + 1);
+      }
+    }
+    let parts: { text: string; mark?: UpmadeChatBoxMentionMark }[] | null = null;
+    if (found.length > 0) {
+      found.sort((a, b) => a.start - b.start);
+      parts = [];
+      let at = 0;
+      for (const { start, end, mark } of found) {
+        if (start > at) parts.push({ text: text.slice(at, start) });
+        parts.push({ text: text.slice(start, end), mark });
+        at = end;
+      }
+      if (at < text.length) parts.push({ text: text.slice(at) });
+    }
+    this.highlightCache = { text, marks, parts };
+    return parts;
+  }
+
+  private highlightCache: { text: string; marks: UpmadeChatBoxMentionMark[]; parts: { text: string; mark?: UpmadeChatBoxMentionMark }[] | null } | null = null;
+
   /** Focuses the input, e.g. once the user picked an agent to message elsewhere. */
   @Method()
   async setFocus(): Promise<void> {
@@ -1054,7 +1147,7 @@ export class UpmadeChatBox {
   /** The items the `@` menu shows for what is typed; empty while it is closed. */
   private getVisibleAgentMentionItems(): UpmadeChatBoxAgentMentionItem[] {
     const query = this.agentMentionTrigger?.query;
-    return query === undefined ? [] : this.filterAgentMentionMenuItems(this.agentMentionItems ?? [], query);
+    return query === undefined ? [] : this.filterAgentMentionMenuItems(this.mentionItems ?? [], query);
   }
 
   /** The entries a query leaves, level by level, as many on each as the menu lists. */
@@ -1078,10 +1171,13 @@ export class UpmadeChatBox {
     const sources = new Map<IUpmadeMenuItem, UpmadeChatBoxAgentMentionItem>();
     const convert = (level: UpmadeChatBoxAgentMentionItem[]): IUpmadeMenuItem[] =>
       level.map(item => {
+        // An agent with a body shows its face, as in the agents row; other entries their icon.
+        const face = item.shape ? this.getAgentFaceSrc(item.shape, item.color) : undefined;
         const menuItem: IUpmadeMenuItem = {
           id: item.id,
           label: item.label,
-          icon: item.icon,
+          icon: face ? undefined : item.icon,
+          iconSrc: face,
           iconColor: item.color,
           children: item.children?.length ? convert(item.children) : undefined,
         };
@@ -1093,7 +1189,20 @@ export class UpmadeChatBox {
     return menuItems;
   }
 
-  /** An agent picked in the drill-down: its mention goes into the text, then `agentMentionItemSelect` tells which. */
+  /** An agent's face as an image source, as `agentFaceMarkup` draws it (with hands, without cheeks), once per look. */
+  private getAgentFaceSrc(shape: UpmadeAgentShape, color: string | undefined): string {
+    const key = `${shape}\u0000${color ?? ''}`;
+    let src = this.agentFaceSrcs.get(key);
+    if (!src) {
+      src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(agentFaceMarkup(shape, color ?? '#FF6AB5'))}`;
+      this.agentFaceSrcs.set(key, src);
+    }
+    return src;
+  }
+
+  private readonly agentFaceSrcs = new Map<string, string>();
+
+  /** An entry picked in the drill-down: what was typed for it leaves the text, then `mentionItemSelect` tells which. */
   private handleAgentMentionDrilldownSelect = (event: CustomEvent<IUpmadeMenuItemSelectEvent>): void => {
     event.stopPropagation();
     const sources = this.agentMentionDrilldownCache?.sources;
@@ -1103,7 +1212,7 @@ export class UpmadeChatBox {
     }
     const parent = event.detail.parent ? sources.get(event.detail.parent) ?? null : null;
     this.pickAgentMention(item);
-    this.agentMentionItemSelect.emit({ item, parent });
+    this.mentionItemSelect.emit({ item, parent });
   };
 
   /** Keys the drill-down handles while the `@` menu is open; the input keeps focus and forwards them. */
@@ -1115,7 +1224,8 @@ export class UpmadeChatBox {
       return false;
     }
     const menu = this.agentMentionMenuRef;
-    if (this.getVisibleAgentMentionItems().length > 0 && menu?.isConnected) {
+    const hasItems = this.getVisibleAgentMentionItems().length > 0;
+    if ((hasItems || this.isMentionNoticeShown()) && menu?.isConnected) {
       if (event.key === 'Escape') {
         event.preventDefault();
         event.stopPropagation();
@@ -1123,7 +1233,8 @@ export class UpmadeChatBox {
         this.updateAgentMentionTrigger();
         return true;
       }
-      if (UpmadeChatBox.AGENT_MENTION_MENU_KEYS.has(event.key)) {
+      // The notice alone takes no keys: Enter still sends, the arrows still move the caret.
+      if (hasItems && UpmadeChatBox.AGENT_MENTION_MENU_KEYS.has(event.key)) {
         // Dispatched synchronously: the drill-down marks a key it used, which then does nothing in the input.
         const forwarded = new KeyboardEvent('keydown', { key: event.key, shiftKey: event.shiftKey, cancelable: true });
         menu.dispatchEvent(forwarded);
@@ -1137,8 +1248,9 @@ export class UpmadeChatBox {
   }
 
   /**
-   * Removes what was typed for an agent picked in the `@` menu, the `@` and what follows it up to the caret, with a
-   * space next to it so no double space stays. It is one edit, which a single undo takes back.
+   * Writes an entry picked in the `@` menu into the text in place of what was typed for it (the `@` and what follows it
+   * up to the caret): `@` and its name (`mentionLabel` or `label`), then a space unless one follows. The mention is drawn
+   * highlighted from then on, in the entry's `color` when it has one. It is one edit, which a single undo takes back.
    */
   private pickAgentMention(item: UpmadeChatBoxAgentMentionItem): void {
     const textarea = this.textareaRef;
@@ -1146,16 +1258,16 @@ export class UpmadeChatBox {
     if (!textarea || !trigger || !item) {
       return;
     }
-    const text = textarea.value;
-    let start = trigger.start;
-    let end = textarea.selectionStart;
-    if (/\s/.test(text[end] ?? '') && (start === 0 || /\s/.test(text[start - 1]))) {
-      end++;
-    } else if (end === text.length && start > 0 && /\s/.test(text[start - 1])) {
-      start--;
+    const mention = `@${item.mentionLabel ?? item.label}`;
+    const end = textarea.selectionStart;
+    const next = textarea.value[end] ?? '';
+    textarea.setSelectionRange(trigger.start, end);
+    if (!this.mentionMarks.some(mark => mark.text === mention && mark.color === item.color)) {
+      this.mentionMarks = [...this.mentionMarks, { text: mention, color: item.color }];
     }
-    textarea.setSelectionRange(start, end);
-    this.replaceSelection('');
+    // What was written is no mention being typed: the menu stays closed for it, as after Escape.
+    this.dismissedAgentMentionStart = trigger.start;
+    this.replaceSelection(/\s/.test(next) ? mention : `${mention} `);
     this.updateAgentMentionTrigger();
   }
 
@@ -1185,18 +1297,53 @@ export class UpmadeChatBox {
     }
   }
 
+  /**
+   * Whether the `@` menu shows its notice: a mention is being typed, but there is nothing to mention, or nothing matches
+   * what was typed.
+   */
+  private isMentionNoticeShown(): boolean {
+    return this.agentMentionsEnabled && !!this.agentMentionTrigger && this.getVisibleAgentMentionItems().length === 0;
+  }
+
+  /** The `@` menu's notice as its only, disabled, row. */
+  private getMentionNoticeItems(): IUpmadeMenuItem[] {
+    const isEmpty = (this.mentionItems ?? []).length === 0;
+    const label = isEmpty
+      ? this.terms['chatBox.mention.empty'] ?? 'Nothing on the board to mention'
+      : this.terms['chatBox.mention.noMatch'] ?? 'No matches';
+    const cache = this.mentionNoticeCache;
+    if (cache?.label === label) {
+      return cache.items;
+    }
+    const items: IUpmadeMenuItem[] = [{ id: 'upmade-chat-box-mention-notice', label, isDisabled: true }];
+    this.mentionNoticeCache = { label, items };
+    return items;
+  }
+
+  private mentionNoticeCache: { label: string; items: IUpmadeMenuItem[] } | null = null;
+
   private renderAgentMentionMenu() {
-    const items = this.getAgentMentionDrilldownItems();
+    let items = this.getAgentMentionDrilldownItems();
+    const isNotice = items.length === 0 && this.isMentionNoticeShown();
+    if (isNotice) {
+      items = this.getMentionNoticeItems();
+    }
     if (items.length === 0) {
       return null;
     }
     const trigger = this.agentMentionTrigger;
     return (
-      <div key={`agent-mention-menu-${this.agentMentionMenuCount}`} class="chat-agent-mention-menu" onMouseDown={this.preventFocusChange}>
+      <div
+        key={`agent-mention-menu-${this.agentMentionMenuCount}`}
+        class={{ 'chat-agent-mention-menu': true, 'is-notice': isNotice }}
+        onMouseDown={this.preventFocusChange}
+      >
+        {/* Rows as short as the "+" menu's. */}
         <upmade-drilldown-menu
           ref={this.setAgentMentionMenuRef}
           virtualFocus={true}
           items={items}
+          style={UpmadeChatBox.MENU_STYLE}
           // A new mention or query highlights its best match; new items keep the highlighted agent.
           highlightKey={trigger ? `${trigger.start}\u0000${trigger.query}` : undefined}
           backLabel={this.terms['chatBox.menu.back'] ?? 'Back'}
@@ -1438,6 +1585,15 @@ export class UpmadeChatBox {
 
   private closeMenu = () => {
     this.menuAnchor = null;
+    // Where focus goes from the menu (back to the input, e.g. for "Mention") settles first.
+    requestAnimationFrame(this.collapseIfFocusLeft);
+  };
+
+  /** Pressing the "+" keeps the input focused (and the box expanded); its menu opens all the same. */
+  private keepInputFocus = (event: MouseEvent): void => {
+    if (this.host.shadowRoot?.activeElement === this.textareaRef) {
+      event.preventDefault();
+    }
   };
 
   private async resolveMenuItems(): Promise<IUpmadeMenuItem[]> {
@@ -1483,6 +1639,8 @@ export class UpmadeChatBox {
     const { item: shownItem, parent: shownParent } = event.detail;
     const item = this.configuredMenuItems.get(shownItem) ?? shownItem;
     const parent = shownParent ? this.configuredMenuItems.get(shownParent) ?? shownParent : null;
+    // Back to the input, before the menu closes: a picked item never collapses the box, and typing goes on.
+    this.textareaRef?.focus({ preventScroll: true });
     this.closeMenu();
     if (!item.isDisabled) {
       try {
@@ -1510,7 +1668,9 @@ export class UpmadeChatBox {
         aria-haspopup="menu"
         aria-expanded={String(isOpen)}
         disabled={this.disabled}
+        onMouseDown={this.keepInputFocus}
         onClick={this.toggleMenu}
+        onBlur={this.collapseIfFocusLeft}
       >
         <upmade-icon name="plus" size={16} aria-hidden="true"></upmade-icon>
       </button>,
@@ -1547,6 +1707,9 @@ export class UpmadeChatBox {
     // While the agent works, an empty box shows a shimmering label in place of the placeholder.
     const showThinking = this.loading && !this.value;
     const thinkingLabel = this.terms['chatBox.thinking'] ?? 'Thinking...';
+    // The text with its mentions highlighted, drawn behind the input, whose own text then turns transparent; nothing
+    // while no mention is in the text, or while the collapsed box previews its first line.
+    const highlights = showPreview ? null : this.getHighlightedParts();
 
     return (
       <Host>
@@ -1556,9 +1719,29 @@ export class UpmadeChatBox {
           {this.renderAgentMentionMenu()}
           <div class={{ 'chat-input-container': true, collapsed: this.mode === 'collapsed', 'has-preview': showPreview, 'is-thinking': showThinking, 'has-menu': this.menuItems?.length > 0 }}>
             {this.renderMenu()}
+            {highlights && (
+              <div class="chat-input-highlights" ref={el => (this.highlightsRef = el)} aria-hidden="true">
+                <div class="chat-input-highlights-text" ref={el => (this.highlightsTextRef = el)}>
+                  {highlights.map(part =>
+                    part.mark ? (
+                      <mark
+                        class={{ 'chat-mention': true, 'has-color': !!part.mark.color }}
+                        style={part.mark.color ? { '--chat-mention-color': part.mark.color } : undefined}
+                      >
+                        {part.text}
+                      </mark>
+                    ) : (
+                      part.text
+                    ),
+                  )}
+                  {/* Keeps a trailing line break's empty line, as in the input. */}
+                  {'\u200b'}
+                </div>
+              </div>
+            )}
             <textarea
               ref={el => (this.textareaRef = el)}
-              class={{ 'chat-input': true, scrollable: this.isScrollable }}
+              class={{ 'chat-input': true, scrollable: this.isScrollable, 'has-highlights': !!highlights }}
               value={this.value}
               placeholder={showThinking ? '' : this.resolvedPlaceholder}
               aria-label={this.resolvedPlaceholder}
@@ -1607,4 +1790,12 @@ export class UpmadeChatBox {
       </Host>
     );
   }
+}
+
+/** A mention written into the chat box's text, drawn highlighted wherever its text stands on its own. */
+interface UpmadeChatBoxMentionMark {
+  /** The mention as written, e.g. `@Pink`. */
+  text: string;
+  /** Its colour, e.g. an agent's; without one, it is highlighted like an object. */
+  color?: string;
 }

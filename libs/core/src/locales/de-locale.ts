@@ -117,6 +117,8 @@ export const DE_LOCALE: UpmadeLocale = {
     'chatBox.menu.selection': 'Objekte',
     'chatBox.menu.file': 'Datei',
     'chatBox.menu.mention': 'Erwähnen',
+    'chatBox.mention.empty': 'Nichts auf dem Board zum Erwähnen',
+    'chatBox.mention.noMatch': 'Keine Treffer',
     'chatBox.agentMentions': 'Agenten zum Erwähnen',
 
     // Utility panel

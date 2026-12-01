@@ -6,6 +6,11 @@ export interface IUpmadeMenuItem<T = any> {
   icon?: UpmadeIconName;
   /** Colour of the icon only, e.g. to tell items apart by colour while their labels stay readable. Defaults to `color`. */
   iconColor?: string;
+  /**
+   * An image shown in place of `icon`, as a URL (e.g. a `data:` URL of SVG markup), such as an agent's face. Supported
+   * by the drill-down menu (`upmade-drilldown-menu`).
+   */
+  iconSrc?: string;
   iconTooltip?: string;
   color?: string;
   value?: T;

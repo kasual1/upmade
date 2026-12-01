@@ -117,6 +117,8 @@ export const NL_LOCALE: UpmadeLocale = {
     'chatBox.menu.selection': 'Objecten',
     'chatBox.menu.file': 'Bestand',
     'chatBox.menu.mention': 'Vermelden',
+    'chatBox.mention.empty': 'Niets op het bord om te vermelden',
+    'chatBox.mention.noMatch': 'Geen resultaten',
     'chatBox.agentMentions': 'Agenten om te vermelden',
 
     // Utility panel

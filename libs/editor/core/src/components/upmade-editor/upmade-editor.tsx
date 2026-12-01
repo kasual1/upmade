@@ -1336,10 +1336,10 @@ export class UpmadeEditor {
   }
 
   /**
-   * What the chat box's `@` menu offers: every default agent (`UPMADE_CHAT_BOX_MENU_AGENT_ITEMS`). Each pick addresses a
-   * new agent, so the same one can join the board more than once: named after the item, with a counter while that name
-   * is taken ("Pink 2", "Pink 3"), and with an ID of its own. It joins the board once a prompt is sent to it. Agents on
-   * the board are addressed from the agents above the chat box. Nothing while `chatContext.agentMentions` is `false`.
+   * What the chat box's "Add agent" offers: every default agent (`UPMADE_CHAT_BOX_MENU_AGENT_ITEMS`). Each pick addresses
+   * a new agent, so the same one can join the board more than once: named after the item, with a counter while that name
+   * is taken ("Pink 2", "Pink 3"), and with an ID of its own. It joins the board as it is picked. Nothing while
+   * `chatContext.agentMentions` is `false`.
    */
   private getChatAgentMentionItems(): UpmadeChatBoxAgentMentionItem[] {
     const isEnabled = this.chatContext?.agentMentions !== false;
@@ -1363,6 +1363,90 @@ export class UpmadeEditor {
     }
     this.chatAgentMentionItemsCache = { isEnabled, agents: this.agents, pending: this.pendingChatBoxAgents, terms: this.resolvedTerms, items };
     return items;
+  }
+
+  /**
+   * What the chat box's `@` menu offers: what is on the board. First this editor's agents (a collaborator's run in their
+   * tab and take no prompts from here), then the objects that can become chips, named and with icons as their chips
+   * would be. The chat box writes a picked entry into the text as `@Name`; an agent stays only a mention there (the
+   * prompts keep going to the agent they were addressed to), an object also gets its chip (`source: 'mention'`).
+   * The objects are those of the board when the `@` menu opened, kept current while it is open. Nothing while
+   * `chatContext.agentMentions` is `false`.
+   */
+  private getChatMentionItems(): UpmadeChatBoxAgentMentionItem[] {
+    const isEnabled = this.chatContext?.agentMentions !== false;
+    const cached = this.chatMentionItemsCache;
+    if (
+      cached &&
+      cached.isEnabled === isEnabled &&
+      cached.agents === this.agents &&
+      cached.objects === this.chatMentionObjects &&
+      cached.terms === this.resolvedTerms &&
+      cached.chatContext === this.chatContext
+    ) {
+      return cached.items;
+    }
+    const items: UpmadeChatBoxAgentMentionItem[] = [];
+    const targets = new Map<string, UpmadeChatMentionTarget>();
+    if (isEnabled) {
+      const agentKeyword = this.resolvedTerms["chatBox.menu.agent"] ?? "Agents";
+      for (const agent of this.getLocalAgents()) {
+        if (agent.isLeaving) continue;
+        const id = `${CHAT_MENTION_AGENT_PREFIX}${agent.id}`;
+        items.push({ id, label: agent.name, icon: "bot", color: agent.color, shape: this.getChatBoxAgentShape(agent.color), keywords: [agentKeyword] });
+        targets.set(id, { kind: "agent", agentId: agent.id });
+      }
+      for (const object of this.chatMentionObjects) {
+        const chip = this.createChatChip(object, "mention");
+        if (!chip) {
+          continue;
+        }
+        const id = `${CHAT_MENTION_OBJECT_PREFIX}${object.id}`;
+        items.push({ id, label: chip.label, icon: chip.icon });
+        targets.set(id, { kind: "object", object });
+      }
+    }
+    this.chatMentionTargets = targets;
+    this.chatMentionItemsCache = { isEnabled, agents: this.agents, objects: this.chatMentionObjects, terms: this.resolvedTerms, chatContext: this.chatContext, items };
+    return items;
+  }
+
+  /**
+   * The chat box's `@` menu opened or closed (`query` is `null` once it closed). On opening, the objects on the board are
+   * read once; `handleObjectsChange` keeps them current while the menu is open.
+   */
+  private async handleChatMentionQueryChange(query: string | null): Promise<void> {
+    const isOpen = query !== null;
+    if (isOpen === this.isChatMentionOpen) {
+      return;
+    }
+    this.isChatMentionOpen = isOpen;
+    if (isOpen) {
+      await this.readChatMentionObjects();
+    }
+  }
+
+  /** Reads the objects on the board for the `@` menu, without the selection group and box, which are not objects of their own. */
+  private async readChatMentionObjects(): Promise<void> {
+    try {
+      const objects = await this.engineRef.findObjects(() => true);
+      if (this.isChatMentionOpen) {
+        this.chatMentionObjects = objects;
+      }
+    } catch (error) {
+      console.error("[Upmade] Reading the objects to mention failed:", error);
+    }
+  }
+
+  /**
+   * An entry picked in the `@` menu, which the chat box wrote into the text: an object gets a chip. An agent is only
+   * mentioned; the prompts keep going to the agent they were addressed to.
+   */
+  private handleChatMentionItemSelect(detail: UpmadeChatBoxAgentMentionSelectEvent): void {
+    const target = this.chatMentionTargets.get(detail.item.id);
+    if (target?.kind === "object") {
+      this.chatChipsState.addObjects([target.object], "mention");
+    }
   }
 
   /**
@@ -1392,7 +1476,7 @@ export class UpmadeEditor {
 
   /**
    * Adds an agent the user picked to the agents above the chat box right away, and addresses the prompts to it. It
-   * joins the board with the first prompt sent to it; until then it waits there, so several can be picked at once.
+   * waits there only until the engine reports it on the board (see `handleAgentMentionItemSelect`).
    */
   private addPendingChatBoxAgent(agent: UpmadeChatBoxAgent): void {
     if (!this.pendingChatBoxAgents.some((pending) => pending.id === agent.id)) {
@@ -2023,6 +2107,9 @@ export class UpmadeEditor {
 
   handleObjectsChange(event: CustomEvent<UpmadeBaseObject[]>) {
     event.stopPropagation();
+    if (this.isChatMentionOpen) {
+      void this.readChatMentionObjects();
+    }
     this.objectsChange.emit(event.detail);
   }
 
@@ -2109,11 +2196,11 @@ export class UpmadeEditor {
     }
     this.followChatBoxAgentOrder();
     // An addressed agent that left the board, e.g. removed with its chip's remove button, is no longer addressed. One picked but
-    // not on the board yet stays: it joins with the next prompt.
+    // not reported on the board yet stays: it is joining it.
     if (wasOnBoard && !this.agents.some((agent) => agent.id === addressed)) {
       // Like the remove button above the chat box: the next agent there takes over.
       const remaining = new Set(this.getChatBoxAgents().map((agent) => agent.id));
-      this.selectNextChatBoxAgent(addressed, shownBefore, (id) => !remaining.has(id));
+      this.selectNextChatBoxAgent(addressed, shownBefore, (id) => !remaining.has(id) || this.isChatBoxAgentLeaving(id));
     }
     this.agentsChange.emit(event.detail);
   }
@@ -2144,7 +2231,7 @@ export class UpmadeEditor {
   /** Addresses the chat box's prompts to an agent on the board and focuses the input. */
   private messageAgent(agentId: string): void {
     const agent = this.getLocalAgents().find((candidate) => candidate.id === agentId);
-    if (!agent || !this.isChatBoxVisible) {
+    if (!agent || agent.isLeaving || !this.isChatBoxVisible) {
       return;
     }
     this.setChatBoxAgent({ id: agent.id, name: agent.name, color: agent.color });
@@ -2183,6 +2270,21 @@ export class UpmadeEditor {
     },
   });
 
+  /** The objects the `@` menu offers, read when it opened. */
+  @State() chatMentionObjects: UpmadeBaseObject[] = [];
+  /** Whether the chat box's `@` menu is open, i.e. a mention is being typed. */
+  private isChatMentionOpen = false;
+  /** What each entry of the `@` menu stands for, by its ID. */
+  private chatMentionTargets = new Map<string, UpmadeChatMentionTarget>();
+  private chatMentionItemsCache: {
+    isEnabled: boolean;
+    agents: (UpmadeAgentPresence | UpmadeRemoteAgentPresence)[];
+    objects: UpmadeBaseObject[];
+    terms: Partial<Record<UpmadeTermKey, string>>;
+    chatContext: UpmadeChatContextConfig | undefined;
+    items: UpmadeChatBoxAgentMentionItem[];
+  } | null = null;
+
   private chatAgentMentionItemsCache: {
     isEnabled: boolean;
     agents: (UpmadeAgentPresence | UpmadeRemoteAgentPresence)[];
@@ -2197,13 +2299,15 @@ export class UpmadeEditor {
   }
 
   /**
-   * An agent picked in the `@` menu: the chat box's prompts are addressed to it, shown selected above the chat box. The
-   * new agent joins the board with the first prompt sent to it (`sendAsChatBoxAgent`), named after its entry, e.g.
-   * "Pink 2".
+   * An agent picked with "Add agent" joins the board right away, named after its entry, e.g. "Pink 2": its cursor
+   * appears behind its chip, and it counts among the agents on the board (e.g. in the `@` menu and `agentsChange`). It is
+   * shown selected above the chat box at once, and the chat box's prompts are addressed to it.
    */
   private handleAgentMentionItemSelect(detail: UpmadeChatBoxAgentMentionSelectEvent): void {
     const { item } = detail;
-    this.addPendingChatBoxAgent({ id: item.id, label: item.mentionLabel ?? item.label, color: item.color, shape: item.shape });
+    const label = item.mentionLabel ?? item.label;
+    this.addPendingChatBoxAgent({ id: item.id, label, color: item.color, shape: item.shape });
+    void this.addChatBoxAgentToBoard(item.id, label, item.color);
   }
 
   /** Builds a chip with the default title, type icon and element name, then applies `chatContext.chip`. */
@@ -2414,8 +2518,7 @@ export class UpmadeEditor {
 
   /**
    * The agents the chat box shows above itself, in the order they came: this editor's agents on the board and the
-   * agents picked in the chat box that have not joined the board yet, each of which joins with the first prompt sent to
-   * it. An agent keeps its place when it joins.
+   * agents picked in the chat box that the engine has not reported on it yet. An agent keeps its place when it does.
    */
   private getChatBoxAgents(): UpmadeChatBoxAgent[] {
     const cached = this.chatBoxAgentsCache;
@@ -2429,7 +2532,7 @@ export class UpmadeEditor {
     for (const agent of this.getLocalAgents()) {
       // A pending agent that joined keeps the shape it was picked with.
       const shape = byId.get(agent.id)?.shape ?? this.getChatBoxAgentShape(agent.color);
-      byId.set(agent.id, { id: agent.id, label: agent.name, color: agent.color, shape });
+      byId.set(agent.id, { id: agent.id, label: agent.name, color: agent.color, shape, ...(agent.isLeaving ? { isLeaving: true } : {}) });
     }
     const items = this.chatBoxAgentOrder.map((id) => byId.get(id)).filter((item): item is UpmadeChatBoxAgent => !!item);
     this.chatBoxAgentsCache = { agents: this.agents, pending: this.pendingChatBoxAgents, order: this.chatBoxAgentOrder, items };
@@ -2465,21 +2568,30 @@ export class UpmadeEditor {
   }
 
   /**
-   * An agent's remove button above the chat box: the agent leaves the board, as with the "X" on its cursor (it flies
-   * home), and is no longer addressed. One that has not joined the board yet just goes from the chat box.
+   * An agent's remove button above the chat box: the agent leaves the board and is no longer addressed. A cursor out
+   * on the board flies back behind the chip first, which stays as it is (selected, if it was) until it lands; a parked
+   * one goes at once. One that is not reported on the board yet just goes from the chat box.
    */
   private handleChatBoxAgentRemove(agent: UpmadeChatBoxAgent): void {
     const current = this.getChatBoxAgentChip();
-    if ((current?.agentId ?? current?.id) === agent.id) {
-      this.selectNextChatBoxAgent(agent.id, this.getChatBoxAgents());
+    const isOnBoard = this.getLocalAgents().some((candidate) => candidate.id === agent.id);
+    // One on the board stays selected while its cursor flies back behind its chip; the next one takes over once it is
+    // gone (see `handleAgentsChange`).
+    if (!isOnBoard && (current?.agentId ?? current?.id) === agent.id) {
+      this.selectNextChatBoxAgent(agent.id, this.getChatBoxAgents(), (id) => id === agent.id || this.isChatBoxAgentLeaving(id));
     }
     if (this.pendingChatBoxAgents.some((pending) => pending.id === agent.id)) {
       this.pendingChatBoxAgents = this.pendingChatBoxAgents.filter((pending) => pending.id !== agent.id);
       this.followChatBoxAgentOrder();
     }
-    if (this.getLocalAgents().some((candidate) => candidate.id === agent.id)) {
+    if (isOnBoard) {
       void this.engineRef.removeAgent(agent.id);
     }
+  }
+
+  /** Whether an agent above the chat box was removed and its cursor is still flying back to its chip. */
+  private isChatBoxAgentLeaving(id: string): boolean {
+    return this.getLocalAgents().some((agent) => agent.id === id && agent.isLeaving);
   }
 
   /**
@@ -2498,7 +2610,7 @@ export class UpmadeEditor {
     }
   }
 
-  /** Agents picked in the chat box that have not joined the board yet; each joins with the first prompt sent to it. */
+  /** Agents picked in the chat box that the engine has not reported on the board yet, while they join it. */
   @State() pendingChatBoxAgents: UpmadeChatBoxAgent[] = [];
 
   /** IDs of the agents above the chat box, in the order they came, so an agent keeps its place when it joins the board. */
@@ -3120,7 +3232,15 @@ export class UpmadeEditor {
               }}
               agentMentionsEnabled={this.chatContext?.agentMentions !== false}
               agentMentionItems={this.getChatAgentMentionItems()}
-              onAgentMentionQueryChange={(event) => event.stopPropagation()}
+              mentionItems={this.getChatMentionItems()}
+              onAgentMentionQueryChange={(event) => {
+                event.stopPropagation();
+                void this.handleChatMentionQueryChange(event.detail);
+              }}
+              onMentionItemSelect={(event) => {
+                event.stopPropagation();
+                this.handleChatMentionItemSelect(event.detail);
+              }}
               onAgentMentionItemSelect={(event) => {
                 event.stopPropagation();
                 this.handleAgentMentionItemSelect(event.detail);
@@ -3271,6 +3391,13 @@ export class UpmadeEditor {
     );
   }
 }
+
+/** What an entry of the chat box's `@` menu stands for: an agent on the board, or an object on it. */
+type UpmadeChatMentionTarget = { kind: "agent"; agentId: string } | { kind: "object"; object: UpmadeBaseObject };
+
+/** Prefixes of the IDs of the `@` menu's entries, so an agent and an object never share one. */
+const CHAT_MENTION_AGENT_PREFIX = "agent:";
+const CHAT_MENTION_OBJECT_PREFIX = "object:";
 
 /** The agent the editor's agent chip addresses: a default agent item, or an agent on the board by its name and colour. */
 interface UpmadeChatBoxAgentTarget {

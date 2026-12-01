@@ -2,6 +2,7 @@ import type { UpmadeCore } from '../core/core.class';
 import { UpmadeAgent, isUpmadeAgent } from '../agent/agent.class';
 import type { UpmadeAgentPresence } from '../../interfaces/agent.interface';
 import { UpmadeEventHelper } from '../../helpers/event.helper';
+import { getSelectionLabelPoint } from '../../helpers/selection-label.helper';
 
 /**
  * The agents added to one editor. Behind `editor.addAgent()`, `removeAgent()`, `getAgent()`,
@@ -20,8 +21,8 @@ export class UpmadeAgentManager {
   private _disposed = false;
   /** Element agents come out from behind and go back behind (the editor's chat box), or `null`. */
   private _home: HTMLElement | null = null;
-  /** Agents flying home before they are removed, with what resolves once they are gone. */
-  private readonly _leaving = new Map<string, { done: Promise<void>; resolve: () => void }>();
+  /** Agents flying home before they are removed, with what resolves once they are gone and their flight. */
+  private readonly _leaving = new Map<string, UpmadeLeavingAgent>();
   /** Agents whose cursor waits behind their chip in the home, with the point it was put at last. */
   private readonly _parked = new Map<string, { x: number; y: number }>();
   /** Stops following the chips of parked agents every frame. */
@@ -128,10 +129,40 @@ export class UpmadeAgentManager {
     if (!home) {
       return false;
     }
+    const start = this.getIdleLabelPoint(agent);
     agent.cancel();
     this._core.agenticActionManager.setSelection(agent.id, []);
     agent._sentHome();
+    this.flyHome(agent, home, start);
+    return true;
+  }
+
+  /**
+   * Where an idle agent with a selection shows itself: its labels at the selection's top-left corner (its arrow is
+   * hidden meanwhile). A flight home starts there rather than at the hidden arrow, e.g. at the far corner of the shape
+   * it just drew. `null` for a busy agent, whose arrow shows, and for one without a selection.
+   */
+  private getIdleLabelPoint(agent: UpmadeAgent): { x: number; y: number } | null {
+    const cursor = this._core.agenticCursorManager.get(agent.id);
+    const ids = this._core.agenticActionManager.getSelection(agent.id);
+    const objects = this._core.store?.objects;
+    if (!cursor || cursor.isMoving || cursor.activeAction || cursor.queueLength > 0 || ids.length === 0 || !objects) {
+      return null;
+    }
+    const point = getSelectionLabelPoint(this._core, ids.map(id => objects.findById(id)));
+    return point && Number.isFinite(point.x) && Number.isFinite(point.y) ? point : null;
+  }
+
+  /**
+   * Flies an agent's cursor to its chip in the home and parks it there, unless a new action or move takes over on the
+   * way. With `start`, the flight starts there (see `getIdleLabelPoint`).
+   */
+  private flyHome(agent: UpmadeAgent, home: { x: number; y: number }, start?: { x: number; y: number } | null): void {
     this._parked.delete(agent.id);
+    const cursors = this._core.agenticCursorManager;
+    if (start) {
+      cursors.setPosition(agent.id, start);
+    }
     cursors
       .move(agent.id, home, { speed: agent.speed })
       .then(result => {
@@ -141,7 +172,48 @@ export class UpmadeAgentManager {
         }
       })
       .catch(() => undefined);
-    return true;
+  }
+
+  /** The user's selection as last seen, by its object IDs, to tell when it changes. */
+  private _userSelectionKey = '';
+  /** Stops watching the user's selection. */
+  private _stopWatchingUserSelection: (() => void) | null = null;
+
+  /** Watches the user's selection, once per frame while agents are added (frames run while their cursors exist). */
+  private watchUserSelection(): void {
+    this._stopWatchingUserSelection ??= this._core.agenticCursorManager.onBeforeFrame(() => this.yieldToUserSelection());
+  }
+
+  /**
+   * The user selected objects an agent has selected: the agent lets go of its selection and its cursor flies back to
+   * its chip in the home, where it waits until its next action (without a home, it stays where it is). Unlike
+   * `sendHome()`, the agent does not stop: a running action on those objects ends as the user took them over
+   * (`'user-selected'`), and a chat session running a prompt for it goes on. Checked whenever the user's selection
+   * changes, for the objects in it then.
+   */
+  private yieldToUserSelection(): void {
+    const ids = (this._core.store.selectionGroup as { objectIds?: string[] } | null | undefined)?.objectIds ?? [];
+    const key = ids.join('\u0000');
+    if (key === this._userSelectionKey) {
+      return;
+    }
+    this._userSelectionKey = key;
+    if (ids.length === 0 || this._disposed) {
+      return;
+    }
+    const selected = new Set(ids);
+    const actions = this._core.agenticActionManager;
+    for (const agent of this._agents.values()) {
+      if (this._leaving.has(agent.id) || !actions.getSelection(agent.id).some(id => selected.has(id))) {
+        continue;
+      }
+      const start = this.getIdleLabelPoint(agent);
+      actions.setSelection(agent.id, []);
+      const home = this._core.agenticCursorManager.get(agent.id) ? this.getHomePoint(agent.id) : null;
+      if (home && !this._parked.has(agent.id)) {
+        this.flyHome(agent, home, start);
+      }
+    }
   }
 
   /** Whether the agent's cursor waits behind its chip in the home. */
@@ -233,6 +305,7 @@ export class UpmadeAgentManager {
     this._agents.set(agent.id, agent);
     this._agentSubscriptions.set(agent.id, agent.on('change', () => this.scheduleChange()));
     this.scheduleChange();
+    this.watchUserSelection();
     if (startsAtHome) {
       this.park(agent);
     }
@@ -241,7 +314,8 @@ export class UpmadeAgentManager {
 
   /**
    * Removes an agent: its running action is rolled back, queued actions resolve with `'agent-removed'`, and its
-   * cursor and history are dropped. With a home (the editor's chat box), the cursor first flies back behind it, and
+   * cursor and history are dropped. An agent parked at its chip goes at once. Otherwise, with a home (the editor's
+   * chat box), the cursor first flies back behind it, and
    * the agent is removed when it arrives (`whenRemoved()`); it accepts no actions meanwhile. `immediate` removes it at
    * once. Returns `false` if the agent was not added.
    */
@@ -256,7 +330,9 @@ export class UpmadeAgentManager {
       return true;
     }
     const cursor = this._core.agenticCursorManager.get(agent.id);
-    const home = !options.immediate && !this._disposed && cursor?.visible ? this.getHomePoint(agent.id) : null;
+    // A parked cursor is home already, hidden behind its chip: no flight, or it would show as the chip goes.
+    const parked = this._parked.has(agent.id) && !cursor?.isMoving;
+    const home = !options.immediate && !this._disposed && !parked && cursor?.visible ? this.getHomePoint(agent.id) : null;
     if (!home) {
       this.detach(agent);
       return true;
@@ -264,20 +340,46 @@ export class UpmadeAgentManager {
 
     let resolve!: () => void;
     const done = new Promise<void>(r => (resolve = r));
-    const leaving = { done, resolve };
+    const leaving: UpmadeLeavingAgent = { done, resolve, target: home, flight: 0, stopFollowing: null };
+    // Stop working and let go of the selection, then fly home, from its labels when it shows only those.
+    const start = this.getIdleLabelPoint(agent);
     this._leaving.set(agent.id, leaving);
-    // Stop working and let go of the selection, then fly home.
     this._core.agenticActionManager.cancel(agent.id, 'agent-removed');
     this._core.agenticActionManager.setSelection(agent.id, []);
     this.scheduleChange();
-    this._core.agenticCursorManager
-      .move(agent.id, home, { speed: agent.speed })
-      .catch(() => undefined)
-      // Only this exit: it may have been called off (the agent was added again) and started anew.
-      .then(() => {
-        if (this._leaving.get(agent.id) === leaving) this.finishLeaving(agent.id);
-      });
+    this._parked.delete(agent.id);
+    const cursors = this._core.agenticCursorManager;
+    if (start) {
+      cursors.setPosition(agent.id, start);
+    }
+    this.flyLeaving(agent, leaving, home);
+    // Its chip stays (dimmed) until it lands, but may move on the way, e.g. as it is no longer the selected one.
+    leaving.stopFollowing = cursors.onBeforeFrame(() => {
+      if (this._leaving.get(agent.id) !== leaving) return;
+      const point = this.getHomePoint(agent.id);
+      if (
+        point &&
+        Number.isFinite(point.x) &&
+        Number.isFinite(point.y) &&
+        Math.hypot(point.x - leaving.target.x, point.y - leaving.target.y) > 0.5
+      ) {
+        this.flyLeaving(agent, leaving, point);
+      }
+    });
     return true;
+  }
+
+  /** Flies a leaving agent's cursor to `target`, its chip, and removes the agent once it lands there. */
+  private flyLeaving(agent: UpmadeAgent, leaving: UpmadeLeavingAgent, target: { x: number; y: number }): void {
+    leaving.target = target;
+    const flight = ++leaving.flight;
+    this._core.agenticCursorManager
+      .move(agent.id, target, { speed: agent.speed })
+      .catch(() => undefined)
+      // Only this exit of this flight: it may have been called off (the agent was added again, or its chip moved).
+      .then(() => {
+        if (this._leaving.get(agent.id) === leaving && leaving.flight === flight) this.finishLeaving(agent.id);
+      });
   }
 
   /** Removes an agent that was flying home, if it still is. */
@@ -285,6 +387,7 @@ export class UpmadeAgentManager {
     const leaving = this._leaving.get(id);
     if (!leaving) return;
     this._leaving.delete(id);
+    leaving.stopFollowing?.();
     const agent = this._agents.get(id);
     if (agent) this.detach(agent);
     leaving.resolve();
@@ -295,6 +398,7 @@ export class UpmadeAgentManager {
     const leaving = this._leaving.get(id);
     if (!leaving) return;
     this._leaving.delete(id);
+    leaving.stopFollowing?.();
     this._core.agenticCursorManager.stopAnimation(id);
     this.scheduleChange();
     leaving.resolve();
@@ -343,6 +447,19 @@ export class UpmadeAgentManager {
       this._changeListeners.forEach(listener => UpmadeEventHelper.callListener(listener, 'Agents change listener'));
     });
   }
+}
+
+/** An agent flying home to be removed. */
+interface UpmadeLeavingAgent {
+  /** Resolves once the agent is removed. */
+  done: Promise<void>;
+  resolve: () => void;
+  /** Where its cursor flies: the center of its chip when the flight (re)started. */
+  target: { x: number; y: number };
+  /** Counts the flights, so that only the last one removes the agent when it lands. */
+  flight: number;
+  /** Stops following its chip every frame. */
+  stopFollowing: (() => void) | null;
 }
 
 /** The element of the agent's chip (`data-agent-id`) in `root` or the shadow roots inside it, or `null`. */

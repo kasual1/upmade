@@ -455,16 +455,26 @@
   background-color: var(--upmade-chat-box-input-background-color, #f3f4f6);
 }
 
-/* Padding lives on the textarea so the whole grey area is clickable. */
+/*
+ * Padding lives on the textarea so the whole grey area is clickable. Expanded, its bottom padding keeps a row free for
+ * the "+" and submit buttons (`--chat-button-row`: the buttons with their inset below and a gap above), so the text
+ * never runs under them, however many lines it has.
+ */
 .chat-input {
+  --chat-button-row: calc(var(--upmade-chat-box-button-inset, 10px) + 30px + 8px);
   flex: 1;
   box-sizing: border-box;
   width: 100%;
   margin: 0;
-  padding: 12px 14px calc(44px - 1.4em);
+  padding: 12px 14px var(--chat-button-row);
   /* Explicit heights in both modes let the collapse/expand transition animate (min-height would snap). */
-  height: max(var(--upmade-chat-box-input-min-height, 88px), calc(1.4em + 56px), var(--chat-input-height, 0px));
-  max-height: calc(5.6em + 56px);
+  height: max(
+    var(--upmade-chat-box-input-min-height, 88px),
+    calc(1.4em + 12px + var(--chat-button-row)),
+    var(--chat-input-height, 0px)
+  );
+  /* Five rows, then it scrolls. */
+  max-height: calc(7em + 12px + var(--chat-button-row));
   border-radius: inherit;
   cursor: text;
   border: none;
@@ -486,6 +496,43 @@
 /* Scrolling starts only when the content exceeds five visible rows. */
 .chat-input.scrollable {
   overflow-y: auto;
+}
+
+/*
+ * Mentions in the text: a layer behind the input draws its text with the mentions highlighted (the component lays it
+ * out like the input and scrolls it along), and the input's own text turns transparent while there are any. The input
+ * stays on top, so typing, selecting and the caret work as always; selected text shows in the selection's colours.
+ */
+.chat-input {
+  position: relative;
+}
+
+.chat-input.has-highlights {
+  color: transparent;
+}
+
+.chat-input-highlights {
+  position: absolute;
+  top: 0;
+  left: 0;
+  box-sizing: border-box;
+  overflow: hidden;
+  color: var(--upmade-chat-box-text-color, #0a0a0a);
+  pointer-events: none;
+}
+
+/*
+ * A mention is drawn in colour only, in the input's own font and weight, so its letters stay exactly where the input
+ * draws them: an object's in blue (`--upmade-chat-box-mention-color`), kept apart from the accent, which agents may share;
+ * an agent's in its colour, darkened a little to stay readable on the light box, also for light colours such as yellow.
+ */
+.chat-mention {
+  background: none;
+  color: var(--upmade-chat-box-mention-color, #3563d9);
+}
+
+.chat-mention.has-color {
+  color: color-mix(in srgb, var(--chat-mention-color) 78%, #0a0a0a);
 }
 
 .chat-caret {
@@ -538,8 +585,9 @@
 .chat-submit {
   position: absolute;
   right: var(--upmade-chat-box-button-inset, 10px);
-  /* Anchored to the bottom in both modes so it rides the height transition without its own animation. */
-  bottom: 10px;
+  /* Anchored to the bottom in both modes so it rides the height transition without its own animation; as far from
+     the bottom as from the side. */
+  bottom: var(--upmade-chat-box-button-inset, 10px);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -573,7 +621,7 @@
 .chat-menu-button {
   position: absolute;
   left: var(--upmade-chat-box-button-inset, 10px);
-  bottom: 10px;
+  bottom: var(--upmade-chat-box-button-inset, 10px);
   z-index: 1;
   display: flex;
   align-items: center;
@@ -745,8 +793,8 @@
 }
 
 /*
- * The "@" menu opens at its "@", over the card: below the line of the "@" where it fits, above it otherwise (the
- * component sets `top`, `bottom` and `left`). Its items show in a drill-down menu, which brings the menu's look and
+ * The "@" menu opens where the "+" menu does: where the agents row is, at the card's left edge, above the chips, and
+ * below the card only without room above (the component sets `top`, `bottom` and `left`). Its items show in a drill-down menu, which brings the menu's look and
  * gets its height from the component (`--upmade-portal-max-height`); about eight rows show, the rest scroll. It never
  * takes focus: the input keeps it, and the highlighted row follows the arrow keys. It stays hidden until the
  * component has placed it, so it never shows at these defaults first.

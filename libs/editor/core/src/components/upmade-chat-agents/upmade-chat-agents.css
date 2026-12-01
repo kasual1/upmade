@@ -171,6 +171,11 @@
 }
 
 /* An agent working on a prompt: its dot (or face) pulses, as on its cursor label while it shows a status. */
+/* Removed: it looks as it did, but takes no clicks, until its cursor has flown back behind it; then it goes. */
+.agent.leaving {
+  pointer-events: none;
+}
+
 .agent.busy .agent-dot,
 .agent.busy .agent-face {
   animation: agent-dot-pulse 1.2s ease-in-out infinite;

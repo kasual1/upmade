@@ -151,12 +151,12 @@ export namespace Components {
          */
         "agent": UpmadeChatBoxChip | null;
         /**
-          * What the `@` menu offers: agents to mention and, with `children`, entries that open a further level in place, as a drill-down (e.g. a group of agents). The box filters them by what is typed after `@`, level by level: agents whose names start with it first, then names with a word that does, then names and `keywords` that contain it, then the entries with children that match or have children that do. The input keeps focus all along: ↑ and ↓ move the highlight, which reaches the back row of a level an entry opened, → or Enter opens an entry's children, ← or Enter on the back row goes back, Enter or Tab picks. A menu that is open follows later changes.
+          * The agents "Add agent" (and the "+" after the agents) offers to add; picking one emits `agentMentionItemSelect`.
           * @default []
          */
         "agentMentionItems": UpmadeChatBoxAgentMentionItem[];
         /**
-          * Whether typing `@` at the start of the text or after a space opens the menu of `agentMentionItems` at the `@`. Picking an agent removes what was typed (the `@` and what follows it) and emits `agentMentionItemSelect`: the agent is not written into the text, the app addresses the prompts to it instead (see `agent`).
+          * Whether typing `@` at the start of the text or after a space opens the menu of `mentionItems` at the `@`, and whether the agents row offers "Add agent" with the agents of `agentMentionItems`. Picking an entry of the `@` menu writes `@` and its name into the text in place of what was typed, drawn highlighted (in the entry's `color` when it has one), and emits `mentionItemSelect`, so the app can act on it too (e.g. add a chip for a mentioned object).
           * @default false
          */
         "agentMentionsEnabled": boolean;
@@ -185,6 +185,11 @@ export namespace Components {
           * @default false
          */
         "loading": boolean;
+        /**
+          * What the `@` menu offers, e.g. what is on the board: entries to mention and, with `children`, entries that open a further level in place, as a drill-down. The box filters them by what is typed after `@`, level by level: entries whose names start with it first, then names with a word that does, then names and `keywords` that contain it, then the entries with children that match or have children that do. With nothing to offer, or nothing matching, the menu shows a short notice instead (Escape closes it). The input keeps focus all along: ↑ and ↓ move the highlight, which reaches the back row of a level an entry opened, → or Enter opens an entry's children, ← or Enter on the back row goes back, Enter or Tab picks. A menu that is open follows later changes.
+          * @default []
+         */
+        "mentionItems": UpmadeChatBoxAgentMentionItem[];
         /**
           * Items of the "+" menu left of the input. The "+" is hidden without items. An item with `children` drills down: the menu stays open and slides in its children (any depth), with a back button. A picked item's `action` runs with its parent, then `menuItemSelect` is emitted. `isVisible` (also a function) hides items at every level, and an item whose children are all hidden is hidden too; a label that is a term key is translated.
           * @default []
@@ -1546,6 +1551,7 @@ declare global {
         "menuItemSelect": IUpmadeMenuItemSelectEvent;
         "agentMentionQueryChange": string | null;
         "agentMentionItemSelect": UpmadeChatBoxAgentMentionSelectEvent;
+        "mentionItemSelect": UpmadeChatBoxAgentMentionSelectEvent;
         "chatSubmit": string;
         "chatStop": void;
         "modeChange": UpmadeChatBoxMode;
@@ -2448,12 +2454,12 @@ declare namespace LocalJSX {
          */
         "agent"?: UpmadeChatBoxChip | null;
         /**
-          * What the `@` menu offers: agents to mention and, with `children`, entries that open a further level in place, as a drill-down (e.g. a group of agents). The box filters them by what is typed after `@`, level by level: agents whose names start with it first, then names with a word that does, then names and `keywords` that contain it, then the entries with children that match or have children that do. The input keeps focus all along: ↑ and ↓ move the highlight, which reaches the back row of a level an entry opened, → or Enter opens an entry's children, ← or Enter on the back row goes back, Enter or Tab picks. A menu that is open follows later changes.
+          * The agents "Add agent" (and the "+" after the agents) offers to add; picking one emits `agentMentionItemSelect`.
           * @default []
          */
         "agentMentionItems"?: UpmadeChatBoxAgentMentionItem[];
         /**
-          * Whether typing `@` at the start of the text or after a space opens the menu of `agentMentionItems` at the `@`. Picking an agent removes what was typed (the `@` and what follows it) and emits `agentMentionItemSelect`: the agent is not written into the text, the app addresses the prompts to it instead (see `agent`).
+          * Whether typing `@` at the start of the text or after a space opens the menu of `mentionItems` at the `@`, and whether the agents row offers "Add agent" with the agents of `agentMentionItems`. Picking an entry of the `@` menu writes `@` and its name into the text in place of what was typed, drawn highlighted (in the entry's `color` when it has one), and emits `mentionItemSelect`, so the app can act on it too (e.g. add a chip for a mentioned object).
           * @default false
          */
         "agentMentionsEnabled"?: boolean;
@@ -2483,6 +2489,11 @@ declare namespace LocalJSX {
          */
         "loading"?: boolean;
         /**
+          * What the `@` menu offers, e.g. what is on the board: entries to mention and, with `children`, entries that open a further level in place, as a drill-down. The box filters them by what is typed after `@`, level by level: entries whose names start with it first, then names with a word that does, then names and `keywords` that contain it, then the entries with children that match or have children that do. With nothing to offer, or nothing matching, the menu shows a short notice instead (Escape closes it). The input keeps focus all along: ↑ and ↓ move the highlight, which reaches the back row of a level an entry opened, → or Enter opens an entry's children, ← or Enter on the back row goes back, Enter or Tab picks. A menu that is open follows later changes.
+          * @default []
+         */
+        "mentionItems"?: UpmadeChatBoxAgentMentionItem[];
+        /**
           * Items of the "+" menu left of the input. The "+" is hidden without items. An item with `children` drills down: the menu stays open and slides in its children (any depth), with a back button. A picked item's `action` runs with its parent, then `menuItemSelect` is emitted. `isVisible` (also a function) hides items at every level, and an item whose children are all hidden is hidden too; a label that is a term key is translated.
           * @default []
          */
@@ -2493,7 +2504,7 @@ declare namespace LocalJSX {
          */
         "mode"?: UpmadeChatBoxMode;
         /**
-          * Emitted when an agent of the `@` menu is picked, after what was typed for it left the text, with the entry whose level showed it (`null` on the first level), e.g. to tell an agent picked inside a group from one on the first level.
+          * Emitted when an agent of the agents row's picker ("Add agent") is picked, with `parent: null`.
          */
         "onAgentMentionItemSelect"?: (event: UpmadeChatBoxCustomEvent<UpmadeChatBoxAgentMentionSelectEvent>) => void;
         /**
@@ -2520,6 +2531,10 @@ declare namespace LocalJSX {
           * Emitted with the current text when the user submits the chat box.
          */
         "onChatSubmit"?: (event: UpmadeChatBoxCustomEvent<string>) => void;
+        /**
+          * Emitted when an entry of the `@` menu is picked, after its mention was written into the text, with the entry whose level showed it (`null` on the first level).
+         */
+        "onMentionItemSelect"?: (event: UpmadeChatBoxCustomEvent<UpmadeChatBoxAgentMentionSelectEvent>) => void;
         /**
           * Emitted when an item of the "+" menu is picked, after its `action`.
          */

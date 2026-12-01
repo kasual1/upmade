@@ -120,6 +120,11 @@ export interface UpmadeAgentPresence {
   visible: boolean;
   activeAction: UpmadeAgenticActionType | null;
   queueLength: number;
+  /**
+   * The agent was removed and its cursor is flying back to its chip in the editor's home (the chat box); it is gone
+   * once it lands there. It accepts no actions meanwhile. See `removeAgent()`. Omitted otherwise.
+   */
+  isLeaving?: boolean;
   /** `false`: an agent added to this editor. Agents of collaborators are `UpmadeRemoteAgentPresence` (`true`). */
   isRemote: false;
 }

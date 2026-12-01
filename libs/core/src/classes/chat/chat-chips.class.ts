@@ -3,7 +3,7 @@ import type { UpmadeObjectElementInfo } from '../../interfaces/object-element.in
 import type { UpmadeChatBoxChip, UpmadeChatChipSource, UpmadeChatChipsChangeEvent } from '../../interfaces/chat-box.interface';
 
 /** Chips added on request rather than derived from the selection. */
-export type UpmadeAddedChatChipSource = Extract<UpmadeChatChipSource, 'api'>;
+export type UpmadeAddedChatChipSource = Extract<UpmadeChatChipSource, 'api' | 'mention'>;
 
 export interface UpmadeChatChipsOptions {
   /**

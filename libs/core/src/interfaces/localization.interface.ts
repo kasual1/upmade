@@ -124,6 +124,8 @@ export interface UpmadeTerms {
   'chatBox.menu.selection': string;
   'chatBox.menu.file': string;
   'chatBox.menu.mention': string;
+  'chatBox.mention.empty': string;
+  'chatBox.mention.noMatch': string;
   'chatBox.agentMentions': string;
 
   // Utility panel
