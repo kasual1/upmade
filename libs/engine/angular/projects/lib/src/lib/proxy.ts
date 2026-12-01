@@ -146,7 +146,7 @@ export declare interface UpmadeEngine extends Components.UpmadeEngine {
    */
   isLoadingChange: EventEmitter<UpmadeEngineCustomEvent<boolean>>;
   /**
-   * Emitted when agents are added or removed, or when what the avatar stack shows of them changes
+   * Emitted when agents are added or removed, or when what is shown of them changes
 (name, color, avatar, status, visibility, activity). Lists the local agents first, then the agents of
 collaborators (`isRemote: true`). Never emitted for plain cursor motion.
    */

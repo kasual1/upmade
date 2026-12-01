@@ -506,6 +506,18 @@ describe('UpmadeEditor', () => {
           expect((component as any).chatChipsState.chips).toEqual([expect.objectContaining({ id: 'page', label: 'Page', source: 'mention' })]);
         });
 
+        it('brings back the chip of an object whose mention is pasted back in, looked up by its ID, and none once it is gone', async () => {
+          const page = createObject('page', { name: 'Page' });
+          mockEngine.getObjectById.mockImplementation(async (id: string) => (id === 'page' ? page : null));
+          // The `@` menu is closed: it lists no objects.
+          await (component as any).handleChatMentionItemSelect({ item: { id: 'object:gone', label: 'Gone' }, parent: null });
+          expect((component as any).chatChipsState.chips).toEqual([]);
+
+          await (component as any).handleChatMentionItemSelect({ item: { id: 'object:page', label: 'Page' }, parent: null });
+          expect(mockEngine.getObjectById).toHaveBeenCalledWith('page');
+          expect((component as any).chatChipsState.chips).toEqual([expect.objectContaining({ id: 'page', source: 'mention' })]);
+        });
+
         it('offers nothing with mentions off', async () => {
           component.agents = [presence(PINK, 'Rosa', '#FF6AB5')];
           await openMention([createObject('page', { name: 'Page' })]);

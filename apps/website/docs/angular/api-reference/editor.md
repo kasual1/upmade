@@ -1035,7 +1035,6 @@ Agents are participants on the canvas that are driven by code, for example an AI
 
 | Property | Type | Description |
 |----------|------|-------------|
-| isAgentAvatarsVisible | boolean | Whether the avatar stack shows the agents, those of this editor and those of collaborators, after the active users (default `true`). Each agent has a bot badge, a ring while it works, and its status in the tooltip. |
 
 ### Events
 

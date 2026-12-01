@@ -157,6 +157,19 @@ export class UpmadeChatChips {
     this.refresh();
   }
 
+  /**
+   * Removes the chips added with `source` (`addObjects()`, `addChips()`) by id, e.g. the chip of an object whose mention
+   * left the chat box's text. Chips of other sources stay, also a selection chip of the same object.
+   */
+  removeAdded(ids: string[], source: UpmadeAddedChatChipSource): void {
+    const removing = new Set(ids);
+    const before = this._added.length;
+    this._added = this._added.filter(entry => !removing.has(getEntryId(entry)) || getEntrySource(entry) !== source);
+    if (this._added.length !== before) {
+      this.refresh();
+    }
+  }
+
   /** Hides a selection or element chip until its object is selected again; added chips are left alone. */
   private dismissDerivedChip(chip: UpmadeChatBoxChip): void {
     if (chip.source === 'element' && chip.objectId) {

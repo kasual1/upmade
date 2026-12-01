@@ -423,13 +423,13 @@ export class UpmadeAgentManager {
     return Array.from(this._agents.values());
   }
 
-  /** The added agents as shown in the avatar stack. */
+  /** The added agents as reported in `agentsChange`. */
   getPresences(): UpmadeAgentPresence[] {
     return this.getAll().map(agent => agent.toPresence());
   }
 
   /**
-   * Subscribes to changes of the agent list and of what the avatar stack shows (name, color, avatar,
+   * Subscribes to changes of the agent list and of what is shown of them (name, color, avatar,
    * status, visibility, activity). Coalesced to one call per microtask; never called for plain motion.
    */
   onChange(listener: () => void): () => void {

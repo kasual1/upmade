@@ -77,7 +77,7 @@ export class UpmadeChatBox {
   @Prop() chips: UpmadeChatBoxChip[] = [];
 
   /**
-   * The agents shown above the box (top left, above the chips), each a circle with a dot in its colour (as on its cursor label); the selected
+   * The agents shown above the box (top left), each a circle with a dot in its colour (as on its cursor label); the selected
    * one (`agent`) opens up into a pill with its name and a remove button. Clicking one emits `agentSelect`, its remove
    * button `agentRemove`. Alt+Q emits `agentSelect` with the agent after the selected one (after the last, the first).
    */
@@ -136,9 +136,17 @@ export class UpmadeChatBox {
 
   /**
    * Emitted when an entry of the `@` menu is picked, after its mention was written into the text, with the entry whose
-   * level showed it (`null` on the first level).
+   * level showed it (`null` on the first level). Also for each entry whose mention is pasted back in, copied from a
+   * chat box's text (with `parent: null`), so the app can act on it again.
    */
   @Event() mentionItemSelect!: EventEmitter<UpmadeChatBoxAgentMentionSelectEvent>;
+
+  /**
+   * Emitted when a mention written by picking an entry of the `@` menu leaves the text as the user edits it, e.g. with
+   * Backspace, which removes a mention as a whole, with that entry, so the app can let go of it too (e.g. of the chip of a
+   * mentioned object). Not when the text is cleared as it is sent.
+   */
+  @Event() mentionItemRemove!: EventEmitter<UpmadeChatBoxAgentMentionItem>;
 
   /** Emitted with the current text when the user submits the chat box. */
   @Event() chatSubmit!: EventEmitter<string>;
@@ -168,11 +176,14 @@ export class UpmadeChatBox {
   private caretMirror?: HTMLDivElement;
 
   /**
-   * The mentions picked in the `@` menu for the current text, as they were written into it (`@Name`): each occurrence
-   * is drawn highlighted, an agent's in its colour. A mention whose text is edited is no longer found; they are all
-   * forgotten once the text is empty, e.g. after sending.
+   * The mentions picked in the `@` menu, where they stand in the text (`@Name`), in order: each is drawn highlighted, an
+   * agent's in its colour. They move along as the text around them is edited; one whose text is edited itself, or
+   * deleted, goes (see `followMentions()`). Mentions of entries with the same name stay apart, each with its entry.
    */
-  @State() mentionMarks: UpmadeChatBoxMentionMark[] = [];
+  @State() mentions: UpmadeChatBoxMention[] = [];
+
+  /** The text `mentions` stand in. */
+  private mentionsText = '';
 
   /** The layer behind the input that draws its text with the mentions highlighted, and the text inside it. */
   private highlightsRef?: HTMLDivElement;
@@ -405,8 +416,9 @@ export class UpmadeChatBox {
     if (this.textareaRef && this.textareaRef.value !== newValue) {
       this.textareaRef.value = newValue ?? '';
     }
-    if (!newValue && this.mentionMarks.length > 0) {
-      this.mentionMarks = [];
+    // Set from outside, e.g. cleared after sending: the mentions follow without reporting what goes.
+    if ((newValue ?? '') !== this.mentionsText) {
+      this.followMentions(this.mentionsText, newValue ?? '', false);
     }
     this.updateAgentMentionTrigger();
 
@@ -443,7 +455,7 @@ export class UpmadeChatBox {
     const layer = this.highlightsRef;
     const text = this.highlightsTextRef;
     const textarea = this.textareaRef;
-    if (!layer || !text || !textarea) {
+    if (!layer || layer.hidden || !text?.isConnected || !textarea) {
       return;
     }
     const style = getComputedStyle(textarea);
@@ -463,8 +475,8 @@ export class UpmadeChatBox {
   }
 
   /**
-   * Places the `@` menu where the "+" menu opens: where the agents row is, at the box's left edge, above the chips, so
-   * it never covers the box. Where it does not fit there, it goes below the box if there is more room, and its level
+   * Places the `@` menu where the "+" menu opens: where the agents row is, at the box's left edge, above the box, so
+   * it never covers it. Where it does not fit there, it goes below the box if there is more room, and its level
    * scrolls where it fits on neither side. At least one row shows. The menu's height is the drill-down's
    * (`--upmade-portal-max-height`), and its side tells the drill-down where it grows (`data-upmade-portal-placement`).
    */
@@ -472,11 +484,10 @@ export class UpmadeChatBox {
     const drilldown = this.agentMentionMenuRef;
     const menu = drilldown?.parentElement;
     const box = menu?.parentElement;
-    const chips = this.chipsRef;
     const trigger = this.agentMentionTrigger;
     // The drill-down renders its levels after the box: until it did, there is nothing to measure.
     const level = drilldown?.shadowRoot?.querySelector<HTMLElement>('.drilldown-level.current');
-    if (!drilldown?.isConnected || !menu || !box || !chips || !trigger || !level) {
+    if (!drilldown?.isConnected || !menu || !box || !trigger || !level) {
       if (!trigger) {
         this.agentMentionClipElement = undefined;
         this.agentMentionMenuPlacement = null;
@@ -487,7 +498,6 @@ export class UpmadeChatBox {
       this.agentMentionClipElement = this.findClippingAncestor();
     }
     const boxRect = box.getBoundingClientRect();
-    const chipsRect = chips.getBoundingClientRect();
     // The box's padding edge, which `top`, `bottom` and `left` are relative to.
     const originX = boxRect.left + box.clientLeft;
     const originY = boxRect.top + box.clientTop;
@@ -508,8 +518,8 @@ export class UpmadeChatBox {
     const row = level.querySelector<HTMLElement>('.drilldown-back, .drilldown-item')?.offsetHeight ?? 0;
     // The menu's height without the room limit: all rows of the shown level, up to eight.
     const natural = Math.min(level.scrollHeight, 8 * row + 7 * rowGap + padding) + chrome;
-    // Above: its bottom where the agents row's is, a gap above the chips. Below: a gap under the box.
-    const aboveBottom = chipsRect.top - gap;
+    // Above: its bottom where the agents row's is, a gap above the box. Below: a gap under the box.
+    const aboveBottom = boxRect.top - gap;
     const belowTop = boxRect.bottom + gap;
     const roomAbove = aboveBottom - clipTop - margin;
     const roomBelow = clipBottom - belowTop - margin;
@@ -520,7 +530,7 @@ export class UpmadeChatBox {
     const room = Math.floor(placement === 'above' ? roomAbove : roomBelow);
     drilldown.style.setProperty('--upmade-portal-max-height', `${Math.max(row + padding + chrome, room)}px`);
     menu.setAttribute('data-upmade-portal-placement', placement);
-    menu.style.left = `${chipsRect.left - originX}px`;
+    menu.style.left = `${boxRect.left - originX}px`;
     if (placement === 'above') {
       menu.style.top = 'auto';
       menu.style.bottom = `${originY + box.clientHeight - aboveBottom}px`;
@@ -788,6 +798,8 @@ export class UpmadeChatBox {
     this.shouldRevealCaret = true;
     this.isTyping = true;
     const textarea = event.target as HTMLTextAreaElement;
+    // Before the value changes, whose watcher would follow the edit without reporting the mentions that went.
+    this.followMentions(this.mentionsText, textarea.value, true);
     this.value = textarea.value;
     this.updateAgentMentionTrigger();
     this.expandIfOverflowing();
@@ -873,6 +885,10 @@ export class UpmadeChatBox {
       return;
     }
 
+    if (this.deleteMentionAtCaret(event)) {
+      return;
+    }
+
     // Backspace in the empty input lets go of the selected agent, which stays among the agents.
     if (event.key === 'Backspace' && this.agent && !this.disabled && !(this.textareaRef?.value ?? this.value) && !isComposingKey(event)) {
       event.preventDefault();
@@ -918,7 +934,34 @@ export class UpmadeChatBox {
     if (this.host?.shadowRoot?.activeElement === event.currentTarget) {
       this.textareaRef?.focus();
     }
+    this.removeMentionsOfChip(chip);
     this.chatChipRemove.emit(chip);
+  }
+
+  /**
+   * Removes the mentions of the entries that `chip` stands for (`chipId`) from the text, each with a space after it,
+   * so none is left doubled. As edits of the text (`mentionItemRemove` tells of them); in an unfocused box without
+   * focusing it, so it stays as it is.
+   */
+  private removeMentionsOfChip(chip: UpmadeChatBoxChip): void {
+    const textarea = this.textareaRef;
+    if (!textarea || this.disabled || textarea.value !== this.mentionsText) {
+      return;
+    }
+    // From the last, so the earlier ones stay where they are.
+    const linked = this.mentions.filter(mention => mention.item?.chipId === chip.id).reverse();
+    for (const mention of linked) {
+      const text = textarea.value;
+      const end = text[mention.end] === ' ' ? mention.end + 1 : mention.end;
+      if (this.host?.shadowRoot?.activeElement === textarea) {
+        textarea.setSelectionRange(mention.start, end);
+        this.replaceSelection('');
+      } else {
+        textarea.setRangeText('', mention.start, end, 'start');
+        // `Event` is Stencil's decorator here.
+        textarea.dispatchEvent(new window.Event('input', { bubbles: true }));
+      }
+    }
   }
 
   /** The agents above the box; the input keeps focus while one is pressed. */
@@ -977,7 +1020,7 @@ export class UpmadeChatBox {
     const hiddenCount = chips.length - visibleChips.length;
     // Always rendered, so screen readers announce chips as they appear and change.
     return (
-      <div class="chat-chips" aria-live="polite" ref={el => (this.chipsRef = el)}>
+      <div key="chips" class="chat-chips" aria-live="polite">
         {visibleChips.map(chip => (
           <div
             key={chip.id}
@@ -990,7 +1033,7 @@ export class UpmadeChatBox {
               <upmade-icon
                 class="chat-chip-icon"
                 name={chip.icon}
-                size={14}
+                size={12}
                 style={chip.color ? { color: chip.color, '--upmade-icon-color': chip.color } : undefined}
                 aria-hidden="true"
               ></upmade-icon>
@@ -1011,7 +1054,7 @@ export class UpmadeChatBox {
               disabled={this.disabled}
               onClick={event => this.removeChip(chip, event)}
             >
-              <upmade-icon name="x" size={14} aria-hidden="true"></upmade-icon>
+              <upmade-icon name="x" size={12} aria-hidden="true"></upmade-icon>
             </button>
           </div>
         ))}
@@ -1024,50 +1067,187 @@ export class UpmadeChatBox {
     );
   }
 
-  /**
-   * The text split into plain parts and the mentions of `mentionMarks`, found where they stand on their own: at the
-   * start or after a space, and followed by the end, a space or punctuation. Longer mentions win where they overlap.
-   * `null` while no mention is found.
-   */
-  private getHighlightedParts(): { text: string; mark?: UpmadeChatBoxMentionMark }[] | null {
+  /** The text split into plain parts and its `mentions`. `null` while it has none. */
+  private getHighlightedParts(): { text: string; mark?: UpmadeChatBoxMention }[] | null {
     const text = this.value ?? '';
-    const marks = this.mentionMarks;
-    if (!text || marks.length === 0) {
+    const mentions = this.mentions.filter(mention => text.slice(mention.start, mention.end) === mention.text);
+    if (!text || mentions.length === 0) {
       return null;
     }
     const cache = this.highlightCache;
-    if (cache?.text === text && cache.marks === marks) {
+    if (cache?.text === text && cache.mentions === this.mentions) {
       return cache.parts;
     }
-    const found: { start: number; end: number; mark: UpmadeChatBoxMentionMark }[] = [];
-    for (const mark of [...marks].sort((a, b) => b.text.length - a.text.length)) {
-      let index = text.indexOf(mark.text);
-      while (index >= 0) {
-        const end = index + mark.text.length;
-        const standsAlone = (index === 0 || /\s/.test(text[index - 1])) && (end === text.length || !/[\p{L}\p{N}_]/u.test(text[end]));
-        if (standsAlone && !found.some(other => index < other.end && end > other.start)) {
-          found.push({ start: index, end, mark });
-        }
-        index = text.indexOf(mark.text, index + 1);
-      }
+    const parts: { text: string; mark?: UpmadeChatBoxMention }[] = [];
+    let at = 0;
+    for (const mention of mentions) {
+      if (mention.start > at) parts.push({ text: text.slice(at, mention.start) });
+      parts.push({ text: mention.text, mark: mention });
+      at = mention.end;
     }
-    let parts: { text: string; mark?: UpmadeChatBoxMentionMark }[] | null = null;
-    if (found.length > 0) {
-      found.sort((a, b) => a.start - b.start);
-      parts = [];
-      let at = 0;
-      for (const { start, end, mark } of found) {
-        if (start > at) parts.push({ text: text.slice(at, start) });
-        parts.push({ text: text.slice(start, end), mark });
-        at = end;
-      }
-      if (at < text.length) parts.push({ text: text.slice(at) });
-    }
-    this.highlightCache = { text, marks, parts };
+    if (at < text.length) parts.push({ text: text.slice(at) });
+    this.highlightCache = { text, mentions: this.mentions, parts };
     return parts;
   }
 
-  private highlightCache: { text: string; marks: UpmadeChatBoxMentionMark[]; parts: { text: string; mark?: UpmadeChatBoxMentionMark }[] | null } | null = null;
+  private highlightCache: { text: string; mentions: UpmadeChatBoxMention[]; parts: { text: string; mark?: UpmadeChatBoxMention }[] } | null = null;
+
+  /**
+   * Backspace with the caret at the end of a mention, or inside one, removes the whole mention; so does Delete at its
+   * start or inside it. One edit, which a single undo takes back. Returns whether it did.
+   */
+  private deleteMentionAtCaret(event: KeyboardEvent): boolean {
+    const textarea = this.textareaRef;
+    const isBackspace = event.key === 'Backspace';
+    if ((!isBackspace && event.key !== 'Delete') || !textarea || this.disabled || isComposingKey(event) || event.metaKey) {
+      return false;
+    }
+    const caret = textarea.selectionStart;
+    if (caret !== textarea.selectionEnd || this.mentions.length === 0 || textarea.value !== this.mentionsText) {
+      return false;
+    }
+    const mention = this.mentions.find(found =>
+      isBackspace ? caret > found.start && caret <= found.end : caret >= found.start && caret < found.end,
+    );
+    if (!mention) {
+      return false;
+    }
+    event.preventDefault();
+    textarea.setSelectionRange(mention.start, mention.end);
+    this.replaceSelection('');
+    return true;
+  }
+
+  /**
+   * Follows an edit from `previous` to `next` text with the `mentions`: those before or after the edited part move
+   * along; one the edit touched (deleted, typed into, cut by a selection that was deleted or typed over) or that no
+   * longer stands on its own goes. With `report`, emits `mentionItemRemove` for each entry none of whose mentions is
+   * left.
+   */
+  private followMentions(previous: string, next: string, report: boolean): void {
+    this.mentionsText = next;
+    const mentions = this.mentions;
+    if (mentions.length === 0 || previous === next) {
+      return;
+    }
+    // The edited part: between what both texts start with and what both end with.
+    const shorter = Math.min(previous.length, next.length);
+    let prefix = 0;
+    while (prefix < shorter && previous[prefix] === next[prefix]) prefix++;
+    let suffix = 0;
+    while (suffix < shorter - prefix && previous[previous.length - 1 - suffix] === next[next.length - 1 - suffix]) suffix++;
+    const editEnd = previous.length - suffix;
+    const shift = next.length - previous.length;
+
+    const kept: UpmadeChatBoxMention[] = [];
+    const removed: UpmadeChatBoxMention[] = [];
+    for (const mention of mentions) {
+      const moved = mention.end <= prefix ? mention : mention.start >= editEnd ? { ...mention, start: mention.start + shift, end: mention.end + shift } : null;
+      if (moved && next.slice(moved.start, moved.end) === moved.text && standsAlone(next, moved.start, moved.end)) {
+        kept.push(moved);
+      } else {
+        removed.push(mention);
+      }
+    }
+    if (removed.length === 0 && kept.every((mention, index) => mention === mentions[index])) {
+      return;
+    }
+    this.mentions = kept;
+    if (!report) {
+      return;
+    }
+    const reported = new Set<string>();
+    for (const { item } of removed) {
+      if (item && !reported.has(item.id) && !kept.some(mention => mention.item?.id === item.id)) {
+        reported.add(item.id);
+        this.mentionItemRemove.emit(item);
+      }
+    }
+  }
+
+  private handleCopy = (event: ClipboardEvent): void => {
+    this.copyWithMentions(event, false);
+  };
+
+  private handleCut = (event: ClipboardEvent): void => {
+    this.copyWithMentions(event, true);
+  };
+
+  /**
+   * Copies (or cuts) the selected text with the mentions wholly inside it, so pasting it into a chat box brings them
+   * back: on the clipboard as `UPMADE_CHAT_MENTIONS_TYPE` next to the plain text, and in memory for where the clipboard
+   * drops that. Without mentions in the selection, the input copies as always.
+   */
+  private copyWithMentions(event: ClipboardEvent, cut: boolean): void {
+    const textarea = this.textareaRef;
+    if (!textarea || textarea.value !== this.mentionsText) {
+      return;
+    }
+    const { selectionStart: start, selectionEnd: end } = textarea;
+    const mentions = this.mentions
+      .filter(mention => mention.start >= start && mention.end <= end)
+      .map(mention => ({ ...mention, start: mention.start - start, end: mention.end - start }));
+    if (start === end || mentions.length === 0) {
+      return;
+    }
+    const copied: UpmadeChatBoxCopiedMentions = { text: textarea.value.slice(start, end), mentions };
+    lastCopiedMentions = copied;
+    const data = event.clipboardData;
+    if (!data) {
+      return;
+    }
+    event.preventDefault();
+    data.setData('text/plain', copied.text);
+    try {
+      data.setData(UPMADE_CHAT_MENTIONS_TYPE, JSON.stringify(copied));
+    } catch {
+      // The in-memory copy stays.
+    }
+    if (cut && !this.disabled) {
+      this.replaceSelection('');
+    }
+  }
+
+  /**
+   * Pastes text copied from a chat box with its mentions: they are highlighted again where they land, and
+   * `mentionItemSelect` tells of their entries as if they were picked again (the editor brings back an object's chip).
+   * Other text pastes as always.
+   */
+  private handlePaste = (event: ClipboardEvent): void => {
+    const data = event.clipboardData;
+    const textarea = this.textareaRef;
+    if (!data || !textarea || this.disabled) {
+      return;
+    }
+    const text = data.getData('text/plain');
+    const copied = readCopiedMentions(data, text);
+    if (!copied) {
+      return;
+    }
+    event.preventDefault();
+    const at = textarea.selectionStart;
+    this.replaceSelection(text);
+    const written = this.mentionsText;
+    const pasted = copied.mentions
+      .map(mention => ({ ...mention, start: mention.start + at, end: mention.end + at }))
+      .filter(
+        mention =>
+          written.slice(mention.start, mention.end) === mention.text &&
+          standsAlone(written, mention.start, mention.end) &&
+          !this.mentions.some(other => other.start < mention.end && other.end > mention.start),
+      );
+    if (pasted.length > 0) {
+      this.mentions = [...this.mentions, ...pasted].sort((a, b) => a.start - b.start);
+      const told = new Set<string>();
+      for (const { item } of pasted) {
+        if (item && !told.has(item.id)) {
+          told.add(item.id);
+          this.mentionItemSelect.emit({ item, parent: null });
+        }
+      }
+    }
+    this.updateAgentMentionTrigger();
+  };
 
   /** Focuses the input, e.g. once the user picked an agent to message elsewhere. */
   @Method()
@@ -1120,6 +1300,10 @@ export class UpmadeChatBox {
     let trigger: UpmadeAgentMentionTrigger | null = null;
     if (this.agentMentionsEnabled && !this.disabled && textarea && this.isFocused && textarea.selectionStart === textarea.selectionEnd) {
       trigger = findAgentMentionTrigger(textarea.value, textarea.selectionStart);
+    }
+    // A mention written from the menu is no mention being typed, also when the caret comes back to it later.
+    if (trigger && textarea?.value === this.mentionsText && this.mentions.some(mention => mention.start === trigger.start)) {
+      trigger = null;
     }
     if (trigger?.start !== this.dismissedAgentMentionStart) {
       this.dismissedAgentMentionStart = null;
@@ -1262,12 +1446,15 @@ export class UpmadeChatBox {
     const end = textarea.selectionStart;
     const next = textarea.value[end] ?? '';
     textarea.setSelectionRange(trigger.start, end);
-    if (!this.mentionMarks.some(mark => mark.text === mention && mark.color === item.color)) {
-      this.mentionMarks = [...this.mentionMarks, { text: mention, color: item.color }];
-    }
     // What was written is no mention being typed: the menu stays closed for it, as after Escape.
     this.dismissedAgentMentionStart = trigger.start;
     this.replaceSelection(/\s/.test(next) ? mention : `${mention} `);
+    // The edit is in (the input followed it): the mention stands where it was written.
+    const start = trigger.start;
+    if (this.mentionsText.slice(start, start + mention.length) === mention) {
+      const written: UpmadeChatBoxMention = { start, end: start + mention.length, text: mention, color: item.color, item };
+      this.mentions = [...this.mentions, written].sort((a, b) => a.start - b.start);
+    }
     this.updateAgentMentionTrigger();
   }
 
@@ -1361,10 +1548,10 @@ export class UpmadeChatBox {
   private addAgentPillRef?: HTMLButtonElement;
 
   /**
-   * The chips, always rendered between the agents row and the box: the "+" menu opens above them, where the agents
-   * row (and its "Add agent") is, so its bottom lines up with the row's.
+   * The card (with the chips in a row at its top, above the input): the "+" and "@" menus open above it, where the
+   * agents row (and its "Add agent") is, so their bottom lines up with the row's.
    */
-  private chipsRef?: HTMLDivElement;
+  private boxRef?: HTMLDivElement;
 
   /** Whether agents can be added from a menu: with `@` mentions on and agents to add. */
   private get hasAgentMenu(): boolean {
@@ -1674,12 +1861,11 @@ export class UpmadeChatBox {
       >
         <upmade-icon name="plus" size={16} aria-hidden="true"></upmade-icon>
       </button>,
-      // Opens where the agents row (and its "Add agent") is, at the box's left edge, rather than over the box: above the
-      // chips, which sit between the row and the box. Where it does not fit there, it goes below or above them. Closes
-      // on Escape and outside clicks.
+      // Opens where the agents row (and its "Add agent") is, at the box's left edge, rather than over the box: right
+      // above it. Where it does not fit there, it goes below the box. Closes on Escape and outside clicks.
       <upmade-portal
         anchor={this.menuAnchor}
-        positionTarget={this.chipsRef}
+        positionTarget={this.boxRef}
         position="above-start"
         offsetX={0}
         offsetY={8}
@@ -1714,13 +1900,17 @@ export class UpmadeChatBox {
     return (
       <Host>
         {this.renderAgents()}
-        {this.renderChips()}
-        <div class="chat-box" aria-busy={this.loading ? 'true' : 'false'}>
+        <div class="chat-box" aria-busy={this.loading ? 'true' : 'false'} ref={el => (this.boxRef = el)}>
           {this.renderAgentMentionMenu()}
-          <div class={{ 'chat-input-container': true, collapsed: this.mode === 'collapsed', 'has-preview': showPreview, 'is-thinking': showThinking, 'has-menu': this.menuItems?.length > 0 }}>
+          {this.renderChips()}
+          <div key="input-container" class={{ 'chat-input-container': true, collapsed: this.mode === 'collapsed', 'has-preview': showPreview, 'is-thinking': showThinking, 'has-menu': this.menuItems?.length > 0 }}>
             {this.renderMenu()}
-            {highlights && (
-              <div class="chat-input-highlights" ref={el => (this.highlightsRef = el)} aria-hidden="true">
+            {/*
+              Always rendered, hidden while there is nothing to highlight: adding it before the input on a render would
+              move the input in the DOM, which blurs it, e.g. as a click focuses a collapsed box with mentions.
+            */}
+            <div key="highlights" class="chat-input-highlights" hidden={!highlights} ref={el => (this.highlightsRef = el)} aria-hidden="true">
+              {highlights && (
                 <div class="chat-input-highlights-text" ref={el => (this.highlightsTextRef = el)}>
                   {highlights.map(part =>
                     part.mark ? (
@@ -1737,9 +1927,10 @@ export class UpmadeChatBox {
                   {/* Keeps a trailing line break's empty line, as in the input. */}
                   {'\u200b'}
                 </div>
-              </div>
-            )}
+              )}
+            </div>
             <textarea
+              key="input"
               ref={el => (this.textareaRef = el)}
               class={{ 'chat-input': true, scrollable: this.isScrollable, 'has-highlights': !!highlights }}
               value={this.value}
@@ -1756,6 +1947,9 @@ export class UpmadeChatBox {
               onScroll={this.handleInputScroll}
               onSelect={this.handleSelect}
               onPointerDown={this.handlePointerDown}
+              onCopy={this.handleCopy}
+              onCut={this.handleCut}
+              onPaste={this.handlePaste}
               onPointerUp={this.scheduleCaretUpdate}
               onTransitionEnd={this.scheduleCaretUpdate}
             ></textarea>
@@ -1792,10 +1986,60 @@ export class UpmadeChatBox {
   }
 }
 
-/** A mention written into the chat box's text, drawn highlighted wherever its text stands on its own. */
-interface UpmadeChatBoxMentionMark {
+/** A mention written into the chat box's text from an entry of the `@` menu, where it stands. */
+interface UpmadeChatBoxMention {
+  /** Where it starts and ends in the text. */
+  start: number;
+  end: number;
   /** The mention as written, e.g. `@Pink`. */
   text: string;
   /** Its colour, e.g. an agent's; without one, it is highlighted like an object. */
   color?: string;
+  /** The entry of the `@` menu it was written from. */
+  item?: UpmadeChatBoxAgentMentionItem;
+}
+
+/** The clipboard type that carries the mentions of text copied from a chat box. */
+const UPMADE_CHAT_MENTIONS_TYPE = 'application/x-upmade-chat-mentions';
+
+/** Text copied from a chat box, with the mentions in it (positions relative to the text). */
+interface UpmadeChatBoxCopiedMentions {
+  text: string;
+  mentions: UpmadeChatBoxMention[];
+}
+
+/** What was last copied from a chat box with mentions, for a paste whose clipboard dropped `UPMADE_CHAT_MENTIONS_TYPE`. */
+let lastCopiedMentions: UpmadeChatBoxCopiedMentions | null = null;
+
+/** The mentions of pasted `text`, when it was copied from a chat box (and not changed since); otherwise `null`. */
+function readCopiedMentions(data: DataTransfer, text: string): UpmadeChatBoxCopiedMentions | null {
+  if (!text) {
+    return null;
+  }
+  let copied: UpmadeChatBoxCopiedMentions | null = null;
+  try {
+    const raw = data.getData(UPMADE_CHAT_MENTIONS_TYPE);
+    copied = raw ? (JSON.parse(raw) as UpmadeChatBoxCopiedMentions) : null;
+  } catch {
+    copied = null;
+  }
+  copied ??= lastCopiedMentions;
+  if (!copied || copied.text !== text || !Array.isArray(copied.mentions)) {
+    return null;
+  }
+  const mentions = copied.mentions.filter(
+    mention =>
+      mention &&
+      typeof mention.text === 'string' &&
+      Number.isInteger(mention.start) &&
+      Number.isInteger(mention.end) &&
+      text.slice(mention.start, mention.end) === mention.text &&
+      (!mention.item || typeof mention.item.id === 'string'),
+  );
+  return mentions.length > 0 ? { text, mentions } : null;
+}
+
+/** Whether `text` from `start` to `end` stands on its own: at the start or after a space, and followed by the end, a space or punctuation. */
+function standsAlone(text: string, start: number, end: number): boolean {
+  return (start === 0 || /\s/.test(text[start - 1])) && (end === text.length || !/[\p{L}\p{N}_]/u.test(text[end]));
 }

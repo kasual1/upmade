@@ -166,6 +166,11 @@ export interface UpmadeChatBoxAgentMentionItem {
   shape?: UpmadeAgentShape;
   /** Further words the query matches, not shown, e.g. a localized kind (`'Agent'`). */
   keywords?: string[];
+  /**
+   * The ID of the chip (`UpmadeChatBoxChip.id`) that stands for what the item mentions, e.g. an object's: closing that
+   * chip in the chat box removes the item's mentions from the text too.
+   */
+  chipId?: string;
   /** Entries the item opens in place, sliding in as the next level of the menu; the item itself is not mentioned. */
   children?: UpmadeChatBoxAgentMentionItem[];
 }

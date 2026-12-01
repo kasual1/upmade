@@ -606,7 +606,7 @@ export class UpmadeAgent implements IUpmadeUser {
     return () => listeners!.delete(listener as (payload: unknown) => void);
   }
 
-  /** How the agent is shown in avatar stacks and `agentsChange`. */
+  /** How the agent is reported in `agentsChange`. */
   toPresence(): UpmadeAgentPresence {
     const state = this.state;
     return {

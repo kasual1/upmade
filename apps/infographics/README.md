@@ -39,8 +39,8 @@ all three results. Every agent's cursor leaves the view as soon as that agent is
 with `editor.addAgent()` when its cursor enters and is removed with `editor.removeAgent()` when it leaves. The agents
 work through their agent actions: each places its pages with `agent.addObject()`, so every page is that agent's change,
 and Studio presses the record button and the star of the favorite take with `agent.click()`. Between actions the
-cursors glide with `agent.moveTo()`. The takes are saved by the widget, not by Studio. The agents only show as cursors
-(`isAgentAvatarsVisible` is off). The scene is scripted in `hero-scene.ts`, with no model calls, so every recording is
+cursors glide with `agent.moveTo()`. The takes are saved by the widget, not by Studio. The agents only show as
+cursors. The scene is scripted in `hero-scene.ts`, with no model calls, so every recording is
 the same; reload the page to play it again.
 
 Every page the agents add comes in smoothly: it fades in while it rises into place, and when it was showing the glare
@@ -58,7 +58,7 @@ the chat box and no agentic cursors. "Please generate a recorder widget" is type
 widget of the agentic canvas page (the same one the agentic canvas cursors page shows) is added in the middle of the
 canvas: it shows the glare placeholder first and then the widget. 1.5 seconds later every object is removed. The Studio
 agent places the widget with `agent.addObject()`, so the widget is its change, but the agent is hidden: it is added with
-`visible: false`, the action runs with `instant: true`, and `isAgentAvatarsVisible` is off. It is scripted in
+`visible: false` and the action runs with `instant: true`. It is scripted in
 `recorder-scene.ts` and reuses the widget and the helpers of the agentic canvas page.
 
 ## Agentic canvas cursors

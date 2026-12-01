@@ -166,8 +166,6 @@ export class UpmadeEditor {
    */
   @Prop() userCursorActions?: UpmadeCursorLabelAction[];
   @Prop() activeUsers?: IUpmadeUser[];
-  /** Whether the avatar stack shows agents (local ones and those of collaborators) after the active users. */
-  @Prop() isAgentAvatarsVisible: boolean = true;
   @Prop() toolbarItems: UpmadeToolbarItem[] = [
     {
       name: "selection",
@@ -620,7 +618,7 @@ export class UpmadeEditor {
   /** Emitted whenever the chat box chips change, for any reason. */
   @Event() chatChipsChange!: EventEmitter<UpmadeChatChipsChangeEvent>;
   /**
-   * Emitted when agents are added or removed, or when what the avatar stack shows of them changes
+   * Emitted when agents are added or removed, or when what is shown of them changes
    * (name, color, avatar, status, visibility, activity). Never emitted for plain cursor motion.
    */
   @Event() agentsChange!: EventEmitter<UpmadeAgentsChangeEvent>;
@@ -1402,7 +1400,8 @@ export class UpmadeEditor {
           continue;
         }
         const id = `${CHAT_MENTION_OBJECT_PREFIX}${object.id}`;
-        items.push({ id, label: chip.label, icon: chip.icon });
+        // Its chip, the one a mention adds, has the object's ID: closing it removes the mentions too.
+        items.push({ id, label: chip.label, icon: chip.icon, chipId: object.id });
         targets.set(id, { kind: "object", object });
       }
     }
@@ -1439,13 +1438,38 @@ export class UpmadeEditor {
   }
 
   /**
-   * An entry picked in the `@` menu, which the chat box wrote into the text: an object gets a chip. An agent is only
-   * mentioned; the prompts keep going to the agent they were addressed to.
+   * A mention written from the `@` menu left the chat box's text: a mentioned object's chip goes with it (only the chip
+   * the mention added; a chip of its selection stays).
    */
-  private handleChatMentionItemSelect(detail: UpmadeChatBoxAgentMentionSelectEvent): void {
-    const target = this.chatMentionTargets.get(detail.item.id);
+  private handleChatMentionItemRemove(item: UpmadeChatBoxAgentMentionItem): void {
+    if (item.id.startsWith(CHAT_MENTION_OBJECT_PREFIX)) {
+      this.chatChipsState.removeAdded([item.id.slice(CHAT_MENTION_OBJECT_PREFIX.length)], "mention");
+    }
+  }
+
+  /**
+   * An entry picked in the `@` menu, which the chat box wrote into the text: an object gets a chip. An agent is only
+   * mentioned; the prompts keep going to the agent they were addressed to. Also for a mention pasted back in, whose
+   * object the `@` menu may not list right now: it is looked up by its ID, and gets no chip once it is gone.
+   */
+  private async handleChatMentionItemSelect(detail: UpmadeChatBoxAgentMentionSelectEvent): Promise<void> {
+    const id = detail.item.id;
+    const target = this.chatMentionTargets.get(id);
     if (target?.kind === "object") {
       this.chatChipsState.addObjects([target.object], "mention");
+      return;
+    }
+    if (target || !id.startsWith(CHAT_MENTION_OBJECT_PREFIX)) {
+      return;
+    }
+    let object: UpmadeBaseObject | null = null;
+    try {
+      object = await this.engineRef.getObjectById(id.slice(CHAT_MENTION_OBJECT_PREFIX.length));
+    } catch {
+      object = null;
+    }
+    if (object) {
+      this.chatChipsState.addObjects([object], "mention");
     }
   }
 
@@ -3239,7 +3263,11 @@ export class UpmadeEditor {
               }}
               onMentionItemSelect={(event) => {
                 event.stopPropagation();
-                this.handleChatMentionItemSelect(event.detail);
+                void this.handleChatMentionItemSelect(event.detail);
+              }}
+              onMentionItemRemove={(event) => {
+                event.stopPropagation();
+                this.handleChatMentionItemRemove(event.detail);
               }}
               onAgentMentionItemSelect={(event) => {
                 event.stopPropagation();
@@ -3313,10 +3341,7 @@ export class UpmadeEditor {
               }
             ></upmade-export>
 
-            <upmade-active-users
-              users={this.activeUsers}
-              agents={this.isAgentAvatarsVisible ? this.agents : []}
-            ></upmade-active-users>
+            <upmade-active-users users={this.activeUsers}></upmade-active-users>
 
             {shouldShowCurrentUser && (
               <upmade-current-user

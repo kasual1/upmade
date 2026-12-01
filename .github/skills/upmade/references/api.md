@@ -148,7 +148,7 @@ Generated from Stencil docs JSON. For framework bindings, use the matching setup
 | --- | --- | --- |
 | activeToolChange | UpmadeBaseTool | Emitted when the active drawing tool changes. |
 | activeWorkspaceChange | UpmadeWorkspace | Emitted when the active workspace changes (e.g., after import). |
-| agentsChange | UpmadeAgentsChangeEvent | Emitted when agents are added or removed, or when what the avatar stack shows of them changes (name, color, avatar, status, visibility, activity). Lists the local agents first, then the agents of collaborators (\`isRemote: true\`). Never emitted for plain cursor motion. |
+| agentsChange | UpmadeAgentsChangeEvent | Emitted when agents are added or removed, or when what is shown of them changes (name, color, avatar, status, visibility, activity). Lists the local agents first, then the agents of collaborators (\`isRemote: true\`). Never emitted for plain cursor motion. |
 | awarenessChange | Map<number, Record<string, any>> | Emitted when the awareness state changes (remote user cursors, presence). |
 | contextMenuStateChange | UpmadeContextMenuState | Emitted when context-menu visibility, items, or position changes. |
 | cursorLabelAction | UpmadeCursorLabelActionEvent | Emitted when a button on a cursor label is clicked (after the button's own \`onClick\`), e.g. the "X" that removes an agent. See \`UpmadeAgent.cursorActions\` and the \`userCursorActions\` prop. |
@@ -192,7 +192,6 @@ Generated from Stencil docs JSON. For framework bindings, use the matching setup
 | editorId | string |  | Optional unique identifier for namespacing storage keys across multiple editor instances. |
 | fallbackLocale | "de" \| "en" \| "fr" \| string & {} |  | The locale used to resolve terms missing from the active locale. |
 | globalContextMenuItems | ContextMenuItem[] |  |  |
-| isAgentAvatarsVisible | boolean |  | Whether the avatar stack shows agents (local ones and those of collaborators) after the active users. |
 | isChatBoxLoading | boolean |  | Whether the chat box shows its progress ring and turns its send button into a stop button. |
 | isChatBoxVisible | boolean |  |  |
 | isMoreMenuVisible | boolean |  |  |
@@ -342,7 +341,7 @@ Generated from Stencil docs JSON. For framework bindings, use the matching setup
 | Name | Detail | Description |
 | --- | --- | --- |
 | activeWorkspaceChange | ActiveWorkspaceChangeEvent |  |
-| agentsChange | UpmadeAgentsChangeEvent | Emitted when agents are added or removed, or when what the avatar stack shows of them changes (name, color, avatar, status, visibility, activity). Never emitted for plain cursor motion. |
+| agentsChange | UpmadeAgentsChangeEvent | Emitted when agents are added or removed, or when what is shown of them changes (name, color, avatar, status, visibility, activity). Never emitted for plain cursor motion. |
 | awarenessChange | Map<number, Record<string, any>> |  |
 | chatBoxAgentChipChange | UpmadeChatBoxChip | Emitted with the editor's agent chip whenever the agent the chat box's prompts are addressed to changes: the user picked one with "Add agent" or with \`@\`, or clicked an agent above the chat box or the label of its cursor; and with \`null\` when they let go of it (its remove button, Backspace in the empty input) or the agent left the board. The agent stays addressed across prompts. Its \`agentId\` is the agent the prompts are addressed to. Use it to route prompts yourself, without a \`chatSession\` or after \`preventDefault()\` on \`chatSubmit\`. |
 | chatBoxMenuItemSelect | IUpmadeMenuItemSelectEvent | Emitted when an item of the chat box's "+" menu is picked, after its \`action\` (for "Objects", once selection chips were switched on or off). \`detail.item.id\` is \`'selection'\`, \`'file'\` or \`'mention'\` (after \`@\` was typed) for the default items; \`detail.parent\` is the item's parent (\`null\` on the top level). |

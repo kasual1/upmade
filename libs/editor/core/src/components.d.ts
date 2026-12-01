@@ -5,7 +5,7 @@
  * It contains typing information for all components that exist in this project.
  */
 import { HTMLStencilElement, JSXBase } from "@stencil/core/internal";
-import { ActiveWorkspaceChangeEvent, ConfigurableTool, ContextMenuItem, EditorIsReadyEvent, IUpmadeDialogCloseEvent, IUpmadeIsPublicChangeEvent, IUpmadeMasterDetailItem, IUpmadeMasterDetailSelectEvent, IUpmadeMenuItem, IUpmadeMenuItemSelectEvent, IUpmadeMenuItemToggleChildMenuEvent, IUpmadeUser, LineArrowConfig, LocaleCode, LoginEvent, ObjectsAddedEvent, ObjectsRemovedEvent, ObjectsUpdatedEvent, ThemeAwareColor, ThemeName, ToolDisplayValues, UpmadeAgent, UpmadeAgentPresence, UpmadeAgentsChangeEvent, UpmadeAlignment, UpmadeAssetStorageConfig, UpmadeBaseObject, UpmadeBaseTool, UpmadeBrushToolConfig, UpmadeChatBoxAgent, UpmadeChatBoxAgentMentionItem, UpmadeChatBoxAgentMentionSelectEvent, UpmadeChatBoxChip, UpmadeChatChipsChangeEvent, UpmadeChatContextConfig, UpmadeChatSession, UpmadeCursorLabelAction, UpmadeCursorLabelActionEvent, UpmadeCursorLabelClickEvent, UpmadeDebugInfo, UpmadeDialogCloseReason, UpmadeFontMap, UpmadeGroup, UpmadeLineToolConfig, UpmadeLocale, UpmadeLoginConfig, UpmadeLoginProvider, UpmadeNotification, UpmadeObjectConfig, UpmadeObjectElementClickEvent, UpmadeObjectElementHighlight, UpmadeObjectElementHoverEvent, UpmadeObjectElementInfo, UpmadeObjectElementPickEvent, UpmadeObjectElementPickingOptions, UpmadeObjectExportFormat, UpmadeObjectTitlebarActionEvent, UpmadeObjectTitlebarConfig, UpmadeRemoteAgentPresence, UpmadeSettingsConfig, UpmadeShapeToolConfig, UpmadeShortcut, UpmadeSvgIconMap, UpmadeSyncConfig, UpmadeTermKey, UpmadeTermVars, UpmadeTextToolConfig, UpmadeTheme, UpmadeTitlebarMenuItem, UpmadeToolbarItem, UpmadeUndoState, UpmadeViewportState, UpmadeWorkspace } from "@upmade/core";
+import { ActiveWorkspaceChangeEvent, ConfigurableTool, ContextMenuItem, EditorIsReadyEvent, IUpmadeDialogCloseEvent, IUpmadeIsPublicChangeEvent, IUpmadeMasterDetailItem, IUpmadeMasterDetailSelectEvent, IUpmadeMenuItem, IUpmadeMenuItemSelectEvent, IUpmadeMenuItemToggleChildMenuEvent, IUpmadeUser, LineArrowConfig, LocaleCode, LoginEvent, ObjectsAddedEvent, ObjectsRemovedEvent, ObjectsUpdatedEvent, ThemeAwareColor, ThemeName, ToolDisplayValues, UpmadeAgent, UpmadeAgentsChangeEvent, UpmadeAlignment, UpmadeAssetStorageConfig, UpmadeBaseObject, UpmadeBaseTool, UpmadeBrushToolConfig, UpmadeChatBoxAgent, UpmadeChatBoxAgentMentionItem, UpmadeChatBoxAgentMentionSelectEvent, UpmadeChatBoxChip, UpmadeChatChipsChangeEvent, UpmadeChatContextConfig, UpmadeChatSession, UpmadeCursorLabelAction, UpmadeCursorLabelActionEvent, UpmadeCursorLabelClickEvent, UpmadeDebugInfo, UpmadeDialogCloseReason, UpmadeFontMap, UpmadeGroup, UpmadeLineToolConfig, UpmadeLocale, UpmadeLoginConfig, UpmadeLoginProvider, UpmadeNotification, UpmadeObjectConfig, UpmadeObjectElementClickEvent, UpmadeObjectElementHighlight, UpmadeObjectElementHoverEvent, UpmadeObjectElementInfo, UpmadeObjectElementPickEvent, UpmadeObjectElementPickingOptions, UpmadeObjectExportFormat, UpmadeObjectTitlebarActionEvent, UpmadeObjectTitlebarConfig, UpmadeRemoteAgentPresence, UpmadeSettingsConfig, UpmadeShapeToolConfig, UpmadeShortcut, UpmadeSvgIconMap, UpmadeSyncConfig, UpmadeTermKey, UpmadeTermVars, UpmadeTextToolConfig, UpmadeTheme, UpmadeTitlebarMenuItem, UpmadeToolbarItem, UpmadeUndoState, UpmadeViewportState, UpmadeWorkspace } from "@upmade/core";
 import { BrushStyleOption } from "./components/upmade-brush-style/upmade-brush-style";
 import { UpmadeChatBoxMode } from "./components/upmade-chat-box/upmade-chat-box";
 import { DropdownOption } from "./components/upmade-dropdown/upmade-dropdown";
@@ -15,7 +15,7 @@ import { FontOption } from "./components/upmade-font-family/upmade-font-family";
 import { LineEndingType } from "./components/upmade-line-endings/upmade-line-endings";
 import { UpmadePillTab } from "./components/upmade-pill-tabs/upmade-pill-tabs";
 import { ShapeFillType } from "./components/upmade-shape-fill/upmade-shape-fill";
-export { ActiveWorkspaceChangeEvent, ConfigurableTool, ContextMenuItem, EditorIsReadyEvent, IUpmadeDialogCloseEvent, IUpmadeIsPublicChangeEvent, IUpmadeMasterDetailItem, IUpmadeMasterDetailSelectEvent, IUpmadeMenuItem, IUpmadeMenuItemSelectEvent, IUpmadeMenuItemToggleChildMenuEvent, IUpmadeUser, LineArrowConfig, LocaleCode, LoginEvent, ObjectsAddedEvent, ObjectsRemovedEvent, ObjectsUpdatedEvent, ThemeAwareColor, ThemeName, ToolDisplayValues, UpmadeAgent, UpmadeAgentPresence, UpmadeAgentsChangeEvent, UpmadeAlignment, UpmadeAssetStorageConfig, UpmadeBaseObject, UpmadeBaseTool, UpmadeBrushToolConfig, UpmadeChatBoxAgent, UpmadeChatBoxAgentMentionItem, UpmadeChatBoxAgentMentionSelectEvent, UpmadeChatBoxChip, UpmadeChatChipsChangeEvent, UpmadeChatContextConfig, UpmadeChatSession, UpmadeCursorLabelAction, UpmadeCursorLabelActionEvent, UpmadeCursorLabelClickEvent, UpmadeDebugInfo, UpmadeDialogCloseReason, UpmadeFontMap, UpmadeGroup, UpmadeLineToolConfig, UpmadeLocale, UpmadeLoginConfig, UpmadeLoginProvider, UpmadeNotification, UpmadeObjectConfig, UpmadeObjectElementClickEvent, UpmadeObjectElementHighlight, UpmadeObjectElementHoverEvent, UpmadeObjectElementInfo, UpmadeObjectElementPickEvent, UpmadeObjectElementPickingOptions, UpmadeObjectExportFormat, UpmadeObjectTitlebarActionEvent, UpmadeObjectTitlebarConfig, UpmadeRemoteAgentPresence, UpmadeSettingsConfig, UpmadeShapeToolConfig, UpmadeShortcut, UpmadeSvgIconMap, UpmadeSyncConfig, UpmadeTermKey, UpmadeTermVars, UpmadeTextToolConfig, UpmadeTheme, UpmadeTitlebarMenuItem, UpmadeToolbarItem, UpmadeUndoState, UpmadeViewportState, UpmadeWorkspace } from "@upmade/core";
+export { ActiveWorkspaceChangeEvent, ConfigurableTool, ContextMenuItem, EditorIsReadyEvent, IUpmadeDialogCloseEvent, IUpmadeIsPublicChangeEvent, IUpmadeMasterDetailItem, IUpmadeMasterDetailSelectEvent, IUpmadeMenuItem, IUpmadeMenuItemSelectEvent, IUpmadeMenuItemToggleChildMenuEvent, IUpmadeUser, LineArrowConfig, LocaleCode, LoginEvent, ObjectsAddedEvent, ObjectsRemovedEvent, ObjectsUpdatedEvent, ThemeAwareColor, ThemeName, ToolDisplayValues, UpmadeAgent, UpmadeAgentsChangeEvent, UpmadeAlignment, UpmadeAssetStorageConfig, UpmadeBaseObject, UpmadeBaseTool, UpmadeBrushToolConfig, UpmadeChatBoxAgent, UpmadeChatBoxAgentMentionItem, UpmadeChatBoxAgentMentionSelectEvent, UpmadeChatBoxChip, UpmadeChatChipsChangeEvent, UpmadeChatContextConfig, UpmadeChatSession, UpmadeCursorLabelAction, UpmadeCursorLabelActionEvent, UpmadeCursorLabelClickEvent, UpmadeDebugInfo, UpmadeDialogCloseReason, UpmadeFontMap, UpmadeGroup, UpmadeLineToolConfig, UpmadeLocale, UpmadeLoginConfig, UpmadeLoginProvider, UpmadeNotification, UpmadeObjectConfig, UpmadeObjectElementClickEvent, UpmadeObjectElementHighlight, UpmadeObjectElementHoverEvent, UpmadeObjectElementInfo, UpmadeObjectElementPickEvent, UpmadeObjectElementPickingOptions, UpmadeObjectExportFormat, UpmadeObjectTitlebarActionEvent, UpmadeObjectTitlebarConfig, UpmadeRemoteAgentPresence, UpmadeSettingsConfig, UpmadeShapeToolConfig, UpmadeShortcut, UpmadeSvgIconMap, UpmadeSyncConfig, UpmadeTermKey, UpmadeTermVars, UpmadeTextToolConfig, UpmadeTheme, UpmadeTitlebarMenuItem, UpmadeToolbarItem, UpmadeUndoState, UpmadeViewportState, UpmadeWorkspace } from "@upmade/core";
 export { BrushStyleOption } from "./components/upmade-brush-style/upmade-brush-style";
 export { UpmadeChatBoxMode } from "./components/upmade-chat-box/upmade-chat-box";
 export { DropdownOption } from "./components/upmade-dropdown/upmade-dropdown";
@@ -27,11 +27,6 @@ export { UpmadePillTab } from "./components/upmade-pill-tabs/upmade-pill-tabs";
 export { ShapeFillType } from "./components/upmade-shape-fill/upmade-shape-fill";
 export namespace Components {
     interface UpmadeActiveUsers {
-        /**
-          * Agents to display after the users: local agents and agents of collaborators. Shown with a bot badge, a ring while they work and their status in the tooltip.
-          * @default []
-         */
-        "agents": (UpmadeAgentPresence | UpmadeRemoteAgentPresence)[];
         /**
           * Avatar size in pixels
           * @default 40
@@ -161,7 +156,7 @@ export namespace Components {
          */
         "agentMentionsEnabled": boolean;
         /**
-          * The agents shown above the box (top left, above the chips), each a circle with a dot in its colour (as on its cursor label); the selected one (`agent`) opens up into a pill with its name and a remove button. Clicking one emits `agentSelect`, its remove button `agentRemove`. Alt+Q emits `agentSelect` with the agent after the selected one (after the last, the first).
+          * The agents shown above the box (top left), each a circle with a dot in its colour (as on its cursor label); the selected one (`agent`) opens up into a pill with its name and a remove button. Clicking one emits `agentSelect`, its remove button `agentRemove`. Alt+Q emits `agentSelect` with the agent after the selected one (after the last, the first).
           * @default []
          */
         "agents": UpmadeChatBoxAgent[];
@@ -543,11 +538,6 @@ export namespace Components {
         "highlightObjectElements": (objectId: string, highlights: UpmadeObjectElementHighlight[]) => Promise<void>;
         "importFromFile": () => Promise<void>;
         "importFromJson": (json: string) => Promise<void>;
-        /**
-          * Whether the avatar stack shows agents (local ones and those of collaborators) after the active users.
-          * @default true
-         */
-        "isAgentAvatarsVisible": boolean;
         /**
           * Whether the chat box shows its progress ring and turns its send button into a stop button.
           * @default false
@@ -1552,6 +1542,7 @@ declare global {
         "agentMentionQueryChange": string | null;
         "agentMentionItemSelect": UpmadeChatBoxAgentMentionSelectEvent;
         "mentionItemSelect": UpmadeChatBoxAgentMentionSelectEvent;
+        "mentionItemRemove": UpmadeChatBoxAgentMentionItem;
         "chatSubmit": string;
         "chatStop": void;
         "modeChange": UpmadeChatBoxMode;
@@ -2314,11 +2305,6 @@ declare global {
 declare namespace LocalJSX {
     interface UpmadeActiveUsers {
         /**
-          * Agents to display after the users: local agents and agents of collaborators. Shown with a bot badge, a ring while they work and their status in the tooltip.
-          * @default []
-         */
-        "agents"?: (UpmadeAgentPresence | UpmadeRemoteAgentPresence)[];
-        /**
           * Avatar size in pixels
           * @default 40
          */
@@ -2464,7 +2450,7 @@ declare namespace LocalJSX {
          */
         "agentMentionsEnabled"?: boolean;
         /**
-          * The agents shown above the box (top left, above the chips), each a circle with a dot in its colour (as on its cursor label); the selected one (`agent`) opens up into a pill with its name and a remove button. Clicking one emits `agentSelect`, its remove button `agentRemove`. Alt+Q emits `agentSelect` with the agent after the selected one (after the last, the first).
+          * The agents shown above the box (top left), each a circle with a dot in its colour (as on its cursor label); the selected one (`agent`) opens up into a pill with its name and a remove button. Clicking one emits `agentSelect`, its remove button `agentRemove`. Alt+Q emits `agentSelect` with the agent after the selected one (after the last, the first).
           * @default []
          */
         "agents"?: UpmadeChatBoxAgent[];
@@ -2532,7 +2518,11 @@ declare namespace LocalJSX {
          */
         "onChatSubmit"?: (event: UpmadeChatBoxCustomEvent<string>) => void;
         /**
-          * Emitted when an entry of the `@` menu is picked, after its mention was written into the text, with the entry whose level showed it (`null` on the first level).
+          * Emitted when a mention written by picking an entry of the `@` menu leaves the text as the user edits it, e.g. with Backspace, which removes a mention as a whole, with that entry, so the app can let go of it too (e.g. of the chip of a mentioned object). Not when the text is cleared as it is sent.
+         */
+        "onMentionItemRemove"?: (event: UpmadeChatBoxCustomEvent<UpmadeChatBoxAgentMentionItem>) => void;
+        /**
+          * Emitted when an entry of the `@` menu is picked, after its mention was written into the text, with the entry whose level showed it (`null` on the first level). Also for each entry whose mention is pasted back in, copied from a chat box's text (with `parent: null`), so the app can act on it again.
          */
         "onMentionItemSelect"?: (event: UpmadeChatBoxCustomEvent<UpmadeChatBoxAgentMentionSelectEvent>) => void;
         /**
@@ -2791,11 +2781,6 @@ declare namespace LocalJSX {
          */
         "globalContextMenuItems"?: ContextMenuItem[];
         /**
-          * Whether the avatar stack shows agents (local ones and those of collaborators) after the active users.
-          * @default true
-         */
-        "isAgentAvatarsVisible"?: boolean;
-        /**
           * Whether the chat box shows its progress ring and turns its send button into a stop button.
           * @default false
          */
@@ -2872,7 +2857,7 @@ declare namespace LocalJSX {
         "objectTitlebar"?: UpmadeObjectTitlebarConfig;
         "onActiveWorkspaceChange"?: (event: UpmadeEditorCustomEvent<ActiveWorkspaceChangeEvent>) => void;
         /**
-          * Emitted when agents are added or removed, or when what the avatar stack shows of them changes (name, color, avatar, status, visibility, activity). Never emitted for plain cursor motion.
+          * Emitted when agents are added or removed, or when what is shown of them changes (name, color, avatar, status, visibility, activity). Never emitted for plain cursor motion.
          */
         "onAgentsChange"?: (event: UpmadeEditorCustomEvent<UpmadeAgentsChangeEvent>) => void;
         "onAwarenessChange"?: (event: UpmadeEditorCustomEvent<Map<number, Record<string, any>>>) => void;
@@ -3675,7 +3660,6 @@ declare namespace LocalJSX {
         "viewportBoundaryTop": number;
         "viewportBoundaryBottom": number;
         "userStatus": string;
-        "isAgentAvatarsVisible": boolean;
         "theme": ThemeName;
         "locale": LocaleCode;
         "fallbackLocale": LocaleCode;

@@ -111,14 +111,14 @@ describe('upmade-chat-box', () => {
       expect(findNode(face, (node: any) => node?.type === 'ellipse')).toBeNull();
     });
 
-    it('opens the "+" menu where the agents row is, above the chips at the box\'s left edge, not over the box', () => {
+    it('opens the "+" menu where the agents row is, right above the box at its left edge, not over the box', () => {
       const component = new UpmadeChatBox();
       component.menuItems = [{ id: 'selection', label: 'Objects' }];
-      const chips = { id: 'chips' } as unknown as HTMLDivElement;
-      (component as any).chipsRef = chips;
+      const box = { id: 'box' } as unknown as HTMLDivElement;
+      (component as any).boxRef = box;
 
       const portal = findNode(component.render(), (node: any) => node?.type === 'upmade-portal');
-      expect(portal.props).toMatchObject({ positionTarget: chips, position: 'above-start', offsetX: 0, offsetY: 8, animated: true });
+      expect(portal.props).toMatchObject({ positionTarget: box, position: 'above-start', offsetX: 0, offsetY: 8, animated: true });
       // Shorter rows than the editor's other menus.
       const menu = findNode(portal, (node: any) => node?.type === 'upmade-drilldown-menu');
       expect(menu.props.style['--upmade-menu-item-height']).toBe('var(--upmade-chat-box-menu-item-height, 32px)');
@@ -356,15 +356,18 @@ describe('upmade-chat-box', () => {
     const pageChip = { id: 'page', label: 'Music player', detail: 'play-button', icon: 'cursor' };
     const tipChip = { id: 'tip', label: 'Weather', hint: 'Pick an element' };
 
-    it('renders an empty, polite chip row before the card', () => {
+    it('renders an empty, polite chip row at the top of the card, above the input', () => {
       const tree = new UpmadeChatBox().render();
-      // Without agents, nothing shows above the chips.
+      // Without agents, only the card shows.
       const children = tree.children.filter(Boolean);
+      expect(children).toHaveLength(1);
+      expect(children[0].props.class).toBe('chat-box');
 
-      expect(children[0].props.class).toBe('chat-chips');
-      expect(children[0].props['aria-live']).toBe('polite');
-      expect(children[1].props.class).toBe('chat-box');
-      expect(findNode(children[0], byClass('chat-chip'))).toBeNull();
+      const inCard = children[0].children.filter(Boolean);
+      const row = inCard.find((node: any) => node.props?.class === 'chat-chips');
+      expect(row.props['aria-live']).toBe('polite');
+      expect(inCard.indexOf(row)).toBeLessThan(inCard.findIndex((node: any) => node.props?.class?.['chat-input-container']));
+      expect(findNode(row, byClass('chat-chip'))).toBeNull();
     });
 
     it('colours the icon of a chip with a colour', () => {
@@ -709,7 +712,7 @@ describe('upmade-chat-box', () => {
       expect(row.type).toBe('upmade-chat-agents');
       expect(row.props.agents).toBe(agents);
       expect(row.props.selectedId).toBe('pink');
-      expect(children[1].props.class).toBe('chat-chips');
+      expect(children[1].props.class).toBe('chat-box');
       expect(input(component).props.placeholder).toBe('Nachricht an Pink...');
       // An app's own placeholder stays.
       component.placeholder = 'Type here';
@@ -852,6 +855,8 @@ describe('upmade-chat-box', () => {
       const selects = jest.fn();
       Object.defineProperty(component, 'agentMentionQueryChange', { value: { emit: queries } });
       Object.defineProperty(component, 'mentionItemSelect', { value: { emit: selects } });
+      const removes = jest.fn();
+      Object.defineProperty(component, 'mentionItemRemove', { value: { emit: removes } });
 
       /** The drill-down the menu renders, as its props. */
       const drilldown = () => findNode(component.render(), node => node?.type === 'upmade-drilldown-menu' && node.props?.virtualFocus)?.props;
@@ -915,8 +920,125 @@ describe('upmade-chat-box', () => {
       /** Picks an item of the drill-down as a click does, with the item whose level shows it. */
       const pick = (item: any, parent: any = null) => drilldown().onItemSelect({ detail: { item, parent }, stopPropagation: jest.fn() });
       const input = () => findNode(component.render(), node => node?.type === 'textarea');
-      return { component, textarea, queries, selects, type, press, options, input, drilldown, menu, pick };
+      return { component, textarea, queries, selects, removes, type, press, options, input, drilldown, menu, pick };
     }
+
+    it('removes a mention as a whole with Backspace at its end or inside it, and Delete at its start, and reports it', () => {
+      const { component, textarea, type, press, removes } = setup();
+      type('ask @tim');
+      press('Enter');
+      type('now');
+      expect(textarea.value).toBe('ask @Tim now');
+
+      // Right after the mention: Backspace takes all of it.
+      textarea.setSelectionRange(8, 8);
+      const backspace = press('Backspace');
+      expect(backspace.preventDefault).toHaveBeenCalled();
+      expect(textarea.value).toBe('ask  now');
+      expect(component.value).toBe('ask  now');
+      expect(removes).toHaveBeenCalledTimes(1);
+      expect(removes).toHaveBeenCalledWith(items[1]);
+      expect((component as any).mentions).toEqual([]);
+
+      // Plain text: Backspace is left to the input.
+      textarea.setSelectionRange(3, 3);
+      expect(press('Backspace').preventDefault).not.toHaveBeenCalled();
+
+      // Inside a mention, and Delete at its start.
+      textarea.value = component.value = '';
+      textarea.setSelectionRange(0, 0);
+      type('@sh');
+      press('Enter');
+      expect(textarea.value).toBe('@Shape ');
+      textarea.setSelectionRange(3, 3);
+      press('Backspace');
+      expect(textarea.value).toBe(' ');
+      type('@sh');
+      press('Enter');
+      textarea.setSelectionRange(1, 1);
+      press('Delete');
+      expect(textarea.value).toBe(' ');
+      expect(removes).toHaveBeenCalledTimes(3);
+    });
+
+    it('reports a mention once its text is gone however it was edited, and only once none of it is left', () => {
+      const { textarea, type, press, removes } = setup();
+      type('@sh');
+      press('Enter');
+      type('and @sh');
+      press('Enter');
+      expect(textarea.value).toBe('@Shape and @Shape ');
+
+      // One of the two goes: the mention stays.
+      textarea.setSelectionRange(0, 6);
+      type('');
+      expect(removes).not.toHaveBeenCalled();
+      // Typing into the other one breaks it.
+      textarea.setSelectionRange(8, 8);
+      type('x');
+      expect(textarea.value).toBe(' and @Shxape ');
+      expect(removes).toHaveBeenCalledWith(items[2]);
+    });
+
+    it('reports the mentions a selection takes with it, also when it takes all the text', () => {
+      const { component, textarea, type, press, removes } = setup();
+      // As in the browser, setting the value runs its watcher at once, which forgets the mentions of an empty text.
+      let value = '';
+      Object.defineProperty(component, 'value', {
+        get: () => value,
+        set: (next: string) => {
+          value = next;
+          component.onValueChange(next);
+        },
+      });
+      type('@sh');
+      press('Enter');
+      type('and @ti');
+      press('Enter');
+      expect(textarea.value).toBe('@Shape and @Tim ');
+
+      // A selection from inside "@Shape" to the end of "and" goes: that mention is cut, the other stays.
+      textarea.setSelectionRange(3, 10);
+      type('');
+      expect(textarea.value).toBe('@Sh @Tim ');
+      expect(removes.mock.calls).toEqual([[items[2]]]);
+
+      // Select all and delete: the rest goes too.
+      textarea.setSelectionRange(0, textarea.value.length);
+      type('');
+      expect(removes.mock.calls).toEqual([[items[2]], [items[1]]]);
+      expect((component as any).mentions).toEqual([]);
+    });
+
+    it('keeps mentions of entries with the same name apart, and reports each one that goes', () => {
+      const { component, textarea, type, pick, drilldown, removes } = setup();
+      const other = { id: 'shape-2', label: 'Shape', icon: 'shapes', keywords: ['Shape'] };
+      component.mentionItems = [...items, other] as any;
+      const pickShape = (id: string) => {
+        type('@sha');
+        pick(drilldown().items.find((item: any) => (component as any).agentMentionDrilldownCache.sources.get(item)?.id === id));
+      };
+      pickShape('shape');
+      type('and ');
+      pickShape('shape-2');
+      expect(textarea.value).toBe('@Shape and @Shape ');
+      expect((component as any).mentions.map((mention: any) => [mention.start, mention.item.id])).toEqual([
+        [0, 'shape'],
+        [11, 'shape-2'],
+      ]);
+
+      // The first one goes with Backspace: only its entry is reported, the other mention moves along.
+      textarea.setSelectionRange(6, 6);
+      (component as any).handleKeyDown({ key: 'Backspace', preventDefault: jest.fn(), stopPropagation: jest.fn() });
+      expect(textarea.value).toBe(' and @Shape ');
+      expect(removes.mock.calls).toEqual([[items[2]]]);
+      expect((component as any).mentions.map((mention: any) => [mention.start, mention.item.id])).toEqual([[5, 'shape-2']]);
+
+      // Select all and delete: the other one is reported too.
+      textarea.setSelectionRange(0, textarea.value.length);
+      type('');
+      expect(removes.mock.calls).toEqual([[items[2]], [other]]);
+    });
 
     it('opens a menu of the matching items after @ and reports the query', () => {
       const { type, queries, options, input } = setup();
@@ -1098,9 +1220,165 @@ describe('upmade-chat-box', () => {
       const { component, type, press } = setup();
       type('@ti');
       press('Enter');
-      expect((component as any).mentionMarks).toHaveLength(1);
+      expect((component as any).mentions).toHaveLength(1);
       component.onValueChange('');
-      expect((component as any).mentionMarks).toEqual([]);
+      expect((component as any).mentions).toEqual([]);
+    });
+
+    it('opens no menu for a written mention when the caret comes back to it, e.g. after the box was left', () => {
+      const { component, textarea, type, press, options } = setup();
+      type('ask @ti');
+      press('Enter');
+      expect(textarea.value).toBe('ask @Tim ');
+      (component as any).handleBlur();
+      for (const caret of [8, 9]) {
+        textarea.setSelectionRange(caret, caret);
+        (component as any).handleFocus();
+        (component as any).updateAgentMentionTrigger();
+        expect(options()).toEqual([]);
+        expect((component as any).isMentionNoticeShown()).toBe(false);
+        (component as any).handleBlur();
+      }
+    });
+
+    it("removes the mentions of a closed chip's entries from the text, each with its space, focused or not", () => {
+      const { component, textarea, type, pick, drilldown, removes } = setup();
+      const shape = { id: 'object:shape', label: 'Shape', icon: 'shapes', chipId: 'shape' };
+      component.mentionItems = [shape] as any;
+      const chipRemove = jest.fn();
+      Object.defineProperty(component, 'chatChipRemove', { value: { emit: chipRemove } });
+      const chip = { id: 'shape', label: 'Shape', objectId: 'shape', source: 'mention' } as any;
+      const close = () => (component as any).removeChip(chip, { currentTarget: {} });
+      const write = () => {
+        type('ask @sh');
+        pick(drilldown().items[0]);
+        type('and @sh');
+        pick(drilldown().items[0]);
+        type('now');
+      };
+
+      write();
+      expect(textarea.value).toBe('ask @Shape and @Shape now');
+      close();
+      expect(textarea.value).toBe('ask and now');
+      expect((component as any).mentions).toEqual([]);
+      expect(removes).toHaveBeenCalledWith(shape);
+      expect(chipRemove).toHaveBeenCalledWith(chip);
+
+      // In a box that is not focused: the text goes all the same, and the input is not focused for it.
+      textarea.value = component.value = '';
+      (component as any).mentionsText = '';
+      textarea.setSelectionRange(0, 0);
+      write();
+      (component as any).host.shadowRoot.activeElement = null;
+      textarea.focus.mockClear();
+      close();
+      expect(textarea.value).toBe('ask and now');
+      expect(textarea.focus).not.toHaveBeenCalled();
+
+      // A chip no mention stands for leaves the text alone.
+      textarea.value = component.value = (component as any).mentionsText = 'plain';
+      (component as any).removeChip({ id: 'other', label: 'Other' }, { currentTarget: {} });
+      expect(textarea.value).toBe('plain');
+    });
+
+    describe('copy and paste', () => {
+      /** A clipboard event with its own data, as the browser hands it to the input. */
+      const clipboardEvent = (store: Record<string, string> = {}) => ({
+        preventDefault: jest.fn(),
+        clipboardData: {
+          store,
+          setData(type: string, value: string) {
+            this.store[type] = value;
+          },
+          getData(type: string) {
+            return this.store[type] ?? '';
+          },
+        },
+      });
+
+      it('copies the mentions with the text and pastes them back highlighted, telling of their entries again', () => {
+        const { component, textarea, type, press, selects } = setup();
+        type('ask @ti');
+        press('Enter');
+        type('now ');
+        expect(textarea.value).toBe('ask @Tim now ');
+
+        textarea.setSelectionRange(0, 9);
+        const copy = clipboardEvent();
+        (component as any).handleCopy(copy);
+        expect(copy.preventDefault).toHaveBeenCalled();
+        expect(copy.clipboardData.store['text/plain']).toBe('ask @Tim ');
+        expect(JSON.parse(copy.clipboardData.store['application/x-upmade-chat-mentions']).mentions).toEqual([
+          expect.objectContaining({ start: 4, end: 8, text: '@Tim', item: items[1] }),
+        ]);
+
+        selects.mockClear();
+        textarea.setSelectionRange(13, 13);
+        const paste = clipboardEvent({ ...copy.clipboardData.store });
+        (component as any).handlePaste(paste);
+        expect(paste.preventDefault).toHaveBeenCalled();
+        expect(textarea.value).toBe('ask @Tim now ask @Tim ');
+        expect((component as any).mentions.map((mention: any) => [mention.start, mention.text])).toEqual([
+          [4, '@Tim'],
+          [17, '@Tim'],
+        ]);
+        expect(selects).toHaveBeenCalledTimes(1);
+        expect(selects).toHaveBeenCalledWith({ item: items[1], parent: null });
+      });
+
+      it('cuts the mentions with the text, and pastes them from memory where the clipboard kept only the text', () => {
+        const { component, textarea, type, press, selects, removes } = setup();
+        type('@sh');
+        press('Enter');
+        type('here');
+        textarea.setSelectionRange(0, 7);
+        const cut = clipboardEvent();
+        (component as any).handleCut(cut);
+        expect(textarea.value).toBe('here');
+        expect(removes).toHaveBeenCalledWith(items[2]);
+
+        selects.mockClear();
+        textarea.setSelectionRange(4, 4);
+        type(' ');
+        (component as any).handlePaste(clipboardEvent({ 'text/plain': cut.clipboardData.store['text/plain'] }));
+        expect(textarea.value).toBe('here @Shape ');
+        expect((component as any).mentions.map((mention: any) => mention.text)).toEqual(['@Shape']);
+        expect(selects).toHaveBeenCalledWith({ item: items[2], parent: null });
+      });
+
+      it('leaves copying text without mentions, and pasting other text, to the input', () => {
+        const { component, textarea, type, press } = setup();
+        type('ask @ti');
+        press('Enter');
+        textarea.setSelectionRange(0, 3);
+        const copy = clipboardEvent();
+        (component as any).handleCopy(copy);
+        expect(copy.preventDefault).not.toHaveBeenCalled();
+
+        const paste = clipboardEvent({ 'text/plain': 'something else' });
+        (component as any).handlePaste(paste);
+        expect(paste.preventDefault).not.toHaveBeenCalled();
+      });
+    });
+
+    it('keeps the highlight layer before the input in every render, so the input never moves (which would blur it)', () => {
+      const { component, type, press } = setup();
+      const container = () => findNode(component.render(), (node: any) => node?.props?.class?.['chat-input-container']);
+      const layerAndInput = () => {
+        const children = container().children.flat().filter(Boolean);
+        const layer = children.find((node: any) => node.props?.class === 'chat-input-highlights');
+        return { layer, index: children.indexOf(layer), inputIndex: children.findIndex((node: any) => node.type === 'textarea') };
+      };
+      const before = layerAndInput();
+      expect(before.layer.props.hidden).toBe(true);
+      expect(before.layer.props.key).toBe('highlights');
+
+      type('@ti');
+      press('Enter');
+      const after = layerAndInput();
+      expect(after.layer.props.hidden).toBe(false);
+      expect([after.index, after.inputIndex]).toEqual([before.index, before.inputIndex]);
     });
 
     it('closes the menu with Escape without leaving the box, until another mention starts', () => {

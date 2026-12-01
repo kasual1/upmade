@@ -34,7 +34,7 @@ Throws a `TypeError` when `name` is missing or empty.
 | id | string | `'agent-…'` | Unique ID. Becomes the `userId` of the objects the agent creates. |
 | name | string | — | Required. Name shown in the cursor label. |
 | color | string | Derived from the name | Any CSS color for the cursor arrow and the agent's selection. |
-| avatarUrl | string | — | URL of an avatar image, shown in the avatar stack and reported in `agentsChange`. Initials of the name are shown when omitted. |
+| avatarUrl | string | — | URL of an avatar image, reported in `agentsChange`. Initials of the name are shown when omitted. |
 | cursorIcon | string | — | Icon shown before the name on the cursor label: SVG markup (`'<svg …>…</svg>'`) or an image URL (`http:`, `https:`, `data:image/`, or relative). When omitted, a circle in the agent's `color` is shown. See [Cursor Label](#cursor-label). |
 | speed | number | `1200` | Default speed of moves and actions in screen pixels per second. |
 | broadcast | boolean | `true` | Whether collaborators see the agent. See [Collaboration](#collaboration). |

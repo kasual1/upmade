@@ -105,7 +105,7 @@ export interface UpmadeAgentEventMap {
   'sent-home': void;
 }
 
-/** An agent as shown in the avatar stack and in `agentsChange`. */
+/** An agent as reported in `agentsChange`. */
 export interface UpmadeAgentPresence {
   id: string;
   kind: 'agent';
@@ -348,7 +348,7 @@ export interface UpmadeAwarenessAgent {
   claimedObjectIds: string[];
 }
 
-/** An agent of a collaborator as shown in avatar stacks and `agentsChange` (`isRemote: true`). */
+/** An agent of a collaborator as reported in `agentsChange` (`isRemote: true`). */
 export interface UpmadeRemoteAgentPresence extends Omit<UpmadeAgentPresence, 'isRemote'> {
   isRemote: true;
   /** Awareness client ID of the collaborator's tab. */

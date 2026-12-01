@@ -51,7 +51,6 @@ export function AgenticCanvasGenerativeUiInfographic() {
         isMoreMenuVisible={false}
         isZoomPanelVisible={false}
         // The Studio agent works with a hidden cursor and shows nowhere else either.
-        isAgentAvatarsVisible={false}
         style={{ display: 'block', height: '100%' }}
         onIsReady={onReady}
       />

@@ -50,8 +50,6 @@ export function AgenticCanvasRectangleInfographic() {
         isWorkspaceManagerVisible={false}
         isMoreMenuVisible={false}
         isZoomPanelVisible={false}
-        // The scene has no agents, so the avatar stack stays hidden.
-        isAgentAvatarsVisible={false}
         style={{ display: 'block', height: '100%' }}
         onIsReady={onReady}
       />
