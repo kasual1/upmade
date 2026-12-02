@@ -408,7 +408,7 @@ export const darkTheme: UpmadeTheme = {
     background: 'rgba(28, 28, 31, 0.9)',
     boxShadow: '0 1px 2px rgba(0, 0, 0, 0.4), 0 6px 16px rgba(0, 0, 0, 0.45)',
     color: '#a1a1aa',
-    logoColor: '#fafafa',
+    logoColor: '#0a0a0a',
   },
 
   chatBox: {
