@@ -7,6 +7,12 @@ export const lightTheme: UpmadeTheme = {
   name: 'light',
 
   global: {
+    agenticCursorLabelActionColor: '#71717a',
+    agenticCursorLabelActionHoverBackgroundColor: '#f4f4f5',
+    agenticCursorLabelBackgroundColor: '#ffffff',
+    agenticCursorLabelBorderColor: '#e4e4e7',
+    agenticCursorLabelBoxShadow: '0 1px 2px rgba(16, 16, 24, 0.05), 0 6px 16px rgba(16, 16, 24, 0.07)',
+    agenticCursorLabelTextColor: '#0a0a0a',
     borderColor: '#ebebeb',
     dividerColor: '#e0e0e0',
     focusColor: '#333333',
@@ -19,6 +25,15 @@ export const lightTheme: UpmadeTheme = {
     scrollbarThumbColor: '#ebebeb',
     textPrimary: '#000000',
     textSecondary: '#333333',
+  },
+
+  awareness: {
+    cursorLabelActionColor: '#71717a',
+    cursorLabelActionHoverBackgroundColor: '#f4f4f5',
+    cursorLabelBackgroundColor: '#ffffff',
+    cursorLabelBorderColor: '#e4e4e7',
+    cursorLabelBoxShadow: '0 1px 2px rgba(16, 16, 24, 0.05), 0 6px 16px rgba(16, 16, 24, 0.07)',
+    cursorLabelTextColor: '#0a0a0a',
   },
 
   pillTabs: {
@@ -432,6 +447,13 @@ export const lightTheme: UpmadeTheme = {
     placeholderColor: '#8d8d8d',
     textColor: '#0a0a0a',
     width: '420px',
+    chipBackgroundColor: '#f4f4f5',
+    chipBorder: '1px solid #e4e4e7',
+    dividerColor: '#ececec',
+    mentionColor: '#3563d9',
+    mentionMixColor: '#0a0a0a',
+    menuButtonColor: '#52525b',
+    menuButtonHoverBackgroundColor: 'hsl(0, 0%, 0%, 6%)',
   },
 
   zoomPanel: {
