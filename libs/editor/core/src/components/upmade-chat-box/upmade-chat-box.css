@@ -5,6 +5,14 @@
   width: var(--upmade-chat-box-width, 480px);
   max-width: 100%;
   pointer-events: none;
+  /* The box's own width drives its compact layout (see the end of this file), wherever it is placed. */
+  container: upmade-chat-box / inline-size;
+  --chat-font-size: var(--upmade-chat-box-font-size, 15px);
+  /* Spacing that touch screens keep above a minimum, also against a theme's smaller values (see the end of this file). */
+  --chat-collapsed-padding-y: var(--upmade-chat-box-collapsed-padding-y, 14px);
+  --chat-button-inset: var(--upmade-chat-box-button-inset, 10px);
+  /* The round send and "+" buttons; larger on touch screens. */
+  --chat-button-size: 30px;
 }
 
 .chat-box {
@@ -118,18 +126,15 @@
   display: none;
 }
 
-/* Hovered or focused, an agent hops up, smiles and lifts its left hand, and its name shows above it. */
-.chat-agent-pick:hover .chat-agent-face,
+/* Hovered or focused, an agent hops up, smiles and lifts its left hand, and its name shows above it (hover: end of file). */
 .chat-agent-pick:focus-visible .chat-agent-face {
   transform: translateY(-3px) scale(1.1);
 }
 
-.chat-agent-pick:hover .chat-agent-eyes,
 .chat-agent-pick:focus-visible .chat-agent-eyes {
   display: none;
 }
 
-.chat-agent-pick:hover .chat-agent-happy,
 .chat-agent-pick:focus-visible .chat-agent-happy {
   display: inline;
 }
@@ -138,7 +143,6 @@
   transition: transform 260ms cubic-bezier(0.34, 1.56, 0.64, 1);
 }
 
-.chat-agent-pick:hover .chat-agent-hand-left,
 .chat-agent-pick:focus-visible .chat-agent-hand-left {
   transform: translate(-3px, -15px);
 }
@@ -166,7 +170,6 @@
   transition: opacity 120ms ease, transform 120ms ease;
 }
 
-.chat-agent-pick:hover .chat-agent-pick-label,
 .chat-agent-pick:focus-visible .chat-agent-pick-label {
   opacity: 1;
   transform: translate(-50%, 0);
@@ -190,9 +193,9 @@
   background: transparent;
   color: var(--upmade-chat-box-menu-button-color, #52525b);
   cursor: var(--upmade-global-pointer-cursor, pointer);
+  -webkit-tap-highlight-color: transparent;
 }
 
-.chat-agent-menu-close:hover,
 .chat-agent-menu-close:focus-visible {
   outline: none;
   background-color: var(--upmade-chat-box-menu-button-hover-background-color, hsl(0, 0%, 0%, 6%));
@@ -221,7 +224,6 @@
   -webkit-tap-highlight-color: transparent;
 }
 
-.chat-add-agent-pill:hover:not(:disabled),
 .chat-add-agent-pill.is-open {
   background-color: var(--upmade-chat-box-menu-button-hover-background-color, hsl(0, 0%, 0%, 6%));
 }
@@ -265,26 +267,22 @@
   transition: transform 260ms cubic-bezier(0.34, 1.56, 0.64, 1);
 }
 
-.chat-add-agent-pill:hover:not(:disabled) .chat-agent-face,
 .chat-add-agent-pill:focus-visible .chat-agent-face,
 .chat-add-agent-pill.is-open .chat-agent-face {
   filter: none;
   transform: translateY(-2px) rotate(-6deg);
 }
 
-.chat-add-agent-pill:hover:not(:disabled) .chat-agent-eyes,
 .chat-add-agent-pill:focus-visible .chat-agent-eyes,
 .chat-add-agent-pill.is-open .chat-agent-eyes {
   display: none;
 }
 
-.chat-add-agent-pill:hover:not(:disabled) .chat-agent-happy,
 .chat-add-agent-pill:focus-visible .chat-agent-happy,
 .chat-add-agent-pill.is-open .chat-agent-happy {
   display: inline;
 }
 
-.chat-add-agent-pill:hover:not(:disabled) .chat-agent-hand-left,
 .chat-add-agent-pill:focus-visible .chat-agent-hand-left,
 .chat-add-agent-pill.is-open .chat-agent-hand-left {
   transform: translate(-3px, -15px);
@@ -319,7 +317,6 @@
   transform: rotate(90deg);
 }
 
-.chat-add-agent:hover:not(:disabled),
 .chat-add-agent.is-open {
   background-color: var(--upmade-chat-box-menu-button-hover-background-color, hsl(0, 0%, 0%, 6%));
 }
@@ -437,10 +434,6 @@
   -webkit-tap-highlight-color: transparent;
 }
 
-.chat-chip-remove:hover:not(:disabled) {
-  color: var(--upmade-chat-box-text-color, #0a0a0a);
-}
-
 .chat-chip-remove:focus-visible {
   outline: 2px solid var(--upmade-chat-box-accent-color, var(--upmade-chat-box-button-background-color, #4A7DFF));
   outline-offset: 1px;
@@ -466,7 +459,7 @@
  * never runs under them, however many lines it has.
  */
 .chat-input {
-  --chat-button-row: calc(var(--upmade-chat-box-button-inset, 10px) + 30px + 8px);
+  --chat-button-row: calc(var(--chat-button-inset) + var(--chat-button-size) + 8px);
   flex: 1;
   box-sizing: border-box;
   width: 100%;
@@ -488,7 +481,7 @@
   background: transparent;
   color: var(--upmade-chat-box-text-color, #0a0a0a);
   font-family: var(--upmade-global-font-family, sans-serif);
-  font-size: var(--upmade-chat-box-font-size, 15px);
+  font-size: var(--chat-font-size);
   line-height: 1.4;
   scrollbar-color: var(--upmade-chat-box-scrollbar-thumb-color, var(--upmade-global-scrollbar-thumb-color, #d4d4d4)) transparent;
   scrollbar-width: thin;
@@ -589,15 +582,15 @@
 
 .chat-submit {
   position: absolute;
-  right: var(--upmade-chat-box-button-inset, 10px);
+  right: var(--chat-button-inset);
   /* Anchored to the bottom in both modes so it rides the height transition without its own animation; as far from
      the bottom as from the side. */
-  bottom: var(--upmade-chat-box-button-inset, 10px);
+  bottom: var(--chat-button-inset);
   display: flex;
   align-items: center;
   justify-content: center;
-  width: 30px;
-  height: 30px;
+  width: var(--chat-button-size);
+  height: var(--chat-button-size);
   padding: 0;
   border: 0;
   border-radius: var(--upmade-chat-box-button-border-radius, 50%);
@@ -606,10 +599,6 @@
   cursor: var(--upmade-global-pointer-cursor, pointer);
   transition: background-color 150ms ease, opacity 150ms ease;
   -webkit-tap-highlight-color: transparent;
-}
-
-.chat-submit:hover:not(:disabled) {
-  background-color: var(--upmade-chat-box-button-hover-background-color, #3A6AE8);
 }
 
 .chat-submit:focus-visible {
@@ -625,14 +614,14 @@
 /* The "+" menu button: mirrors the submit button on the left, without its fill. */
 .chat-menu-button {
   position: absolute;
-  left: var(--upmade-chat-box-button-inset, 10px);
-  bottom: var(--upmade-chat-box-button-inset, 10px);
+  left: var(--chat-button-inset);
+  bottom: var(--chat-button-inset);
   z-index: 1;
   display: flex;
   align-items: center;
   justify-content: center;
-  width: 30px;
-  height: 30px;
+  width: var(--chat-button-size);
+  height: var(--chat-button-size);
   padding: 0;
   border: 0;
   border-radius: 50%;
@@ -640,9 +629,9 @@
   color: var(--upmade-chat-box-menu-button-color, #52525b);
   cursor: pointer;
   transition: background-color 150ms ease;
+  -webkit-tap-highlight-color: transparent;
 }
 
-.chat-menu-button:hover:not(:disabled),
 .chat-menu-button.is-open {
   background-color: var(--upmade-chat-box-menu-button-hover-background-color, hsl(0, 0%, 0%, 6%));
 }
@@ -674,23 +663,23 @@
 }
 
 .collapsed .chat-input {
-  height: calc(1.4em + 2 * var(--upmade-chat-box-collapsed-padding-y, 14px));
-  padding: calc(var(--upmade-chat-box-collapsed-padding-y, 14px) + var(--chat-optical-offset))
-    calc(var(--upmade-chat-box-button-inset, 10px) + 38px)
-    calc(var(--upmade-chat-box-collapsed-padding-y, 14px) - var(--chat-optical-offset)) 14px;
+  height: calc(1.4em + 2 * var(--chat-collapsed-padding-y));
+  padding: calc(var(--chat-collapsed-padding-y) + var(--chat-optical-offset))
+    calc(var(--chat-button-inset) + var(--chat-button-size) + 8px)
+    calc(var(--chat-collapsed-padding-y) - var(--chat-optical-offset)) 14px;
   overflow: hidden;
 }
 
 /* The buttons stay centred on the single row (10px from the bottom at the default 14px padding). */
 .collapsed .chat-submit,
 .collapsed .chat-menu-button {
-  bottom: calc(var(--upmade-chat-box-collapsed-padding-y, 14px) - 4px);
+  bottom: calc(var(--chat-collapsed-padding-y) - 4px);
 }
 
 /* With the "+" menu, the single row starts after it. */
 .collapsed.has-menu .chat-input,
 .collapsed.has-menu .chat-preview {
-  padding-left: calc(var(--upmade-chat-box-button-inset, 10px) + 38px);
+  padding-left: calc(var(--chat-button-inset) + var(--chat-button-size) + 8px);
 }
 
 /* Long text in an unfocused collapsed box stays on one line instead of peeking into the padding. */
@@ -712,7 +701,7 @@
   overflow: hidden;
   white-space: nowrap;
   font-family: var(--upmade-global-font-family, sans-serif);
-  font-size: var(--upmade-chat-box-font-size, 15px);
+  font-size: var(--chat-font-size);
   line-height: 1.4;
   pointer-events: none;
   /* A bright band sweeps across the muted label, clipped to the glyphs. */
@@ -733,11 +722,11 @@
 
 /* On the single row the label sits where the placeholder would. */
 .collapsed .chat-thinking {
-  top: calc(var(--upmade-chat-box-collapsed-padding-y, 14px) + var(--chat-optical-offset));
+  top: calc(var(--chat-collapsed-padding-y) + var(--chat-optical-offset));
 }
 
 .collapsed.has-menu .chat-thinking {
-  left: calc(var(--upmade-chat-box-button-inset, 10px) + 38px);
+  left: calc(var(--chat-button-inset) + var(--chat-button-size) + 8px);
 }
 
 @keyframes chat-thinking-shimmer {
@@ -753,15 +742,15 @@
   position: absolute;
   inset: 0;
   box-sizing: border-box;
-  padding: calc(var(--upmade-chat-box-collapsed-padding-y, 14px) + var(--chat-optical-offset))
-    calc(var(--upmade-chat-box-button-inset, 10px) + 38px)
-    calc(var(--upmade-chat-box-collapsed-padding-y, 14px) - var(--chat-optical-offset)) 14px;
+  padding: calc(var(--chat-collapsed-padding-y) + var(--chat-optical-offset))
+    calc(var(--chat-button-inset) + var(--chat-button-size) + 8px)
+    calc(var(--chat-collapsed-padding-y) - var(--chat-optical-offset)) 14px;
   overflow: hidden;
   white-space: pre;
   text-overflow: ellipsis;
   color: var(--upmade-chat-box-text-color, #0a0a0a);
   font-family: var(--upmade-global-font-family, sans-serif);
-  font-size: var(--upmade-chat-box-font-size, 15px);
+  font-size: var(--chat-font-size);
   line-height: 1.4;
   pointer-events: none;
 }
@@ -816,4 +805,193 @@
 
 .chat-agent-mention-menu upmade-drilldown-menu {
   --upmade-menu-width: 100%;
+}
+
+/*
+ * Hover effects only where a pointer can hover. On touch screens a tap would otherwise leave them stuck on until the
+ * next tap elsewhere; focus and open states (above) still show them.
+ */
+@media (hover: hover) {
+  .chat-agent-pick:hover .chat-agent-face {
+    transform: translateY(-3px) scale(1.1);
+  }
+
+  .chat-agent-pick:hover .chat-agent-eyes {
+    display: none;
+  }
+
+  .chat-agent-pick:hover .chat-agent-happy {
+    display: inline;
+  }
+
+  .chat-agent-pick:hover .chat-agent-hand-left {
+    transform: translate(-3px, -15px);
+  }
+
+  .chat-agent-pick:hover .chat-agent-pick-label {
+    opacity: 1;
+    transform: translate(-50%, 0);
+  }
+
+  .chat-agent-menu-close:hover,
+  .chat-add-agent-pill:hover:not(:disabled),
+  .chat-add-agent:hover:not(:disabled),
+  .chat-menu-button:hover:not(:disabled) {
+    background-color: var(--upmade-chat-box-menu-button-hover-background-color, hsl(0, 0%, 0%, 6%));
+  }
+
+  .chat-add-agent-pill:hover:not(:disabled) .chat-agent-face {
+    filter: none;
+    transform: translateY(-2px) rotate(-6deg);
+  }
+
+  .chat-add-agent-pill:hover:not(:disabled) .chat-agent-eyes {
+    display: none;
+  }
+
+  .chat-add-agent-pill:hover:not(:disabled) .chat-agent-happy {
+    display: inline;
+  }
+
+  .chat-add-agent-pill:hover:not(:disabled) .chat-agent-hand-left {
+    transform: translate(-3px, -15px);
+  }
+
+  .chat-chip-remove:hover:not(:disabled) {
+    color: var(--upmade-chat-box-text-color, #0a0a0a);
+  }
+
+  .chat-submit:hover:not(:disabled) {
+    background-color: var(--upmade-chat-box-button-hover-background-color, #3A6AE8);
+  }
+}
+
+/*
+ * Touch screens: targets of at least `--upmade-chat-box-touch-target-size` (44px, as Apple and WCAG 2.5.5 advise).
+ * Pills and chips grow; the round send and "+" buttons keep their look and get an invisible, larger tap area. The
+ * input's text is at least 16px, below which iOS Safari zooms the page in when the input takes focus.
+ */
+@media (pointer: coarse) {
+  :host {
+    --chat-font-size: max(16px, var(--upmade-chat-box-font-size, 15px));
+    --chat-touch-target: var(--upmade-chat-box-touch-target-size, 44px);
+    /*
+     * A slightly taller input, whatever the theme: the single row is at least about 46px (12px above and below the
+     * text). The send and "+" buttons grow to 36px and sit at least 6px in, which leaves their tap areas room to grow.
+     */
+    --chat-collapsed-padding-y: max(var(--upmade-chat-box-collapsed-padding-y, 14px), 12px);
+    --chat-button-inset: max(var(--upmade-chat-box-button-inset, 10px), 6px);
+    --chat-button-size: 36px;
+  }
+
+  /* On the single row the larger buttons stay centred, whatever its padding. */
+  .collapsed .chat-submit,
+  .collapsed .chat-menu-button {
+    bottom: calc(var(--chat-collapsed-padding-y) + (1.4 * var(--chat-font-size) - var(--chat-button-size)) / 2);
+  }
+
+  /* The tap area: centred on the button, as large as the target; the input clips it at its edge. */
+  .chat-submit::before,
+  .chat-menu-button::before {
+    content: '';
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: max(100%, var(--chat-touch-target));
+    height: max(100%, var(--chat-touch-target));
+    border-radius: 50%;
+    transform: translate(-50%, -50%);
+  }
+
+  .chat-agents-row {
+    margin-bottom: 10px;
+  }
+
+  .chat-add-agent-pill {
+    height: 40px;
+    padding: 0 16px 0 12px;
+    font-size: 14px;
+  }
+
+  .chat-add-agent-pill:has(.chat-add-agent-icon) {
+    padding-left: 11px;
+  }
+
+  .chat-add-agent {
+    width: 40px;
+    height: 40px;
+  }
+
+  .chat-agent-menu {
+    height: 52px;
+    padding: 0 4px;
+  }
+
+  .chat-agent-pick,
+  .chat-agent-menu-close {
+    width: var(--chat-touch-target);
+    height: var(--chat-touch-target);
+  }
+
+  .chat-agent-face {
+    width: 28px;
+    height: 28px;
+  }
+
+  /* Chips stand taller and further apart; their whole right end is the remove button. */
+  .chat-chips {
+    gap: 8px;
+    padding-top: 8px;
+  }
+
+  .chat-chip {
+    height: 32px;
+    padding: 0 0 0 10px;
+    font-size: 13px;
+  }
+
+  .chat-chip-remove {
+    width: 32px;
+    height: 100%;
+    margin-left: -2px;
+  }
+
+  .chat-chips-more {
+    font-size: 13px;
+  }
+}
+
+/*
+ * Compact: when the box itself is narrow (on a phone, or in a narrow side panel), whatever the viewport. The chips drop
+ * their hint first, so label and detail keep their room, and the agent picker stays within the box and scrolls.
+ */
+@container upmade-chat-box (max-width: 400px) {
+  .chat-chip-hint {
+    display: none;
+  }
+
+  .chat-agent-menu {
+    max-width: 100%;
+  }
+}
+
+/* With no hover there are no names above the picker's agents to clip, so on touch the picker can scroll sideways. */
+@container upmade-chat-box (max-width: 400px) {
+  @media (hover: none) {
+    .chat-agent-menu {
+      overflow-x: auto;
+      overscroll-behavior-x: contain;
+      scrollbar-width: none;
+    }
+
+    .chat-agent-menu::-webkit-scrollbar {
+      display: none;
+    }
+
+    .chat-agent-pick,
+    .chat-agent-menu-divider,
+    .chat-agent-menu-close {
+      flex-shrink: 0;
+    }
+  }
 }

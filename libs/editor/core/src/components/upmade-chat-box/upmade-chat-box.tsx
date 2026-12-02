@@ -216,6 +216,14 @@ export class UpmadeChatBox {
 
   private menuButtonRef?: HTMLButtonElement;
 
+  /**
+   * Whether the open "+" menu leaves the focus in the input: when opened on a touch screen while typing, so the virtual
+   * keyboard stays open. The input then forwards the menu's keys to it, as for the `@` menu.
+   */
+  @State() isMenuKeepingInputFocus = false;
+
+  private plusMenuRef?: HTMLUpmadeDrilldownMenuElement;
+
   @State() isScrollable = false;
 
   /** The mention the caret is typing, while the `@` menu may show. */
@@ -437,7 +445,10 @@ export class UpmadeChatBox {
       return;
     }
 
-    if (!path.includes(this.host)) {
+    // The "+" menu counts as part of the box, although its portal moves it out: pressing one of its rows while the input
+    // keeps the focus (on a touch screen) leaves the virtual keyboard open.
+    const isInMenu = !!this.menuAnchor && !!this.plusMenuRef && path.includes(this.plusMenuRef);
+    if (!path.includes(this.host) && !isInMenu) {
       textarea.blur();
     }
   }
@@ -913,6 +924,10 @@ export class UpmadeChatBox {
     this.scheduleCaretUpdate();
 
     if (this.handleAgentMentionKeyDown(event)) {
+      return;
+    }
+
+    if (this.handleMenuKeyDown(event)) {
       return;
     }
 
@@ -1561,7 +1576,7 @@ export class UpmadeChatBox {
           ref={this.setAgentMentionMenuRef}
           virtualFocus={true}
           items={items}
-          style={UpmadeChatBox.MENU_STYLE}
+          style={UpmadeChatBox.getMenuStyle()}
           // A new mention or query highlights its best match; new items keep the highlighted agent.
           highlightKey={trigger ? `${trigger.start}\u0000${trigger.query}` : undefined}
           backLabel={this.terms['chatBox.menu.back'] ?? 'Back'}
@@ -1794,13 +1809,26 @@ export class UpmadeChatBox {
 
   // ─── "+" menu ───────────────────────────────────────────────────────────────
 
-  /** Row size of the "+" menu: 32px rows, themable with `--upmade-chat-box-menu-item-height`. */
-  private static readonly MENU_STYLE = {
-    '--upmade-menu-item-height': 'var(--upmade-chat-box-menu-item-height, 32px)',
-    '--upmade-menu-item-min-height': 'var(--upmade-chat-box-menu-item-height, 32px)',
-    '--upmade-menu-item-padding': '0 8px',
-    '--upmade-menu-item-border-radius': '8px',
-  };
+  /**
+   * Row size of the "+" and "@" menus: 32px rows, themable with `--upmade-chat-box-menu-item-height`. On touch screens
+   * the rows are at least 44px, so a finger hits the right one. Set inline, since the portal moves the "+" menu out of
+   * the chat box, where its styles do not reach.
+   */
+  private static getMenuStyle(): Record<string, string> {
+    const isTouch = UpmadeChatBox.isTouchScreen();
+    const height = isTouch ? 'max(var(--upmade-chat-box-menu-item-height, 32px), 44px)' : 'var(--upmade-chat-box-menu-item-height, 32px)';
+    return {
+      '--upmade-menu-item-height': height,
+      '--upmade-menu-item-min-height': height,
+      '--upmade-menu-item-padding': isTouch ? '0 12px' : '0 8px',
+      '--upmade-menu-item-border-radius': isTouch ? '10px' : '8px',
+    };
+  }
+
+  /** Whether the main pointer is a finger, as the styles' `(pointer: coarse)`. */
+  private static isTouchScreen(): boolean {
+    return typeof window !== 'undefined' && !!window.matchMedia?.('(pointer: coarse)').matches;
+  }
 
   private toggleMenu = async (event: MouseEvent) => {
     event.stopPropagation();
@@ -1808,15 +1836,47 @@ export class UpmadeChatBox {
       this.closeMenu();
       return;
     }
+    // Taken before the items resolve, while the focus is surely still where the press left it.
+    const keepsInputFocus = UpmadeChatBox.isTouchScreen() && !!this.textareaRef && this.host.shadowRoot?.activeElement === this.textareaRef;
     // Other open menus of the editor close, as with the "⋮" menu.
     window.dispatchEvent(new CustomEvent('upmade-dismiss-menus'));
     this.closeAgentMenu();
     const button = this.menuButtonRef;
     this.visibleMenuItems = await this.resolveMenuItems();
     if (this.visibleMenuItems.length > 0) {
+      this.isMenuKeepingInputFocus = keepsInputFocus;
       this.menuAnchor = button ?? null;
     }
   };
+
+  /** Keys the "+" menu handles while it leaves the focus in the input, which forwards them. */
+  private static readonly MENU_KEYS = new Set(['ArrowDown', 'ArrowUp', 'ArrowLeft', 'ArrowRight', 'Enter', 'Tab']);
+
+  /** Handles the keys of the open "+" menu while the input keeps the focus. Returns whether the key was used. */
+  private handleMenuKeyDown(event: KeyboardEvent): boolean {
+    const menu = this.plusMenuRef;
+    if (!this.menuAnchor || !this.isMenuKeepingInputFocus || !menu?.isConnected || isComposingKey(event) || event.altKey || event.ctrlKey || event.metaKey) {
+      return false;
+    }
+    if (event.key === 'Escape') {
+      // Closes the menu only; the portal would move the focus to the "+", closing the keyboard.
+      event.preventDefault();
+      event.stopPropagation();
+      this.closeMenu();
+      return true;
+    }
+    if (!UpmadeChatBox.MENU_KEYS.has(event.key)) {
+      return false;
+    }
+    // Dispatched synchronously: the drill-down marks a key it used, which then does nothing in the input.
+    const forwarded = new KeyboardEvent('keydown', { key: event.key, shiftKey: event.shiftKey, cancelable: true });
+    menu.dispatchEvent(forwarded);
+    if (forwarded.defaultPrevented) {
+      event.preventDefault();
+      return true;
+    }
+    return false;
+  }
 
   private closeMenu = () => {
     this.menuAnchor = null;
@@ -1918,14 +1978,17 @@ export class UpmadeChatBox {
         offsetX={0}
         offsetY={8}
         animated={true}
+        autoFocus={!this.isMenuKeepingInputFocus}
         onClose={this.closeMenu}
       >
         {/* Shorter rows than the editor's other menus; the portal moves the menu out of the chat box, so they are set here. */}
         <upmade-drilldown-menu
+          ref={el => (this.plusMenuRef = el)}
           items={this.visibleMenuItems}
+          virtualFocus={this.isMenuKeepingInputFocus}
           backLabel={this.terms['chatBox.menu.back'] ?? 'Back'}
           onItemSelect={this.handleMenuItemSelect}
-          style={UpmadeChatBox.MENU_STYLE}
+          style={UpmadeChatBox.getMenuStyle()}
         ></upmade-drilldown-menu>
       </upmade-portal>,
     ];

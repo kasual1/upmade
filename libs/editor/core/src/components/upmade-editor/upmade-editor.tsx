@@ -3233,6 +3233,7 @@ export class UpmadeEditor {
           {this.isChatBoxVisible && (
             <upmade-chat-box
               ref={(el) => this.setChatBoxElement(el)}
+              class={{ "keyboard-open": this.isVirtualKeyboardOpen }}
               mode={this.chatBoxMode}
               loading={this.isChatBoxBusy()}
               busyAgentIds={this.runningChatAgentIds}

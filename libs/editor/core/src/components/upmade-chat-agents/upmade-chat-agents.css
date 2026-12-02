@@ -96,19 +96,32 @@
   display: none;
 }
 
-/* Hovered, or picked, the agent smiles; its hands stay down (only the picker's agents lift a hand). */
-.agent-button:hover .chat-agent-eyes,
+/* Picked, or hovered (where a pointer can hover, so a tap leaves nothing stuck), the agent smiles; its hands stay down
+   (only the picker's agents lift a hand). */
 .agent.selected .chat-agent-eyes {
   display: none;
 }
 
-.agent-button:hover .chat-agent-happy,
 .agent.selected .chat-agent-happy {
   display: inline;
 }
 
-.agent-button:hover:not(:disabled) .chat-agent-face {
-  transform: translateY(-1px) scale(1.08);
+@media (hover: hover) {
+  .agent-button:hover .chat-agent-eyes {
+    display: none;
+  }
+
+  .agent-button:hover .chat-agent-happy {
+    display: inline;
+  }
+
+  .agent-button:hover:not(:disabled) .chat-agent-face {
+    transform: translateY(-1px) scale(1.08);
+  }
+
+  .agent-remove:hover:not(:disabled) {
+    color: var(--upmade-chat-box-text-color, #0a0a0a);
+  }
 }
 
 .agent-label {
@@ -144,10 +157,6 @@
     margin 160ms ease,
     opacity 160ms ease;
   -webkit-tap-highlight-color: transparent;
-}
-
-.agent-remove:hover:not(:disabled) {
-  color: var(--upmade-chat-box-text-color, #0a0a0a);
 }
 
 .agent.selected .agent-label {
@@ -188,6 +197,56 @@
   }
   50% {
     opacity: 0.35;
+  }
+}
+
+/*
+ * Touch screens: agents grow from 32px to 40px circles, further apart, and the selected one's remove button spans the
+ * pill's height. Matches the chat box's touch sizes.
+ */
+@media (pointer: coarse) {
+  .agents {
+    gap: 8px;
+  }
+
+  .agent {
+    height: 40px;
+    font-size: 14px;
+  }
+
+  /* 8px dot + 2 x 15px + 2px border = 40px. */
+  .agent-button {
+    padding: 0 15px;
+  }
+
+  /* 24px face + 2 x 7px + 2px border = 40px. */
+  .agent.has-face .agent-button {
+    padding: 0 7px;
+  }
+
+  .agent.has-face.selected .agent-button {
+    padding-left: 8px;
+  }
+
+  .agent-face {
+    width: 24px;
+    height: 24px;
+  }
+
+  .agent-remove {
+    height: 100%;
+  }
+
+  .agent.selected .agent-remove {
+    width: 36px;
+    margin-right: 0;
+  }
+}
+
+/* Compact: in a narrow chat box (its container, see the chat box's styles), the selected agent's name is cut shorter. */
+@container upmade-chat-box (max-width: 400px) {
+  .agent.selected .agent-label {
+    max-width: 112px;
   }
 }
 

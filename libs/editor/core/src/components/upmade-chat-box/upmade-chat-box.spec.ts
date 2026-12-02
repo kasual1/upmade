@@ -124,6 +124,24 @@ describe('upmade-chat-box', () => {
       expect(menu.props.style['--upmade-menu-item-height']).toBe('var(--upmade-chat-box-menu-item-height, 32px)');
     });
 
+    it('gives the "+" menu rows of at least 44px on touch screens', () => {
+      const originalMatchMedia = window.matchMedia;
+      window.matchMedia = ((query: string) => ({ matches: query === '(pointer: coarse)' })) as unknown as typeof window.matchMedia;
+      try {
+        const component = new UpmadeChatBox();
+        component.menuItems = [{ id: 'selection', label: 'Objects' }];
+        const portal = findNode(component.render(), (node: any) => node?.type === 'upmade-portal');
+        const menu = findNode(portal, (node: any) => node?.type === 'upmade-drilldown-menu');
+        expect(menu.props.style).toMatchObject({
+          '--upmade-menu-item-height': 'max(var(--upmade-chat-box-menu-item-height, 32px), 44px)',
+          '--upmade-menu-item-min-height': 'max(var(--upmade-chat-box-menu-item-height, 32px), 44px)',
+          '--upmade-menu-item-padding': '0 12px',
+        });
+      } finally {
+        window.matchMedia = originalMatchMedia;
+      }
+    });
+
     it('dims the agents row while the "+" menu is open', () => {
       const component = new UpmadeChatBox();
       component.agentMentionsEnabled = true;
@@ -697,6 +715,99 @@ describe('upmade-chat-box', () => {
       expect(action).toHaveBeenCalledWith(item, null);
       expect(emit).toHaveBeenCalledWith({ item, parent: null });
       expect(component.menuAnchor).toBeNull();
+    });
+
+    describe('on touch screens', () => {
+      const portal = (component: UpmadeChatBox) => findNode(component.render(), node => node?.type === 'upmade-portal');
+      let originalMatchMedia: typeof window.matchMedia;
+      let isTouch: boolean;
+
+      beforeEach(() => {
+        originalMatchMedia = window.matchMedia;
+        isTouch = true;
+        window.matchMedia = ((query: string) => ({ matches: query === '(pointer: coarse)' && isTouch })) as unknown as typeof window.matchMedia;
+      });
+
+      afterEach(() => {
+        window.matchMedia = originalMatchMedia;
+      });
+
+      /** A box with one item whose input is focused (or not), as while the virtual keyboard is open. */
+      const setup = (inputFocused: boolean) => {
+        const component = new UpmadeChatBox() as any;
+        const textarea = { focus: jest.fn() };
+        component.textareaRef = textarea;
+        Object.defineProperty(component, 'host', { value: { shadowRoot: { activeElement: inputFocused ? textarea : null } } });
+        component.menuItems = [{ id: 'plain', label: 'Plain' }];
+        return component as UpmadeChatBox;
+      };
+
+      it('leaves the focus in the input while typing, so the virtual keyboard stays open', async () => {
+        const component = setup(true);
+        await open(component);
+
+        // Neither the portal nor the menu takes the focus, and pressing a row keeps it where it is.
+        expect(portal(component).props.autoFocus).toBe(false);
+        expect(menu(component).props.virtualFocus).toBe(true);
+      });
+
+      it('moves the focus into the menu without a focused input, and always with a mouse', async () => {
+        const unfocused = setup(false);
+        await open(unfocused);
+        expect(portal(unfocused).props.autoFocus).toBe(true);
+        expect(menu(unfocused).props.virtualFocus).toBe(false);
+
+        isTouch = false;
+        const desktop = setup(true);
+        await open(desktop);
+        expect(portal(desktop).props.autoFocus).toBe(true);
+        expect(menu(desktop).props.virtualFocus).toBe(false);
+      });
+
+      it('forwards the menu keys from the input, and closes the menu on Escape without taking the focus', async () => {
+        const component = setup(true) as any;
+        await open(component);
+        const dispatched: KeyboardEvent[] = [];
+        menu(component).props.ref({
+          isConnected: true,
+          dispatchEvent: (event: KeyboardEvent) => {
+            dispatched.push(event);
+            if (event.key === 'ArrowDown') event.preventDefault();
+            return true;
+          },
+        });
+
+        const arrow = { key: 'ArrowDown', preventDefault: jest.fn(), stopPropagation: jest.fn() };
+        expect(component.handleMenuKeyDown(arrow)).toBe(true);
+        expect(dispatched.map(event => event.key)).toEqual(['ArrowDown']);
+        expect(arrow.preventDefault).toHaveBeenCalled();
+
+        // Typing goes on in the input.
+        expect(component.handleMenuKeyDown({ key: 'a', preventDefault: jest.fn(), stopPropagation: jest.fn() })).toBe(false);
+
+        const escape = { key: 'Escape', preventDefault: jest.fn(), stopPropagation: jest.fn() };
+        expect(component.handleMenuKeyDown(escape)).toBe(true);
+        // Kept from the portal, which would move the focus to the "+".
+        expect(escape.stopPropagation).toHaveBeenCalled();
+        expect(component.menuAnchor).toBeNull();
+      });
+
+      it('keeps the input focused when a row of the menu is pressed, though the portal moved the menu out of the box', async () => {
+        const component = setup(true) as any;
+        const textarea = { focus: jest.fn(), blur: jest.fn() };
+        component.textareaRef = textarea;
+        component.host.shadowRoot.activeElement = textarea;
+        await open(component);
+        const drilldown = {};
+        menu(component).props.ref(drilldown);
+
+        component.handleDocumentPointerDown({ composedPath: () => [{}, drilldown, document.body] });
+        expect(textarea.blur).not.toHaveBeenCalled();
+
+        // A press elsewhere still lets go of the input.
+        component.handleDocumentPointerDown({ composedPath: () => [document.body] });
+        expect(textarea.blur).toHaveBeenCalledTimes(1);
+      });
     });
 
     it('maps a nested pick to the configured item and its configured parent, even with repeated ids', async () => {

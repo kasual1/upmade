@@ -57,6 +57,11 @@ upmade-chat-box {
   bottom: var(--upmade-editor-toolbar-bottom, 14px);
 }
 
+/* Closer to the virtual keyboard while it is open, which already leaves little room. */
+upmade-chat-box.keyboard-open {
+  bottom: var(--upmade-editor-chat-box-keyboard-bottom, 16px);
+}
+
 .top-left-buttons {
   position: absolute;
   z-index: 2;
