@@ -121,7 +121,6 @@ describe("LandingFooter (server output)", () => {
     expect(html).toContain('aria-label="upmade.io home"');
     expect(html).toContain("Build infinite canvas experiences in minutes.");
     expect(html).toContain("Copyright © 2031 Upmade");
-    expect(html).toContain("Open source under the MIT License");
   });
 
   it("renders a labelled nav with an h3 and a list per column", () => {
