@@ -1,5 +1,5 @@
 const fs = require('fs');
-const { paths } = require('./bump-shared');
+const { paths, VERSION_PATTERN } = require('./bump-shared');
 
 function checkSharedVersions() {
   const packages = Object.entries(paths)
@@ -8,8 +8,8 @@ function checkSharedVersions() {
   const version = packages[0].version;
   const errors = [];
 
-  if (!/^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/.test(version)) {
-    errors.push(`Expected an exact stable release version, received ${version}`);
+  if (!VERSION_PATTERN.test(version)) {
+    errors.push(`Expected an exact release version (X.Y.Z or X.Y.Z-preview.N), received ${version}`);
   }
 
   for (const pkg of packages) {

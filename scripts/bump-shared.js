@@ -15,6 +15,38 @@ const paths = {
   version: path.resolve(__dirname, '../libs/core/src/constants/version.ts'),
 };
 
+// Release versions are either stable (X.Y.Z) or previews (X.Y.Z-preview.N). Previews are published to npm
+// under the "preview" dist-tag, so `npm install @upmade/...` and caret ranges such as ^0.6.3 never pick them up.
+const VERSION_PATTERN = /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:-preview\.(0|[1-9]\d*))?$/;
+
+function parseVersion(version) {
+  const match = VERSION_PATTERN.exec(version);
+  if (!match) {
+    throw new Error(`Unsupported release version ${version}: expected X.Y.Z or X.Y.Z-preview.N`);
+  }
+  const [major, minor, patch] = match.slice(1, 4).map(Number);
+  return { major, minor, patch, preview: match[4] === undefined ? undefined : Number(match[4]) };
+}
+
+// Same rules as `semver inc`: bumping a preview to patch/minor/major releases the version it previewed
+// (0.7.0-preview.2 -> 0.7.0 for patch and minor), and "preview" starts or continues a preview line.
+function nextVersion(version, type) {
+  const { major, minor, patch, preview } = parseVersion(version);
+  const isPreview = preview !== undefined;
+  switch (type) {
+    case 'patch':
+      return isPreview ? `${major}.${minor}.${patch}` : `${major}.${minor}.${patch + 1}`;
+    case 'minor':
+      return isPreview && patch === 0 ? `${major}.${minor}.0` : `${major}.${minor + 1}.0`;
+    case 'major':
+      return isPreview && minor === 0 && patch === 0 ? `${major}.0.0` : `${major + 1}.0.0`;
+    case 'preview':
+      return isPreview ? `${major}.${minor}.${patch}-preview.${preview + 1}` : `${major}.${minor + 1}.0-preview.0`;
+    default:
+      throw new Error(`Unknown bump type ${type}`);
+  }
+}
+
 function readJson(filePath) {
   return JSON.parse(fs.readFileSync(filePath, 'utf8'));
 }
@@ -95,4 +127,4 @@ function bump(bumpVersion) {
   return newVersion;
 }
 
-module.exports = { bump, paths };
+module.exports = { bump, paths, parseVersion, nextVersion, VERSION_PATTERN };

@@ -1,6 +1,3 @@
-const { bump } = require('./bump-shared');
+const { bump, nextVersion } = require('./bump-shared');
 
-bump((version) => {
-  const [major, minor] = version.split('.').map(Number);
-  return `${major}.${minor + 1}.0`; // Increment the minor version and reset the patch version to 0
-});
+bump((version) => nextVersion(version, 'minor'));

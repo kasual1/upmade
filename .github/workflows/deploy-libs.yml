@@ -13,6 +13,10 @@ on:
           - patch
           - minor
           - major
+          # X.Y.Z -> X.(Y+1).0-preview.0, X.Y.Z-preview.N -> X.Y.Z-preview.(N+1). Published under the "preview"
+          # dist-tag: `latest` and caret ranges such as ^0.6.3 keep resolving to the last stable release.
+          # Bumping a preview with patch/minor/major releases it as stable (0.7.0-preview.2 -> 0.7.0).
+          - preview
 
 jobs:
   publish:
@@ -65,7 +69,13 @@ jobs:
 
       - name: Get new version
         id: version
-        run: echo "version=$(node -p 'require("./libs/engine/core/package.json").version')" >> "$GITHUB_OUTPUT"
+        run: |
+          VERSION=$(node -p 'require("./libs/engine/core/package.json").version')
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          case "$VERSION" in
+            *-*) echo "dist_tag=preview" >> "$GITHUB_OUTPUT" ;;
+            *) echo "dist_tag=latest" >> "$GITHUB_OUTPUT" ;;
+          esac
 
       - name: Commit version bump
         run: |
@@ -82,6 +92,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
+          echo "Publishing @upmade/*@${{ steps.version.outputs.version }} under the '${{ steps.version.outputs.dist_tag }}' dist-tag"
           npm run release -w libs/core
           npm run release -w libs/engine/core
           npm run release -w libs/engine/angular
@@ -93,3 +104,5 @@ jobs:
           npm run release -w libs/editor/vue
         env:
           NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+          # Read by every `npm publish`, including the ones run from dist/lib.
+          NPM_CONFIG_TAG: ${{ steps.version.outputs.dist_tag }}
