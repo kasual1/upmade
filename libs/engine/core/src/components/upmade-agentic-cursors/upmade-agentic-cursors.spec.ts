@@ -767,6 +767,115 @@ describe('UpmadeAgenticCursors', () => {
     });
   });
 
+  describe("collaborators' agents sent home", () => {
+    let remote: any;
+    let remotes: any[];
+    const render = () => component.render() as unknown as VNode;
+    const keyed = (root: VNode, key: string) => flatten(root).find(node => node.$key$ === key);
+    const classesOf = (node: VNode | undefined) => ((node?.$attrs$?.class as string | undefined) ?? '').split(' ');
+
+    beforeEach(() => {
+      jest.useFakeTimers();
+      jest.setSystemTime(0);
+      objects.set('a', createObject('a', 10, 0, 10, 5));
+      cursors = [];
+      remote = { ...createCursor({ selectedObjectIds: ['a'], activeAction: 'moveObject' }), key: 'r:7:agent', clientId: 7, isRemote: true };
+      remotes = [remote];
+      (component.core as any).remoteAgentManager = { getAll: () => remotes, onChange: () => () => undefined, onFrame: () => () => undefined };
+    });
+
+    afterEach(() => {
+      component.disconnectedCallback();
+      jest.useRealTimers();
+    });
+
+    it('fades the cursor, its labels and outlines out where they are over 600ms, then drops them, and fades it in where it is back', () => {
+      render();
+      // Its owner sent it home: the remote manager keeps it where it was shown last.
+      remote.home = true;
+      let root = render();
+      expect(classesOf(keyed(root, 'agentic-cursor-r:7:agent'))).toEqual(expect.arrayContaining(['is-home']));
+      expect(classesOf(keyed(root, 'agentic-cursor-r:7:agent'))).not.toContain('is-faded');
+      expect(byClass(root, 'agentic-selection-label')[0].$attrs$!.class).toContain('is-home');
+      expect(byClass(root, 'agentic-selection')[0].$attrs$!.class).toContain('is-home');
+
+      // Faded out: a re-render drops it all, and frames leave it alone.
+      const versionBefore = component.version;
+      jest.advanceTimersByTime(599);
+      expect(component.version).toBe(versionBefore);
+      jest.advanceTimersByTime(1);
+      expect(component.version).toBe(versionBefore + 1);
+      root = render();
+      expect(keyed(root, 'agentic-cursor-r:7:agent')).toBeUndefined();
+      expect(byClass(root, 'agentic-selection-label')).toHaveLength(0);
+      expect(byClass(root, 'agentic-selections')).toHaveLength(0);
+      frameListener!();
+      flushWrites();
+      expect(component.version).toBe(versionBefore + 1);
+
+      // Back where its first flight out ended: it fades in there.
+      delete remote.home;
+      remote.position = { x: 100, y: 10 };
+      root = render();
+      const back = keyed(root, 'agentic-cursor-r:7:agent');
+      expect(classesOf(back)).toContain('is-returning');
+      expect(classesOf(back)).not.toContain('is-home');
+      expect(back!.$attrs$!.style.transform).toBe('translate(205px, 20px)');
+      expect(byClass(root, 'agentic-selection')[0].$attrs$!.class).toContain('is-returning');
+      jest.advanceTimersByTime(600);
+      expect(classesOf(keyed(render(), 'agentic-cursor-r:7:agent'))).not.toContain('is-returning');
+    });
+
+    it('fades the edge indicator of an agent off screen too', () => {
+      remote.position = { x: 5000, y: 10 };
+      render();
+      remote.home = true;
+      expect(byClass(render(), 'agentic-edge-indicator')[0].$attrs$!.class).toContain('is-home');
+    });
+
+    it('hides an agent first seen at home at once', () => {
+      remote.home = true;
+      expect(keyed(render(), 'agentic-cursor-r:7:agent')).toBeUndefined();
+      expect(byClass(render(), 'agentic-selections')).toHaveLength(0);
+
+      // Once back, it fades in.
+      delete remote.home;
+      expect(classesOf(keyed(render(), 'agentic-cursor-r:7:agent'))).toContain('is-returning');
+    });
+
+    it('keeps fading out an agent that its owner removes meanwhile', () => {
+      render();
+      remote.home = true;
+      render();
+      remotes = [];
+      jest.advanceTimersByTime(300);
+      expect(classesOf(keyed(render(), 'agentic-cursor-r:7:agent'))).toContain('is-home');
+      jest.advanceTimersByTime(300);
+      expect(keyed(render(), 'agentic-cursor-r:7:agent')).toBeUndefined();
+
+      // Gone for good: it does not come back if an agent with the same key shows up later.
+      remotes = [{ ...remote, home: undefined }];
+      expect(classesOf(keyed(render(), 'agentic-cursor-r:7:agent'))).not.toContain('is-returning');
+    });
+
+    it('takes the duration from --upmade-agentic-cursor-fade-duration', () => {
+      component.host = {} as HTMLElement;
+      const original = globalThis.getComputedStyle;
+      globalThis.getComputedStyle = (() => ({ getPropertyValue: (name: string) => (name === '--upmade-agentic-cursor-fade-duration' ? '1s' : '') })) as any;
+      try {
+        render();
+        remote.home = true;
+        render();
+        jest.advanceTimersByTime(600);
+        expect(keyed(render(), 'agentic-cursor-r:7:agent')).toBeDefined();
+        jest.advanceTimersByTime(400);
+        expect(keyed(render(), 'agentic-cursor-r:7:agent')).toBeUndefined();
+      } finally {
+        globalThis.getComputedStyle = original;
+      }
+    });
+  });
+
   describe('label actions', () => {
     const removeAction = { id: 'remove', icon: 'x', label: 'Remove agent' };
 

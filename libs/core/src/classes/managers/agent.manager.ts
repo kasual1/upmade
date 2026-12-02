@@ -27,6 +27,12 @@ export class UpmadeAgentManager {
   private readonly _parked = new Map<string, { x: number; y: number }>();
   /** Stops following the chips of parked agents every frame. */
   private _stopFollowingChips: (() => void) | null = null;
+  /** Agents collaborators see as home (see `isHomeForCollaborators()`). */
+  private readonly _homeForCollaborators = new Set<string>();
+  /** Agents flying back to their chip to wait there, with a token of their latest flight. */
+  private readonly _flyingHome = new Map<string, object>();
+  /** Stops watching every frame when agents leave home for collaborators. */
+  private _stopWatchingHomeForCollaborators: (() => void) | null = null;
 
   constructor(core: UpmadeCore) {
     this._core = core;
@@ -142,6 +148,9 @@ export class UpmadeAgentManager {
    */
   private flyHome(agent: UpmadeAgent, home: { x: number; y: number }, start?: { x: number; y: number } | null): void {
     this._parked.delete(agent.id);
+    const flight = {};
+    this._flyingHome.set(agent.id, flight);
+    this.setHomeForCollaborators(agent.id);
     const cursors = this._core.agenticCursorManager;
     if (start) {
       cursors.setPosition(agent.id, start);
@@ -149,6 +158,9 @@ export class UpmadeAgentManager {
     cursors
       .move(agent.id, home, { speed: agent.speed })
       .then(result => {
+        if (this._flyingHome.get(agent.id) === flight) {
+          this._flyingHome.delete(agent.id);
+        }
         // A new action, move or removal on the way takes over; then the cursor goes where that wants it.
         if (result.completed && this._agents.get(agent.id) === agent && !this._leaving.has(agent.id)) {
           this.park(agent);
@@ -214,6 +226,7 @@ export class UpmadeAgentManager {
     const cursor = cursors.get(agent.id);
     if (!cursor) return;
     this._parked.set(agent.id, { ...cursor.position });
+    this.setHomeForCollaborators(agent.id);
     this._stopFollowingChips ??= cursors.onBeforeFrame(() => this.followChips());
     this.followChips();
     cursors.requestFrames();
@@ -245,6 +258,43 @@ export class UpmadeAgentManager {
     if (this._parked.size === 0 && this._stopFollowingChips) {
       this._stopFollowingChips();
       this._stopFollowingChips = null;
+    }
+  }
+
+  /**
+   * Whether collaborators see the agent as home, so that they hide its cursor (its chip shows only here): from the
+   * moment its cursor heads back to its chip (`sendHome()`, the user took over its selection, `remove()`) or it is
+   * added there, while it waits there, and until its first flight out from there ends. Shared as `home` with
+   * the agent's presence. @internal
+   */
+  isHomeForCollaborators(agentOrId: UpmadeAgent | string): boolean {
+    return this._homeForCollaborators.has(typeof agentOrId === 'string' ? agentOrId : agentOrId?.id);
+  }
+
+  private setHomeForCollaborators(id: string): void {
+    if (this._homeForCollaborators.has(id)) return;
+    this._homeForCollaborators.add(id);
+    this._stopWatchingHomeForCollaborators ??= this._core.agenticCursorManager.onBeforeFrame(() => this.updateHomeForCollaborators());
+    this.scheduleChange();
+  }
+
+  /**
+   * Lets collaborators see the agents again that left home: once they no longer wait at their chip or fly there, and
+   * their cursor stopped, i.e. their first flight out ended (e.g. where their next action happens).
+   */
+  private updateHomeForCollaborators(): void {
+    const cursors = this._core.agenticCursorManager;
+    this._homeForCollaborators.forEach(id => {
+      const cursor = cursors.get(id);
+      if (cursor && this._agents.has(id) && (this._parked.has(id) || this._leaving.has(id) || this._flyingHome.has(id) || cursor.isMoving)) {
+        return;
+      }
+      this._homeForCollaborators.delete(id);
+      this.scheduleChange();
+    });
+    if (this._homeForCollaborators.size === 0 && this._stopWatchingHomeForCollaborators) {
+      this._stopWatchingHomeForCollaborators();
+      this._stopWatchingHomeForCollaborators = null;
     }
   }
 
@@ -327,6 +377,8 @@ export class UpmadeAgentManager {
     // Stop working and let go of the selection, then fly home, from its labels when it shows only those.
     const start = this.getIdleLabelPoint(agent);
     this._leaving.set(agent.id, leaving);
+    this._flyingHome.delete(agent.id);
+    this.setHomeForCollaborators(agent.id);
     this._core.agenticActionManager.cancel(agent.id, 'agent-removed');
     this._core.agenticActionManager.setSelection(agent.id, []);
     this.scheduleChange();
@@ -390,6 +442,8 @@ export class UpmadeAgentManager {
   private detach(agent: UpmadeAgent): void {
     this._agents.delete(agent.id);
     this._parked.delete(agent.id);
+    this._flyingHome.delete(agent.id);
+    this._homeForCollaborators.delete(agent.id);
     this._agentSubscriptions.get(agent.id)?.();
     this._agentSubscriptions.delete(agent.id);
     agent._detach();

@@ -116,6 +116,35 @@
   opacity: 0;
 }
 
+/*
+ * A collaborator's agent that went home: its chip shows only on its owner's screen, so rather than flying there, the
+ * cursor fades out entirely where it is, labels, edge indicator and the outlines and handle of its selection included.
+ * Back at work, it fades in where its first flight out from home ended.
+ */
+.agentic-cursor.is-home,
+.agentic-selection-label.is-home,
+.agentic-selection.is-home,
+.agentic-rotation-handle.is-home,
+.edge-indicator.agentic-edge-indicator.is-home {
+  opacity: 0;
+  transition: opacity var(--upmade-agentic-cursor-fade-duration, var(--upmade-global-agentic-cursor-fade-duration, 600ms)) ease;
+  pointer-events: none;
+}
+
+.agentic-cursor.is-returning,
+.agentic-selection-label.is-returning,
+.agentic-selection.is-returning,
+.agentic-rotation-handle.is-returning,
+.edge-indicator.agentic-edge-indicator.is-returning {
+  animation: agentic-cursor-return var(--upmade-agentic-cursor-fade-duration, var(--upmade-global-agentic-cursor-fade-duration, 600ms)) ease;
+}
+
+@keyframes agentic-cursor-return {
+  from {
+    opacity: 0;
+  }
+}
+
 /* Align the arrow tip (path starts at 5,3 in a 24-unit viewBox drawn at 20px) with the cursor position. */
 .agentic-cursor .cursor-arrow {
   display: block;

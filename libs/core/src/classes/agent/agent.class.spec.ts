@@ -493,6 +493,88 @@ describe('UpmadeAgent', () => {
       expect(agent.state.position).toEqual({ x: 940, y: 1820 });
     });
 
+    describe('for collaborators', () => {
+      const stepUntil = async (done: () => boolean) => {
+        for (let i = 0; i < 300 && !done(); i++) await step();
+      };
+
+      it('counts an agent as home from its flight home until its first flight out from there ends', async () => {
+        setHomeWithChips({ a: rect(920, 1810, 40, 20) });
+        const shape = addShape(100, 100);
+        const agent = add(new UpmadeAgent({ id: 'a', name: 'A', speed: 4000 }));
+        // Added at its chip.
+        expect(core.agentManager.isHomeForCollaborators(agent)).toBe(true);
+
+        // Out: home until the flight to its first action ends.
+        const running = agent.perform({ type: 'select', objectIds: [shape.id] });
+        await step();
+        await step();
+        expect(core.agenticCursorManager.get('a')!.isMoving).toBe(true);
+        expect(core.agentManager.isHome(agent)).toBe(false);
+        expect(core.agentManager.isHomeForCollaborators(agent)).toBe(true);
+        await settle(running);
+        await step();
+        expect(core.agentManager.isHomeForCollaborators(agent)).toBe(false);
+
+        // Sent home: at once, while it flies there and while it waits there.
+        expect(core.agentManager.sendHome(agent)).toBe(true);
+        expect(core.agentManager.isHomeForCollaborators(agent)).toBe(true);
+        await flyUntilStill('a');
+        for (let i = 0; i < 5; i++) await step();
+        expect(core.agentManager.isHome(agent)).toBe(true);
+        expect(core.agentManager.isHomeForCollaborators(agent)).toBe(true);
+      });
+
+      it('stays home while a new action takes over its flight home, until that flight ends', async () => {
+        setHomeWithChips({ a: rect(920, 1810, 40, 20) });
+        const shape = addShape(100, 100);
+        const agent = add(new UpmadeAgent({ id: 'a', name: 'A', speed: 400 }));
+        core.agenticCursorManager.setPosition('a', { x: 1500, y: 100 });
+        await stepUntil(() => !core.agentManager.isHomeForCollaborators(agent));
+        expect(core.agentManager.isHomeForCollaborators(agent)).toBe(false);
+
+        core.agentManager.sendHome(agent);
+        await step();
+        const running = agent.perform({ type: 'select', objectIds: [shape.id] });
+        await step();
+        expect(core.agenticCursorManager.get('a')!.isMoving).toBe(true);
+        expect(core.agentManager.isHomeForCollaborators(agent)).toBe(true);
+        await settle(running);
+        await step();
+        expect(core.agentManager.isHomeForCollaborators(agent)).toBe(false);
+      });
+
+      it('counts an agent flying home to be removed as home, and forgets it once removed', async () => {
+        setHomeWithChips({ a: rect(920, 1810, 40, 20) });
+        const agent = add(new UpmadeAgent({ id: 'a', name: 'A', speed: 4000, position: { x: 100, y: 100 } }));
+        expect(core.agentManager.isHomeForCollaborators(agent)).toBe(false);
+
+        core.agentManager.remove(agent);
+        expect(core.agentManager.isLeaving(agent)).toBe(true);
+        expect(core.agentManager.isHomeForCollaborators(agent)).toBe(true);
+        await settle(core.agentManager.whenRemoved(agent));
+        expect(core.agentManager.isHomeForCollaborators('a')).toBe(false);
+      });
+
+      it('shows an agent again where it stops when it is added again on its way out', async () => {
+        setHomeWithChips({ a: rect(920, 1810, 40, 20) });
+        const agent = add(new UpmadeAgent({ id: 'a', name: 'A', speed: 200, position: { x: 100, y: 100 } }));
+        core.agentManager.remove(agent);
+        await step();
+
+        add(agent);
+        expect(core.agentManager.isHomeForCollaborators(agent)).toBe(true);
+        await step();
+        expect(core.agentManager.isHomeForCollaborators(agent)).toBe(false);
+      });
+
+      it('never counts an agent as home without a home', async () => {
+        const agent = add(new UpmadeAgent({ id: 'a', name: 'A' }));
+        expect(core.agentManager.sendHome(agent)).toBe(false);
+        expect(core.agentManager.isHomeForCollaborators(agent)).toBe(false);
+      });
+    });
+
     it('does not send agents home without a home; the X then removes them', () => {
       const agent = add(new UpmadeAgent({ id: 'a', name: 'A' }));
       expect(core.agentManager.sendHome(agent)).toBe(false);
