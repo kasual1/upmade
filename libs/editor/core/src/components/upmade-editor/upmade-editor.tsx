@@ -514,11 +514,29 @@ export class UpmadeEditor {
    */
   @Prop() chatContext?: UpmadeChatContextConfig;
   @Watch("chatContext")
-  onChatContextChange(newContext?: UpmadeChatContextConfig, oldContext?: UpmadeChatContextConfig) {
-    // Only a changed `fromSelection` overrides what the user picked in the "+" menu.
-    if ((newContext?.fromSelection ?? false) !== (oldContext?.fromSelection ?? false)) {
-      this.isSelectionChipsOn = newContext?.fromSelection ?? false;
+  onChatContextChange() {
+    this.applyChatContext();
+  }
+  /** The `chatContext` the chips were last configured with, see `applyChatContext`. */
+  private appliedChatContext?: UpmadeChatContextConfig;
+  private hasAppliedChatContext = false;
+  /**
+   * Configures the chips with `chatContext`, once per value: from `componentWillLoad`, the watcher and
+   * `componentWillRender`, since frameworks such as Angular set it after `componentWillLoad` but before Stencil runs
+   * @Watch handlers. The first value sets whether selection chips are on; after that, only a changed `fromSelection`
+   * overrides what the user picked in the "+" menu.
+   */
+  private applyChatContext(): void {
+    const context = this.chatContext;
+    if (this.hasAppliedChatContext && context === this.appliedChatContext) {
+      return;
     }
+    const fromSelection = context?.fromSelection ?? false;
+    if (!this.hasAppliedChatContext || fromSelection !== (this.appliedChatContext?.fromSelection ?? false)) {
+      this.isSelectionChipsOn = fromSelection;
+    }
+    this.hasAppliedChatContext = true;
+    this.appliedChatContext = context;
     this.configureChatChips();
   }
   @Watch("objectConfig")
@@ -1908,8 +1926,7 @@ export class UpmadeEditor {
 
   componentWillLoad() {
     this.subscribeChatSession();
-    this.isSelectionChipsOn = this.chatContext?.fromSelection ?? false;
-    this.configureChatChips();
+    this.applyChatContext();
     this.registerCustomSvgIcons(this.customSvgIcons);
     this.recomputeMoreMenuItems();
     // Settings saved under a former name live under legacy localStorage keys.
@@ -1920,9 +1937,10 @@ export class UpmadeEditor {
 
   componentWillRender() {
     this.registerCustomSvgIcons(this.customSvgIcons);
-    // Frameworks can set `chatSession` after componentWillLoad but before Stencil runs @Watch handlers,
-    // so the subscription is checked again before every render (a no-op when it is current).
+    // Frameworks can set `chatSession` and `chatContext` after componentWillLoad but before Stencil runs @Watch
+    // handlers, so both are checked again before every render (a no-op when they are current).
     this.subscribeChatSession();
+    this.applyChatContext();
   }
 
   private isTextToolConfig(

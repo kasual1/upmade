@@ -43,6 +43,8 @@ test.describe('Chat Sessions', () => {
 
   test('turns the selection into chips and restyles the selected object', async ({ page }) => {
     const editorPage = await openModesPage(page);
+    // Selected objects get chips only once "Objects" is on in the "+" menu.
+    await editorPage.pickChatMenuItem('Objects');
     const target = await page.evaluate(async () => {
       const editor = document.querySelector('upmade-editor') as EditorElement;
       const [shape] = await editor.findObjects(obj => obj.__class__ === 'UpmadeShape');

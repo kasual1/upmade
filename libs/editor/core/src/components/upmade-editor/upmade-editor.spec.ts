@@ -274,9 +274,9 @@ describe('UpmadeEditor', () => {
 
     /** Sets `chatContext` as the editor starts with it. */
     const startWith = (chatContext: any) => {
+      (component as any).hasAppliedChatContext = false;
       component.chatContext = chatContext;
-      component.isSelectionChipsOn = chatContext?.fromSelection ?? false;
-      (component as any).configureChatChips();
+      (component as any).applyChatContext();
     };
 
     beforeEach(() => {
@@ -338,21 +338,36 @@ describe('UpmadeEditor', () => {
       it('follows chatContext.fromSelection, which overrides the user only when it changes', () => {
         const previous = { fromSelection: true };
         component.chatContext = previous;
-        component.onChatContextChange(previous, undefined);
+        component.onChatContextChange();
         selectObjects([createObject('a')]);
         expect(component.chatChips.map(chip => chip.id)).toEqual(['a']);
 
         // The user turns it off; a new chatContext with the same value keeps that.
         pickSelectionItem();
         component.chatContext = { fromSelection: true, agentMentions: true };
-        component.onChatContextChange(component.chatContext, previous);
+        component.onChatContextChange();
         expect(component.chatChips).toEqual([]);
 
         component.chatContext = { fromSelection: false };
-        component.onChatContextChange(component.chatContext, { fromSelection: true });
+        component.onChatContextChange();
         component.chatContext = { fromSelection: true };
-        component.onChatContextChange(component.chatContext, { fromSelection: false });
+        component.onChatContextChange();
         expect(component.chatChips.map(chip => chip.id)).toEqual(['a']);
+      });
+
+      it('applies a chatContext set after componentWillLoad without its watcher, as Angular does, before the next render', () => {
+        // Angular sets inputs after componentWillLoad but before Stencil runs @Watch handlers, so only a render follows.
+        component.chatContext = { fromSelection: true };
+        component.componentWillRender();
+        selectObjects([createObject('a')]);
+
+        expect(component.chatChips.map(chip => chip.id)).toEqual(['a']);
+        expect(shownSelectionItem().isChecked).toBe(true);
+
+        // Later renders with the same chatContext keep what the user picked.
+        pickSelectionItem();
+        component.componentWillRender();
+        expect(component.chatChips).toEqual([]);
       });
     });
 
@@ -375,7 +390,7 @@ describe('UpmadeEditor', () => {
     });
 
     it('applies chatContext.chip and lets it leave objects out', () => {
-      component.chatContext = { chip: ({ object, title }) => (object.id === 'b' ? null : { label: `${title}!`, icon: 'cursor' }) };
+      component.chatContext = { fromSelection: true, chip: ({ object, title }) => (object.id === 'b' ? null : { label: `${title}!`, icon: 'cursor' }) };
       component.onChatContextChange();
       selectObjects([createObject('a'), createObject('b')]);
 
