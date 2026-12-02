@@ -110,7 +110,7 @@ describe('ThemeHelper', () => {
 
     it('should return the expected number of variables', () => {
       const variables = ThemeHelper.flattenThemeToVariables(lightTheme);
-      expect(variables.size).toBe(366);
+      expect(variables.size).toBe(378);
       expect(variables.get('--upmade-watermark-logo-color')).toBe(lightTheme.watermark!.logoColor);
       expect(variables.get('--upmade-chat-box-chip-background-color')).toBe(lightTheme.chatBox!.chipBackgroundColor);
       expect(variables.get('--upmade-object-box-shadow')).toBe(lightTheme.object!.boxShadow);
@@ -174,7 +174,7 @@ describe('ThemeHelper', () => {
     it('should apply all theme variables to the element', () => {
       ThemeHelper.applyThemeToElement(mockElement, lightTheme);
 
-      expect(setPropertyMock).toHaveBeenCalledTimes(366);
+      expect(setPropertyMock).toHaveBeenCalledTimes(378);
     });
 
     it('should apply specific theme values correctly', () => {
