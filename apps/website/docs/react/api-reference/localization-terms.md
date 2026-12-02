@@ -156,7 +156,7 @@ export function Editor() {
 | Key | Default text |
 |------|--------------|
 | chatBox.placeholder | Ask the AI... |
-| chatBox.agentPlaceholder | Message {name}... |
+| chatBox.agentPlaceholder | Message \{name\}... |
 | chatBox.removeAgent | Remove agent |
 | chatBox.agentWorking | working |
 | chatBox.submit | Send |
