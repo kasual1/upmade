@@ -142,14 +142,28 @@ export interface UpmadeTheme {
     buttonHoverBackgroundColor?: string;
     caretColor?: string;
     caretWidth?: string;
+    /** Background of the context chips above the input (e.g. a mentioned object) */
+    chipBackgroundColor?: string;
+    /** Border of the context chips above the input */
+    chipBorder?: string;
     chipBoxShadow?: string;
     chipMutedTextColor?: string;
     /** Top and bottom padding of the input in the single-row (collapsed) mode; 14px if unset */
     collapsedPaddingY?: string;
+    /** Colour of the thin divider lines inside the chat box's agent menu */
+    dividerColor?: string;
     fontSize?: string;
     inputBackgroundColor?: string;
     inputBorderRadius?: string;
     inputMinHeight?: string;
+    /** Colour of an object mention (e.g. "@Shape") in the input */
+    mentionColor?: string;
+    /** Colour an agent's own colour is mixed with (22%) in its mentions, to keep them readable on the box */
+    mentionMixColor?: string;
+    /** Icon colour of the "+" menu button and the round agent buttons */
+    menuButtonColor?: string;
+    /** Background of the menu buttons when hovered, focused or open */
+    menuButtonHoverBackgroundColor?: string;
     padding?: string;
     placeholderColor?: string;
     scrollbarThumbColor?: string;

@@ -522,7 +522,8 @@
 /*
  * A mention is drawn in colour only, in the input's own font and weight, so its letters stay exactly where the input
  * draws them: an object's in blue (`--upmade-chat-box-mention-color`), kept apart from the accent, which agents may share;
- * an agent's in its colour, darkened a little to stay readable on the light box, also for light colours such as yellow.
+ * an agent's in its colour, mixed a little with `--upmade-chat-box-mention-mix-color` to stay readable on the box, also
+ * for light colours such as yellow: darkened on light themes, lightened on dark ones.
  */
 .chat-mention {
   background: none;
@@ -530,7 +531,7 @@
 }
 
 .chat-mention.has-color {
-  color: color-mix(in srgb, var(--chat-mention-color) 78%, #0a0a0a);
+  color: color-mix(in srgb, var(--chat-mention-color) 78%, var(--upmade-chat-box-mention-mix-color, #0a0a0a));
 }
 
 .chat-caret {

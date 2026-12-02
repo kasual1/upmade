@@ -432,6 +432,13 @@ export const lightTheme: UpmadeTheme = {
     placeholderColor: '#8d8d8d',
     textColor: '#0a0a0a',
     width: '420px',
+    chipBackgroundColor: '#f4f4f5',
+    chipBorder: '1px solid #e4e4e7',
+    dividerColor: '#ececec',
+    mentionColor: '#3563d9',
+    mentionMixColor: '#0a0a0a',
+    menuButtonColor: '#52525b',
+    menuButtonHoverBackgroundColor: 'hsl(0, 0%, 0%, 6%)',
   },
 
   zoomPanel: {

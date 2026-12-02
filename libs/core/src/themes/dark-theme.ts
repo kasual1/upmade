@@ -438,6 +438,13 @@ export const darkTheme: UpmadeTheme = {
     placeholderColor: '#71717a',
     textColor: '#fafafa',
     width: '420px',
+    chipBackgroundColor: '#2a2a2f',
+    chipBorder: '1px solid #34343a',
+    dividerColor: '#2e2e33',
+    mentionColor: '#7aa2ff',
+    mentionMixColor: '#ffffff',
+    menuButtonColor: '#a1a1aa',
+    menuButtonHoverBackgroundColor: 'hsl(0, 0%, 100%, 8%)',
   },
 
   zoomPanel: {
