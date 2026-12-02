@@ -1,9 +1,13 @@
+/** Tasks queued for Stencil's write phase; `flushWrites()` runs them like the next frame would. */
+const mockWrites: Array<() => void> = [];
 jest.mock('@stencil/core', () => ({
   ...jest.requireActual('@stencil/core/internal/testing'),
   Component: () => (cls: any) => cls,
   Prop: () => () => {},
   State: () => () => {},
+  writeTask: (task: () => void) => mockWrites.push(task),
 }));
+const flushWrites = () => mockWrites.splice(0).forEach(task => task());
 
 class MockUpmadePath { }
 class MockUpmadeLine { }
@@ -95,6 +99,7 @@ describe('UpmadeAwarenessCursors', () => {
 
   afterEach(() => {
     component.disconnectedCallback();
+    mockWrites.length = 0;
     jest.clearAllMocks();
     jest.useRealTimers();
   });
@@ -644,6 +649,143 @@ describe('UpmadeAwarenessCursors', () => {
 
       expect((component as any).getSelectionAnchor(component.remoteCursors.get(2))).toBeNull();
       expect((component as any).getSelectionAnchor(component.remoteCursors.get(3))).toEqual({ x: 30, y: 40 });
+    });
+
+    describe('while the selected objects move', () => {
+      const user = { id: 'other', name: 'Other', color: '#00ff00' };
+      const objectsChanged = () => (mockCore.store.objects.onObjectsChange as jest.Mock).mock.calls[0][0]();
+      /** Renders, and attaches an element to the label of client 2 like Stencil would. */
+      const renderWithLabelElement = () => {
+        const label = renderNodes().byKey('selection-label-2');
+        const element = { style: { transform: '' } };
+        (label.$attrs$.ref as (el: unknown) => void)(element);
+        return element;
+      };
+
+      it('moves the label with the selection in the write phase, without re-rendering', () => {
+        const objects: Record<string, any> = { a: polygonAt(100, 80, 50, 50) };
+        const callback = setup([makeGroup({ objectIds: ['a'], clientId: 2 })], objects);
+        callback(createAwarenessStates([{ clientId: 2, user, cursor: { x: 400, y: 300 } }]));
+        const element = renderWithLabelElement();
+        expect(element.style.transform).toBe('translate(100px, 80px)');
+
+        objects.a = polygonAt(130, 95, 50, 50);
+        objectsChanged();
+        objectsChanged();
+        expect(mockWrites).toHaveLength(1);
+        expect(element.style.transform).toBe('translate(100px, 80px)');
+
+        const versionBefore = component.objectVersion;
+        flushWrites();
+        expect(element.style.transform).toBe('translate(130px, 95px)');
+        expect(component.objectVersion).toBe(versionBefore);
+      });
+
+      it('writes the label in screen coordinates', () => {
+        mockCore = createMockCore({ scale: 2, translateX: 10, translateY: -20 });
+        component.core = mockCore;
+        const objects: Record<string, any> = { a: polygonAt(100, 80, 50, 50) };
+        const callback = setup([makeGroup({ objectIds: ['a'], clientId: 2 })], objects);
+        callback(createAwarenessStates([{ clientId: 2, user, cursor: { x: 400, y: 300 } }]));
+        const element = renderWithLabelElement();
+
+        objects.a = polygonAt(110, 90, 50, 50);
+        objectsChanged();
+        flushWrites();
+
+        const expected = UpmadeViewportOverlayHelper.worldToScreen(mockCore.store.state, 110, 90);
+        expect(element.style.transform).toBe(`translate(${expected.x}px, ${expected.y}px)`);
+      });
+
+      it('writes the rendered position onto the label, though Stencil would skip a style it rendered before', () => {
+        const objects: Record<string, any> = { a: polygonAt(100, 80, 50, 50) };
+        const callback = setup([makeGroup({ objectIds: ['a'], clientId: 2 })], objects);
+        callback(createAwarenessStates([{ clientId: 2, user, cursor: { x: 400, y: 300 } }]));
+        const element = renderWithLabelElement();
+
+        objects.a = polygonAt(130, 95, 50, 50);
+        objectsChanged();
+        flushWrites();
+        expect(element.style.transform).toBe('translate(130px, 95px)');
+
+        // Moved back to where it was last rendered, then re-rendered (e.g. by a pan) before a write moved it.
+        objects.a = polygonAt(100, 80, 50, 50);
+        (renderNodes().byKey('selection-label-2').$attrs$.ref as (el: unknown) => void)(element);
+        expect(element.style.transform).toBe('translate(100px, 80px)');
+      });
+
+      it('re-renders when a selection appears or goes', () => {
+        const groups = [makeGroup({ objectIds: ['a'], clientId: 2 })];
+        const callback = setup(groups, { a: polygonAt(100, 80, 50, 50) });
+        callback(createAwarenessStates([{ clientId: 2, user, cursor: { x: 400, y: 300 } }]));
+        renderWithLabelElement();
+
+        groups.length = 0;
+        const versionBefore = component.objectVersion;
+        objectsChanged();
+        flushWrites();
+        expect(component.objectVersion).toBe(versionBefore + 1);
+        expect(renderNodes().byKey('selection-label-2')).toBeUndefined();
+
+        groups.push(makeGroup({ objectIds: ['a'], clientId: 2 }));
+        objectsChanged();
+        flushWrites();
+        expect(component.objectVersion).toBe(versionBefore + 2);
+        expect(renderNodes().byKey('selection-label-2')).toBeDefined();
+      });
+
+      it('re-renders when the label has no element yet', () => {
+        const objects: Record<string, any> = { a: polygonAt(100, 80, 50, 50) };
+        const callback = setup([makeGroup({ objectIds: ['a'], clientId: 2 })], objects);
+        callback(createAwarenessStates([{ clientId: 2, user, cursor: { x: 400, y: 300 } }]));
+        renderNodes();
+
+        objects.a = polygonAt(130, 95, 50, 50);
+        const versionBefore = component.objectVersion;
+        objectsChanged();
+        flushWrites();
+        expect(component.objectVersion).toBe(versionBefore + 1);
+      });
+
+      it('forgets a removed label element', () => {
+        const objects: Record<string, any> = { a: polygonAt(100, 80, 50, 50) };
+        const callback = setup([makeGroup({ objectIds: ['a'], clientId: 2 })], objects);
+        callback(createAwarenessStates([{ clientId: 2, user, cursor: { x: 400, y: 300 } }]));
+        const element = renderWithLabelElement();
+        (renderNodes().byKey('selection-label-2').$attrs$.ref as (el: unknown) => void)(null);
+
+        objects.a = polygonAt(130, 95, 50, 50);
+        const versionBefore = component.objectVersion;
+        objectsChanged();
+        flushWrites();
+        expect(element.style.transform).toBe('translate(100px, 80px)');
+        expect(component.objectVersion).toBe(versionBefore + 1);
+      });
+
+      it('re-renders while a collaborator draws, so their cursor follows the drawing tip', () => {
+        const callback = setup([], {});
+        callback(createAwarenessStates([{ clientId: 2, user, cursor: { x: 400, y: 300 }, activeObjectId: 'path' }]));
+        renderNodes();
+
+        const versionBefore = component.objectVersion;
+        objectsChanged();
+        flushWrites();
+        expect(component.objectVersion).toBe(versionBefore + 1);
+      });
+
+      it('skips changes without collaborators, and a queued write after disconnecting', () => {
+        const callback = setup([makeGroup({ objectIds: ['a'], clientId: 2 })], { a: polygonAt(100, 80, 50, 50) });
+        objectsChanged();
+        expect(mockWrites).toHaveLength(0);
+
+        callback(createAwarenessStates([{ clientId: 2, user, cursor: { x: 400, y: 300 } }]));
+        objectsChanged();
+        expect(mockWrites).toHaveLength(1);
+        component.disconnectedCallback();
+        const versionBefore = component.objectVersion;
+        flushWrites();
+        expect(component.objectVersion).toBe(versionBefore);
+      });
     });
 
     it('keeps the label above the selection when the pointer leaves the canvas', () => {
