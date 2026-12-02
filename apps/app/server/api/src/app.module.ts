@@ -4,6 +4,7 @@ import { TypeOrmModule } from '@nestjs/typeorm';
 import { AuthModule } from './auth/auth.module';
 import { DocumentModule } from './document/document.module';
 import { AssetModule } from './asset/asset.module';
+import { ChatModule } from './chat/chat.module';
 import { AppController } from './app.controller';
 import { AppService } from './app.service';
 import { ConfigController } from './config/config.controller';
@@ -25,6 +26,7 @@ import { ConfigController } from './config/config.controller';
     AuthModule,
     DocumentModule,
     AssetModule,
+    ChatModule,
   ],
   controllers: [AppController, ConfigController],
   providers: [AppService],

@@ -13,6 +13,8 @@ export class ConfigController {
     );
     return {
       assetBaseUrl: base,
+      // Whether POST /chat can reach a model, i.e. whether the client shows the chat box.
+      chatEnabled: !!this.config.get<string>('GEMINI_API_KEY'),
     };
   }
 }

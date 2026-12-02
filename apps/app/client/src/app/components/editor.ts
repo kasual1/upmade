@@ -11,7 +11,12 @@ import {
   UpmadeDynamicObject,
   UpmadeEditor,
   UpmadeSyncConfig,
-  LoginEvent
+  LoginEvent,
+  UpmadeChatSession,
+  UpmadeIframeObject,
+  UpmadeObjectConfig,
+  UPMADE_DEFAULT_OBJECT_TITLEBAR,
+  createHttpTransport,
 } from '@upmade/angular-editor';
 import { UserData } from '../resolvers/user.resolver';
 import { AuthService } from '../services/auth.service';
@@ -19,6 +24,9 @@ import { ConfigService } from '../services/config.service';
 import { UsersService } from '../services/users.service';
 import { IUser } from '../models/user.model';
 import { animateWelcomeObject, createWelcomeObject, getWelcomeBoundsUpdate, getWelcomeStyleUpdate } from './welcome-object';
+
+const CHAT_SYSTEM = `You draw on a whiteboard. Look at the canvas before you change it. Build anything interactive or \
+data-like, such as a weather card, a timer or a chart, as a widget with create_iframe.`;
 
 @Component({
   selector: 'app-editor',
@@ -31,6 +39,10 @@ import { animateWelcomeObject, createWelcomeObject, getWelcomeBoundsUpdate, getW
         [assetStorageConfig]="assetStorageConfig"
         [loginConfig]="loginConfig"
         [activeWorkspaceId]="activeWorkspaceId"
+        [isChatBoxVisible]="!!chatSession"
+        [chatSession]="chatSession"
+        [objectConfig]="objectConfig"
+        [objectTitlebar]="objectTitlebar"
         (isReady)="onIsReady($event)"
         (login)="onLogin($event)"
         (logout)="onLogout()"
@@ -65,6 +77,27 @@ export class Editor {
   syncConfig!: UpmadeSyncConfig;
 
   assetStorageConfig!: UpmadeAssetStorageConfig;
+
+  /** The chat box's session on the /agentic routes, for guests and signed-in users alike, when the API has a model (see /api/config). */
+  chatSession: UpmadeChatSession | null = null;
+
+  // Widgets the model builds (create_iframe) get a titlebar to grab them by and stay upright.
+  readonly objectConfig: UpmadeObjectConfig = {
+    hasTitlebar: (object: unknown) => object instanceof UpmadeIframeObject,
+    isRotatable: (object: unknown) => !(object instanceof UpmadeIframeObject),
+  };
+
+  readonly objectTitlebar = UPMADE_DEFAULT_OBJECT_TITLEBAR;
+
+  /** Whether this is the agentic variant (/agentic), which shows the chat box. */
+  private get isAgentic(): boolean {
+    return this.route.snapshot.data?.['agentic'] === true;
+  }
+
+  /** The URL prefix workspace ids are appended to, so the address bar stays on the current variant. */
+  private get basePath(): string {
+    return this.isAgentic ? '/agentic' : '';
+  }
 
   loginConfig = {
     providers: [
@@ -109,6 +142,15 @@ export class Editor {
         }),
       ],
     };
+
+    if (this.isAgentic && await this.configService.isChatEnabled()) {
+      this.chatSession = new UpmadeChatSession({
+        // The API holds the model key: it forwards each step to Gemini and streams the answer back.
+        transport: createHttpTransport({ url: `${apiOrigin}/api/chat`, credentials: 'same-origin' }),
+        system: CHAT_SYSTEM,
+        canvasTools: { iframes: true },
+      });
+    }
   }
 
   async onIsReady(event: CustomEvent<EditorIsReadyEvent>) {
@@ -125,7 +167,7 @@ export class Editor {
     }
 
     this.activeWorkspaceId = editorState.activeWorkspace.id;
-    window.history.replaceState(null, '', `/${editorState.activeWorkspace.id}`);
+    window.history.replaceState(null, '', `${this.basePath}/${editorState.activeWorkspace.id}`);
     await this.animateWorkspaceWelcome();
   }
 
@@ -198,7 +240,7 @@ export class Editor {
     console.log('Active workspace changed:', workspace);
 
     this.activeWorkspaceId = workspace.id;
-    window.history.replaceState(null, '', `/${workspace.id}`);
+    window.history.replaceState(null, '', `${this.basePath}/${workspace.id}`);
     if (this.isEditorReady) {
       await this.animateWorkspaceWelcome();
     }
@@ -214,7 +256,7 @@ export class Editor {
 
   async onLogout() {
     await this.auth.logout();
-    window.location.assign('/');
+    window.location.assign(this.basePath || '/');
   }
 
   onAwarenessChange(event: CustomEvent<Map<number, Record<string, unknown>>>) {

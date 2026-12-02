@@ -1157,24 +1157,43 @@ export class EditorPage {
     return this.page.locator('upmade-chat-box .chat-submit');
   }
 
-  /** The chips shown above the chat box. */
+  /** The chips in the row at the top of the chat box. */
   get chatChips(): Locator {
     return this.page.locator('upmade-chat-box .chat-chip');
   }
 
-  /** The rows of the shown level of the chat box's "@" menu: the agents it offers. */
-  get chatAgentMentionOptions(): Locator {
+  /**
+   * The rows of the shown level of the chat box's "@" menu: what is on the board to mention, this editor's agents first,
+   * then the objects. With nothing to offer, its only row is a notice ("No matches").
+   */
+  get chatMentionOptions(): Locator {
     return this.page.locator('upmade-chat-box .chat-agent-mention-menu .drilldown-level.current .drilldown-item');
   }
 
   /** The highlighted row of the chat box's "@" menu. */
-  get activeChatAgentMentionOption(): Locator {
+  get activeChatMentionOption(): Locator {
     return this.page.locator('upmade-chat-box .chat-agent-mention-menu .drilldown-level.current .drilldown-item.active');
   }
 
-  /** The back button of a level the chat box's "@" menu opened, for entries with children. */
-  get chatAgentMentionBackButton(): Locator {
-    return this.page.locator('upmade-chat-box .chat-agent-mention-menu .drilldown-level.current .drilldown-back');
+  /** The chat box's "@" menu. */
+  get chatMentionMenu(): Locator {
+    return this.page.locator('upmade-chat-box .chat-agent-mention-menu');
+  }
+
+  /** The button that opens the agent picker: "Add agent" while there are no agents, the "+" after them otherwise. */
+  get chatAddAgentButton(): Locator {
+    return this.page.locator('upmade-chat-box .chat-add-agent-pill, upmade-chat-box .chat-add-agent');
+  }
+
+  /** The agents the agent picker offers to add. */
+  get chatAgentPicks(): Locator {
+    return this.page.locator('upmade-chat-box .chat-agent-menu .chat-agent-pick');
+  }
+
+  /** Adds an agent with the agent picker, as the user would: it joins the board and the prompts go to it. */
+  async addChatAgent(name: string) {
+    await this.chatAddAgentButton.click();
+    await this.chatAgentPicks.filter({ hasText: new RegExp(`^${name}$`) }).click();
   }
 
   /** The agents above the chat box. */
@@ -1203,10 +1222,10 @@ export class EditorPage {
     await this.chatInput.pressSequentially(text);
   }
 
-  /** Opens the chat box's "+" menu and picks an item by its label. */
+  /** Opens the chat box's "+" menu and picks an item by its label, e.g. "Objects", a checkbox that turns selection chips on or off. */
   async pickChatMenuItem(label: string) {
     await this.page.locator('upmade-chat-box .chat-menu-button').click();
-    await this.page.getByRole('menuitem', { name: label }).click();
+    await this.page.getByRole('menuitem', { name: label }).or(this.page.getByRole('menuitemcheckbox', { name: label })).click();
   }
 
   /** Types a prompt and sends it with Enter. */

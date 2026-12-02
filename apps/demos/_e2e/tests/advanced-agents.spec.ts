@@ -73,7 +73,8 @@ test.describe('Agents', () => {
     const host = editorPage.page.locator('upmade-agentic-cursors');
     await expect(host.locator('.agentic-cursor')).toHaveCount(2);
     await expect(host.locator('.cursor-label', { hasText: 'Planner' })).toBeVisible();
-    await expect(host.locator('.agentic-cursor-status', { hasText: 'Waiting…' })).toBeVisible();
+    // A status shows in place of the name on the cursor's single label.
+    await expect(host.locator('.cursor-label.has-status', { hasText: 'Waiting…' })).toBeVisible();
   });
 
   test('moves to an object anchor, attaches, and detaches when the object is removed', async ({ editorPage }) => {
