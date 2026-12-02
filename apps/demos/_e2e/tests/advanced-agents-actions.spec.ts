@@ -122,15 +122,14 @@ test.describe('Agent Actions', () => {
       const after = await translateXOf(page, RECTANGLE_ID);
       expect(after).not.toBeCloseTo(before, 1);
 
-      // Tab B receives the change, the agent's cursor, its selection outline and its avatar...
+      // Tab B receives the change, the agent's cursor and its selection outline...
+      // (Agents no longer show in the avatar stack; they live in the chat box.)
       await expect.poll(() => translateXOf(pageB, RECTANGLE_ID)).toBeCloseTo(after, 5);
       const overlayB = pageB.locator('upmade-agentic-cursors');
       await expect(overlayB.locator(`.agentic-cursor.is-remote[data-cursor-id="${agentId}"]`)).toHaveCount(1);
       await expect(overlayB.locator(`.agentic-selection.is-remote[data-cursor-id="${agentId}"]`)).toHaveCount(1);
-      await expect(pageB.locator(`upmade-active-users .avatar-wrapper.is-agent.is-remote[data-agent-id="${agentId}"]`)).toHaveCount(1);
       // ...never the private agent, and nothing as objects: the agent is not added in tab B.
       await expect(overlayB.locator(`[data-cursor-id="${privateId}"]`)).toHaveCount(0);
-      await expect(pageB.locator(`upmade-active-users [data-agent-id="${privateId}"]`)).toHaveCount(0);
       const inB = await pageB.evaluate(
         async ({ agentId, privateId }) => {
           const editor = document.querySelector('upmade-editor') as EditorElement;
@@ -152,7 +151,14 @@ test.describe('Agent Actions', () => {
         await editor.removeAgent(id);
       }, agentId);
       await expect(overlayB.locator(`[data-cursor-id="${agentId}"]`)).toHaveCount(0);
-      await expect(pageB.locator(`upmade-active-users [data-agent-id="${agentId}"]`)).toHaveCount(0);
+      await expect
+        .poll(() =>
+          pageB.evaluate(async id => {
+            const editor = document.querySelector('upmade-editor') as EditorElement;
+            return (await editor.getRemoteAgents()).some(agent => agent.id === id);
+          }, agentId),
+        )
+        .toBe(false);
       await pageB.close();
     });
 
