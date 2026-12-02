@@ -11,6 +11,12 @@ export const darkTheme: UpmadeTheme = {
   name: 'dark',
 
   global: {
+    agenticCursorLabelActionColor: '#a1a1aa',
+    agenticCursorLabelActionHoverBackgroundColor: '#2a2a2f',
+    agenticCursorLabelBackgroundColor: '#1c1c1f',
+    agenticCursorLabelBorderColor: '#2e2e33',
+    agenticCursorLabelBoxShadow: '0 1px 2px rgba(0, 0, 0, 0.4), 0 6px 16px rgba(0, 0, 0, 0.45)',
+    agenticCursorLabelTextColor: '#fafafa',
     borderColor: '#2e2e33',
     dividerColor: '#2e2e33',
     focusColor: '#FF6AB5',
@@ -23,6 +29,15 @@ export const darkTheme: UpmadeTheme = {
     scrollbarThumbColor: '#3a3a40',
     textPrimary: '#fafafa',
     textSecondary: '#d4d4d8',
+  },
+
+  awareness: {
+    cursorLabelActionColor: '#a1a1aa',
+    cursorLabelActionHoverBackgroundColor: '#2a2a2f',
+    cursorLabelBackgroundColor: '#1c1c1f',
+    cursorLabelBorderColor: '#2e2e33',
+    cursorLabelBoxShadow: '0 1px 2px rgba(0, 0, 0, 0.4), 0 6px 16px rgba(0, 0, 0, 0.45)',
+    cursorLabelTextColor: '#fafafa',
   },
 
   pillTabs: {

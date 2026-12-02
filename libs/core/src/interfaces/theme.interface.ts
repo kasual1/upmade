@@ -13,6 +13,10 @@ export interface UpmadeTheme {
   /** Global variables */
   global?: {
     agenticCursorFontFamily?: string;
+    /** Colour of the buttons inside agents' cursor labels (e.g. stop) */
+    agenticCursorLabelActionColor?: string;
+    /** Background of those buttons when hovered */
+    agenticCursorLabelActionHoverBackgroundColor?: string;
     agenticCursorLabelBackgroundColor?: string;
     agenticCursorLabelBorderColor?: string;
     agenticCursorLabelBorderRadius?: string;
@@ -75,6 +79,10 @@ export interface UpmadeTheme {
 
   /** Awareness variables */
   awareness?: {
+    /** Colour of the buttons inside collaborators' cursor labels */
+    cursorLabelActionColor?: string;
+    /** Background of those buttons when hovered */
+    cursorLabelActionHoverBackgroundColor?: string;
     cursorLabelBackgroundColor?: string;
     cursorLabelBorderColor?: string;
     cursorLabelBorderRadius?: string;
