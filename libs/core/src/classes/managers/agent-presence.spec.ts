@@ -15,7 +15,7 @@ const flushMicrotasks = async () => {
 
 /** A core with the real agent managers and an object map that only records `setLocalAgents`. */
 const createCore = () => {
-  const map = { hasAwareness: true, setLocalAgents: jest.fn(), findById: jest.fn() };
+  const map = { hasAwareness: true, setLocalAgents: jest.fn(), findById: jest.fn(), filter: jest.fn(() => []) };
   const core: any = {
     store: {
       state: { scale: 1, translateX: 0, translateY: 0, viewportWidth: 1000, viewportHeight: 1000 },
@@ -223,12 +223,22 @@ describe('agent presence', () => {
       expect(sentAgents(map)[0]).toEqual(expect.objectContaining({ position: { x: 100, y: 100 } }));
       expect(sentAgents(map)[0]).not.toHaveProperty('home');
 
-      // Sent home: at once, without waiting for the throttle.
+      // Sent home with a selection, long after the last send: every update says home, the first one included, so
+      // collaborators fade it out as it was.
+      now += 1000;
+      core.agenticActionManager.setSelection('a', ['shape']);
+      await flushMicrotasks();
+      expect(sentAgents(map)[0].selectedObjectIds).toEqual(['shape']);
+      // No send pending: the next change goes out at once.
+      jest.runOnlyPendingTimers();
+      now += 1000;
       const calls = map.setLocalAgents.mock.calls.length;
       expect(core.agentManager.sendHome('a')).toBe(true);
       await flushMicrotasks();
-      expect(map.setLocalAgents.mock.calls.length).toBeGreaterThan(calls);
-      expect(sentAgents(map)[0].home).toBe(true);
+      const sent = map.setLocalAgents.mock.calls.slice(calls).map(call => call[0][0]);
+      expect(sent.length).toBeGreaterThan(0);
+      expect(sent.every((agent: { home?: boolean }) => agent.home === true)).toBe(true);
+      expect(sentAgents(map)[0].selectedObjectIds).toEqual([]);
     });
 
     it('clears the field and sends again after a workspace switch', async () => {
@@ -420,6 +430,13 @@ describe('agent presence', () => {
       expect(core.remoteAgentManager.getPresences()[0]).not.toHaveProperty('isHome');
       core.remoteAgentManager.tick(now + AGENT_BROADCAST_INTERVAL_MS / 2);
       expect(core.remoteAgentManager.getAll()[0].position).toEqual({ x: 300, y: 400 });
+    });
+
+    it('counts its clears, so that what was drawn of the agents before can go with them', () => {
+      const { core } = createCore();
+      const generation = core.remoteAgentManager.generation;
+      core.remoteAgentManager.clear();
+      expect(core.remoteAgentManager.generation).toBe(generation + 1);
     });
 
     it('lists an agent first seen at home as home, where it is', () => {

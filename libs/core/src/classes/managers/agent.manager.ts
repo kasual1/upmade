@@ -119,6 +119,8 @@ export class UpmadeAgentManager {
       return false;
     }
     const start = this.getIdleLabelPoint(agent);
+    // Before anything collaborators see changes: they fade it out as it was, its selection and status included.
+    this.setHomeForCollaborators(agent.id);
     agent.cancel();
     this._core.agenticActionManager.setSelection(agent.id, []);
     agent._sentHome();
@@ -203,9 +205,12 @@ export class UpmadeAgentManager {
         continue;
       }
       const start = this.getIdleLabelPoint(agent);
-      actions.setSelection(agent.id, []);
       const home = this._core.agenticCursorManager.get(agent.id) ? this.getHomePoint(agent.id) : null;
-      if (home && !this._parked.has(agent.id)) {
+      const fliesHome = !!home && !this._parked.has(agent.id);
+      // Before its selection goes: collaborators fade it out as it was (see `sendHome()`).
+      if (fliesHome) this.setHomeForCollaborators(agent.id);
+      actions.setSelection(agent.id, []);
+      if (home && fliesHome) {
         this.flyHome(agent, home, start);
       }
     }
@@ -280,13 +285,19 @@ export class UpmadeAgentManager {
 
   /**
    * Lets collaborators see the agents again that left home: once they no longer wait at their chip or fly there, and
-   * their cursor stopped, i.e. their first flight out ended (e.g. where their next action happens).
+   * their cursor stopped outside their chip, i.e. their first flight out ended (e.g. where their next action happens).
+   * A cursor stopped short on its way home (e.g. added again on its way out) stays hidden behind its chip here, so
+   * also for collaborators.
    */
   private updateHomeForCollaborators(): void {
     const cursors = this._core.agenticCursorManager;
     this._homeForCollaborators.forEach(id => {
       const cursor = cursors.get(id);
-      if (cursor && this._agents.has(id) && (this._parked.has(id) || this._leaving.has(id) || this._flyingHome.has(id) || cursor.isMoving)) {
+      if (
+        cursor &&
+        this._agents.has(id) &&
+        (this._parked.has(id) || this._leaving.has(id) || this._flyingHome.has(id) || cursor.isMoving || this.isBehindChip(id, cursor.position))
+      ) {
         return;
       }
       this._homeForCollaborators.delete(id);
@@ -296,6 +307,16 @@ export class UpmadeAgentManager {
       this._stopWatchingHomeForCollaborators();
       this._stopWatchingHomeForCollaborators = null;
     }
+  }
+
+  /** Whether a world point is behind the agent's chip (or the home while it shows no chip), where it hides here. */
+  private isBehindChip(agentId: string, point: { x: number; y: number }): boolean {
+    const rect = this.getHomeRect(agentId);
+    const state = this._core.store?.state;
+    if (!rect || !state) return false;
+    const x = point.x * state.scale + state.translateX;
+    const y = point.y * state.scale + state.translateY;
+    return x >= rect.left && x <= rect.right && y >= rect.top && y <= rect.bottom;
   }
 
   /** Whether the agent is flying home to be removed. */

@@ -568,6 +568,48 @@ describe('UpmadeAgent', () => {
         expect(core.agentManager.isHomeForCollaborators(agent)).toBe(false);
       });
 
+      it('stays home when stopped short behind its chip, e.g. added again just before it lands', async () => {
+        setHomeWithChips({ a: rect(920, 1810, 40, 20) });
+        const agent = add(new UpmadeAgent({ id: 'a', name: 'A', speed: 4000, position: { x: 100, y: 100 } }));
+        core.agentManager.remove(agent);
+        // Into its chip, where it hides here.
+        await stepUntil(() => {
+          const { x, y } = core.agenticCursorManager.get('a')!.position;
+          return x >= 920 && x <= 960 && y >= 1810 && y <= 1830;
+        });
+        expect(core.agentManager.isLeaving(agent)).toBe(true);
+
+        add(agent);
+        for (let i = 0; i < 5; i++) await step();
+        expect(core.agenticCursorManager.get('a')!.isMoving).toBe(false);
+        expect(core.agentManager.isHomeForCollaborators(agent)).toBe(true);
+      });
+
+      it('counts an agent as home before it lets go of its selection, with the X and when the user takes its objects', async () => {
+        setHomeWithChips({ a: rect(920, 1810, 40, 20) });
+        const shape = addShape(100, 100);
+        const agent = add(new UpmadeAgent({ id: 'a', name: 'A', speed: 4000 }));
+        await settle(agent.perform({ type: 'select', objectIds: [shape.id] }));
+        await step();
+        const seen: boolean[] = [];
+        core.agenticCursorManager.onChange(() => seen.push(core.agentManager.isHomeForCollaborators('a')));
+
+        core.agentManager.sendHome(agent);
+        expect(seen.length).toBeGreaterThan(0);
+        expect(seen.every(Boolean)).toBe(true);
+
+        await flyUntilStill('a');
+        await settle(agent.perform({ type: 'select', objectIds: [shape.id] }));
+        await step();
+        expect(core.agentManager.isHomeForCollaborators(agent)).toBe(false);
+        seen.length = 0;
+        core.store.selectionGroup = { objectIds: [shape.id] };
+        await step();
+        expect(core.agenticActionManager.getSelection('a')).toEqual([]);
+        expect(seen.length).toBeGreaterThan(0);
+        expect(seen.every(Boolean)).toBe(true);
+      });
+
       it('never counts an agent as home without a home', async () => {
         const agent = add(new UpmadeAgent({ id: 'a', name: 'A' }));
         expect(core.agentManager.sendHome(agent)).toBe(false);

@@ -781,12 +781,37 @@ describe('UpmadeAgenticCursors', () => {
       cursors = [];
       remote = { ...createCursor({ selectedObjectIds: ['a'], activeAction: 'moveObject' }), key: 'r:7:agent', clientId: 7, isRemote: true };
       remotes = [remote];
-      (component.core as any).remoteAgentManager = { getAll: () => remotes, onChange: () => () => undefined, onFrame: () => () => undefined };
+      (component.core as any).remoteAgentManager = { generation: 0, getAll: () => remotes, onChange: () => () => undefined, onFrame: () => () => undefined };
     });
 
     afterEach(() => {
       component.disconnectedCallback();
       jest.useRealTimers();
+    });
+
+    it('lets elements drawn once the fade-in is under way join it where it is', () => {
+      render();
+      remote.home = true;
+      render();
+      jest.advanceTimersByTime(600);
+      delete remote.home;
+      expect(keyed(render(), 'agentic-cursor-r:7:agent')!.$attrs$!.style['--agentic-cursor-return-delay']).toBe('0ms');
+
+      // Leaving the view halfway through: its edge indicator joins the fade halfway.
+      jest.advanceTimersByTime(250);
+      remote.position = { x: 5000, y: 10 };
+      const indicator = byClass(render(), 'agentic-edge-indicator')[0];
+      expect(indicator.$attrs$!.class).toContain('is-returning');
+      expect(indicator.$attrs$!.style['--agentic-cursor-return-delay']).toBe('-250ms');
+    });
+
+    it('forgets agents still fading out going home on a workspace switch', () => {
+      render();
+      remote.home = true;
+      render();
+      remotes = [];
+      (component.core as any).remoteAgentManager.generation = 1;
+      expect(keyed(render(), 'agentic-cursor-r:7:agent')).toBeUndefined();
     });
 
     it('fades the cursor, its labels and outlines out where they are over 600ms, then drops them, and fades it in where it is back', () => {

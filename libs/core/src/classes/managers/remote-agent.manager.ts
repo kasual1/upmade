@@ -55,6 +55,7 @@ export class UpmadeRemoteAgentManager {
   private _rafId: number | null = null;
   private _claimed = new Set<string>();
   private _selected = new Set<string>();
+  private _generation = 0;
 
   constructor(core: UpmadeCore) {
     this._core = core;
@@ -222,8 +223,17 @@ export class UpmadeRemoteAgentManager {
     this._frameListeners.forEach(listener => UpmadeEventHelper.callListener(listener, 'Remote agent listener'));
   }
 
+  /**
+   * Counts the calls to `clear()`: what was drawn of the agents before, e.g. cursors still fading out, belongs to the
+   * workspace that was left.
+   */
+  get generation(): number {
+    return this._generation;
+  }
+
   /** Forgets all remote agents, e.g. on a workspace switch. */
   clear(): void {
+    this._generation++;
     if (this._entries.size === 0) {
       return;
     }

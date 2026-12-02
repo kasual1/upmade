@@ -137,6 +137,8 @@
 .agentic-rotation-handle.is-returning,
 .edge-indicator.agentic-edge-indicator.is-returning {
   animation: agentic-cursor-return var(--upmade-agentic-cursor-fade-duration, var(--upmade-global-agentic-cursor-fade-duration, 600ms)) ease;
+  /* Negative for elements drawn once the fade is under way: they join it where it is. */
+  animation-delay: var(--agentic-cursor-return-delay, 0ms);
 }
 
 @keyframes agentic-cursor-return {
