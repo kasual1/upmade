@@ -1,6 +1,6 @@
 {
   "name": "@upmade/vue-editor",
-  "version": "0.7.0-preview.0",
+  "version": "0.7.0-preview.1",
   "homepage": "https://upmade.io/",
   "description": "Upmade helps you build infinite canvas experiences with Vue.",
   "keywords": [
@@ -35,8 +35,8 @@
     "access": "public"
   },
   "dependencies": {
-    "@upmade/editor": "^0.7.0-preview.0",
-    "@upmade/engine": "^0.7.0-preview.0",
+    "@upmade/editor": "^0.7.0-preview.1",
+    "@upmade/engine": "^0.7.0-preview.1",
     "@stencil/vue-output-target": "0.11.8"
   }
 }
