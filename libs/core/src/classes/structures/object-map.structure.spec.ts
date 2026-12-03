@@ -1283,6 +1283,41 @@ describe('UpmadeObjectMap', () => {
     });
   });
 
+  describe('setLocalTextCaret', () => {
+    const createAwareness = () => ({
+      clientID: 42,
+      on: jest.fn(),
+      off: jest.fn(),
+      getStates: jest.fn().mockReturnValue(new Map()),
+      setLocalStateField: jest.fn(),
+    });
+
+    it('shares only the object and the position of the caret, and null to clear', async () => {
+      const mockAwareness = createAwareness();
+      const provider = createMockProvider('network');
+      provider.awareness = mockAwareness;
+      const map2 = new UpmadeObjectMap();
+      await map2.initialize(mockCore as unknown as UpmadeCore, 'ws-1', { providers: [{ create: jest.fn().mockReturnValue(provider) }] });
+
+      map2.setLocalTextCaret({ objectId: 'text-1', head: 4, extra: 'not shared' } as never);
+      expect(mockAwareness.setLocalStateField).toHaveBeenLastCalledWith('textCaret', { objectId: 'text-1', head: 4 });
+      map2.setLocalTextCaret(null);
+      expect(mockAwareness.setLocalStateField).toHaveBeenLastCalledWith('textCaret', null);
+    });
+
+    it('does nothing without awareness or for a background map', async () => {
+      objectMap.setLocalTextCaret({ objectId: 'text-1', head: 4 });
+
+      const mockAwareness = createAwareness();
+      const provider = createMockProvider('network');
+      provider.awareness = mockAwareness;
+      const background = new UpmadeObjectMap();
+      await background.initialize(mockCore as unknown as UpmadeCore, 'ws-1', { providers: [{ create: jest.fn().mockReturnValue(provider) }] }, { headless: true });
+      background.setLocalTextCaret({ objectId: 'text-1', head: 4 });
+      expect(mockAwareness.setLocalStateField).not.toHaveBeenCalledWith('textCaret', expect.anything());
+    });
+  });
+
   describe('setActiveDrawingObject', () => {
     it('should do nothing when no awareness is available', () => {
       // No awareness set up — should not throw
