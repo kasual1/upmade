@@ -698,4 +698,319 @@ describe('UpmadeTextCaretManager', () => {
       expect(frames).toHaveLength(1);
     });
   });
+
+  describe("collaborators' carets", () => {
+    const peer = (overrides: Record<string, unknown> = {}) => ({ key: 'u:7', objectId: 't1', head: 3, color: '#E11D48', ...overrides });
+    const setDoc = (view: FakeView, text: string) => {
+      view.state = EditorState.create({ doc: schema.node('doc', null, [schema.node('paragraph', null, text ? [schema.text(text)] : [])]) });
+    };
+
+    it('are drawn at the collaborator’s position, in their colour, with the world point of their top for the label', () => {
+      const view = createView('Hello', pos => ({ x: pos * 10, y: 0, height: 20 }));
+      const target = createTarget('t1', view, { boundingBox: { x: 100, y: 200, width: 80, height: 20 } });
+      const { layer } = mount(target);
+
+      manager.setPeerCarets([peer()]);
+      flushFrames();
+
+      const [bar] = bars(layer);
+      expect(bar.className).toBe('upmade-caret is-peer');
+      expect(bar.style.getPropertyValue('--caret-peer-color')).toBe('#E11D48');
+      expect(bar.style.transform).toBe('translate(30px, 0px)');
+      expect(manager.getPeerCaretPoint('u:7')).toEqual({ x: 130, y: 200 });
+      expect(manager.getPeerCaretPoint('u:8')).toBeNull();
+      expect(manager.hasCarets('t1')).toBe(true);
+    });
+
+    it('each have their own position, also in the same text', () => {
+      const view = createView('Hello', pos => ({ x: pos * 10, y: 0, height: 20 }));
+      const target = createTarget('t1', view);
+      const { layer } = mount(target);
+
+      manager.setPeerCarets([peer({ key: 'u:9', head: 5, color: '#00ff00' }), peer()]);
+      flushFrames();
+
+      expect(bars(layer).map(bar => [bar.style.transform, bar.style.getPropertyValue('--caret-peer-color')])).toEqual([
+        ['translate(30px, 0px)', '#E11D48'],
+        ['translate(50px, 0px)', '#00ff00'],
+      ]);
+      expect(manager.getPeerCaretPoint('u:9')).toEqual({ x: 50, y: 0 });
+    });
+
+    it.each([
+      ['before the text', 0, 10],
+      ['past the end of the text, e.g. everything selected', 7, 60],
+      ['far past the end of a text that got shorter', 500, 60],
+    ])('go to the nearest place for a caret from a position %s', (_case, head, x) => {
+      const view = createView('Hello', pos => ({ x: pos * 10, y: 0, height: 20 }));
+      const target = createTarget('t1', view);
+      const { layer } = mount(target);
+
+      manager.setPeerCarets([peer({ head })]);
+      flushFrames();
+
+      expect(bars(layer)[0].style.transform).toBe(`translate(${x}px, 0px)`);
+    });
+
+    it('stay on the text as it changes until the collaborator’s next position comes, the blink restarting as they move', () => {
+      const view = createView('Hello', pos => ({ x: pos * 10, y: 0, height: 20 }));
+      const target = createTarget('t1', view);
+      const { layer } = mount(target);
+      manager.setPeerCarets([peer({ head: 6 })]);
+      flushFrames();
+      expect(bars(layer)[0].className).toBe('upmade-caret is-peer');
+
+      // Their edit comes before their caret does: the caret moves past what they typed at it.
+      setDoc(view, 'Hello!');
+      manager.handleEditorUpdate(target as any, transaction({ docChanged: true, fromRemote: true }));
+      expect(bars(layer)[0].style.transform).toBe('translate(70px, 0px)');
+      expect(bars(layer)[0].className).toBe('upmade-caret is-peer is-blink-alt');
+
+      // Then their caret comes, where it already is.
+      manager.setPeerCarets([peer({ head: 7 })]);
+      flushFrames();
+      expect(bars(layer)[0].style.transform).toBe('translate(70px, 0px)');
+      expect(bars(layer)[0].className).toBe('upmade-caret is-peer is-blink-alt');
+
+      // Someone else's edit before it moves it along; a new position of theirs moves it there.
+      setDoc(view, 'Oh Hello!');
+      manager.handleEditorUpdate(target as any, transaction({ docChanged: true, fromRemote: true }));
+      expect(bars(layer)[0].style.transform).toBe('translate(100px, 0px)');
+      manager.setPeerCarets([peer({ head: 1 })]);
+      flushFrames();
+      expect(bars(layer)[0].style.transform).toBe('translate(10px, 0px)');
+    });
+
+    it('take a position that comes to be in the text as it is then, not as it is once next drawn', () => {
+      const view = createView('ab', pos => ({ x: pos * 10, y: 0, height: 20 }));
+      const target = createTarget('t1', view);
+      const { layer } = mount(target);
+      manager.setPeerCarets([peer({ head: 3 })]);
+      flushFrames();
+
+      // Their caret after typing "c" comes, then the edit typing "d" before anything is drawn.
+      setDoc(view, 'abc');
+      manager.setPeerCarets([peer({ head: 4 })]);
+      setDoc(view, 'abcd');
+      manager.handleEditorUpdate(target as any, transaction({ docChanged: true, fromRemote: true }));
+      flushFrames();
+
+      expect(bars(layer)[0].style.transform).toBe('translate(50px, 0px)');
+    });
+
+    it.each([
+      ['a letter typed after the same letter', 'aa', 3, 'aaa', 40],
+      ['a letter typed between two of the same', 'aa', 2, 'aaa', 30],
+      ['a letter deleted after the same letter', 'aaa', 4, 'aa', 30],
+      ['a letter deleted between two of the same', 'aaa', 3, 'aa', 20],
+      ['a new line started at the caret', 'ab', 2, null, 40],
+    ])('follow %s at the caret', (_case, before, head, after, x) => {
+      const view = createView(before, pos => ({ x: pos * 10, y: 0, height: 20 }));
+      const target = createTarget('t1', view);
+      const { layer } = mount(target);
+      manager.setPeerCarets([peer({ head })]);
+      flushFrames();
+
+      if (after === null) {
+        view.state = view.state.apply(view.state.tr.split(head));
+      } else {
+        setDoc(view, after);
+      }
+      manager.handleEditorUpdate(target as any, transaction({ docChanged: true, fromRemote: true }));
+
+      expect(bars(layer)[0].style.transform).toBe(`translate(${x}px, 0px)`);
+    });
+
+    it('stay while the person edits the same text, unlike agents’ carets', () => {
+      const view = createView('Hello', pos => ({ x: pos * 10, y: 0, height: 20 }));
+      const target = createTarget('t1', view);
+      const { layer } = mount(target);
+      manager.setPeerCarets([peer()]);
+      manager.setAgentCarets([{ key: 'agent', objectId: 't1', color: '#7C3AED', isTyping: false, isFaded: false }]);
+      flushFrames();
+
+      editAt(view, 1);
+      manager.handleEditorUpdate(target as any, transaction({ selectionSet: true }));
+
+      expect(bars(layer).map(bar => bar.className.split(' ')[1]).sort()).toEqual(['is-local', 'is-peer']);
+      expect(manager.getPeerCaretPoint('u:7')).toEqual({ x: 30, y: 0 });
+    });
+
+    it('are removed once the collaborator stops editing, or moves to another text', () => {
+      const view = createView('Hello', pos => ({ x: pos * 10, y: 0, height: 20 }));
+      const other = createView('Other', pos => ({ x: pos * 10, y: 0, height: 20 }));
+      const target = createTarget('t1', view);
+      const otherTarget = createTarget('t2', other);
+      const { layer } = mount(target);
+      const { layer: otherLayer } = mount(otherTarget);
+      manager.setPeerCarets([peer()]);
+      flushFrames();
+
+      manager.setPeerCarets([peer({ objectId: 't2', head: 2 })]);
+      expect(manager.getPeerCaretPoint('u:7')).toBeNull();
+      flushFrames();
+      expect(bars(layer)).toHaveLength(0);
+      expect(bars(otherLayer)[0].style.transform).toBe('translate(20px, 0px)');
+
+      manager.setPeerCarets([]);
+      flushFrames();
+      expect(bars(otherLayer)).toHaveLength(0);
+      expect(manager.getPeerCaretPoint('u:7')).toBeNull();
+      expect(manager.hasCarets('t2')).toBe(false);
+    });
+
+    it('have no point while the text is not rendered, or the caret can’t be placed exactly', () => {
+      const view = createView('Hello', pos => ({ x: pos * 10, y: 0, height: 20 }));
+      createTarget('t1', view);
+      manager.setPeerCarets([peer()]);
+      flushFrames();
+      expect(manager.getPeerCaretPoint('u:7')).toBeNull();
+
+      const rtl = createView('שלום', pos => ({ x: pos * 10, y: 0, height: 20 }));
+      const rtlTarget = createTarget('t2', rtl);
+      const { layer } = mount(rtlTarget);
+      manager.setPeerCarets([peer({ objectId: 't2' })]);
+      flushFrames();
+      expect(bars(layer)).toHaveLength(0);
+      expect(manager.getPeerCaretPoint('u:7')).toBeNull();
+    });
+
+    it('survive the object being replaced by a fresh instance after a remote update', () => {
+      const view = createView('Hello', pos => ({ x: pos * 10, y: 0, height: 20 }));
+      const target = createTarget('t1', view);
+      const { host, layer } = mount(target);
+      manager.setPeerCarets([peer({ head: 6 })]);
+      flushFrames();
+
+      const fresh = createView('Hello there', pos => ({ x: pos * 10, y: 0, height: 20 }));
+      const replaced = createTarget('t1', fresh);
+      manager.handleEditorUpdate(replaced as any, transaction({ docChanged: true, fromRemote: true }));
+      expect(manager.getPeerCaretPoint('u:7')).toEqual({ x: 60, y: 0 });
+      host.innerHTML = '';
+      host.appendChild(fresh.dom);
+      manager.mountLayer(replaced as any, layer);
+      flushFrames();
+
+      expect(bars(layer)).toHaveLength(1);
+      expect(bars(layer)[0].style.transform).toBe('translate(120px, 0px)');
+    });
+
+    it('skip carets without an object, a key or a position, and a key given twice', () => {
+      const view = createView('Hello', pos => ({ x: pos * 10, y: 0, height: 20 }));
+      const target = createTarget('t1', view);
+      const { layer } = mount(target);
+
+      manager.setPeerCarets([peer({ objectId: '' }), peer({ key: '' }), peer({ head: NaN }), peer(), peer({ head: 1 })]);
+      flushFrames();
+
+      expect(bars(layer).map(bar => bar.style.transform)).toEqual(['translate(30px, 0px)']);
+    });
+  });
+
+  describe("sharing the person's caret", () => {
+    let setLocalTextCaret: jest.Mock;
+
+    beforeEach(() => {
+      setLocalTextCaret = jest.fn();
+      core.store.objects.setLocalTextCaret = setLocalTextCaret;
+    });
+
+    it('shares where it is while they edit, sending only changes', () => {
+      const view = createView('Hello', pos => ({ x: pos * 10, y: 0, height: 20 }));
+      const target = createTarget('t1', view);
+      mount(target);
+
+      editAt(view, 2);
+      manager.handleEditorUpdate(target as any, transaction({ selectionSet: true }));
+      expect(setLocalTextCaret).toHaveBeenLastCalledWith({ objectId: 't1', head: 2 });
+      manager.handleEditorEvent(target as any);
+      flushFrames();
+      expect(setLocalTextCaret).toHaveBeenCalledTimes(1);
+
+      view.state = view.state.apply(view.state.tr.insertText('X', 2));
+      manager.handleEditorUpdate(target as any, transaction({ docChanged: true }));
+      expect(setLocalTextCaret).toHaveBeenLastCalledWith({ objectId: 't1', head: 3 });
+      expect(setLocalTextCaret).toHaveBeenCalledTimes(2);
+    });
+
+    it('also shares it on phones and tablets, where the native caret shows, and with text selected', () => {
+      jest.spyOn(UpmadeDevicesHelper, 'isMobile').mockReturnValue(true);
+      const view = createView('Hello', pos => ({ x: pos * 10, y: 0, height: 20 }));
+      const target = createTarget('t1', view);
+      mount(target);
+      editAt(view, 2);
+      view.state = view.state.apply(view.state.tr.setSelection(TextSelection.create(view.state.doc, 1, 4)));
+
+      manager.handleEditorUpdate(target as any, transaction({ selectionSet: true }));
+
+      expect(setLocalTextCaret).toHaveBeenLastCalledWith({ objectId: 't1', head: 4 });
+    });
+
+    it('stops sharing it once they stop editing', () => {
+      const view = createView('Hello', pos => ({ x: pos * 10, y: 0, height: 20 }));
+      const target = createTarget('t1', view);
+      mount(target);
+      editAt(view, 2);
+      manager.handleEditorUpdate(target as any, transaction({ selectionSet: true }));
+
+      // Saving makes the editor read-only, then blurs it.
+      view.editable = false;
+      view.focused = false;
+      manager.handleEditorEvent(target as any);
+
+      expect(setLocalTextCaret).toHaveBeenLastCalledWith(null);
+    });
+
+    it('stops sharing it once the text they edit is replaced after a remote update, once the fresh instance is mounted', () => {
+      const view = createView('Hello', pos => ({ x: pos * 10, y: 0, height: 20 }));
+      const target = createTarget('t1', view);
+      const { host, layer } = mount(target);
+      editAt(view, 2);
+      manager.handleEditorUpdate(target as any, transaction({ selectionSet: true }));
+
+      // Built detached and read-only, like the copy kept to undo the edit: not a reason to stop yet.
+      const fresh = createView('Hello there');
+      const replaced = createTarget('t1', fresh);
+      manager.handleEditorUpdate(replaced as any, transaction({ docChanged: true, fromRemote: true }));
+      expect(setLocalTextCaret).toHaveBeenCalledTimes(1);
+
+      host.innerHTML = '';
+      host.appendChild(fresh.dom);
+      manager.mountLayer(replaced as any, layer);
+      flushFrames();
+      expect(setLocalTextCaret).toHaveBeenLastCalledWith(null);
+    });
+
+    it('stops sharing it once the text they edit is gone', () => {
+      const view = createView('Hello', pos => ({ x: pos * 10, y: 0, height: 20 }));
+      const target = createTarget('t1', view);
+      const { host } = mount(target);
+      editAt(view, 2);
+      manager.handleEditorUpdate(target as any, transaction({ selectionSet: true }));
+
+      objects.delete('t1');
+      host.remove();
+      manager.handleEditorEvent(target as any);
+
+      expect(setLocalTextCaret).toHaveBeenLastCalledWith(null);
+    });
+
+    it('shares it through a new object map anew, and nothing through one while they edit nothing', () => {
+      const view = createView('Hello', pos => ({ x: pos * 10, y: 0, height: 20 }));
+      const target = createTarget('t1', view);
+      const other = createTarget('t2', createView('Other'));
+      mount(target);
+      mount(other);
+      editAt(view, 2);
+      manager.handleEditorUpdate(target as any, transaction({ selectionSet: true }));
+
+      // A workspace switch: a new map, with a new awareness state.
+      const next = jest.fn();
+      core.store.objects = { findById: (id: string) => objects.get(id), setLocalTextCaret: next };
+      manager.handleEditorUpdate(other as any, transaction({ docChanged: true, fromRemote: true }));
+      expect(next).not.toHaveBeenCalled();
+      manager.handleEditorUpdate(target as any, transaction({ selectionSet: true }));
+      expect(next).toHaveBeenLastCalledWith({ objectId: 't1', head: 2 });
+    });
+  });
 });

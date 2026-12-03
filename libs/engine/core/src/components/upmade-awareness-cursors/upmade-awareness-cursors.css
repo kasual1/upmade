@@ -90,3 +90,21 @@
   top: 0;
   transform: translateY(calc(-100% - var(--upmade-awareness-selection-label-offset, 4px)));
 }
+
+/*
+ * While a collaborator edits a text or a shape's text, their label sits just above and right of their caret, which the
+ * engine draws in the text (--upmade-text-caret-width wide on screen). It follows the caret every frame, so its transform
+ * is not transitioned either.
+ */
+.awareness-caret-label {
+  position: absolute;
+  top: 0;
+  left: 0;
+  will-change: transform;
+}
+
+.awareness-caret-label .cursor-label {
+  left: calc(var(--upmade-text-caret-width, 2px) / 2 + 2px);
+  top: 0;
+  transform: translateY(calc(-100% - 2px));
+}

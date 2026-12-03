@@ -880,4 +880,207 @@ describe('UpmadeAwarenessCursors', () => {
       expect(byClass(label, 'cursor-label-text')[0].$children$?.[0]).toMatchObject({ $text$: 'AL' });
     });
   });
+
+  describe("carets of collaborators editing a text", () => {
+    const user = { id: 'other', displayName: 'Ada', color: '#00ff00' };
+    let caretPoints: Map<string, { x: number; y: number }>;
+    let setPeerCarets: jest.Mock;
+    let frames: Array<() => void>;
+    let originalRaf: typeof requestAnimationFrame;
+    let originalCancel: typeof cancelAnimationFrame;
+
+    const runFrame = () => frames.splice(0).forEach(frame => frame());
+    const classesOf = (node: any): string[] => {
+      const classes = node.$attrs$.class;
+      return typeof classes === 'string' ? classes.split(/\s+/) : Object.keys(classes).filter(name => classes[name]);
+    };
+    const renderNodes = () => {
+      const host = component.render() as any;
+      const flat = (host.$children$ ?? []).flat(Infinity).filter(Boolean);
+      const byKey = (key: string) => flat.find((candidate: any) => candidate.$key$ === key);
+      const hasLabel = (node: any) => (node.$children$ ?? []).some((child: any) => String(child.$attrs$?.class ?? '').includes('cursor-label'));
+      return { byKey, hasLabel };
+    };
+    /** Renders, and attaches an element to the label of client 2 like Stencil would. */
+    const renderWithLabelElement = (key = 'caret-label-2') => {
+      const label = renderNodes().byKey(key);
+      const element = { style: { transform: '' } };
+      (label.$attrs$.ref as (el: unknown) => void)(element);
+      return element;
+    };
+    const setup = (groups: any[] = [], objects: Record<string, any> = {}) => {
+      (mockCore.store.objects as any).filter = jest.fn((predicate: (o: any) => boolean) => [...groups, ...Object.values(objects)].filter(predicate));
+      (mockCore.store.objects.findById as jest.Mock).mockImplementation((id: string) => objects[id]);
+      component.componentDidLoad();
+      const callback = (mockCore.store.objects.onAwarenessChange as jest.Mock).mock.calls[0][0];
+      return (state: Record<string, unknown>) => callback(new Map([[2, { user, cursor: { x: 400, y: 300 }, ...state }]]));
+    };
+
+    beforeEach(() => {
+      caretPoints = new Map();
+      setPeerCarets = jest.fn();
+      (mockCore as any).textCaretManager = { setPeerCarets, getPeerCaretPoint: (key: string) => caretPoints.get(key) ?? null };
+      frames = [];
+      originalRaf = globalThis.requestAnimationFrame;
+      originalCancel = globalThis.cancelAnimationFrame;
+      globalThis.requestAnimationFrame = ((frame: () => void) => frames.push(frame)) as unknown as typeof requestAnimationFrame;
+      globalThis.cancelAnimationFrame = ((id: number) => frames.splice(id - 1, 1)) as unknown as typeof cancelAnimationFrame;
+      mockWrites.length = 0;
+    });
+
+    afterEach(() => {
+      globalThis.requestAnimationFrame = originalRaf;
+      globalThis.cancelAnimationFrame = originalCancel;
+    });
+
+    it("gives the engine each collaborator's caret, in their colour, at a whole position", () => {
+      const send = setup();
+      send({ textCaret: { objectId: 't1', head: 4.7 } });
+
+      expect(component.remoteCursors.get(2)!.textCaret).toEqual({ objectId: 't1', head: 4 });
+      expect(setPeerCarets).toHaveBeenLastCalledWith([{ key: 'u:2', objectId: 't1', head: 4, color: '#00ff00' }]);
+
+      send({ textCaret: null });
+      expect(setPeerCarets).toHaveBeenLastCalledWith([]);
+    });
+
+    it.each([
+      ['an object ID that is not a string', { objectId: 5, head: 1 }],
+      ['an empty object ID', { objectId: '', head: 1 }],
+      ['an overlong object ID', { objectId: 'x'.repeat(101), head: 1 }],
+      ['a negative position', { objectId: 't1', head: -1 }],
+      ['a position that is not finite', { objectId: 't1', head: Infinity }],
+      ['a position that is not a number', { objectId: 't1', head: '3' }],
+      ['a caret that is not an object', 't1'],
+    ])('ignores a caret with %s', (_case, textCaret) => {
+      setup()({ textCaret });
+
+      expect(component.remoteCursors.get(2)!.textCaret).toBeNull();
+      expect(setPeerCarets).toHaveBeenLastCalledWith([]);
+    });
+
+    it('shows the label at the top-right of the caret once drawn, in place of the arrow\'s and the selection\'s, and hides the arrow', () => {
+      const group = Object.assign(new MockUpmadeSelectionGroup(), { objectIds: ['t1'], clientId: 2 });
+      const send = setup([group], {
+        t1: { rotatedPolygon: { topLeft: { x: 100, y: 80 }, topRight: { x: 150, y: 80 }, bottomRight: { x: 150, y: 100 }, bottomLeft: { x: 100, y: 100 } } },
+      });
+      send({ textCaret: { objectId: 't1', head: 3 } });
+      // Not drawn yet: the label stays above the selection.
+      expect(renderNodes().byKey('selection-label-2')).toBeDefined();
+
+      caretPoints.set('u:2', { x: 130, y: 82 });
+      const { byKey, hasLabel } = renderNodes();
+      const label = byKey('caret-label-2');
+      expect(classesOf(label)).toEqual(['awareness-caret-label']);
+      expect(label.$attrs$.style.transform).toBe('translate(130px, 82px)');
+      expect(hasLabel(label)).toBe(true);
+      expect(byKey('selection-label-2')).toBeUndefined();
+      const cursor = byKey('cursor-2');
+      expect(hasLabel(cursor)).toBe(false);
+      expect(classesOf(cursor)).toEqual(expect.arrayContaining(['is-at-caret', 'stale']));
+      expect(classesOf(cursor)).not.toContain('is-selecting');
+    });
+
+    it('keeps the label at the arrow while the caret is off screen, and shows it even without a pointer', () => {
+      const send = setup();
+      send({ textCaret: { objectId: 't1', head: 3 } });
+      caretPoints.set('u:2', { x: 5000, y: 82 });
+      expect(renderNodes().byKey('caret-label-2')).toBeUndefined();
+      expect(renderNodes().hasLabel(renderNodes().byKey('cursor-2'))).toBe(true);
+
+      caretPoints.set('u:2', { x: 130, y: 82 });
+      send({ textCaret: { objectId: 't1', head: 3 }, cursor: null });
+      const { byKey } = renderNodes();
+      expect(byKey('caret-label-2')).toBeDefined();
+      expect(byKey('cursor-2')).toBeUndefined();
+    });
+
+    it('shows the arrow while they move the pointer after the caret moved, until it rests or they type again', () => {
+      jest.useFakeTimers();
+      jest.setSystemTime(new Date('2026-01-01T00:00:00Z'));
+      caretPoints.set('u:2', { x: 130, y: 82 });
+      const send = setup();
+      const isHidden = () => classesOf(renderNodes().byKey('cursor-2')).includes('stale');
+      send({ textCaret: { objectId: 't1', head: 3 } });
+      expect(isHidden()).toBe(true);
+
+      jest.advanceTimersByTime(100);
+      send({ textCaret: { objectId: 't1', head: 3 }, cursor: { x: 420, y: 300 } });
+      expect(isHidden()).toBe(false);
+
+      const versionBefore = component.objectVersion;
+      jest.advanceTimersByTime(1_501);
+      expect(component.objectVersion).toBe(versionBefore + 1);
+      expect(isHidden()).toBe(true);
+
+      send({ textCaret: { objectId: 't1', head: 3 }, cursor: { x: 440, y: 300 } });
+      expect(isHidden()).toBe(false);
+      jest.advanceTimersByTime(100);
+      send({ textCaret: { objectId: 't1', head: 4 }, cursor: { x: 440, y: 300 } });
+      expect(isHidden()).toBe(true);
+    });
+
+    it('hides the edge indicator of an off-screen pointer while the label is at the caret', () => {
+      caretPoints.set('u:2', { x: 130, y: 82 });
+      setup()({ textCaret: { objectId: 't1', head: 3 }, cursor: { x: 5000, y: 300 } });
+
+      expect(classesOf(renderNodes().byKey('edge-2'))).toContain('stale');
+    });
+
+    it('moves the label with the caret every frame in the write phase, without re-rendering', () => {
+      caretPoints.set('u:2', { x: 130, y: 82 });
+      setup()({ textCaret: { objectId: 't1', head: 3 } });
+      const element = renderWithLabelElement();
+      expect(element.style.transform).toBe('translate(130px, 82px)');
+      expect(frames).toHaveLength(1);
+
+      caretPoints.set('u:2', { x: 138, y: 82 });
+      runFrame();
+      expect(frames).toHaveLength(1);
+      expect(mockWrites).toHaveLength(1);
+      const versionBefore = component.objectVersion;
+      flushWrites();
+      expect(element.style.transform).toBe('translate(138px, 82px)');
+
+      // Panned and zoomed: the label stays on the caret.
+      Object.assign(mockCore.store.state, { scale: 2, translateX: 10, translateY: -20 });
+      runFrame();
+      flushWrites();
+      const expected = UpmadeViewportOverlayHelper.worldToScreen(mockCore.store.state, 138, 82);
+      expect(element.style.transform).toBe(`translate(${expected.x}px, ${expected.y}px)`);
+      expect(component.objectVersion).toBe(versionBefore);
+    });
+
+    it('re-renders when the label moves between the caret and the arrow', () => {
+      caretPoints.set('u:2', { x: 130, y: 82 });
+      setup()({ textCaret: { objectId: 't1', head: 3 } });
+      renderWithLabelElement();
+
+      caretPoints.delete('u:2');
+      const versionBefore = component.objectVersion;
+      runFrame();
+      flushWrites();
+      expect(component.objectVersion).toBe(versionBefore + 1);
+      expect(renderNodes().byKey('caret-label-2')).toBeUndefined();
+    });
+
+    it('follows carets only while a collaborator edits a text, and drops them from the engine on disconnect', () => {
+      caretPoints.set('u:2', { x: 130, y: 82 });
+      const send = setup();
+      send({ textCaret: { objectId: 't1', head: 3 } });
+      expect(frames).toHaveLength(1);
+
+      send({ textCaret: null });
+      expect(frames).toHaveLength(0);
+
+      send({ textCaret: { objectId: 't1', head: 3 } });
+      runFrame();
+      component.disconnectedCallback();
+      expect(frames).toHaveLength(0);
+      expect(setPeerCarets).toHaveBeenLastCalledWith([]);
+      const versionBefore = component.objectVersion;
+      flushWrites();
+      expect(component.objectVersion).toBe(versionBefore);
+    });
+  });
 });

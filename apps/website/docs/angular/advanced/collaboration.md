@@ -43,6 +43,12 @@ Network providers share presence: collaborators see each other's cursors and sel
   repoFiles={['src/app/pages/advanced/collaboration/collaboration-realtime.component.ts']}
 />
 
+## Carets
+
+While a collaborator edits a text or the text in a shape, the others see their caret there, blinking, in the collaborator's `color` (of the `user` they are signed in as) and as wide as their own caret, see [Text](../api-reference/theming.md#text). Their name sits at the caret's top-right instead of at their cursor, whose arrow hides as they type and shows while they move the pointer. Where the caret can't be placed exactly, such as at a line wrap, in a line with right-to-left text, or past the edge of a shape that cuts its text off, it isn't drawn, and their name stays at their cursor or above their selection.
+
+Carets are shared as presence, like cursors: with a network provider, or between tabs with `BroadcastSyncProvider.with({ awareness: true })`. In the states of the `awarenessChange` event, a collaborator's caret is the `textCaret` field: `{ objectId, head }`, the text and the caret's position in its document, or `null` while they edit no text.
+
 ## API Details
 
 For the full list of related APIs, see the following reference sections.

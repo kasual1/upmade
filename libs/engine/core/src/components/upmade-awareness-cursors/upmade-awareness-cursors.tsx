@@ -5,6 +5,7 @@ import {
   UpmadeLine,
   UpmadePoint,
   UpmadeRemoteCursorState,
+  UpmadeRemoteTextCaret,
   UpmadeSelectionGroup,
   UpmadeCursorLabelAction,
   runCursorLabelAction,
@@ -15,12 +16,24 @@ import {
 import { CursorArrow, CursorLabel, EdgeIndicator } from '../shared/cursor/cursor-visuals';
 
 const STALE_THRESHOLD_MS = 10_000;
-/** How long the cursor of a collaborator with a selection may rest before it hides; their label stays above the selection. */
+/**
+ * How long the cursor of a collaborator whose label sits elsewhere (above their selection, or at their caret) may rest
+ * before it hides; the label stays where it is.
+ */
 const SELECTION_IDLE_THRESHOLD_MS = 1_500;
 const REMOVE_THRESHOLD_MS = 30_000;
 const CLEANUP_INTERVAL_MS = 3_000;
 /** Color of a collaborator whose user state has none. */
 const DEFAULT_CURSOR_COLOR = '#6B7280';
+/** Longest object ID taken from a collaborator's caret. */
+const MAX_OBJECT_ID_LENGTH = 100;
+
+/** Where a collaborator's label sits on screen when it isn't at their cursor: at their caret, or above their selection. */
+interface UpmadeLabelPlacement {
+  kind: 'caret' | 'selection';
+  x: number;
+  y: number;
+}
 
 @Component({
   tag: 'upmade-awareness-cursors',
@@ -42,11 +55,18 @@ export class UpmadeAwarenessCursors {
 
   /** Elements of the labels above collaborators' selections, by awareness client ID. */
   private readonly selectionLabelElements = new Map<number, HTMLElement>();
-  /** Screen positions the labels above collaborators' selections were last drawn at, by awareness client ID. */
-  private readonly renderedLabelPositions = new Map<number, UpmadePoint>();
+  /** Elements of the labels at collaborators' carets, by awareness client ID. */
+  private readonly caretLabelElements = new Map<number, HTMLElement>();
+  /** Where the labels not at collaborators' cursors were last drawn, by awareness client ID. */
+  private readonly renderedLabelPlacements = new Map<number, UpmadeLabelPlacement>();
+  /** When each collaborator's caret last moved, by awareness client ID. */
+  private readonly caretMoves = new Map<number, number>();
 
   private cleanupIntervalId: ReturnType<typeof setInterval> | undefined;
   private isObjectChangeQueued = false;
+  /** The frame that follows collaborators' carets, while any edits a text. */
+  private frameId = 0;
+  private isFrameQueued = false;
   /** Re-renders when the next cursor resting at a selection becomes idle. */
   private idleTimeoutId: ReturnType<typeof setTimeout> | undefined;
   private removeAwarenessChangeListener: (() => void) | undefined;
@@ -85,6 +105,8 @@ export class UpmadeAwarenessCursors {
     }
     this.isObjectChangeQueued = false;
     this.clearIdleTimeout();
+    this.stopFrameLoop();
+    this.core.textCaretManager?.setPeerCarets([]);
   }
 
   private handleAwarenessChange(states: Map<number, Record<string, unknown>>) {
@@ -106,12 +128,18 @@ export class UpmadeAwarenessCursors {
       const status = typeof state.status === 'string' && state.status ? state.status.slice(0, 200) : null;
       const activeObjectId = (state.activeObjectId as string) || null;
       const selectionBox = (state.selectionBox as { x: number; y: number; width: number; height: number }) || null;
+      const textCaret = parseTextCaret(state.textCaret);
 
       const existing = updated.get(clientId);
       const cursorMoved =
         !existing ||
         !existing.cursor !== !cursor ||
         (cursor && existing.cursor && (cursor.x !== existing.cursor.x || cursor.y !== existing.cursor.y));
+      if (!textCaret) {
+        this.caretMoves.delete(clientId);
+      } else if (!existing?.textCaret || existing.textCaret.objectId !== textCaret.objectId || existing.textCaret.head !== textCaret.head) {
+        this.caretMoves.set(clientId, now);
+      }
 
       updated.set(clientId, {
         clientId,
@@ -120,6 +148,7 @@ export class UpmadeAwarenessCursors {
         status,
         activeObjectId,
         selectionBox,
+        textCaret,
         lastUpdated: now,
         lastCursorMove: cursorMoved ? now : (existing?.lastCursorMove ?? now),
       });
@@ -133,8 +162,27 @@ export class UpmadeAwarenessCursors {
     }
 
     this.refreshRemoteSelections(updated);
-    this.remoteCursors = updated;
+    this.setRemoteCursors(updated);
     this.scheduleIdleCheck();
+  }
+
+  /** Keeps the collaborators, and draws their carets: in the texts, by the engine, and their labels here. */
+  private setRemoteCursors(cursors: Map<number, UpmadeRemoteCursorState>): void {
+    this.remoteCursors = cursors;
+    for (const clientId of this.caretMoves.keys()) {
+      if (!cursors.has(clientId)) this.caretMoves.delete(clientId);
+    }
+    this.core.textCaretManager?.setPeerCarets(
+      Array.from(cursors.values())
+        .filter(cursor => !!cursor.textCaret)
+        .map(cursor => ({
+          key: peerCaretKey(cursor.clientId),
+          objectId: cursor.textCaret!.objectId,
+          head: cursor.textCaret!.head,
+          color: cursor.user.color || DEFAULT_CURSOR_COLOR,
+        })),
+    );
+    this.updateFrameLoop();
   }
 
   /**
@@ -169,6 +217,22 @@ export class UpmadeAwarenessCursors {
     return getSelectionLabelPoint(this.core, objectIds.map(id => objects.findById(id)));
   }
 
+  /**
+   * Where a collaborator's label sits when it isn't at their cursor: at the top-right of their caret while they edit a
+   * text and the caret shows, else above their selection.
+   */
+  private getLabelPlacement(cursor: UpmadeRemoteCursorState): UpmadeLabelPlacement | null {
+    if (cursor.textCaret) {
+      const point = this.core.textCaretManager?.getPeerCaretPoint(peerCaretKey(cursor.clientId));
+      const caret = point ? this.worldToScreen(point.x, point.y) : null;
+      if (caret && this.isInViewport(caret.x, caret.y)) return { kind: 'caret', x: caret.x, y: caret.y };
+    }
+    const anchor = this.getSelectionAnchor(cursor);
+    if (!anchor) return null;
+    const screen = this.worldToScreen(anchor.x, anchor.y);
+    return { kind: 'selection', x: screen.x, y: screen.y };
+  }
+
   private cleanupStaleCursors() {
     const now = Date.now();
     let changed = false;
@@ -184,32 +248,33 @@ export class UpmadeAwarenessCursors {
     }
 
     if (changed) {
-      this.remoteCursors = updated;
+      this.setRemoteCursors(updated);
     }
   }
 
   /**
    * A cursor that hasn't moved for a while fades out. While its collaborator has objects selected (their label
    * sits above the selection), it fades out sooner: it shows only while they move it, e.g. to drag the selection.
+   * While their label sits at their caret, it shows only while they move it after the caret last moved: as they type,
+   * the caret shows where they are.
    */
-  private isStale(cursor: UpmadeRemoteCursorState): boolean {
+  private isStale(cursor: UpmadeRemoteCursorState, placement = this.getLabelPlacement(cursor)): boolean {
     const restingFor = Date.now() - cursor.lastCursorMove;
-    if (this.isIdleAtSelection(cursor, restingFor)) return true;
+    if (placement?.kind === 'caret') {
+      return restingFor > SELECTION_IDLE_THRESHOLD_MS || cursor.lastCursorMove <= (this.caretMoves.get(cursor.clientId) ?? 0);
+    }
+    if (placement?.kind === 'selection' && restingFor > SELECTION_IDLE_THRESHOLD_MS && !cursor.activeObjectId) return true;
     // A collaborator showing a status (e.g. "typing…") is active, though the pointer rests.
     return restingFor > STALE_THRESHOLD_MS && !cursor.status;
   }
 
-  private isIdleAtSelection(cursor: UpmadeRemoteCursorState, restingFor: number): boolean {
-    return restingFor > SELECTION_IDLE_THRESHOLD_MS && !cursor.activeObjectId && !!this.getSelectionAnchor(cursor);
-  }
-
-  /** Re-renders once the next moving cursor of a collaborator with a selection has rested long enough to hide. */
+  /** Re-renders once the next moving cursor of a collaborator with a selection or a caret has rested long enough to hide. */
   private scheduleIdleCheck(): void {
     this.clearIdleTimeout();
     const now = Date.now();
     let delay = Infinity;
     for (const cursor of this.remoteCursors.values()) {
-      if (!this.remoteSelections.has(cursor.clientId)) continue;
+      if (!this.remoteSelections.has(cursor.clientId) && !cursor.textCaret) continue;
       const idleIn = cursor.lastCursorMove + SELECTION_IDLE_THRESHOLD_MS - now;
       if (idleIn >= 0) delay = Math.min(delay, idleIn);
     }
@@ -254,45 +319,89 @@ export class UpmadeAwarenessCursors {
     this.refreshRemoteSelections(this.remoteCursors);
     this.scheduleIdleCheck();
 
-    const anchors = new Map<number, UpmadePoint>();
-    let tracksObject = false;
-    for (const cursor of this.remoteCursors.values()) {
-      if (cursor.activeObjectId) tracksObject = true;
-      const anchor = this.getSelectionAnchor(cursor);
-      if (anchor) anchors.set(cursor.clientId, this.worldToScreen(anchor.x, anchor.y));
-    }
-
-    let needsRender = tracksObject || anchors.size !== this.renderedLabelPositions.size;
-    for (const [clientId, position] of anchors) {
-      if (needsRender) break;
-      const rendered = this.renderedLabelPositions.get(clientId);
-      const element = this.selectionLabelElements.get(clientId);
-      if (!rendered || !element) {
-        needsRender = true;
-      } else if (rendered.x !== position.x || rendered.y !== position.y) {
-        this.writeSelectionLabelPosition(element, position);
-        this.renderedLabelPositions.set(clientId, position);
-      }
-    }
-
-    if (needsRender) this.objectVersion++;
+    const tracksObject = Array.from(this.remoteCursors.values()).some(cursor => !!cursor.activeObjectId);
+    if (tracksObject || !this.writeLabelPlacements()) this.objectVersion++;
   }
 
-  private writeSelectionLabelPosition(element: HTMLElement, position: UpmadePoint): void {
+  /**
+   * Moves the labels at collaborators' carets and above their selections in place.
+   * @returns false when a label appears, goes, or moves between caret and selection, which takes a re-render
+   */
+  private writeLabelPlacements(): boolean {
+    const placements = new Map<number, UpmadeLabelPlacement>();
+    for (const cursor of this.remoteCursors.values()) {
+      const placement = this.getLabelPlacement(cursor);
+      if (placement) placements.set(cursor.clientId, placement);
+    }
+    if (placements.size !== this.renderedLabelPlacements.size) return false;
+    for (const [clientId, placement] of placements) {
+      const rendered = this.renderedLabelPlacements.get(clientId);
+      const element = this.getLabelElements(placement.kind).get(clientId);
+      if (!rendered || rendered.kind !== placement.kind || !element) return false;
+      if (rendered.x !== placement.x || rendered.y !== placement.y) {
+        this.writeLabelPosition(element, placement);
+        this.renderedLabelPlacements.set(clientId, placement);
+      }
+    }
+    return true;
+  }
+
+  private getLabelElements(kind: UpmadeLabelPlacement['kind']): Map<number, HTMLElement> {
+    return kind === 'caret' ? this.caretLabelElements : this.selectionLabelElements;
+  }
+
+  private writeLabelPosition(element: HTMLElement, position: UpmadePoint): void {
     element.style.transform = `translate(${position.x}px, ${position.y}px)`;
   }
 
   /**
-   * Keeps the element of a collaborator's selection label, and writes the rendered position onto it: a position
-   * written in place may differ from the one Stencil last rendered, so a re-render to that one would not apply it.
+   * Keeps the element of a collaborator's label at their caret or selection, and writes the rendered position onto it:
+   * a position written in place may differ from the one Stencil last rendered, so a re-render to that one would not
+   * apply it.
    */
-  private setSelectionLabelElement(clientId: number, element: HTMLElement | null | undefined, position: UpmadePoint): void {
+  private setLabelElement(clientId: number, placement: UpmadeLabelPlacement, element: HTMLElement | null | undefined): void {
+    const elements = this.getLabelElements(placement.kind);
     if (element) {
-      this.selectionLabelElements.set(clientId, element);
-      this.writeSelectionLabelPosition(element, position);
+      elements.set(clientId, element);
+      this.writeLabelPosition(element, placement);
     } else {
-      this.selectionLabelElements.delete(clientId);
+      elements.delete(clientId);
     }
+  }
+
+  /**
+   * While collaborators edit texts, their labels follow their carets every frame: the carets move as they type, and the
+   * engine measures them in the frame after.
+   */
+  private updateFrameLoop(): void {
+    const isNeeded = Array.from(this.remoteCursors.values()).some(cursor => !!cursor.textCaret);
+    if (!isNeeded) {
+      this.stopFrameLoop();
+    } else if (!this.frameId && typeof requestAnimationFrame === 'function') {
+      this.frameId = requestAnimationFrame(this.handleFrame);
+    }
+  }
+
+  private readonly handleFrame = (): void => {
+    this.frameId = 0;
+    if (!this.isFrameQueued) {
+      this.isFrameQueued = true;
+      // In Stencil's write phase, which the engine draws the texts in.
+      writeTask(() => {
+        if (!this.isFrameQueued) return; // Stopped in the meantime.
+        this.isFrameQueued = false;
+        if (!this.writeLabelPlacements()) this.objectVersion++;
+      });
+    }
+    this.updateFrameLoop();
+  };
+
+  private stopFrameLoop(): void {
+    if (this.frameId && typeof cancelAnimationFrame === 'function') {
+      cancelAnimationFrame(this.frameId);
+    }
+    this.frameId = 0;
+    this.isFrameQueued = false;
   }
 
   private getActiveObjectTip(objectId: string): { x: number; y: number } | null {
@@ -362,7 +471,14 @@ export class UpmadeAwarenessCursors {
     void this.objectVersion;
 
     const cursors = Array.from(this.remoteCursors.values());
-    this.renderedLabelPositions.clear();
+    // Where each collaborator's label sits when it isn't at their cursor: at their caret, or above their selection.
+    const placements = new Map<number, UpmadeLabelPlacement>();
+    for (const cursor of cursors) {
+      const placement = this.getLabelPlacement(cursor);
+      if (placement) placements.set(cursor.clientId, placement);
+    }
+    this.renderedLabelPlacements.clear();
+    placements.forEach((placement, clientId) => this.renderedLabelPlacements.set(clientId, placement));
 
     return (
       <Host>
@@ -370,8 +486,8 @@ export class UpmadeAwarenessCursors {
           if (!remoteCursor.cursor) return null;
 
           const color = remoteCursor.user.color || DEFAULT_CURSOR_COLOR;
-          // While the collaborator has objects selected, the label sits above the selection instead
-          const showLabel = !this.getSelectionAnchor(remoteCursor);
+          // While the collaborator edits a text or has objects selected, the label sits at their caret or above the selection instead
+          const placement = placements.get(remoteCursor.clientId) ?? null;
 
           // When a remote user is actively drawing, derive cursor position from
           // the object's latest coordinates (synced via Yjs) instead of the
@@ -391,10 +507,10 @@ export class UpmadeAwarenessCursors {
           }
 
           const inViewport = this.isInViewport(screen.x, screen.y);
-          const stale = this.isStale(remoteCursor);
+          const stale = this.isStale(remoteCursor, placement);
 
           if (inViewport) {
-            return this.renderCursor(remoteCursor, screen.x, screen.y, color, stale, trackingObject, showLabel);
+            return this.renderCursor(remoteCursor, screen.x, screen.y, color, stale, trackingObject, placement?.kind);
           }
 
           if (this.showEdgeIndicators) {
@@ -404,19 +520,18 @@ export class UpmadeAwarenessCursors {
           return null;
         })}
         {cursors.map(remoteCursor => {
-          // A collaborator's label sits above the top-left corner of their selection, while the cursor stays with the pointer
-          const selectionAnchor = this.getSelectionAnchor(remoteCursor);
-          if (!selectionAnchor) return null;
-
-          const anchor = this.worldToScreen(selectionAnchor.x, selectionAnchor.y);
+          // A collaborator's label sits at the top-right of their caret while they edit a text, else above the top-left
+          // corner of their selection, while the cursor stays with the pointer
           const clientId = remoteCursor.clientId;
-          this.renderedLabelPositions.set(clientId, anchor);
+          const placement = placements.get(clientId);
+          if (!placement) return null;
+
           return (
             <div
-              key={`selection-label-${clientId}`}
-              class="awareness-selection-label"
-              style={{ transform: `translate(${anchor.x}px, ${anchor.y}px)` }}
-              ref={el => this.setSelectionLabelElement(clientId, el, anchor)}
+              key={`${placement.kind}-label-${clientId}`}
+              class={placement.kind === 'caret' ? 'awareness-caret-label' : 'awareness-selection-label'}
+              style={{ transform: `translate(${placement.x}px, ${placement.y}px)` }}
+              ref={el => this.setLabelElement(clientId, placement, el)}
             >
               <CursorLabel
                 text={this.getUserDisplayName(remoteCursor.user)}
@@ -464,16 +579,22 @@ export class UpmadeAwarenessCursors {
     color: string,
     stale: boolean,
     trackingObject: boolean,
-    showLabel: boolean = true,
+    labelElsewhere?: UpmadeLabelPlacement['kind'],
   ) {
     return (
       <div
         key={`cursor-${cursor.clientId}`}
-        class={{ 'awareness-cursor': true, stale, 'tracking-object': trackingObject, 'is-selecting': !showLabel }}
+        class={{
+          'awareness-cursor': true,
+          stale,
+          'tracking-object': trackingObject,
+          'is-selecting': labelElsewhere === 'selection',
+          'is-at-caret': labelElsewhere === 'caret',
+        }}
         style={{ transform: `translate(${screenX}px, ${screenY}px)` }}
       >
         <CursorArrow color={color} />
-        {showLabel && (
+        {!labelElsewhere && (
           <CursorLabel
             text={this.getUserDisplayName(cursor.user)}
             status={cursor.status}
@@ -512,4 +633,18 @@ export class UpmadeAwarenessCursors {
       />
     );
   }
+}
+
+/** The key of a collaborator's caret in the engine's caret manager. */
+function peerCaretKey(clientId: number): string {
+  return `u:${clientId}`;
+}
+
+/** A collaborator's caret from their awareness state, if well formed. */
+function parseTextCaret(raw: unknown): UpmadeRemoteTextCaret | null {
+  if (!raw || typeof raw !== 'object') return null;
+  const { objectId, head } = raw as Record<string, unknown>;
+  if (typeof objectId !== 'string' || objectId.length === 0 || objectId.length > MAX_OBJECT_ID_LENGTH) return null;
+  if (typeof head !== 'number' || !Number.isFinite(head) || head < 0) return null;
+  return { objectId, head: Math.floor(head) };
 }

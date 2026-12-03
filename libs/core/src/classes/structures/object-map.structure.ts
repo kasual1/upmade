@@ -22,6 +22,7 @@ import { ObjectHelper } from '../../helpers/object.helper';
 import { UpmadeAgentOrigin } from './agent-origin.class';
 import type { UpmadeObjectChangeSource } from '../../interfaces/object-change-event.interface';
 import type { UpmadeAwarenessAgent } from '../../interfaces/agent.interface';
+import type { UpmadeRemoteTextCaret } from '../../interfaces/remote-cursor.interface';
 import { UpmadeEventHelper } from '../../helpers/event.helper';
 
 /** Per-agent history of an agentic cursor. */
@@ -288,6 +289,17 @@ export class UpmadeObjectMap<T extends UpmadeBaseObject<any>> {
       return;
     }
     this._awareness.setLocalStateField('agents', agents && agents.length > 0 ? agents : null);
+  }
+
+  /**
+   * Shares where the local user's caret is while they edit a text or a shape's text (awareness field `textCaret`), so
+   * collaborators see it there; `null` removes it. No-op without awareness and for background maps.
+   */
+  setLocalTextCaret(caret: UpmadeRemoteTextCaret | null): void {
+    if (!this._awareness || this._headless) {
+      return;
+    }
+    this._awareness.setLocalStateField('textCaret', caret ? { objectId: caret.objectId, head: caret.head } : null);
   }
 
   /**

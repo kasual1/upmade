@@ -73,6 +73,11 @@
   background-color: var(--caret-agent-color, var(--upmade-text-caret-color, currentColor));
 }
 
+/* A collaborator's caret, in their colour */
+.upmade-caret.is-peer::before {
+  background-color: var(--caret-peer-color, var(--upmade-text-caret-color, currentColor));
+}
+
 /* Solid while typing */
 .upmade-caret.is-typing::before {
   animation: none;
@@ -105,7 +110,7 @@
 
 /*
  * Forced colors (e.g. Windows High Contrast) override caret-color, so the native caret would show next to the drawn one:
- * the person's caret is left to the native one. Agents' carets keep their colours.
+ * the person's caret is left to the native one. Agents' and collaborators' carets keep their colours.
  */
 @media (forced-colors: active) {
   .upmade-caret-custom .ProseMirror {
