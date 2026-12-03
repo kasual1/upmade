@@ -13,8 +13,9 @@ export const AGENT_BROADCAST_MAX_IDS = 50;
  * `agents`: identity, status, activity, cursor position and the objects each agent works on.
  *
  * The payload is built at most every 100 ms (leading and trailing) and only sent when it changed, so
- * idle agents send nothing. Adding or removing an agent, renaming, recoloring, changing its icon or hiding it and turning
- * `broadcast` on or off are sent at once; status, activity, motion and selections follow the throttle.
+ * idle agents send nothing. Adding or removing an agent, renaming, recoloring, changing its icon, hiding it, sending it
+ * home (and its return from there) and turning `broadcast` on or off are sent at once; status, activity, motion and
+ * selections follow the throttle.
  */
 export class UpmadeAgentBroadcaster {
   private readonly _core: UpmadeCore;
@@ -36,7 +37,7 @@ export class UpmadeAgentBroadcaster {
       return;
     }
     this._started = true;
-    // Added, removed, renamed, recolored, icon changed, hidden, broadcast toggled: send at once. Any other change of an
+    // Added, removed, renamed, recolored, icon changed, hidden, sent home or back, broadcast toggled: send at once. Any other change of an
     // agent (status, activity, selection, history) follows the throttle.
     this._core.agentManager.onChange(() => (structureOf(this.buildPayload()) !== this._lastStructure ? this.flush() : this.schedule()));
     this._core.agenticCursorManager.onChange(() => this.schedule());
@@ -63,8 +64,9 @@ export class UpmadeAgentBroadcaster {
   buildPayload(): UpmadeAwarenessAgent[] {
     const cursors = this._core.agenticCursorManager;
     const actions = this._core.agenticActionManager;
+    const agents = this._core.agentManager;
     const payload: UpmadeAwarenessAgent[] = [];
-    for (const agent of this._core.agentManager.getAll()) {
+    for (const agent of agents.getAll()) {
       const cursor = cursors.get(agent.id);
       if (!agent.broadcast || !cursor) {
         continue;
@@ -89,6 +91,8 @@ export class UpmadeAgentBroadcaster {
         selectedObjectIds: cursor.selectedObjectIds.slice(0, AGENT_BROADCAST_MAX_IDS),
         claimedObjectIds: actions.getClaimedObjectIds(agent.id).slice(0, AGENT_BROADCAST_MAX_IDS),
         ...(cursor.caret ? { caret: { objectId: cursor.caret.objectId, isTyping: cursor.caret.isTyping, key: cursor.caret.key } } : {}),
+        // Its chip shows only here: collaborators fade its cursor out rather than follow it there.
+        ...(agents.isHomeForCollaborators(agent.id) ? { home: true as const } : {}),
       });
     }
     return payload;
@@ -150,7 +154,9 @@ export class UpmadeAgentBroadcaster {
 
 /** The part of a payload that is sent without waiting for the throttle. */
 function structureOf(payload: UpmadeAwarenessAgent[]): string {
-  return JSON.stringify(payload.map(agent => [agent.id, agent.name, agent.color, agent.avatarUrl ?? null, agent.cursorIcon ?? null, agent.visible]));
+  return JSON.stringify(
+    payload.map(agent => [agent.id, agent.name, agent.color, agent.avatarUrl ?? null, agent.cursorIcon ?? null, agent.visible, agent.home ?? false]),
+  );
 }
 
 function round(value: number): number {

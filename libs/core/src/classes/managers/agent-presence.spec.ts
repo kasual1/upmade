@@ -15,7 +15,7 @@ const flushMicrotasks = async () => {
 
 /** A core with the real agent managers and an object map that only records `setLocalAgents`. */
 const createCore = () => {
-  const map = { hasAwareness: true, setLocalAgents: jest.fn(), findById: jest.fn() };
+  const map = { hasAwareness: true, setLocalAgents: jest.fn(), findById: jest.fn(), filter: jest.fn(() => []) };
   const core: any = {
     store: {
       state: { scale: 1, translateX: 0, translateY: 0, viewportWidth: 1000, viewportHeight: 1000 },
@@ -222,6 +222,46 @@ describe('agent presence', () => {
       expect(sentAgents(map)[0]).not.toHaveProperty('caret');
     });
 
+    it('marks an agent that went home at once, until its first flight out from there ends', async () => {
+      const { core, map } = createCore();
+      core.agentManager.setHomeRectProvider(() => ({ left: 900, top: 900, right: 1000, bottom: 1000 }));
+      core.agentBroadcaster.start();
+      const frame = async () => {
+        now += 16;
+        core.agenticCursorManager.tick(now);
+        await flushMicrotasks();
+      };
+      core.agentManager.add(new UpmadeAgent({ id: 'a', name: 'A', speed: 4000 }));
+      await flushMicrotasks();
+      expect(sentAgents(map)[0]).toMatchObject({ id: 'a', home: true, position: { x: 950, y: 950 } });
+
+      // Out: home while it flies, and shown again where that flight ended, at once.
+      core.agenticCursorManager.move('a', { x: 100, y: 100 });
+      await frame();
+      expect(sentAgents(map)[0].home).toBe(true);
+      for (let i = 0; i < 100 && core.agenticCursorManager.get('a')!.isMoving; i++) await frame();
+      await frame();
+      expect(sentAgents(map)[0]).toEqual(expect.objectContaining({ position: { x: 100, y: 100 } }));
+      expect(sentAgents(map)[0]).not.toHaveProperty('home');
+
+      // Sent home with a selection, long after the last send: every update says home, the first one included, so
+      // collaborators fade it out as it was.
+      now += 1000;
+      core.agenticActionManager.setSelection('a', ['shape']);
+      await flushMicrotasks();
+      expect(sentAgents(map)[0].selectedObjectIds).toEqual(['shape']);
+      // No send pending: the next change goes out at once.
+      jest.runOnlyPendingTimers();
+      now += 1000;
+      const calls = map.setLocalAgents.mock.calls.length;
+      expect(core.agentManager.sendHome('a')).toBe(true);
+      await flushMicrotasks();
+      const sent = map.setLocalAgents.mock.calls.slice(calls).map(call => call[0][0]);
+      expect(sent.length).toBeGreaterThan(0);
+      expect(sent.every((agent: { home?: boolean }) => agent.home === true)).toBe(true);
+      expect(sentAgents(map)[0].selectedObjectIds).toEqual([]);
+    });
+
     it('clears the field and sends again after a workspace switch', async () => {
       const { core, map } = createCore();
       core.agentBroadcaster.start();
@@ -408,6 +448,59 @@ describe('agent presence', () => {
       expect(core.remoteAgentManager.getAll()[0].position).toEqual({ x: 100, y: 0 });
     });
 
+    it("freezes an agent that went home where it was shown last, and shows it again where its first flight out ended", () => {
+      const { core } = createCore();
+      const update = (overrides: Record<string, unknown>) => core.remoteAgentManager.handleAwarenessStates(new Map([[2, { agents: [remoteAgent(overrides)] }]]), 1);
+      update({ position: { x: 10, y: 20 } });
+      const changes = jest.fn();
+      core.remoteAgentManager.onChange(changes);
+
+      // Its owner sent it home: it lets go of its selection and flies to a chip that shows only on its owner's screen.
+      update({ home: true, position: { x: 900, y: 900 }, status: null, activeAction: null, queueLength: 0, selectedObjectIds: [], claimedObjectIds: [] });
+      expect(changes).toHaveBeenCalledTimes(1);
+      core.remoteAgentManager.tick(now + AGENT_BROADCAST_INTERVAL_MS);
+      expect(core.remoteAgentManager.getAll()[0]).toMatchObject({
+        home: true,
+        position: { x: 10, y: 20 },
+        isMoving: false,
+        status: 'Drafting',
+        selectedObjectIds: ['sel'],
+      });
+      expect(core.remoteAgentManager.getPresences()[0]).toMatchObject({ isHome: true, status: null, activeAction: null });
+      expect(core.remoteAgentManager.isClaimed('sel', 'target')).toBe(false);
+      expect(core.remoteAgentManager.isClaimed('claim', 'target')).toBe(false);
+
+      // Further flights while home change nothing here.
+      update({ home: true, position: { x: 950, y: 950 }, status: null, selectedObjectIds: [], claimedObjectIds: [] });
+      expect(core.remoteAgentManager.getAll()[0].position).toEqual({ x: 10, y: 20 });
+
+      // Back at work: where its first flight out ended, at once rather than gliding there.
+      update({ position: { x: 300, y: 400 }, status: 'Drafting' });
+      const back = core.remoteAgentManager.getAll()[0];
+      expect(back).toMatchObject({ position: { x: 300, y: 400 }, isMoving: false, selectedObjectIds: ['sel'] });
+      expect(back).not.toHaveProperty('home');
+      expect(core.remoteAgentManager.getPresences()[0]).not.toHaveProperty('isHome');
+      core.remoteAgentManager.tick(now + AGENT_BROADCAST_INTERVAL_MS / 2);
+      expect(core.remoteAgentManager.getAll()[0].position).toEqual({ x: 300, y: 400 });
+    });
+
+    it('counts its clears, so that what was drawn of the agents before can go with them', () => {
+      const { core } = createCore();
+      const generation = core.remoteAgentManager.generation;
+      core.remoteAgentManager.clear();
+      expect(core.remoteAgentManager.generation).toBe(generation + 1);
+    });
+
+    it('lists an agent first seen at home as home, where it is', () => {
+      const { core } = createCore();
+      core.remoteAgentManager.handleAwarenessStates(new Map([[2, { agents: [remoteAgent({ home: true, position: { x: 5, y: 6 } })] }]]), 1);
+      expect(core.remoteAgentManager.getAll()[0]).toMatchObject({ home: true, position: { x: 5, y: 6 } });
+
+      // Anything but `true` is not home.
+      core.remoteAgentManager.handleAwarenessStates(new Map([[2, { agents: [remoteAgent({ home: 'yes' })] }]]), 1);
+      expect(core.remoteAgentManager.getAll()[0]).not.toHaveProperty('home');
+    });
+
     it('keeps an attached cursor on its object locally', () => {
       const { core, map } = createCore();
       map.findById.mockReturnValue({ rotation: 0, translateX: 0, translateY: 0, boundingBox: { x: 500, y: 300, width: 100, height: 50 }, rotatedBoundingBox: { x: 500, y: 300, width: 100, height: 50 } });
@@ -440,6 +533,14 @@ describe('agent presence', () => {
     await flushMicrotasks();
     receiver.core.remoteAgentManager.handleAwarenessStates(awarenessB.getStates(), docB.clientID);
     expect(receiver.core.remoteAgentManager.getPresences()).toEqual([expect.objectContaining({ id: 'writer', status: 'Hi', isRemote: true, clientId: docA.clientID })]);
+
+    // Sent home: the receiver keeps it listed, as home.
+    sender.core.agentManager.setHomeRectProvider(() => ({ left: 900, top: 900, right: 1000, bottom: 1000 }));
+    expect(sender.core.agentManager.sendHome('writer')).toBe(true);
+    await flushMicrotasks();
+    receiver.core.remoteAgentManager.handleAwarenessStates(awarenessB.getStates(), docB.clientID);
+    expect(receiver.core.remoteAgentManager.getPresences()).toEqual([expect.objectContaining({ id: 'writer', isHome: true })]);
+    expect(receiver.core.remoteAgentManager.getAll()[0]).toMatchObject({ home: true });
 
     removeAwarenessStates(awarenessA, [docA.clientID], 'test');
     receiver.core.remoteAgentManager.handleAwarenessStates(awarenessB.getStates(), docB.clientID);

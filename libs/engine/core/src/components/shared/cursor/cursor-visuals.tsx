@@ -134,13 +134,15 @@ interface EdgeIndicatorProps {
   /** Icon of the cursor's label, shown before the initials. */
   icon?: string | null;
   classes?: Record<string, boolean>;
+  /** Further inline styles of the indicator, e.g. custom properties. */
+  styles?: Record<string, string>;
 }
 
 /** Distance from the indicator's center to the near side of its label. */
 const EDGE_LABEL_OFFSET = 12;
 
 /** Indicator pinned to the viewport edge, pointing towards an off-screen cursor. */
-export const EdgeIndicator: FunctionalComponent<EdgeIndicatorProps> = ({ indicatorKey, x, y, angle, edge, color, label, icon, classes }) => {
+export const EdgeIndicator: FunctionalComponent<EdgeIndicatorProps> = ({ indicatorKey, x, y, angle, edge, color, label, icon, classes, styles }) => {
   const arrowDeg = (angle * 180) / Math.PI + 90;
 
   // The label is centered on the indicator: move it into the viewport by half its own size plus the offset, so a
@@ -157,7 +159,7 @@ export const EdgeIndicator: FunctionalComponent<EdgeIndicatorProps> = ({ indicat
   }
 
   return (
-    <div key={indicatorKey} class={{ 'edge-indicator': true, ...classes }} style={{ transform: `translate(${x}px, ${y}px)` }}>
+    <div key={indicatorKey} class={{ 'edge-indicator': true, ...classes }} style={{ ...styles, transform: `translate(${x}px, ${y}px)` }}>
       <svg class={{ 'edge-arrow': true, ...classes }} width="16" height="16" viewBox="0 0 16 16" style={{ transform: `rotate(${arrowDeg}deg)` }}>
         <path d="M8 1L14 13H2L8 1Z" fill={color} stroke="#ffffff" stroke-width="1.5" stroke-linejoin="round" />
       </svg>

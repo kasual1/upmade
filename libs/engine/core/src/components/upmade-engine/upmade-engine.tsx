@@ -99,6 +99,8 @@ import {
   UpmadeCursorLabelActionEvent,
   UpmadeCursorLabelClickEvent,
   isOverlayControlEvent,
+  isRemoteSelectionGroup,
+  getSelectionGroupColor,
 } from '@upmade/core';
 import throttle from 'lodash/throttle';
 import { toPng, toSvg } from 'html-to-image';
@@ -4248,41 +4250,9 @@ export class UpmadeEngine implements UpmadeEngineHost {
 
                 {(this.core.displaySelectionGroupUI(object) || this.core.displaySelectionLineUI(object)) &&
                   (() => {
-                    const isSelectionGroup = object instanceof UpmadeSelectionGroup;
-                    const localClientId = this.core.store.objects?.localClientId;
-
-                    const awarenessStates = this.core.store.objects?.awareness?.getStates();
-                    const isRemoteSelection =
-                      isSelectionGroup &&
-                      // Different user
-                      ((object.userId != null && this.core.user?.id != null && object.userId !== this.core.user.id) ||
-                        // Same user but different client that is still actively connected (e.g. same account on another device)
-                        (object.userId != null &&
-                          this.core.user?.id != null &&
-                          object.userId === this.core.user.id &&
-                          object.clientId != null &&
-                          localClientId != null &&
-                          object.clientId !== localClientId &&
-                          awarenessStates?.has(object.clientId) === true));
-
-                    let remoteUserColor: string | undefined;
-                    if (isRemoteSelection) {
-                      if (awarenessStates) {
-                        // Try direct lookup by clientId first (most precise)
-                        if (isSelectionGroup && object.clientId != null) {
-                          remoteUserColor = (awarenessStates.get(object.clientId) as any)?.user?.color;
-                        }
-                        // Fall back to userId match (for selection groups without clientId)
-                        if (!remoteUserColor) {
-                          for (const state of awarenessStates.values()) {
-                            if ((state.user as any)?.id === object.userId) {
-                              remoteUserColor = (state.user as any).color;
-                              break;
-                            }
-                          }
-                        }
-                      }
-                    }
+                    // A collaborator's selection: another user's, or the same user's on another connected tab or device
+                    const isRemoteSelection = object instanceof UpmadeSelectionGroup && isRemoteSelectionGroup(this.core, object);
+                    const remoteUserColor = isRemoteSelection ? getSelectionGroupColor(this.core, object as UpmadeSelectionGroup) : undefined;
 
                     const selectionBorderColor =
                       remoteUserColor ?? (UpmadeColorHelper.resolveThemeColor(object.borderColor, currentTheme) || 'var(--upmade-selection-border-color, #007AFF)');

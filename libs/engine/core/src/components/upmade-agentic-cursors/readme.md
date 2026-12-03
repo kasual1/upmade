@@ -27,6 +27,11 @@ person's, it stays faintly visible (`--upmade-agentic-cursor-faded-opacity`, 0.5
 outlines and handle of its selection. It shows fully again
 as soon as the agent acts. The `activeAgentId` agent never fades.
 
+A collaborator's agent that its owner sent home (e.g. with the "X" on its label) does not fly to its chip, which
+shows only on the owner's screen: it fades out where it is, over `--upmade-agentic-cursor-fade-duration` (600ms),
+labels and the outlines and handle of its selection with it, even when its owner removes it meanwhile. It stays hidden
+until its first flight out from home ends, and fades in there.
+
 Structural changes (added/removed cursors, name, color, icon, status, selections) re-render through
 Stencil. Per-frame movement of on-screen cursors, outlines and handles is written directly to the
 elements, in Stencil's write phase: the engine renders objects there too, so an outline is drawn in

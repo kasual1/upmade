@@ -16,6 +16,11 @@ export interface UpmadeRemoteAgentCursor extends UpmadeAgenticCursor {
   clientId: number;
   isRemote: true;
   avatarUrl?: string;
+  /**
+   * The agent went home (see `UpmadeAwarenessAgent.home`): the cursor is shown as it last was before, to fade out
+   * there, and stays hidden until the agent is back at work. Omitted otherwise.
+   */
+  home?: true;
 }
 
 interface RemoteAgentEntry {
@@ -28,6 +33,8 @@ interface RemoteAgentEntry {
   from: UpmadePoint;
   to: UpmadePoint;
   startedAt: number;
+  /** While the agent is home: the agent as it was last shown before, and where, so that it fades out there. */
+  homeSnapshot: { agent: UpmadeAwarenessAgent; position: UpmadePoint } | null;
 }
 
 const MAX_NAME_LENGTH = 100;
@@ -35,7 +42,9 @@ const MAX_NAME_LENGTH = 100;
 /**
  * The agents collaborators share through awareness. Keeps one entry per agent and client, glides each
  * cursor to its latest position (updates arrive at most every 100 ms) and keeps attached cursors on
- * their objects locally, so they stick exactly while the objects move.
+ * their objects locally, so they stick exactly while the objects move. An agent its owner sent home does not glide
+ * to its chip, which shows only on the owner's screen: it stays where it was shown last, for the overlay to fade it
+ * out there, and shows again where its first flight out from home ends.
  */
 export class UpmadeRemoteAgentManager {
   private readonly _core: UpmadeCore;
@@ -46,6 +55,7 @@ export class UpmadeRemoteAgentManager {
   private _rafId: number | null = null;
   private _claimed = new Set<string>();
   private _selected = new Set<string>();
+  private _generation = 0;
 
   constructor(core: UpmadeCore) {
     this._core = core;
@@ -69,7 +79,19 @@ export class UpmadeRemoteAgentManager {
         seen.add(key);
         const existing = this._entries.get(key);
         if (existing) {
-          if (existing.to.x !== agent.position.x || existing.to.y !== agent.position.y) {
+          if (agent.home || existing.agent.home) {
+            if (agent.home && !existing.agent.home) {
+              // It heads for a chip that shows only on its owner's screen: it fades out where it was shown last.
+              existing.homeSnapshot = { agent: existing.agent, position: { ...existing.rendered } };
+            } else if (!agent.home) {
+              existing.homeSnapshot = null;
+            }
+            // Hidden while home, and back where its first flight out ended rather than gliding there.
+            existing.rendered = { ...agent.position };
+            existing.from = { ...agent.position };
+            existing.to = { ...agent.position };
+            existing.startedAt = now;
+          } else if (existing.to.x !== agent.position.x || existing.to.y !== agent.position.y) {
             existing.from = { ...existing.rendered };
             existing.to = { ...agent.position };
             existing.startedAt = now;
@@ -86,6 +108,7 @@ export class UpmadeRemoteAgentManager {
             from: { ...agent.position },
             to: { ...agent.position },
             startedAt: now,
+            homeSnapshot: null,
           });
         }
       }
@@ -102,29 +125,37 @@ export class UpmadeRemoteAgentManager {
 
   /** Remote agents as the cursor overlay draws them. */
   getAll(): UpmadeRemoteAgentCursor[] {
-    return Array.from(this._entries.values()).map(entry => ({
-      key: entry.key,
-      clientId: entry.clientId,
-      isRemote: true as const,
-      id: entry.agent.id,
-      name: entry.agent.name,
-      color: entry.agent.color,
-      ...(entry.agent.avatarUrl ? { avatarUrl: entry.agent.avatarUrl } : {}),
-      ...(entry.agent.cursorIcon ? { cursorIcon: entry.agent.cursorIcon } : {}),
-      status: entry.agent.status ?? undefined,
-      visible: entry.agent.visible,
-      position: { ...entry.rendered },
-      attachedTo: entry.agent.attachedTo,
-      isMoving: this.isGliding(entry, performance.now()),
-      selectedObjectIds: [...entry.agent.selectedObjectIds],
-      isPressed: entry.agent.isPressed,
-      pressCount: entry.agent.pressCount,
-      activeAction: entry.agent.activeAction as UpmadeAgenticActionType | null,
-      queueLength: entry.agent.queueLength,
-      canUndo: false,
-      canRedo: false,
-      ...(entry.agent.caret ? { caret: { ...entry.agent.caret } } : {}),
-    }));
+    const now = performance.now();
+    return Array.from(this._entries.values()).map(entry => {
+      // While home, the cursor as it was last shown before (it fades out there, its caret with it), with the agent's
+      // current look.
+      const home = !!entry.agent.home;
+      const shown = entry.homeSnapshot?.agent ?? entry.agent;
+      return {
+        key: entry.key,
+        clientId: entry.clientId,
+        isRemote: true as const,
+        id: entry.agent.id,
+        name: entry.agent.name,
+        color: entry.agent.color,
+        ...(entry.agent.avatarUrl ? { avatarUrl: entry.agent.avatarUrl } : {}),
+        ...(entry.agent.cursorIcon ? { cursorIcon: entry.agent.cursorIcon } : {}),
+        status: shown.status ?? undefined,
+        visible: entry.agent.visible,
+        position: { ...(entry.homeSnapshot?.position ?? entry.rendered) },
+        attachedTo: home ? null : entry.agent.attachedTo,
+        isMoving: !home && this.isGliding(entry, now),
+        selectedObjectIds: [...shown.selectedObjectIds],
+        isPressed: home ? false : entry.agent.isPressed,
+        pressCount: shown.pressCount,
+        activeAction: shown.activeAction as UpmadeAgenticActionType | null,
+        queueLength: shown.queueLength,
+        canUndo: false,
+        canRedo: false,
+        ...(shown.caret ? { caret: { ...shown.caret } } : {}),
+        ...(home ? { home: true as const } : {}),
+      };
+    });
   }
 
   /** Remote agents as reported in `agentsChange`. */
@@ -143,6 +174,7 @@ export class UpmadeRemoteAgentManager {
       isRemote: true as const,
       clientId: entry.clientId,
       ...(entry.hostUser ? { hostUser: entry.hostUser } : {}),
+      ...(entry.agent.home ? { isHome: true as const } : {}),
     }));
   }
 
@@ -173,6 +205,11 @@ export class UpmadeRemoteAgentManager {
     this._entries.forEach(entry => {
       // One entry that fails (it comes from another client) must not stop the others or the frame listeners.
       UpmadeEventHelper.callListener(() => {
+        // Hidden while home: it shows again where it is when it is back.
+        if (entry.agent.home) {
+          entry.rendered = { ...entry.to };
+          return;
+        }
         const attached = entry.agent.attachedTo ? this._core.agenticCursorManager?.resolveTarget(entry.agent.attachedTo) : null;
         if (attached && !this.isGliding(entry, now)) {
           entry.rendered = attached;
@@ -188,8 +225,17 @@ export class UpmadeRemoteAgentManager {
     this._frameListeners.forEach(listener => UpmadeEventHelper.callListener(listener, 'Remote agent listener'));
   }
 
+  /**
+   * Counts the calls to `clear()`: what was drawn of the agents before, e.g. cursors still fading out, belongs to the
+   * workspace that was left.
+   */
+  get generation(): number {
+    return this._generation;
+  }
+
   /** Forgets all remote agents, e.g. on a workspace switch. */
   clear(): void {
+    this._generation++;
     if (this._entries.size === 0) {
       return;
     }
@@ -287,6 +333,7 @@ function parseAgent(raw: unknown): UpmadeAwarenessAgent | null {
     selectedObjectIds: parseIds(value['selectedObjectIds']),
     claimedObjectIds: parseIds(value['claimedObjectIds']),
     ...parseCaret(value['caret']),
+    ...(value['home'] === true ? { home: true as const } : {}),
   };
 }
 
