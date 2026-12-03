@@ -1,4 +1,4 @@
-import { Component, Host, Prop, State, h } from '@stencil/core';
+import { Component, Host, Prop, State, h, writeTask } from '@stencil/core';
 import {
   UpmadeCore,
   UpmadePath,
@@ -10,9 +10,9 @@ import {
   runCursorLabelAction,
   IUpmadeUser,
   UpmadeViewportOverlayHelper,
+  getSelectionLabelPoint,
 } from '@upmade/core';
 import { CursorArrow, CursorLabel, EdgeIndicator } from '../shared/cursor/cursor-visuals';
-import { getSelectionTopLeft } from '../shared/cursor/selection-anchor';
 
 const STALE_THRESHOLD_MS = 10_000;
 /** How long the cursor of a collaborator with a selection may rest before it hides; their label stays above the selection. */
@@ -40,8 +40,13 @@ export class UpmadeAwarenessCursors {
   /** IDs of the objects each collaborator has selected, by awareness client ID (from their selection groups). */
   private remoteSelections: Map<number, string[]> = new Map();
 
+  /** Elements of the labels above collaborators' selections, by awareness client ID. */
+  private readonly selectionLabelElements = new Map<number, HTMLElement>();
+  /** Screen positions the labels above collaborators' selections were last drawn at, by awareness client ID. */
+  private readonly renderedLabelPositions = new Map<number, UpmadePoint>();
+
   private cleanupIntervalId: ReturnType<typeof setInterval> | undefined;
-  private objectChangeRafId: ReturnType<typeof requestAnimationFrame> | null = null;
+  private isObjectChangeQueued = false;
   /** Re-renders when the next cursor resting at a selection becomes idle. */
   private idleTimeoutId: ReturnType<typeof setTimeout> | undefined;
   private removeAwarenessChangeListener: (() => void) | undefined;
@@ -78,10 +83,7 @@ export class UpmadeAwarenessCursors {
       globalThis.clearInterval(this.cleanupIntervalId);
       this.cleanupIntervalId = undefined;
     }
-    if (this.objectChangeRafId !== null && typeof globalThis.cancelAnimationFrame === 'function') {
-      globalThis.cancelAnimationFrame(this.objectChangeRafId);
-      this.objectChangeRafId = null;
-    }
+    this.isObjectChangeQueued = false;
     this.clearIdleTimeout();
   }
 
@@ -155,13 +157,16 @@ export class UpmadeAwarenessCursors {
     this.remoteSelections = next;
   }
 
-  /** World point where a collaborator's label sits while they have objects selected: above the selection's top-left corner. */
+  /**
+   * World point where a collaborator's label sits while they have objects selected: above the selection's top-left corner,
+   * lifted above the titlebar of a selected object whose top edge is the selection's top, like an agent's labels.
+   */
   private getSelectionAnchor(cursor: UpmadeRemoteCursorState): UpmadePoint | null {
     const objectIds = this.remoteSelections.get(cursor.clientId);
     if (!objectIds || objectIds.length === 0) return null;
     const objects = this.core.store.objects;
     if (!objects) return null;
-    return getSelectionTopLeft(objectIds.map(id => objects.findById(id)));
+    return getSelectionLabelPoint(this.core, objectIds.map(id => objects.findById(id)));
   }
 
   private cleanupStaleCursors() {
@@ -225,18 +230,69 @@ export class UpmadeAwarenessCursors {
   /**
    * Remote changes move drawing tips and selected objects, and select or deselect objects
    * (selection groups live in the document), so labels and cursors are re-derived.
+   *
+   * Queued for Stencil's next write phase, which batches rapid Yjs updates into one write and is the phase the
+   * engine draws the moved objects and their selection boxes in. Labels then move in the same frame as their
+   * selection, not a frame (or a re-render) later.
    */
   private handleRemoteObjectChange(): void {
     if (this.remoteCursors.size === 0) return;
-
-    // Debounce via rAF to batch multiple rapid Yjs updates into a single re-render
-    if (this.objectChangeRafId !== null) return;
-    this.objectChangeRafId = requestAnimationFrame(() => {
-      this.objectChangeRafId = null;
-      this.refreshRemoteSelections(this.remoteCursors);
-      this.scheduleIdleCheck();
-      this.objectVersion++;
+    if (this.isObjectChangeQueued) return;
+    this.isObjectChangeQueued = true;
+    writeTask(() => {
+      if (!this.isObjectChangeQueued) return; // Disconnected in the meantime.
+      this.isObjectChangeQueued = false;
+      this.writeObjectChange();
     });
+  }
+
+  /**
+   * Moves the labels above collaborators' selections in place while their objects are dragged. Re-renders only
+   * when a label appears or goes, or a drawing tip moves a cursor.
+   */
+  private writeObjectChange(): void {
+    this.refreshRemoteSelections(this.remoteCursors);
+    this.scheduleIdleCheck();
+
+    const anchors = new Map<number, UpmadePoint>();
+    let tracksObject = false;
+    for (const cursor of this.remoteCursors.values()) {
+      if (cursor.activeObjectId) tracksObject = true;
+      const anchor = this.getSelectionAnchor(cursor);
+      if (anchor) anchors.set(cursor.clientId, this.worldToScreen(anchor.x, anchor.y));
+    }
+
+    let needsRender = tracksObject || anchors.size !== this.renderedLabelPositions.size;
+    for (const [clientId, position] of anchors) {
+      if (needsRender) break;
+      const rendered = this.renderedLabelPositions.get(clientId);
+      const element = this.selectionLabelElements.get(clientId);
+      if (!rendered || !element) {
+        needsRender = true;
+      } else if (rendered.x !== position.x || rendered.y !== position.y) {
+        this.writeSelectionLabelPosition(element, position);
+        this.renderedLabelPositions.set(clientId, position);
+      }
+    }
+
+    if (needsRender) this.objectVersion++;
+  }
+
+  private writeSelectionLabelPosition(element: HTMLElement, position: UpmadePoint): void {
+    element.style.transform = `translate(${position.x}px, ${position.y}px)`;
+  }
+
+  /**
+   * Keeps the element of a collaborator's selection label, and writes the rendered position onto it: a position
+   * written in place may differ from the one Stencil last rendered, so a re-render to that one would not apply it.
+   */
+  private setSelectionLabelElement(clientId: number, element: HTMLElement | null | undefined, position: UpmadePoint): void {
+    if (element) {
+      this.selectionLabelElements.set(clientId, element);
+      this.writeSelectionLabelPosition(element, position);
+    } else {
+      this.selectionLabelElements.delete(clientId);
+    }
   }
 
   private getActiveObjectTip(objectId: string): { x: number; y: number } | null {
@@ -306,6 +362,7 @@ export class UpmadeAwarenessCursors {
     void this.objectVersion;
 
     const cursors = Array.from(this.remoteCursors.values());
+    this.renderedLabelPositions.clear();
 
     return (
       <Host>
@@ -352,11 +409,14 @@ export class UpmadeAwarenessCursors {
           if (!selectionAnchor) return null;
 
           const anchor = this.worldToScreen(selectionAnchor.x, selectionAnchor.y);
+          const clientId = remoteCursor.clientId;
+          this.renderedLabelPositions.set(clientId, anchor);
           return (
             <div
-              key={`selection-label-${remoteCursor.clientId}`}
+              key={`selection-label-${clientId}`}
               class="awareness-selection-label"
               style={{ transform: `translate(${anchor.x}px, ${anchor.y}px)` }}
+              ref={el => this.setSelectionLabelElement(clientId, el, anchor)}
             >
               <CursorLabel
                 text={this.getUserDisplayName(remoteCursor.user)}
