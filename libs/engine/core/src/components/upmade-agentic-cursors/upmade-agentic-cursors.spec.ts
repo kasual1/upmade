@@ -365,7 +365,7 @@ describe('UpmadeAgenticCursors', () => {
     const drawn = flatten(root).filter(node => node.$attrs$?.['data-cursor-id'] === 'agent' && node.$key$?.startsWith('agentic-cursor-'));
 
     expect(drawn.map(node => node.$key$)).toEqual(['agentic-cursor-agent', 'agentic-cursor-r:7:agent']);
-    expect(byClass(root, 'is-remote').length).toBeGreaterThanOrEqual(2); // the cursor and its dashed outline
+    expect(byClass(root, 'is-remote').length).toBeGreaterThanOrEqual(2); // the cursor and its outline
     const texts = byClass(root, 'cursor-label-text').map(node => (node.$children$?.[0] as { $text$?: string } | undefined)?.$text$);
     expect(texts).toContain('Remote work');
   });

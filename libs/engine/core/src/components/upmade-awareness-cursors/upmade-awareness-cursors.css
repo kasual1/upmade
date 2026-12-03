@@ -74,13 +74,15 @@
               height var(--upmade-awareness-cursor-transition-duration, 100ms) ease-out;
 }
 
-/* While a collaborator has objects selected, their label sits just above the selection's top-left corner; the cursor stays with the pointer. */
+/*
+ * While a collaborator has objects selected, their label sits just above the selection's top-left corner; the cursor stays with the pointer.
+ * It moves in the same frame as the selection, so its transform is not transitioned: a transition would trail the selection while dragged.
+ */
 .awareness-selection-label {
   position: absolute;
   top: 0;
   left: 0;
   will-change: transform;
-  transition: transform var(--upmade-awareness-cursor-transition-duration, 100ms) ease-out;
 }
 
 .awareness-selection-label .cursor-label {
