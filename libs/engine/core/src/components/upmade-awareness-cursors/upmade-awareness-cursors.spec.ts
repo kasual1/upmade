@@ -788,6 +788,29 @@ describe('UpmadeAwarenessCursors', () => {
       });
     });
 
+    it("lifts the label above the titlebar of a selected object at the selection's top, like an agent's labels", () => {
+      mockCore = createMockCore({ scale: 2 });
+      component.core = mockCore;
+      const withBox = (polygon: ReturnType<typeof polygonAt>, x: number, y: number) => ({ ...polygon, rotatedBoundingBox: { x, y } });
+      const titled = withBox(polygonAt(100, 80, 50, 50), 100, 80);
+      const lower = withBox(polygonAt(60, 120, 20, 20), 60, 120);
+      (mockCore as any).objectTitlebarManager = {
+        isEnabled: true,
+        getTitlebarLift: jest.fn((object: unknown) => (object === titled ? 32 : 0)),
+      };
+      const callback = setup([makeGroup({ objectIds: ['a', 'b'], clientId: 2 })], { a: titled, b: lower });
+      callback(createAwarenessStates([
+        { clientId: 2, user: { id: 'other', name: 'Other', color: '#00ff00' }, cursor: { x: 400, y: 300 } },
+      ]));
+
+      // 32px of titlebar at scale 2 lifts the label 16 world units.
+      expect((component as any).getSelectionAnchor(component.remoteCursors.get(2))).toEqual({ x: 60, y: 64 });
+
+      // A titlebar on an object below the selection's top does not lift it.
+      (mockCore as any).objectTitlebarManager.getTitlebarLift.mockImplementation((object: unknown) => (object === lower ? 32 : 0));
+      expect((component as any).getSelectionAnchor(component.remoteCursors.get(2))).toEqual({ x: 60, y: 80 });
+    });
+
     it('keeps the label above the selection when the pointer leaves the canvas', () => {
       const callback = setup([makeGroup({ objectIds: ['a'], clientId: 2 })], { a: polygonAt(20, 30, 10, 10) });
       callback(createAwarenessStates([

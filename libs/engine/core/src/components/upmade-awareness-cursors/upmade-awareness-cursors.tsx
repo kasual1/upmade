@@ -10,9 +10,9 @@ import {
   runCursorLabelAction,
   IUpmadeUser,
   UpmadeViewportOverlayHelper,
+  getSelectionLabelPoint,
 } from '@upmade/core';
 import { CursorArrow, CursorLabel, EdgeIndicator } from '../shared/cursor/cursor-visuals';
-import { getSelectionTopLeft } from '../shared/cursor/selection-anchor';
 
 const STALE_THRESHOLD_MS = 10_000;
 /** How long the cursor of a collaborator with a selection may rest before it hides; their label stays above the selection. */
@@ -157,13 +157,16 @@ export class UpmadeAwarenessCursors {
     this.remoteSelections = next;
   }
 
-  /** World point where a collaborator's label sits while they have objects selected: above the selection's top-left corner. */
+  /**
+   * World point where a collaborator's label sits while they have objects selected: above the selection's top-left corner,
+   * lifted above the titlebar of a selected object whose top edge is the selection's top, like an agent's labels.
+   */
   private getSelectionAnchor(cursor: UpmadeRemoteCursorState): UpmadePoint | null {
     const objectIds = this.remoteSelections.get(cursor.clientId);
     if (!objectIds || objectIds.length === 0) return null;
     const objects = this.core.store.objects;
     if (!objects) return null;
-    return getSelectionTopLeft(objectIds.map(id => objects.findById(id)));
+    return getSelectionLabelPoint(this.core, objectIds.map(id => objects.findById(id)));
   }
 
   private cleanupStaleCursors() {
