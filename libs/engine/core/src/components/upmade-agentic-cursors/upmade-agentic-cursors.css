@@ -186,11 +186,6 @@
   }
 }
 
-/* Agents of collaborators: dashed outlines, so local and remote work stand apart. */
-.agentic-selection.is-remote {
-  stroke-dasharray: 6 4;
-}
-
 /* While the agent has objects selected, its labels sit just above the selection's top-left corner; the arrow stays at the cursor. */
 .agentic-selection-label {
   position: absolute;
