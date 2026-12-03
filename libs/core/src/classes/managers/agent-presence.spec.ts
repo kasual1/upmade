@@ -201,6 +201,27 @@ describe('agent presence', () => {
       expect(sentAgents(map)[0]).toMatchObject({ id: 'player', attachedTo: null, position: { x: 120, y: 125 } });
     });
 
+    it('shares the caret of an agent that types into a text only while it has one', async () => {
+      const { core, map } = createCore();
+      core.agentBroadcaster.start();
+      core.agentManager.add(new UpmadeAgent({ id: 'writer', name: 'Writer' }));
+      await flushMicrotasks();
+      expect(sentAgents(map)[0]).not.toHaveProperty('caret');
+
+      core.agenticCursorManager.setCaret('writer', { objectId: 'note', isTyping: true });
+      const key = core.agenticCursorManager.get('writer')!.caret!.key;
+      jest.advanceTimersByTime(AGENT_BROADCAST_INTERVAL_MS);
+      expect(sentAgents(map)[0].caret).toEqual({ objectId: 'note', isTyping: true, key });
+
+      core.agenticCursorManager.setCaret('writer', { objectId: 'note', isTyping: false });
+      jest.advanceTimersByTime(AGENT_BROADCAST_INTERVAL_MS);
+      expect(sentAgents(map)[0].caret).toEqual({ objectId: 'note', isTyping: false, key });
+
+      core.agenticCursorManager.setCaret('writer', null);
+      jest.advanceTimersByTime(AGENT_BROADCAST_INTERVAL_MS);
+      expect(sentAgents(map)[0]).not.toHaveProperty('caret');
+    });
+
     it('marks an agent that went home at once, until its first flight out from there ends', async () => {
       const { core, map } = createCore();
       core.agentManager.setHomeRectProvider(() => ({ left: 900, top: 900, right: 1000, bottom: 1000 }));
@@ -323,6 +344,37 @@ describe('agent presence', () => {
         'https://example.com/a.png',
         '/avatars/b.png',
         'data:image/png;base64,AAAA',
+        null,
+        null,
+        null,
+      ]);
+    });
+
+    it('keeps the caret of a remote agent only with an object id, and its key only as a whole number', () => {
+      const { core } = createCore();
+      const carets = [
+        { objectId: 'note', isTyping: true, key: 3 },
+        { objectId: 'note', isTyping: 'yes', key: '3' },
+        { objectId: 'note', key: 7.9 },
+        { objectId: 'note', key: -4 },
+        { objectId: '' },
+        { objectId: 'x'.repeat(10_000), isTyping: true },
+        { objectId: 42 },
+        'note',
+        null,
+      ];
+      core.remoteAgentManager.handleAwarenessStates(
+        new Map([[2, { agents: carets.map((caret, index) => remoteAgent({ id: `a${index}`, caret })) }]]),
+        1,
+      );
+
+      expect(core.remoteAgentManager.getAll().map((agent: { caret?: unknown }) => agent.caret ?? null)).toEqual([
+        { objectId: 'note', isTyping: true, key: 3 },
+        { objectId: 'note', isTyping: false, key: 0 },
+        { objectId: 'note', isTyping: false, key: 7 },
+        { objectId: 'note', isTyping: false, key: 0 },
+        null,
+        null,
         null,
         null,
         null,

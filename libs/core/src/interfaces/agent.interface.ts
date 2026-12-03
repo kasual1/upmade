@@ -346,6 +346,8 @@ export interface UpmadeAwarenessAgent {
   selectedObjectIds: string[];
   /** Objects of the agent's running action. */
   claimedObjectIds: string[];
+  /** The text or shape the agent types or typed into: its caret shows at the end of the text. `key` is new for each typing. */
+  caret?: { objectId: string; isTyping: boolean; key: number };
   /**
    * The agent went home: it is flying back to its chip in the owner's home (the editor's chat box), waits behind it,
    * or is still on its first flight out from there. The chip shows only on the owner's screen, so collaborators don't

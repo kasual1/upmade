@@ -14,6 +14,13 @@ the top-left corner of the selection, while the arrow stays at the cursor until 
 movement or press); on deselect the labels return to the arrow, which shows again. Everything is keyed by the cursor key, so the same agent ID
 in two tabs never collides.
 
+While an agent types into a text or a shape, its caret shows at the end of the text in the agent's colour (drawn by
+the core's `UpmadeTextCaretManager`): solid while it types, blinking once it stops. While the caret is on screen,
+its labels sit at its top-right instead, and its arrow and its selection's outline around that text are hidden,
+until the agent's next action or move. The caret makes way while the person edits that text, and fades out once the
+agent has idled for `--upmade-agentic-cursor-fade-delay`, also for the `activeAgentId` agent and one with a status;
+the labels and the outline then return to the selection, or the labels to the arrow.
+
 Like a person's cursor, the cursor of an agent that has been idle for a while (no action, movement, press or status,
 for `--upmade-agentic-cursor-fade-delay`, 3.5s by default) fades, its edge indicator and labels with it. Unlike a
 person's, it stays faintly visible (`--upmade-agentic-cursor-faded-opacity`, 0.5) and clickable, and so do the

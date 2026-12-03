@@ -90,6 +90,7 @@ export class UpmadeAgentBroadcaster {
         pressCount: cursor.pressCount,
         selectedObjectIds: cursor.selectedObjectIds.slice(0, AGENT_BROADCAST_MAX_IDS),
         claimedObjectIds: actions.getClaimedObjectIds(agent.id).slice(0, AGENT_BROADCAST_MAX_IDS),
+        ...(cursor.caret ? { caret: { objectId: cursor.caret.objectId, isTyping: cursor.caret.isTyping, key: cursor.caret.key } } : {}),
         // Its chip shows only here: collaborators fade its cursor out rather than follow it there.
         ...(agents.isHomeForCollaborators(agent.id) ? { home: true as const } : {}),
       });

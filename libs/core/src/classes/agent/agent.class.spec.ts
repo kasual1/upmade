@@ -493,6 +493,24 @@ describe('UpmadeAgent', () => {
       expect(agent.state.position).toEqual({ x: 940, y: 1820 });
     });
 
+    it('starts the flight home from its labels at the caret of the text it typed into, before its selection', async () => {
+      setHomeWithChips({ a: rect(920, 1810, 40, 20) });
+      const shape = addShape(100, 100, 200, 120);
+      const agent = add(new UpmadeAgent({ id: 'a', name: 'A', speed: 200 }));
+      await settle(agent.perform({ type: 'select', objectIds: [shape.id] }));
+      core.agenticCursorManager.setPosition('a', { x: 600, y: 600 });
+      // Where the overlay put its labels while the caret shows.
+      core.textCaretManager = { getAgentLabelPoint: jest.fn((key: string) => (key === 'a' ? { x: 1200, y: 300 } : null)) };
+
+      core.store.selectionGroup = { objectIds: [shape.id] };
+      await step();
+
+      const position = core.agenticCursorManager.get('a')!.position;
+      expect(Math.hypot(position.x - 1200, position.y - 300)).toBeLessThan(20);
+      await flyUntilStill('a');
+      expect(agent.state.position).toEqual({ x: 940, y: 1820 });
+    });
+
     describe('for collaborators', () => {
       const stepUntil = async (done: () => boolean) => {
         for (let i = 0; i < 300 && !done(); i++) await step();

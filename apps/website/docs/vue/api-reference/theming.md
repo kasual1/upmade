@@ -262,6 +262,16 @@ The animation is purely visual: the object is at its place, with its opacity, fr
 
 `hoverBackgroundColor`, `selectedBackgroundColor`.
 
+## Text
+
+`caretColor`, `caretWidth`, `selectionBackgroundColor`, `selectionColor`.
+
+Applies to text objects and the text inside shapes, as the CSS variables `--upmade-text-caret-color`, `--upmade-text-caret-width`, `--upmade-text-selection-background-color`, and `--upmade-text-selection-color`. The caret is drawn over the text while it is edited: `caretWidth` wide on screen at every zoom level, blinking, and solid while the user types. `caretColor` is unset by default, so the caret takes the color of the text. An agent that types into a text or a shape draws its caret in its own `color` instead, see [Cursor Label](./agent.md#cursor-label). The browser's own caret, in `caretColor`, shows instead on phones and tablets, during IME composition, while text is selected, in forced-colors mode, in a line with right-to-left text, and at a line wrap, where the browser may show it at the end of one line or at the start of the next.
+
+| Property | Light default | Dark default |
+|----------|---------------|--------------|
+| caretWidth | 2px | 2px |
+
 ## Text Input
 
 `background`, `borderColor`, `borderRadius`, `focusBorderColor`, `hoverBorderColor`, `labelColor`, `placeholderColor`, `selectionBackground`, `selectionColor`, `suffixBackground`, `suffixColor`, `textColor`.

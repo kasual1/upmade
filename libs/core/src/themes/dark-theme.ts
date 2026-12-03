@@ -52,6 +52,7 @@ export const darkTheme: UpmadeTheme = {
   },
 
   text: {
+    caretWidth: '2px',
     selectionBackgroundColor: '#FF6AB5',
     selectionColor: '#ffffff',
   },

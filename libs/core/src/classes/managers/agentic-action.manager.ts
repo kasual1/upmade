@@ -315,6 +315,10 @@ export class UpmadeAgenticActionManager implements UpmadeAgenticRunHost {
       cursors.stopAnimation(run.cursorId);
     }
     cursors.setPressed(run.cursorId, false);
+    // A caret stays only on a text the agent finished typing into.
+    if (outcome.kind !== 'commit') {
+      cursors.setCaret(run.cursorId, null);
+    }
     run.rejectWaiters();
     run.removeAbortListener();
 
@@ -540,8 +544,9 @@ export class UpmadeAgenticActionManager implements UpmadeAgenticRunHost {
       run.map = map;
       this.bindMap(map);
 
-      // A new action: the label no longer says why the last one stopped.
+      // A new action: the label no longer says why the last one stopped, and the agent leaves the text it typed into.
       cursors.setNotice(run.cursorId, null);
+      cursors.setCaret(run.cursorId, null);
       // Take over the cursor: a host move still running is cancelled.
       run.hostMoveGeneration = cursors.getHostMoveGeneration(run.cursorId);
       cursors.stopAnimation(run.cursorId);

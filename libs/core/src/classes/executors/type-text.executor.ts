@@ -39,6 +39,11 @@ export async function typeInto(run: UpmadeAgenticActionRun, objectId: string, te
     }
   };
 
+  // The agent's caret shows at the end of the text: solid while it types, blinking after. Never for a stopped run,
+  // whose end has already cleared it.
+  run.assertActive();
+  cursors.setCaret(run.cursorId, { objectId, isTyping: true });
+
   if (characters.length > 0) {
     const duration = (characters.length / (AGENTIC_ACTION_TYPING_CPS * run.speedFactor)) * 1000;
     await run.animate(
@@ -65,6 +70,8 @@ export async function typeInto(run: UpmadeAgenticActionRun, objectId: string, te
     run.map!.update(object);
   });
   follow();
+  run.assertActive();
+  cursors.setCaret(run.cursorId, { objectId, isTyping: false });
 }
 
 /** `typeText`: clicks into a text or shape and types. */
