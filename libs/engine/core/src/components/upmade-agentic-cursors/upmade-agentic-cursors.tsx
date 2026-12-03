@@ -3,8 +3,11 @@ import { UpmadeCore, UpmadeAgenticCursor, UpmadeLine, UpmadePoint, UpmadeViewpor
 import { CursorArrow, CursorLabel, EdgeIndicator } from '../shared/cursor/cursor-visuals';
 import { runCursorLabelAction, UpmadeCursorLabelAction } from '@upmade/core';
 
-/** A cursor to draw: a local agent (key = its ID) or a collaborator's agent (key = `r:<client>:<id>`). */
-type DrawnCursor = UpmadeAgenticCursor & { key: string; isRemote?: boolean };
+/**
+ * A cursor to draw: a local agent (key = its ID) or a collaborator's agent (key = `r:<client>:<id>`), which is `home`
+ * while its owner sent it home.
+ */
+type DrawnCursor = UpmadeAgenticCursor & { key: string; isRemote?: boolean; home?: boolean };
 
 interface RenderedPosition {
   x: number;
@@ -16,6 +19,8 @@ interface RenderedPosition {
   behindHome: boolean;
   /** Whether the cursor was faded out: the agent had been idle for a while. */
   faded: boolean;
+  /** Whether the cursor was fading out as its agent went home (a collaborator's agent). */
+  home: boolean;
 }
 
 /** How long an agent idles before its cursor fades out, when `--upmade-agentic-cursor-fade-delay` is not set. */
@@ -31,6 +36,12 @@ const parseCssTime = (value: string): number | undefined => {
   const amount = parseFloat(match[1]) * (match[2] === 's' ? 1000 : 1);
   return Number.isFinite(amount) ? amount : undefined;
 };
+
+/**
+ * How long a collaborator's agent that went home takes to fade out, and to fade in when it is back, when
+ * `--upmade-agentic-cursor-fade-duration` is not set.
+ */
+const DEFAULT_FADE_DURATION_MS = 600;
 
 /** Size of the engine's selection handles when `--upmade-selection-handle-size` is not set. */
 const DEFAULT_HANDLE_SIZE_PX = 6;
@@ -48,6 +59,11 @@ const DEFAULT_HANDLE_SIZE_PX = 6;
  * person's, it stays faintly visible (`--upmade-agentic-cursor-faded-opacity`, 0.5) and clickable, and so do the
  * outlines and handle of its selection. It shows fully again
  * as soon as the agent acts. The `activeAgentId` agent never fades.
+ *
+ * A collaborator's agent that its owner sent home (e.g. with the "X" on its label) does not fly to its chip, which
+ * shows only on the owner's screen: it fades out where it is, over `--upmade-agentic-cursor-fade-duration` (600ms),
+ * labels and the outlines and handle of its selection with it, even when its owner removes it meanwhile. It stays hidden
+ * until its first flight out from home ends, and fades in there.
  *
  * Structural changes (added/removed cursors, name, color, icon, status, selections) re-render through
  * Stencil. Per-frame movement of on-screen cursors, outlines and handles is written directly to the
@@ -105,6 +121,23 @@ export class UpmadeAgenticCursors {
   private fadeTimerAt = Infinity;
   /** The fade delay read on the last render. */
   private fadeDelay = DEFAULT_FADE_DELAY_MS;
+  /** The fade duration read on the last render. */
+  private fadeDuration = DEFAULT_FADE_DURATION_MS;
+  /**
+   * Collaborators' agents that went home, by cursor key: since when (`-Infinity` when they were not shown then, so
+   * they hide at once) and how they show while they fade out, also once their owner removed them.
+   */
+  private readonly homeFades = new Map<string, { since: number; cursor: DrawnCursor }>();
+  /**
+   * When collaborators' agents that are back from home started to fade in, by cursor key. Elements drawn for them later
+   * (e.g. its edge indicator as it leaves the view) join the fade where it is, so they all end together.
+   */
+  private readonly returningSince = new Map<string, number>();
+  /** The remote agent manager's `generation` last seen: it changes on a workspace switch. */
+  private remoteGeneration?: number;
+  /** Re-renders when the next agent has faded out going home, or in coming back. */
+  private homeTimer?: ReturnType<typeof setTimeout>;
+  private homeTimerAt = Infinity;
 
   connectedCallback() {
     const local = this.core.agenticCursorManager;
@@ -124,13 +157,25 @@ export class UpmadeAgenticCursors {
     this.unsubscribers.forEach(unsubscribe => unsubscribe());
     this.unsubscribers = [];
     this.clearFadeTimer();
+    this.clearHomeTimer();
   }
 
   /** Local cursors first, then collaborators' agents. */
-  private getCursors(): DrawnCursor[] {
+  private getLiveCursors(): DrawnCursor[] {
     const local: DrawnCursor[] = this.core.agenticCursorManager.getAll().map(cursor => ({ ...cursor, key: cursor.id }));
     const remote: DrawnCursor[] = this.core.remoteAgentManager?.getAll() ?? [];
     return [...local, ...remote];
+  }
+
+  /** The live cursors, then those of collaborators' agents that were removed while they faded out going home. */
+  private getCursors(): DrawnCursor[] {
+    const live = this.getLiveCursors();
+    if (this.homeFades.size === 0) return live;
+    const keys = new Set(live.map(cursor => cursor.key));
+    const gone = Array.from(this.homeFades.entries())
+      .filter(([key]) => !keys.has(key))
+      .map(([, fade]) => fade.cursor);
+    return [...live, ...gone];
   }
 
   /**
@@ -151,7 +196,10 @@ export class UpmadeAgenticCursors {
   private writeFrame() {
     const state = this.core.store.state;
     let needsRender = false;
-    const cursorsList = this.getCursors();
+    const now = Date.now();
+    // A collaborator's agent that went home and has faded out is not drawn (see `render()`).
+    if (this.forgetLeftWorkspace()) needsRender = true;
+    const cursorsList = this.getCursors().filter(cursor => this.isShown(cursor, now));
     // Read on render only: frames must not recompute styles.
     const fadeDelay = this.fadeDelay;
 
@@ -211,9 +259,10 @@ export class UpmadeAgenticCursors {
       const previous = this.renderedPositions.get(cursor.key);
       const idle = !!label && this.isIdle(cursor);
       const behindHome = this.isBehindHome(cursor, screen);
-      const faded = this.isFaded(cursor, Date.now(), fadeDelay);
+      const home = !!cursor.home;
+      const faded = !home && this.isFaded(cursor, now, fadeDelay);
 
-      if (previous && (previous.idle !== idle || previous.behindHome !== behindHome || previous.faded !== faded)) {
+      if (previous && (previous.idle !== idle || previous.behindHome !== behindHome || previous.faded !== faded || previous.home !== home)) {
         // Hidden in this very frame as the tip reaches the chip, not a frame later with the re-render.
         if (behindHome && !previous.behindHome) this.cursorElements.get(cursor.key)?.classList.add('is-behind-home');
         needsRender = true;
@@ -224,7 +273,7 @@ export class UpmadeAgenticCursors {
       const element = this.cursorElements.get(cursor.key);
       if (inViewport && previous?.inViewport && element) {
         element.style.transform = `translate(${screen.x}px, ${screen.y}px)`;
-        this.renderedPositions.set(cursor.key, { x: screen.x, y: screen.y, inViewport, idle, behindHome, faded });
+        this.renderedPositions.set(cursor.key, { x: screen.x, y: screen.y, inViewport, idle, behindHome, faded, home });
       } else {
         needsRender = true;
       }
@@ -238,8 +287,18 @@ export class UpmadeAgenticCursors {
   render() {
     void this.version;
     const state = this.core.store.state;
+    const now = Date.now();
+    const fadeDuration = (this.fadeDuration = this.getFadeDuration());
+    this.forgetLeftWorkspace();
+    this.updateHomeFades(this.getLiveCursors(), now, fadeDuration);
     const all = this.getCursors();
-    const cursors = all.filter(cursor => cursor.visible);
+    // A collaborator's agent that went home shows only while it fades out.
+    const cursors = all.filter(cursor => cursor.visible && this.isShown(cursor, now));
+    const homeKeys = new Set(cursors.filter(cursor => cursor.home).map(cursor => cursor.key));
+    const returningKeys = new Set(Array.from(this.returningSince.keys()));
+    const returnStyle = (key: string): Record<string, string> =>
+      this.returningSince.has(key) ? { '--agentic-cursor-return-delay': `${this.returningSince.get(key)! - now}ms` } : {};
+    this.scheduleHome(now);
 
     const renderedKeys = new Set(cursors.map(cursor => cursor.key));
     for (const key of Array.from(this.renderedPositions.keys())) {
@@ -249,10 +308,13 @@ export class UpmadeAgenticCursors {
     for (const key of Array.from(this.lastActiveAt.keys())) {
       if (!renderedKeys.has(key)) this.lastActiveAt.delete(key);
     }
-    const now = Date.now();
     const fadeDelay = (this.fadeDelay = this.getFadeDelay());
-    const fadedKeys = new Set(cursors.filter(cursor => this.isFaded(cursor, now, fadeDelay)).map(cursor => cursor.key));
-    this.scheduleFade(cursors, now, fadeDelay);
+    const fadedKeys = new Set(cursors.filter(cursor => !cursor.home && this.isFaded(cursor, now, fadeDelay)).map(cursor => cursor.key));
+    this.scheduleFade(
+      cursors.filter(cursor => !cursor.home),
+      now,
+      fadeDelay,
+    );
     const labels = cursors
       .map(cursor => ({ cursor, position: this.getSelectionLabelPosition(cursor) }))
       .filter((label): label is { cursor: DrawnCursor; position: UpmadePoint } => !!label.position && this.hasLabels(label.cursor));
@@ -267,7 +329,7 @@ export class UpmadeAgenticCursors {
     for (const cursor of all) {
       if (!this.playedPressCounts.has(cursor.key)) {
         this.playedPressCounts.set(cursor.key, cursor.isPressed ? cursor.pressCount - 1 : cursor.pressCount);
-      } else if (!cursor.visible) {
+      } else if (!cursor.visible || !this.isShown(cursor, now)) {
         this.playedPressCounts.set(cursor.key, cursor.pressCount);
       }
     }
@@ -288,11 +350,17 @@ export class UpmadeAgenticCursors {
             {selections.map(selection => (
               <polygon
                 key={`agentic-selection-${selection.key}`}
-                class={{ 'agentic-selection': true, 'is-remote': selection.isRemote, 'is-faded': fadedKeys.has(selection.cursorKey) }}
+                class={{
+                  'agentic-selection': true,
+                  'is-remote': selection.isRemote,
+                  'is-faded': fadedKeys.has(selection.cursorKey),
+                  'is-home': homeKeys.has(selection.cursorKey),
+                  'is-returning': returningKeys.has(selection.cursorKey),
+                }}
                 data-cursor-id={selection.cursorId}
                 data-object-id={selection.objectId}
                 points={selection.points}
-                style={{ '--agentic-cursor-color': selection.color }}
+                style={{ '--agentic-cursor-color': selection.color, ...returnStyle(selection.cursorKey) }}
                 ref={el => this.setSelectionElement(selection.key, el as SVGPolygonElement | undefined)}
               />
             ))}
@@ -300,10 +368,16 @@ export class UpmadeAgenticCursors {
             {handles.map(handle => (
               <g
                 key={`agentic-rotation-handle-${handle.key}`}
-                class={{ 'agentic-rotation-handle': true, 'is-remote': handle.isRemote, 'is-faded': fadedKeys.has(handle.cursorKey) }}
+                class={{
+                  'agentic-rotation-handle': true,
+                  'is-remote': handle.isRemote,
+                  'is-faded': fadedKeys.has(handle.cursorKey),
+                  'is-home': homeKeys.has(handle.cursorKey),
+                  'is-returning': returningKeys.has(handle.cursorKey),
+                }}
                 data-cursor-id={handle.cursorId}
                 data-object-id={handle.objectId}
-                style={{ '--agentic-cursor-color': handle.color }}
+                style={{ '--agentic-cursor-color': handle.color, ...returnStyle(handle.cursorKey) }}
               >
                 <line
                   class="agentic-rotation-handle-stem"
@@ -327,9 +401,15 @@ export class UpmadeAgenticCursors {
         {labels.map(({ cursor, position }) => (
           <div
             key={`agentic-selection-label-${cursor.key}`}
-            class={{ 'agentic-selection-label': true, 'is-remote': !!cursor.isRemote, 'is-faded': fadedKeys.has(cursor.key) }}
+            class={{
+              'agentic-selection-label': true,
+              'is-remote': !!cursor.isRemote,
+              'is-faded': fadedKeys.has(cursor.key),
+              'is-home': homeKeys.has(cursor.key),
+              'is-returning': returningKeys.has(cursor.key),
+            }}
             data-cursor-id={cursor.id}
-            style={{ transform: `translate(${position.x}px, ${position.y}px)`, '--agentic-cursor-color': cursor.color }}
+            style={{ transform: `translate(${position.x}px, ${position.y}px)`, '--agentic-cursor-color': cursor.color, ...returnStyle(cursor.key) }}
             ref={el => this.setSelectionLabelElement(cursor.key, el)}
           >
             {this.renderLabels(cursor)}
@@ -343,13 +423,15 @@ export class UpmadeAgenticCursors {
           const idle = labelsAtSelection && this.isIdle(cursor);
           const behindHome = this.isBehindHome(cursor, screen);
           const faded = fadedKeys.has(cursor.key);
-          this.renderedPositions.set(cursor.key, { x: screen.x, y: screen.y, inViewport, idle, behindHome, faded });
+          const home = homeKeys.has(cursor.key);
+          const returning = returningKeys.has(cursor.key);
+          this.renderedPositions.set(cursor.key, { x: screen.x, y: screen.y, inViewport, idle, behindHome, faded, home });
 
           if (inViewport) {
-            return this.renderCursor(cursor, screen.x, screen.y, labelsAtSelection, idle, behindHome, faded);
+            return this.renderCursor(cursor, screen.x, screen.y, labelsAtSelection, idle, behindHome, faded, home, returning && returnStyle(cursor.key));
           }
           if (this.showEdgeIndicators) {
-            return this.renderEdgeIndicator(cursor, screen.x, screen.y, idle, faded);
+            return this.renderEdgeIndicator(cursor, screen.x, screen.y, idle, faded, home, returning && returnStyle(cursor.key));
           }
           return null;
         })}
@@ -425,6 +507,95 @@ export class UpmadeAgenticCursors {
     return !!rect && screen.x >= rect.left && screen.x <= rect.right && screen.y >= rect.top && screen.y <= rect.bottom;
   }
 
+  /**
+   * Notes which collaborators' agents went home (from when they fade out) and which are back (they fade in), and forgets
+   * the removed ones that have faded out. A cursor that was not shown as it went home (e.g. it was first seen at home)
+   * hides at once.
+   */
+  private updateHomeFades(live: DrawnCursor[], now: number, fadeDuration: number) {
+    const liveKeys = new Set<string>();
+    for (const cursor of live) {
+      liveKeys.add(cursor.key);
+      const fade = this.homeFades.get(cursor.key);
+      if (cursor.home) {
+        const previous = this.renderedPositions.get(cursor.key);
+        const since = fade ? fade.since : previous && !previous.home ? now : -Infinity;
+        this.homeFades.set(cursor.key, { since, cursor });
+        this.returningSince.delete(cursor.key);
+      } else if (fade) {
+        this.homeFades.delete(cursor.key);
+        this.returningSince.set(cursor.key, now);
+      }
+    }
+    this.homeFades.forEach((fade, key) => {
+      if (!liveKeys.has(key) && now >= fade.since + fadeDuration) this.homeFades.delete(key);
+    });
+    this.returningSince.forEach((since, key) => {
+      if (since + fadeDuration <= now || !liveKeys.has(key)) this.returningSince.delete(key);
+    });
+  }
+
+  /**
+   * After a workspace switch, forgets the collaborators' agents of the workspace that was left, also those still
+   * fading out going home. Returns whether there were any.
+   */
+  private forgetLeftWorkspace(): boolean {
+    const generation = this.core.remoteAgentManager?.generation;
+    if (generation === this.remoteGeneration) return false;
+    const hadAny = this.homeFades.size > 0 || this.returningSince.size > 0;
+    this.remoteGeneration = generation;
+    this.homeFades.clear();
+    this.returningSince.clear();
+    this.clearHomeTimer();
+    return hadAny;
+  }
+
+  /** Whether the cursor shows: always, unless it is a collaborator's agent that went home and has faded out. */
+  private isShown(cursor: DrawnCursor, now: number): boolean {
+    if (!cursor.home) return true;
+    const fade = this.homeFades.get(cursor.key);
+    return !!fade && now < fade.since + this.fadeDuration;
+  }
+
+  /** Re-renders when the next collaborator's agent has faded out going home, or in coming back. */
+  private scheduleHome(now: number) {
+    let next = Infinity;
+    this.homeFades.forEach(fade => {
+      const end = fade.since + this.fadeDuration;
+      if (end > now && end < next) next = end;
+    });
+    this.returningSince.forEach(since => {
+      const end = since + this.fadeDuration;
+      if (end > now && end < next) next = end;
+    });
+    if (next === this.homeTimerAt) return;
+    this.clearHomeTimer();
+    if (!Number.isFinite(next)) return;
+    this.homeTimerAt = next;
+    this.homeTimer = setTimeout(() => {
+      this.homeTimer = undefined;
+      this.homeTimerAt = Infinity;
+      this.version++;
+    }, next - now);
+  }
+
+  private clearHomeTimer() {
+    if (this.homeTimer !== undefined) clearTimeout(this.homeTimer);
+    this.homeTimer = undefined;
+    this.homeTimerAt = Infinity;
+  }
+
+  /** `--upmade-agentic-cursor-fade-duration` (or its global variant) in ms, 600ms by default. */
+  private getFadeDuration(): number {
+    const host = this.host;
+    if (!host || typeof getComputedStyle !== 'function') return DEFAULT_FADE_DURATION_MS;
+    const style = getComputedStyle(host);
+    const duration =
+      parseCssTime(style.getPropertyValue('--upmade-agentic-cursor-fade-duration')) ??
+      parseCssTime(style.getPropertyValue('--upmade-global-agentic-cursor-fade-duration'));
+    return duration !== undefined && Number.isFinite(duration) ? duration : DEFAULT_FADE_DURATION_MS;
+  }
+
   /** Whether the agent is doing nothing: no running or queued action, no movement and no press. */
   private isIdle(cursor: DrawnCursor): boolean {
     return !cursor.isMoving && !cursor.isPressed && !cursor.activeAction && cursor.queueLength === 0;
@@ -486,8 +657,20 @@ export class UpmadeAgenticCursors {
    * `labelsAtSelection`: the labels are drawn above the agent's selection, so the arrow shows alone.
    * `idle`: the agent is idle as well, so the arrow is hidden too.
    * `faded`: the agent has been idle for a while, so the whole cursor fades out.
+   * `home`: a collaborator's agent went home, so the whole cursor fades out entirely; `returning`: it is back and fades
+   * in, with the style that joins the fade where it is.
    */
-  private renderCursor(cursor: DrawnCursor, screenX: number, screenY: number, labelsAtSelection: boolean, idle: boolean, behindHome = false, faded = false) {
+  private renderCursor(
+    cursor: DrawnCursor,
+    screenX: number,
+    screenY: number,
+    labelsAtSelection: boolean,
+    idle: boolean,
+    behindHome = false,
+    faded = false,
+    home = false,
+    returning: Record<string, string> | false = false,
+  ) {
     return (
       <div
         key={`agentic-cursor-${cursor.key}`}
@@ -501,9 +684,11 @@ export class UpmadeAgenticCursors {
           'is-idle': idle,
           'is-behind-home': behindHome,
           'is-faded': faded,
+          'is-home': home,
+          'is-returning': !!returning,
         }}
         data-cursor-id={cursor.id}
-        style={{ transform: `translate(${screenX}px, ${screenY}px)`, '--agentic-cursor-color': cursor.color }}
+        style={{ transform: `translate(${screenX}px, ${screenY}px)`, '--agentic-cursor-color': cursor.color, ...(returning || {}) }}
         ref={el => this.setCursorElement(cursor.key, el)}
       >
         {/* Re-keyed on every press so the ripple animation restarts; a played ripple is not rendered again. */}
@@ -520,7 +705,15 @@ export class UpmadeAgenticCursors {
     );
   }
 
-  private renderEdgeIndicator(cursor: DrawnCursor, screenX: number, screenY: number, idle: boolean, faded = false) {
+  private renderEdgeIndicator(
+    cursor: DrawnCursor,
+    screenX: number,
+    screenY: number,
+    idle: boolean,
+    faded = false,
+    home = false,
+    returning: Record<string, string> | false = false,
+  ) {
     const clamped = UpmadeViewportOverlayHelper.clampToEdge(this.core.store.state, screenX, screenY, this.edgeIndicatorPadding);
     return (
       <EdgeIndicator
@@ -532,7 +725,8 @@ export class UpmadeAgenticCursors {
         color={cursor.color}
         label={cursor.name ? UpmadeViewportOverlayHelper.getInitials(cursor.name) : '•'}
         icon={cursor.cursorIcon}
-        classes={{ 'agentic-edge-indicator': true, 'is-idle': idle, 'is-faded': faded }}
+        classes={{ 'agentic-edge-indicator': true, 'is-idle': idle, 'is-faded': faded, 'is-home': home, 'is-returning': !!returning }}
+        styles={returning || undefined}
       />
     );
   }

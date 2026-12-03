@@ -346,6 +346,13 @@ export interface UpmadeAwarenessAgent {
   selectedObjectIds: string[];
   /** Objects of the agent's running action. */
   claimedObjectIds: string[];
+  /**
+   * The agent went home: it is flying back to its chip in the owner's home (the editor's chat box), waits behind it,
+   * or is still on its first flight out from there. The chip shows only on the owner's screen, so collaborators don't
+   * follow the cursor there: they fade it out where it was and show it again where that first flight ends. Omitted
+   * otherwise.
+   */
+  home?: true;
 }
 
 /** An agent of a collaborator as reported in `agentsChange` (`isRemote: true`). */
@@ -355,6 +362,11 @@ export interface UpmadeRemoteAgentPresence extends Omit<UpmadeAgentPresence, 'is
   clientId: number;
   /** The collaborator whose tab runs the agent, when known. */
   hostUser?: { id: string; displayName?: string; color?: string };
+  /**
+   * The collaborator sent the agent home (e.g. with the "X" on its cursor label), or it has not left its chip yet: its
+   * cursor is hidden here until it is back at work. The agent stays on the board. Omitted otherwise.
+   */
+  isHome?: true;
 }
 
 /**
