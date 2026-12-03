@@ -308,6 +308,61 @@ describe('UpmadeObjectTitlebarManager', () => {
     });
   });
 
+  describe('collaborator selections', () => {
+    const setCollaborators = (groups: Array<{ userId: string; clientId: number; objectIds: string[] }>, states: Array<[number, Record<string, unknown>]>) => {
+      mockCore.user = { id: 'me' };
+      mockCore.store.objects.localClientId = 1;
+      mockCore.store.objects.awareness = { getStates: () => new Map(states) };
+      const selectionGroups = groups.map(props => Object.assign(Object.create(UpmadeSelectionGroup.prototype), props));
+      mockCore.store.objects.filter = (predicate: (object: unknown) => boolean) => [...objects.values(), ...selectionGroups].filter(predicate);
+    };
+
+    it("gives the titlebar of an object a collaborator has selected that collaborator's color, after agents", () => {
+      createObject('a');
+      createObject('b');
+      createObject('c');
+      mockCore.agenticCursorManager = { getAll: () => [{ visible: true, color: 'gold', selectedObjectIds: ['a'] }] };
+      setCollaborators([{ userId: 'other', clientId: 2, objectIds: ['a', 'b'] }], [[2, { user: { id: 'other', color: 'pink' } }]]);
+
+      expect(manager.resolveTitlebars(Array.from(objects.values())).map(titlebar => [titlebar.owner.id, titlebar.agentColor])).toEqual([
+        ['a', 'gold'],
+        ['b', 'pink'],
+        ['c', undefined],
+      ]);
+    });
+
+    it("colors a group whose child a collaborator has selected, but not for the user's own selection", () => {
+      createObject('child');
+      createGroup('group', ['child']);
+      createObject('mine');
+      setCollaborators(
+        [
+          { userId: 'other', clientId: 2, objectIds: ['child'] },
+          { userId: 'me', clientId: 1, objectIds: ['mine'] },
+        ],
+        [
+          [1, { user: { id: 'me', color: 'blue' } }],
+          [2, { user: { id: 'other', color: 'pink' } }],
+        ],
+      );
+
+      expect(manager.resolveTitlebars(Array.from(objects.values())).map(titlebar => [titlebar.owner.id, titlebar.agentColor])).toEqual([
+        ['group', 'pink'],
+        ['mine', undefined],
+      ]);
+    });
+
+    it("shows a collaborator's selected titlebar in active visibility mode, and lifts their label above it", () => {
+      setConfig({ visibility: 'active' });
+      const a = createObject('a');
+      createObject('b');
+      setCollaborators([{ userId: 'other', clientId: 2, objectIds: ['a'] }], [[2, { user: { id: 'other', color: 'pink' } }]]);
+
+      expect(manager.resolveTitlebars(Array.from(objects.values())).map(titlebar => titlebar.owner.id)).toEqual(['a']);
+      expect(manager.getTitlebarLift(a)).toBe(28 + 6);
+    });
+  });
+
   describe('getRotationHandleDistance', () => {
     let originalGetComputedStyle: unknown;
     let tokens: Record<string, string>;
