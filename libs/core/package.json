@@ -1,6 +1,6 @@
 {
   "name": "@upmade/core",
-  "version": "0.7.0-preview.1",
+  "version": "0.7.0-preview.2",
   "homepage": "https://upmade.io/",
   "description": "Framework-agnostic core of Upmade: objects, tools, sync, themes, locales and helpers shared by @upmade/engine and @upmade/editor.",
   "keywords": [
