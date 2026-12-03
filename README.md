@@ -33,9 +33,9 @@ It gives you a framework-neutral whiteboard foundation for creating interactive,
 
 ## Quick Start
 
-- [Angular](https://upmade.io/docs/angular/getting-started/quick-start)
-- [React](https://upmade.io/docs/react/getting-started/quick-start)
-- [Vue](https://upmade.io/docs/vue/getting-started/quick-start)
+- [Angular](https://upmade.io/docs/angular/getting-started/quick-start/)
+- [React](https://upmade.io/docs/react/getting-started/quick-start/)
+- [Vue](https://upmade.io/docs/vue/getting-started/quick-start/)
 
 ## Support us
 

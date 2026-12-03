@@ -51,6 +51,12 @@ jobs:
         env:
           Docusaurus_BASE_URL: /
 
+      # A page URL without its trailing slash is a redirect, which Search Console reports as "Page with redirect".
+      - name: Validate internal URLs
+        run: npm run test:urls -w apps/website
+        env:
+          Docusaurus_BASE_URL: /
+
       - name: Upload docs artifact
         uses: actions/upload-artifact@v7
         with:

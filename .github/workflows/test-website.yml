@@ -41,3 +41,6 @@ jobs:
 
       - name: Validate blog video output
         run: npm run test:videos-output -w apps/website
+
+      - name: Validate internal URLs
+        run: npm run test:urls -w apps/website

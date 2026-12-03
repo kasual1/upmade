@@ -6,7 +6,7 @@ Upmade is a framework-agnostic infinite canvas and collaborative whiteboard engi
 
 Upmade handles the hard parts of canvas-based applications — infinite pan/zoom, hit-testing, CRDT-based collaboration, undo/redo, and cross-browser rendering — so you can focus on your product's domain logic.
 
-**Full documentation:** [upmade.io/docs/angular/getting-started/quick-start](https://upmade.io/docs/angular/getting-started/quick-start)
+**Full documentation:** [upmade.io/docs/angular/getting-started/quick-start](https://upmade.io/docs/angular/getting-started/quick-start/)
 
 ## Installation
 
@@ -102,14 +102,14 @@ For optimal rendering and responsiveness on mobile devices, add this meta tag wi
 
 Upmade is composed of a small set of core concepts that work together to power your canvas experience:
 
-- **[Components](https://upmade.io/docs/angular/getting-started/basic-usage)** — Two entry points, a batteries-included editor and a headless engine, to match any integration style.
-- **[Tools](https://upmade.io/docs/angular/fundamentals/tools)** — State-machine interaction handlers that define how users draw, select, and manipulate the canvas.
-- **[Objects](https://upmade.io/docs/angular/fundamentals/objects)** — The visual building blocks on the canvas — paths, shapes, text, and images with shared spatial properties.
-- **[Workspaces](https://upmade.io/docs/angular/fundamentals/workspaces)** — Containers that manage an entire canvas collection, view state, and editor configuration.
-- **[Theming](https://upmade.io/docs/angular/customization/themes)** — Built-in light and dark themes with full CSS variable customization to match your brand.
-- **[Collaboration](https://upmade.io/docs/angular/advanced/collaboration)** — Real-time multi-user sync powered by Yjs CRDTs with pluggable transport providers.
+- **[Components](https://upmade.io/docs/angular/getting-started/basic-usage/)** — Two entry points, a batteries-included editor and a headless engine, to match any integration style.
+- **[Tools](https://upmade.io/docs/angular/fundamentals/tools/)** — State-machine interaction handlers that define how users draw, select, and manipulate the canvas.
+- **[Objects](https://upmade.io/docs/angular/fundamentals/objects/)** — The visual building blocks on the canvas — paths, shapes, text, and images with shared spatial properties.
+- **[Workspaces](https://upmade.io/docs/angular/fundamentals/workspaces/)** — Containers that manage an entire canvas collection, view state, and editor configuration.
+- **[Theming](https://upmade.io/docs/angular/customization/themes/)** — Built-in light and dark themes with full CSS variable customization to match your brand.
+- **[Collaboration](https://upmade.io/docs/angular/advanced/collaboration/)** — Real-time multi-user sync powered by Yjs CRDTs with pluggable transport providers.
 
-Learn more in the [full documentation](https://upmade.io/docs/angular/getting-started/basic-usage).
+Learn more in the [full documentation](https://upmade.io/docs/angular/getting-started/basic-usage/).
 
 ## License
 

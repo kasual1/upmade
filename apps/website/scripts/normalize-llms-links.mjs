@@ -1,3 +1,4 @@
+import { existsSync } from 'node:fs';
 import { readFile, writeFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { unified } from 'unified';
@@ -31,17 +32,32 @@ visit(parser.parse(index), (node) => {
 });
 if (pages.size === 0) throw new Error('No Markdown pages found in llms.txt');
 
+/**
+ * A root-relative link of a Markdown export as it must appear on the site: with the base URL, and with the trailing
+ * slash when it targets a page (a directory with an index.html in the build). The HTML pages get that slash from
+ * <Link>, but the exports keep the links as written, and a page URL without its slash is a 308 on Cloudflare Pages.
+ */
+function normalizeUrl(url) {
+  if (!url.startsWith('/') || url.startsWith('//')) return url;
+  const prefixed = url.startsWith(baseUrl) ? url : `${baseUrl.slice(0, -1)}${url}`;
+  const [, pathname, suffix] = prefixed.match(/^([^?#]*)(.*)$/s);
+  const relativePath = pathname.slice(baseUrl.length);
+  if (relativePath === '' || pathname.endsWith('/')) return prefixed;
+  const isPage = existsSync(fileURLToPath(new URL(`${decodeURI(relativePath)}/index.html`, buildRoot)));
+  return isPage ? `${pathname}/${suffix}` : prefixed;
+}
+
 let updated = 0;
 for (const page of pages) {
   const filePath = fileURLToPath(page);
   const content = await readFile(filePath, 'utf8');
-  if (baseUrl === '/') continue;
   const tree = parser.parse(content);
   const patches = [];
   visit(tree, (node) => {
     if (!['link', 'image', 'definition'].includes(node.type)) return;
-    if (!node.url.startsWith('/') || node.url.startsWith('//') || node.url.startsWith(baseUrl)) return;
-    node.url = `${baseUrl.slice(0, -1)}${node.url}`;
+    const url = normalizeUrl(node.url);
+    if (url === node.url) return;
+    node.url = url;
     const start = node.position?.start.offset;
     const end = node.position?.end.offset;
     if (start === undefined || end === undefined) throw new Error(`Missing link position in ${page}`);
