@@ -280,6 +280,13 @@ export class UpmadeShape extends UpmadeBaseObject<HTMLDivElement> {
         plugins: [keymap(baseKeymap)],
       }),
       editable: () => false,
+      // The caret is drawn by the core's text caret manager, which follows focus and IME composition.
+      handleDOMEvents: {
+        focus: () => this.handleCaretEvent(),
+        blur: () => this.handleCaretEvent(),
+        compositionstart: () => this.handleCaretEvent(),
+        compositionend: () => this.handleCaretEvent(),
+      },
       dispatchTransaction: transaction => {
         const newState = this.editor!.state.apply(transaction);
 
@@ -292,8 +299,16 @@ export class UpmadeShape extends UpmadeBaseObject<HTMLDivElement> {
             this._core.store.objects.update(this, { temporary: true });
           }
         }
+
+        this._core?.textCaretManager?.handleEditorUpdate(this, transaction);
       },
     });
+  }
+
+  /** Lets the text caret manager follow focus and IME composition; returns false so ProseMirror handles the event too. */
+  private handleCaretEvent(): boolean {
+    this._core?.textCaretManager?.handleEditorEvent(this);
+    return false;
   }
 
   /**

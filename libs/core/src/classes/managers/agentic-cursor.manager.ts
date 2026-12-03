@@ -2,6 +2,7 @@ import { UpmadeCore } from '../core/core.class';
 import {
   UpmadeAgenticCursor,
   UpmadeAgenticCursorNotice,
+  UpmadeAgenticCaret,
   UpmadeAgenticAttachment,
   UpmadeAgenticCursorDetachedEvent,
   UpmadeAgenticElementTarget,
@@ -67,6 +68,8 @@ interface AgenticCursorEntry {
   notice: UpmadeAgenticCursorNotice | null;
   /** Clears `notice` once it has shown long enough. */
   noticeTimer?: ReturnType<typeof setTimeout>;
+  /** The text or shape the agent typed into, until its next action or move. */
+  caret: UpmadeAgenticCaret | null;
 }
 
 /** How long an agent's label shows why it could not do what it was about to. */
@@ -100,6 +103,8 @@ export class UpmadeAgenticCursorManager {
   private _rafId: number | null = null;
   /** The last notice key handed out. */
   private _noticeKey = 0;
+  /** The last caret key handed out. */
+  private _caretKey = 0;
 
   constructor(core: UpmadeCore) {
     this._core = core;
@@ -149,6 +154,7 @@ export class UpmadeAgenticCursorManager {
       moveToken: 0,
       cancelLookup: null,
       notice: null,
+      caret: null,
     };
 
     this._cursors.set(id, entry);
@@ -174,6 +180,8 @@ export class UpmadeAgenticCursorManager {
     const destination = this.resolveTargetOrThrow(target);
     this.supersede(entry);
     entry.hostMoveGeneration++;
+    // The agent leaves the text it typed into.
+    this.setCaret(entry.id, null);
     return this.startMove(entry, target, destination, options, true);
   }
 
@@ -264,6 +272,20 @@ export class UpmadeAgenticCursorManager {
     if (!entry || (entry.activeAction === activeAction && entry.queueLength === queueLength)) return;
     entry.activeAction = activeAction;
     entry.queueLength = queueLength;
+    this.emitChange(id);
+  }
+
+  /**
+   * Sets the text or shape the agent types or typed into, where its caret shows; `null` removes the caret. Cleared by
+   * the agent's next action or move, and once the object is gone or the person edits it in this editor. @internal
+   */
+  setCaret(id: string, caret: Omit<UpmadeAgenticCaret, 'key'> | null): void {
+    const entry = this._cursors.get(id);
+    const previous = entry?.caret ?? null;
+    if (!entry || (previous?.objectId === caret?.objectId && previous?.isTyping === caret?.isTyping)) return;
+    // The caret stays the same one as the agent stops typing; typing again, or into another text, makes a new one.
+    const isSame = !!previous && !!caret && previous.objectId === caret.objectId && previous.isTyping && !caret.isTyping;
+    entry.caret = caret ? { objectId: caret.objectId, isTyping: caret.isTyping, key: isSame ? previous.key : ++this._caretKey } : null;
     this.emitChange(id);
   }
 
@@ -384,6 +406,16 @@ export class UpmadeAgenticCursorManager {
     let structuralChange = false;
 
     this._cursors.forEach(entry => {
+      if (entry.caret) {
+        const typedInto = this._core.store.objects?.findById(entry.caret.objectId) as { editor?: { editable?: boolean } | null } | undefined;
+        // The caret goes with the object, and makes way for the caret of the person who edits it here. Its editor tells,
+        // unlike `isEditing`, which is synced and can be left set by an editor that closed mid-edit.
+        if (!typedInto || typedInto.editor?.editable) {
+          entry.caret = null;
+          structuralChange = true;
+        }
+      }
+
       if (entry.animation) {
         const animation = entry.animation;
         const destination = this.resolveTarget(animation.target);
@@ -564,6 +596,7 @@ export class UpmadeAgenticCursorManager {
     object.trackElement(lookup.selector);
     this.supersede(entry);
     entry.hostMoveGeneration++;
+    this.setCaret(entry.id, null);
     // The host takes the cursor over now: the flight of an agentic action stops (the action stops with
     // 'agent-moved'), while an earlier host move keeps going until the element is found.
     if (entry.animation && !entry.animation.host) {
@@ -766,6 +799,7 @@ export class UpmadeAgenticCursorManager {
       canUndo: history.canUndo,
       canRedo: history.canRedo,
       ...(entry.notice ? { notice: { ...entry.notice, objectIds: [...entry.notice.objectIds] } } : {}),
+      ...(entry.caret ? { caret: { ...entry.caret } } : {}),
     };
   }
 

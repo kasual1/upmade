@@ -650,8 +650,12 @@ export interface UpmadeTheme {
     gap?: string;
   };
 
-  /** Text object variables */
+  /** Text object variables, also used for the text inside shapes */
   text?: {
+    /** Colour of the blinking caret while editing a text or a shape's text; the text's own colour if unset. An agent typing draws its caret in its own colour instead */
+    caretColor?: string;
+    /** Width of that caret on screen, the same at every zoom level; 2px if unset */
+    caretWidth?: string;
     selectionBackgroundColor?: string;
     selectionColor?: string;
   };

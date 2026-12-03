@@ -16,6 +16,29 @@ interface RenderedPosition {
   behindHome: boolean;
   /** Whether the cursor was faded out: the agent had been idle for a while. */
   faded: boolean;
+  /** Whether the agent's caret showed its labels. */
+  atCaret: boolean;
+  /** Whether the arrow was hidden: the caret showed the labels, or did until the agent idled with them above its selection. */
+  arrowHidden: boolean;
+  /** Whether the agent's caret was faded out. */
+  caretFaded: boolean;
+}
+
+/** Where a cursor's labels sit when not at its arrow: at the top-right of its caret, or above its selection. */
+interface LabelPlacement {
+  kind: 'caret' | 'selection';
+  /** Screen point: the top of the caret, or the top-left corner of the selection. */
+  x: number;
+  y: number;
+}
+
+/** How a cursor shows, worked out the same way on render and on every frame. */
+interface CursorPresentation {
+  faded: boolean;
+  caretFaded: boolean;
+  /** The agent's caret shows its labels and its arrow is hidden. */
+  atCaret: boolean;
+  label: LabelPlacement | null;
 }
 
 /** How long an agent idles before its cursor fades out, when `--upmade-agentic-cursor-fade-delay` is not set. */
@@ -42,6 +65,13 @@ const DEFAULT_HANDLE_SIZE_PX = 6;
  * the top-left corner of the selection, while the arrow stays at the cursor until the agent is idle (no action,
  * movement or press); on deselect the labels return to the arrow, which shows again. Everything is keyed by the cursor key, so the same agent ID
  * in two tabs never collides.
+ *
+ * While an agent types into a text or a shape, its caret shows at the end of the text in the agent's colour (drawn by
+ * the core's `UpmadeTextCaretManager`): solid while it types, blinking once it stops. While the caret is on screen,
+ * its labels sit at its top-right instead, and its arrow and its selection's outline around that text are hidden,
+ * until the agent's next action or move. The caret makes way while the person edits that text, and fades out once the
+ * agent has idled for `--upmade-agentic-cursor-fade-delay`, also for the `activeAgentId` agent and one with a status;
+ * the labels and the outline then return to the selection, or the labels to the arrow.
  *
  * Like a person's cursor, the cursor of an agent that has been idle for a while (no action, movement, press or status,
  * for `--upmade-agentic-cursor-fade-delay`, 3.5s by default) fades, its edge indicator and labels with it. Unlike a
@@ -83,10 +113,10 @@ export class UpmadeAgenticCursors {
 
   private readonly cursorElements = new Map<string, HTMLElement>();
   private readonly renderedPositions = new Map<string, RenderedPosition>();
-  /** Labels shown above a selection, by cursor key. */
-  private readonly selectionLabelElements = new Map<string, HTMLElement>();
-  /** Screen point of each rendered selection label, by cursor key; absent when the labels are at the arrow. */
-  private readonly renderedLabelPositions = new Map<string, UpmadePoint>();
+  /** Labels shown at a caret or above a selection, by their element key (`agentic-<kind>-label-<cursor key>`). */
+  private readonly labelElements = new Map<string, HTMLElement>();
+  /** Where each rendered label sits, by cursor key; absent when the labels are at the arrow. */
+  private readonly renderedLabelPlacements = new Map<string, LabelPlacement>();
   private readonly selectionElements = new Map<string, SVGPolygonElement>();
   /** Press count whose ripple has played per cursor, so re-created cursor elements don't replay it. */
   private readonly playedPressCounts = new Map<string, number>();
@@ -100,6 +130,11 @@ export class UpmadeAgenticCursors {
   private isFrameQueued = false;
   /** When each cursor last acted (or was first seen), by cursor key. */
   private readonly lastActiveAt = new Map<string, number>();
+  /**
+   * When each agent with a caret was last seen typing or acting, or first seen done since (or its caret was first seen),
+   * by cursor key, and whether it was busy then.
+   */
+  private readonly caretActivity = new Map<string, { at: number; isBusy: boolean; key: number }>();
   /** Re-renders when the next cursor is due to fade out. */
   private fadeTimer?: ReturnType<typeof setTimeout>;
   private fadeTimerAt = Infinity;
@@ -124,6 +159,7 @@ export class UpmadeAgenticCursors {
     this.unsubscribers.forEach(unsubscribe => unsubscribe());
     this.unsubscribers = [];
     this.clearFadeTimer();
+    this.core?.textCaretManager?.setAgentCarets([]);
   }
 
   /** Local cursors first, then collaborators' agents. */
@@ -154,9 +190,11 @@ export class UpmadeAgenticCursors {
     const cursorsList = this.getCursors();
     // Read on render only: frames must not recompute styles.
     const fadeDelay = this.fadeDelay;
+    const now = Date.now();
 
+    const presentations = new Map(cursorsList.filter(cursor => cursor.visible).map(cursor => [cursor.key, this.present(cursor, now, fadeDelay)]));
     // Selection outlines and handles follow their objects (drags, remote changes, pan and zoom).
-    const selections = this.collectSelections(cursorsList);
+    const selections = this.collectSelections(cursorsList, presentations);
     const handles = this.collectRotationHandles(cursorsList);
     if (this.getSelectionKeys(selections, handles) !== this.renderedSelectionKeys) {
       needsRender = true;
@@ -191,16 +229,16 @@ export class UpmadeAgenticCursors {
     for (const cursor of cursorsList) {
       if (!cursor.visible) continue;
 
-      // Labels above a selection follow the selection, or move back to the arrow on deselect.
-      const label = this.getSelectionLabelPosition(cursor);
-      const renderedLabel = this.renderedLabelPositions.get(cursor.key);
-      if (!label !== !renderedLabel) {
+      // Labels at a caret or above a selection follow it, or move back to the arrow once it is gone.
+      const { faded, caretFaded, atCaret, label } = presentations.get(cursor.key)!;
+      const renderedLabel = this.renderedLabelPlacements.get(cursor.key);
+      if (label?.kind !== renderedLabel?.kind) {
         needsRender = true;
       } else if (label && renderedLabel && (label.x !== renderedLabel.x || label.y !== renderedLabel.y)) {
-        const labelElement = this.selectionLabelElements.get(cursor.key);
+        const labelElement = this.labelElements.get(this.getLabelKey(cursor, label));
         if (labelElement) {
           labelElement.style.transform = `translate(${label.x}px, ${label.y}px)`;
-          this.renderedLabelPositions.set(cursor.key, label);
+          this.renderedLabelPlacements.set(cursor.key, label);
         } else {
           needsRender = true;
         }
@@ -209,11 +247,18 @@ export class UpmadeAgenticCursors {
       const screen = UpmadeViewportOverlayHelper.worldToScreen(state, cursor.position.x, cursor.position.y);
       const inViewport = UpmadeViewportOverlayHelper.isInViewport(state, screen.x, screen.y);
       const previous = this.renderedPositions.get(cursor.key);
-      const idle = !!label && this.isIdle(cursor);
+      const idle = label?.kind === 'selection' && this.isIdle(cursor);
+      const arrowHidden = this.isArrowHidden(atCaret, idle, previous);
       const behindHome = this.isBehindHome(cursor, screen);
-      const faded = this.isFaded(cursor, Date.now(), fadeDelay);
 
-      if (previous && (previous.idle !== idle || previous.behindHome !== behindHome || previous.faded !== faded)) {
+      if (
+        previous &&
+        (previous.idle !== idle ||
+          previous.behindHome !== behindHome ||
+          previous.faded !== faded ||
+          previous.atCaret !== atCaret ||
+          previous.caretFaded !== caretFaded)
+      ) {
         // Hidden in this very frame as the tip reaches the chip, not a frame later with the re-render.
         if (behindHome && !previous.behindHome) this.cursorElements.get(cursor.key)?.classList.add('is-behind-home');
         needsRender = true;
@@ -224,7 +269,7 @@ export class UpmadeAgenticCursors {
       const element = this.cursorElements.get(cursor.key);
       if (inViewport && previous?.inViewport && element) {
         element.style.transform = `translate(${screen.x}px, ${screen.y}px)`;
-        this.renderedPositions.set(cursor.key, { x: screen.x, y: screen.y, inViewport, idle, behindHome, faded });
+        this.renderedPositions.set(cursor.key, { x: screen.x, y: screen.y, inViewport, idle, behindHome, faded, atCaret, arrowHidden, caretFaded });
       } else {
         needsRender = true;
       }
@@ -246,18 +291,34 @@ export class UpmadeAgenticCursors {
       if (!renderedKeys.has(key)) this.renderedPositions.delete(key);
     }
     // A hidden or removed cursor starts afresh when it shows again.
-    for (const key of Array.from(this.lastActiveAt.keys())) {
-      if (!renderedKeys.has(key)) this.lastActiveAt.delete(key);
+    for (const map of [this.lastActiveAt, this.caretActivity]) {
+      for (const key of Array.from(map.keys())) {
+        if (!renderedKeys.has(key)) map.delete(key);
+      }
     }
     const now = Date.now();
     const fadeDelay = (this.fadeDelay = this.getFadeDelay());
-    const fadedKeys = new Set(cursors.filter(cursor => this.isFaded(cursor, now, fadeDelay)).map(cursor => cursor.key));
+    const presentations = new Map(cursors.map(cursor => [cursor.key, this.present(cursor, now, fadeDelay)]));
+    const fadedKeys = new Set(cursors.filter(cursor => presentations.get(cursor.key)!.faded).map(cursor => cursor.key));
     this.scheduleFade(cursors, now, fadeDelay);
     const labels = cursors
-      .map(cursor => ({ cursor, position: this.getSelectionLabelPosition(cursor) }))
-      .filter((label): label is { cursor: DrawnCursor; position: UpmadePoint } => !!label.position && this.hasLabels(label.cursor));
-    this.renderedLabelPositions.clear();
-    labels.forEach(label => this.renderedLabelPositions.set(label.cursor.key, label.position));
+      .map(cursor => ({ cursor, placement: presentations.get(cursor.key)!.label }))
+      .filter((label): label is { cursor: DrawnCursor; placement: LabelPlacement } => !!label.placement);
+    this.renderedLabelPlacements.clear();
+    labels.forEach(label => this.renderedLabelPlacements.set(label.cursor.key, label.placement));
+    // The carets are drawn over the objects, by the core: it is told which to draw and whether they faded.
+    this.core.textCaretManager?.setAgentCarets(
+      cursors
+        .filter(cursor => !!cursor.caret)
+        .map(cursor => ({
+          key: cursor.key,
+          objectId: cursor.caret!.objectId,
+          color: cursor.color,
+          isTyping: cursor.caret!.isTyping,
+          isFaded: presentations.get(cursor.key)!.caretFaded,
+          isLabelAtCaret: presentations.get(cursor.key)!.label?.kind === 'caret',
+        })),
+    );
 
     // Presses made before a cursor was first seen (or while it was hidden) don't ripple later.
     const existingKeys = new Set(all.map(cursor => cursor.key));
@@ -272,7 +333,7 @@ export class UpmadeAgenticCursors {
       }
     }
 
-    const selections = this.collectSelections(cursors);
+    const selections = this.collectSelections(cursors, presentations);
     const handles = this.collectRotationHandles(cursors);
     this.renderedSelectionKeys = this.getSelectionKeys(selections, handles);
     this.renderedSelectionPoints.clear();
@@ -324,37 +385,80 @@ export class UpmadeAgenticCursors {
             ))}
           </svg>
         )}
-        {labels.map(({ cursor, position }) => (
-          <div
-            key={`agentic-selection-label-${cursor.key}`}
-            class={{ 'agentic-selection-label': true, 'is-remote': !!cursor.isRemote, 'is-faded': fadedKeys.has(cursor.key) }}
-            data-cursor-id={cursor.id}
-            style={{ transform: `translate(${position.x}px, ${position.y}px)`, '--agentic-cursor-color': cursor.color }}
-            ref={el => this.setSelectionLabelElement(cursor.key, el)}
-          >
-            {this.renderLabels(cursor)}
-          </div>
-        ))}
+        {labels.map(({ cursor, placement }) => {
+          const labelKey = this.getLabelKey(cursor, placement);
+          return (
+            <div
+              key={labelKey}
+              class={{
+                'agentic-selection-label': placement.kind === 'selection',
+                'agentic-caret-label': placement.kind === 'caret',
+                'is-remote': !!cursor.isRemote,
+                'is-faded': fadedKeys.has(cursor.key),
+              }}
+              data-cursor-id={cursor.id}
+              style={{ transform: `translate(${placement.x}px, ${placement.y}px)`, '--agentic-cursor-color': cursor.color }}
+              ref={el => this.setLabelElement(labelKey, el)}
+            >
+              {this.renderLabels(cursor)}
+            </div>
+          );
+        })}
         {cursors.map(cursor => {
           const screen = UpmadeViewportOverlayHelper.worldToScreen(state, cursor.position.x, cursor.position.y);
           const inViewport = UpmadeViewportOverlayHelper.isInViewport(state, screen.x, screen.y);
-          const labelsAtSelection = this.renderedLabelPositions.has(cursor.key);
+          const { faded, caretFaded, atCaret, label } = presentations.get(cursor.key)!;
+          const labelsElsewhere = !!label;
           // With its labels above the selection, an idle agent's arrow hides until it acts again.
-          const idle = labelsAtSelection && this.isIdle(cursor);
+          const idle = label?.kind === 'selection' && this.isIdle(cursor);
+          const arrowHidden = this.isArrowHidden(atCaret, idle, this.renderedPositions.get(cursor.key));
           const behindHome = this.isBehindHome(cursor, screen);
-          const faded = fadedKeys.has(cursor.key);
-          this.renderedPositions.set(cursor.key, { x: screen.x, y: screen.y, inViewport, idle, behindHome, faded });
+          this.renderedPositions.set(cursor.key, { x: screen.x, y: screen.y, inViewport, idle, behindHome, faded, atCaret, arrowHidden, caretFaded });
 
           if (inViewport) {
-            return this.renderCursor(cursor, screen.x, screen.y, labelsAtSelection, idle, behindHome, faded);
+            return this.renderCursor(cursor, screen.x, screen.y, labelsElsewhere, idle, behindHome, faded, atCaret, arrowHidden);
           }
           if (this.showEdgeIndicators) {
-            return this.renderEdgeIndicator(cursor, screen.x, screen.y, idle, faded);
+            // Hidden while the labels show the agent at its caret, like while they show it above its selection.
+            return this.renderEdgeIndicator(cursor, screen.x, screen.y, idle || atCaret, faded);
           }
           return null;
         })}
       </Host>
     );
+  }
+
+  /**
+   * How a cursor shows: whether it and its caret faded, whether its caret shows its labels (hiding its arrow), and where
+   * its labels sit when not at its arrow. A caret on screen takes precedence over a selection; off screen, the agent
+   * shows where it would without one. Once the caret faded, the labels leave it, so they don't stay over the text: they
+   * return to the selection (usually the text) or the arrow.
+   */
+  private present(cursor: DrawnCursor, now: number, fadeDelay: number): CursorPresentation {
+    const faded = this.isFaded(cursor, now, fadeDelay);
+    const caretFaded = now >= this.getCaretFadeAt(cursor, now, fadeDelay);
+    const point = cursor.caret && !caretFaded ? this.getCaretPosition(cursor.caret.objectId) : null;
+    const caret = point && UpmadeViewportOverlayHelper.isInViewport(this.core.store.state, point.x, point.y) ? point : null;
+    let label: LabelPlacement | null = null;
+    if (this.hasLabels(cursor)) {
+      const selection = caret ? null : this.getSelectionLabelPosition(cursor);
+      if (caret) {
+        label = { kind: 'caret', x: caret.x, y: caret.y };
+      } else if (selection) {
+        label = { kind: 'selection', x: selection.x, y: selection.y };
+      }
+    }
+    return { faded, caretFaded, atCaret: !!caret, label };
+  }
+
+  /** Screen point of the top of the agents' caret in a text or shape; `null` while it isn't drawn. */
+  private getCaretPosition(objectId: string): UpmadePoint | null {
+    const point = this.core.textCaretManager?.getCaretPoint(objectId);
+    return point ? UpmadeViewportOverlayHelper.worldToScreen(this.core.store.state, point.x, point.y) : null;
+  }
+
+  private getLabelKey(cursor: DrawnCursor, placement: LabelPlacement): string {
+    return `agentic-${placement.kind}-label-${cursor.key}`;
   }
 
   /**
@@ -430,6 +534,14 @@ export class UpmadeAgenticCursors {
     return !cursor.isMoving && !cursor.isPressed && !cursor.activeAction && cursor.queueLength === 0;
   }
 
+  /**
+   * Whether the arrow is hidden: while the caret shows the labels, and on as the idle agent's labels move from its caret
+   * to its selection (its caret faded or went), so the arrow doesn't show again until the idle agent's cursor hides.
+   */
+  private isArrowHidden(atCaret: boolean, idle: boolean, previous: RenderedPosition | undefined): boolean {
+    return atCaret || (idle && !!previous?.arrowHidden);
+  }
+
   /** Whether the cursor has faded out: the agent has been idle, without a status, for `fadeDelay` ms and is not the active one. */
   private isFaded(cursor: DrawnCursor, now: number, fadeDelay: number): boolean {
     return now >= this.getFadeAt(cursor, now, fadeDelay);
@@ -447,11 +559,36 @@ export class UpmadeAgenticCursors {
     return isActive ? Infinity : this.lastActiveAt.get(cursor.key)! + fadeDelay;
   }
 
-  /** Re-renders when the next idle cursor is due to fade out. */
+  /**
+   * When the agent's caret fades out; `Infinity` while it types or acts, and for a cursor without a caret. Unlike the
+   * cursor, the caret also fades for the active agent and one with a status. The delay counts from when the overlay
+   * first sees the agent done with it, as no frame may come while it types (e.g. a collaborator's agent whose cursor
+   * stays put), and afresh for each new caret, also one typed in an instant. Once seen done, the caret stays done: the
+   * agent's next action removes it, and the action's queued state may come first (e.g. from a collaborator).
+   */
+  private getCaretFadeAt(cursor: DrawnCursor, now: number, fadeDelay: number): number {
+    if (!cursor.caret) {
+      this.caretActivity.delete(cursor.key);
+      return Infinity;
+    }
+    const { key } = cursor.caret;
+    const seen = this.caretActivity.get(cursor.key);
+    // Not seen done yet: a caret seen busy, or a new one.
+    const isOpen = !seen || seen.key !== key || seen.isBusy;
+    const isBusy = cursor.caret.isTyping || (isOpen && !this.isIdle(cursor));
+    if (isOpen || isBusy) {
+      this.caretActivity.set(cursor.key, { at: now, isBusy, key });
+    }
+    return isBusy ? Infinity : this.caretActivity.get(cursor.key)!.at + fadeDelay;
+  }
+
+  /** Re-renders when the next idle cursor or caret is due to fade out. */
   private scheduleFade(cursors: DrawnCursor[], now: number, fadeDelay: number) {
     const next = cursors.reduce((soonest, cursor) => {
-      const fadeAt = this.getFadeAt(cursor, now, fadeDelay);
-      return fadeAt > now && fadeAt < soonest ? fadeAt : soonest;
+      for (const fadeAt of [this.getFadeAt(cursor, now, fadeDelay), this.getCaretFadeAt(cursor, now, fadeDelay)]) {
+        if (fadeAt > now && fadeAt < soonest) soonest = fadeAt;
+      }
+      return soonest;
     }, Infinity);
     if (next === this.fadeTimerAt) return;
     this.clearFadeTimer();
@@ -483,11 +620,23 @@ export class UpmadeAgenticCursors {
   }
 
   /**
-   * `labelsAtSelection`: the labels are drawn above the agent's selection, so the arrow shows alone.
-   * `idle`: the agent is idle as well, so the arrow is hidden too.
+   * `labelsElsewhere`: the labels are drawn at the agent's caret or above its selection, so the arrow shows alone.
+   * `idle`: the agent is idle with its labels above its selection, so the arrow is hidden too.
    * `faded`: the agent has been idle for a while, so the whole cursor fades out.
+   * `atCaret`: the agent's caret shows its labels.
+   * `arrowHidden`: the arrow is hidden, while the caret shows the labels and as they move from it to the idle agent's selection.
    */
-  private renderCursor(cursor: DrawnCursor, screenX: number, screenY: number, labelsAtSelection: boolean, idle: boolean, behindHome = false, faded = false) {
+  private renderCursor(
+    cursor: DrawnCursor,
+    screenX: number,
+    screenY: number,
+    labelsElsewhere: boolean,
+    idle: boolean,
+    behindHome = false,
+    faded = false,
+    atCaret = false,
+    arrowHidden = atCaret,
+  ) {
     return (
       <div
         key={`agentic-cursor-${cursor.key}`}
@@ -497,8 +646,10 @@ export class UpmadeAgenticCursors {
           'is-attached': !!cursor.attachedTo,
           'is-pressed': cursor.isPressed,
           'is-remote': !!cursor.isRemote,
-          'is-selecting': labelsAtSelection,
+          'is-selecting': labelsElsewhere,
           'is-idle': idle,
+          'is-at-caret': atCaret,
+          'is-arrow-hidden': arrowHidden,
           'is-behind-home': behindHome,
           'is-faded': faded,
         }}
@@ -515,7 +666,7 @@ export class UpmadeAgenticCursors {
           ></span>
         )}
         <CursorArrow color={cursor.color} />
-        {!labelsAtSelection && this.renderLabels(cursor)}
+        {!labelsElsewhere && this.renderLabels(cursor)}
       </div>
     );
   }
@@ -545,11 +696,11 @@ export class UpmadeAgenticCursors {
     }
   }
 
-  private setSelectionLabelElement(key: string, element: HTMLElement | undefined) {
+  private setLabelElement(key: string, element: HTMLElement | undefined) {
     if (element) {
-      this.selectionLabelElements.set(key, element);
+      this.labelElements.set(key, element);
     } else {
-      this.selectionLabelElements.delete(key);
+      this.labelElements.delete(key);
     }
   }
 
@@ -653,7 +804,11 @@ export class UpmadeAgenticCursors {
   }
 
   /** Outlines of the objects visible cursors have selected, in screen coordinates. */
-  private collectSelections(cursors: DrawnCursor[]): RenderedSelection[] {
+  /**
+   * The outlines of the agents' selections. Not of the text an agent's caret shows its labels in: there the caret and
+   * labels show the agent, and a text's outline runs right along the caret at its end. It comes back once the caret fades.
+   */
+  private collectSelections(cursors: DrawnCursor[], presentations: Map<string, CursorPresentation>): RenderedSelection[] {
     const state = this.core.store.state;
     const objects = this.core.store.objects;
     const selections: RenderedSelection[] = [];
@@ -661,7 +816,9 @@ export class UpmadeAgenticCursors {
 
     for (const cursor of cursors) {
       if (!cursor.visible || cursor.selectedObjectIds.length === 0) continue;
+      const caretObjectId = presentations.get(cursor.key)?.atCaret ? cursor.caret?.objectId : undefined;
       for (const objectId of cursor.selectedObjectIds) {
+        if (objectId === caretObjectId) continue;
         const object = objects.findById(objectId);
         if (!object) continue;
         const polygon = object.rotatedPolygon;

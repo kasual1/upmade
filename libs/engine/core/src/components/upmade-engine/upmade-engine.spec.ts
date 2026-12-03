@@ -809,6 +809,18 @@ describe('UpmadeEngine', () => {
       expect(filter(document.createElement('div'))).toBe(true);
     });
 
+    it('excludes the carets of texts and shapes from screenshots', async () => {
+      const { toPng } = jest.requireMock('html-to-image');
+      (toPng as jest.Mock).mockClear();
+
+      await engine.getScreenshot('png');
+
+      const { filter } = (toPng as jest.Mock).mock.calls[0][1];
+      const caretLayer = document.createElement('div');
+      caretLayer.classList.add('upmade-caret-layer');
+      expect(filter(caretLayer)).toBe(false);
+    });
+
     it('excludes agentic cursors and their selections from screenshots', async () => {
       const { toPng } = jest.requireMock('html-to-image');
       (toPng as jest.Mock).mockClear();

@@ -102,6 +102,7 @@
  */
 .agentic-cursor.is-faded,
 .agentic-selection-label.is-faded,
+.agentic-caret-label.is-faded,
 .agentic-selection.is-faded,
 .agentic-rotation-handle.is-faded,
 .edge-indicator.agentic-edge-indicator.is-faded {
@@ -121,7 +122,17 @@
   display: block;
   margin: -2.5px 0 0 -4.17px;
   transform-origin: 4.17px 2.5px;
-  transition: transform 80ms ease-out;
+  transition:
+    transform 80ms ease-out,
+    opacity 150ms ease;
+}
+
+/*
+ * While the agent's caret shows its labels, the arrow is hidden: the caret marks where the agent is. It stays hidden as
+ * the labels move from the caret to the selection of the idle agent, whose arrow hides then anyway.
+ */
+.agentic-cursor.is-arrow-hidden .cursor-arrow {
+  opacity: 0;
 }
 
 .agentic-cursor.is-pressed .cursor-arrow {
@@ -176,7 +187,7 @@
   }
 
   .agentic-cursor .cursor-arrow {
-    transition: none;
+    transition: opacity 150ms ease;
   }
 
   /* A static ring instead of the ripple while pressed. */
@@ -204,4 +215,22 @@
   left: 0;
   top: 0;
   transform: translateY(calc(-100% - var(--upmade-agentic-cursor-selection-label-offset, var(--upmade-global-agentic-cursor-selection-label-offset, 4px))));
+}
+
+/*
+ * While the agent types into a text or a shape, its labels sit just above and right of its caret, which the engine
+ * draws in the text (--upmade-text-caret-width wide on screen); the arrow is hidden.
+ */
+.agentic-caret-label {
+  position: absolute;
+  top: 0;
+  left: 0;
+  will-change: transform;
+  transition: opacity 150ms ease;
+}
+
+.agentic-caret-label .agentic-cursor-labels {
+  left: calc(var(--upmade-text-caret-width, 2px) / 2 + 2px);
+  top: 0;
+  transform: translateY(calc(-100% - 2px));
 }

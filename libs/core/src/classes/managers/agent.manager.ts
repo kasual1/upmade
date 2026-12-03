@@ -121,11 +121,16 @@ export class UpmadeAgentManager {
   }
 
   /**
-   * Where an idle agent with a selection shows itself: its labels at the selection's top-left corner (its arrow is
-   * hidden meanwhile). A flight home starts there rather than at the hidden arrow, e.g. at the far corner of the shape
-   * it just drew. `null` for a busy agent, whose arrow shows, and for one without a selection.
+   * Where an agent shows itself while its arrow is hidden: its labels at the caret of the text it types or typed into,
+   * or, once idle, at its selection's top-left corner. A flight home starts there rather than at the hidden arrow, e.g.
+   * at the far corner of the shape it just drew. `null` for a busy agent that isn't typing, whose arrow shows, and for
+   * an idle one without a caret or a selection.
    */
   private getIdleLabelPoint(agent: UpmadeAgent): { x: number; y: number } | null {
+    const caretPoint = this._core.textCaretManager?.getAgentLabelPoint(agent.id);
+    if (caretPoint && Number.isFinite(caretPoint.x) && Number.isFinite(caretPoint.y)) {
+      return caretPoint;
+    }
     const cursor = this._core.agenticCursorManager.get(agent.id);
     const ids = this._core.agenticActionManager.getSelection(agent.id);
     const objects = this._core.store?.objects;

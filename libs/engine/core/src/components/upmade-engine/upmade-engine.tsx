@@ -1783,6 +1783,10 @@ export class UpmadeEngine implements UpmadeEngineHost {
         if (node.classList && node.classList.contains('object-titlebar-layer')) {
           return false;
         }
+        // Carets are editing chrome, not content
+        if (node.classList && node.classList.contains('upmade-caret-layer')) {
+          return false;
+        }
         return true;
       },
     };
@@ -4118,6 +4122,7 @@ export class UpmadeEngine implements UpmadeEngineHost {
                         overflow: 'visible',
                       }}
                     ></div>
+                    <div class="upmade-caret-layer" ref={el => this.core.textCaretManager.mountLayer(object, el)}></div>
                   </div>
                 )}
 
@@ -4183,6 +4188,7 @@ export class UpmadeEngine implements UpmadeEngineHost {
                             pointerEvents: object.isEditing ? 'auto' : 'none',
                           }}
                         ></div>
+                        <div class="upmade-caret-layer" ref={el => this.core.textCaretManager.mountLayer(object, el)}></div>
                       </div>
                     );
                   })()}

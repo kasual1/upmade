@@ -79,6 +79,10 @@ const agent = new UpmadeAgent({
 
 The icon is drawn as an image, 18px by default, so markup without an `xmlns` attribute works too, and scripts or event handlers in it never run. Collaborators see the icon as well; it is limited to 8192 characters. Users get the same label: set `cursorIcon` on the [`user`](./editor.md#user-management) (`IUpmadeUser`) to show an icon on their cursor in the editors of collaborators.
 
+#### At the caret
+
+While an agent types into a text or a shape (`createText`, `typeText`, or `createShape` with `text`), its caret shows at the end of the text in the agent's `color`: solid while it types, blinking once it is done. While the caret is on screen, the label sits at its top-right, and the arrow and the outline of the agent's selection around that text hide. The caret stays until the agent's next action or move, or until the text is removed, and makes way while a person edits the text. Once the agent has been idle for `--upmade-agentic-cursor-fade-delay` (default `3.5s`), the caret fades out completely, also for the engine's `activeAgentId` and an agent with a status, and the label goes back to the agent's selection or its arrow. Where the caret can't be placed exactly, such as in a line with right-to-left text or past the edge of a shape that cuts its text off, it isn't drawn, and the label stays above the agent's selection or at its arrow. Collaborators see the caret too. The caret is as wide as the theme's [`text.caretWidth`](./theming.md#text).
+
 #### Label buttons
 
 Buttons can follow the name or status on the label, set with `cursorActions`. By default an agent shows an "X" that removes it from the editor (`UPMADE_REMOVE_AGENT_CURSOR_ACTION`). Each action has an `id`, an `icon` (a registered icon name such as `'x'`, SVG markup, or an image URL), an optional `label` for the tooltip, and an optional `onClick`. A click calls `onClick`, then the editor emits `cursorLabelAction` with the action's `id` and the agent's ID. An `onClick` on the remove action replaces the removal.

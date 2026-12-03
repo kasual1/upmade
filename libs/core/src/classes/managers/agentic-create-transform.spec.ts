@@ -209,6 +209,14 @@ describe('agentic create and transform actions', () => {
       expect(map.findById(shape.id)).toBeUndefined();
     });
 
+    it('leaves the agent caret in a shape it typed into, like in a text', async () => {
+      const result = await perform({ type: 'createShape', x: 0, y: 0, width: 100, height: 60, text: 'Hi' });
+      expect(cursors.get('agent')!.caret).toEqual({ objectId: result.objectIds![0], isTyping: false, key: expect.any(Number) });
+
+      await perform({ type: 'createShape', x: 300, y: 0, width: 100, height: 60 });
+      expect(cursors.get('agent')!.caret).toBeUndefined();
+    });
+
     it('rolls a half-drawn shape back when aborted', async () => {
       const controller = new AbortController();
       const promise = actions.perform('agent', { type: 'createShape', x: 0, y: 0, width: 400, height: 400 }, { signal: controller.signal });
@@ -252,6 +260,76 @@ describe('agentic create and transform actions', () => {
         [{ object: map.findById(id), changedProperties: ['content', 'width', 'height'] }],
         { type: 'agent', agentId: 'agent', actionType: 'typeText' },
       );
+    });
+
+    it('shows the agent caret in the text: solid while typing, then left there once done', async () => {
+      const promise = actions.perform('agent', { type: 'createText', x: 0, y: 0, text: 'Hello there, a long sentence' }, {});
+      let typingCaret: unknown = null;
+      await flushMicrotasks();
+      for (let i = 0; i < 600 && !typingCaret; i++) {
+        now += 16;
+        cursors.tick(now);
+        await flushMicrotasks();
+        const caret = cursors.get('agent')!.caret;
+        if (caret?.isTyping) typingCaret = caret;
+      }
+      const result = await settle(promise);
+      const id = result.objectIds![0];
+
+      expect(typingCaret).toEqual({ objectId: id, isTyping: true, key: expect.any(Number) });
+      // The same caret, which stopped typing.
+      expect(cursors.get('agent')!.caret).toEqual({ ...(typingCaret as object), isTyping: false });
+    });
+
+    it('moves the caret to the text typed into next, and clears it on another action', async () => {
+      const first = (await perform({ type: 'createText', x: 0, y: 0, text: 'One' })).objectIds![0];
+      const second = (await perform({ type: 'createText', x: 0, y: 200, text: 'Two' })).objectIds![0];
+      expect(cursors.get('agent')!.caret).toEqual({ objectId: second, isTyping: false, key: expect.any(Number) });
+
+      await perform({ type: 'typeText', objectId: first, text: '!' });
+      expect(cursors.get('agent')!.caret).toEqual({ objectId: first, isTyping: false, key: expect.any(Number) });
+
+      await perform({ type: 'moveObject', objectId: first, to: { x: 500, y: 500 } });
+      expect(cursors.get('agent')!.caret).toBeUndefined();
+    });
+
+    it('clears the caret when the typing is aborted or refused', async () => {
+      const id = (await perform({ type: 'createText', x: 0, y: 0, text: 'One' })).objectIds![0];
+      const controller = new AbortController();
+      const promise = actions.perform('agent', { type: 'typeText', objectId: id, text: 'a much longer text to type' }, { signal: controller.signal });
+      await flushMicrotasks();
+      for (let i = 0; i < 200 && !cursors.get('agent')!.caret?.isTyping; i++) {
+        now += 16;
+        cursors.tick(now);
+        await flushMicrotasks();
+      }
+      expect(cursors.get('agent')!.caret).toEqual({ objectId: id, isTyping: true, key: expect.any(Number) });
+      controller.abort();
+      await expect(settle(promise)).resolves.toMatchObject({ completed: false, reason: 'aborted' });
+      expect(cursors.get('agent')!.caret).toBeUndefined();
+
+      const path = UpmadePath.create(core, { points: [[0, 0], [10, 10]] });
+      map.insert(path);
+      await perform({ type: 'typeText', objectId: id, text: '!' });
+      await perform({ type: 'typeText', objectId: path.id, text: 'x' });
+      expect(cursors.get('agent')!.caret).toBeUndefined();
+    });
+
+    it('never leaves a caret behind when the typing is stopped, whenever that happens', async () => {
+      const id = (await perform({ type: 'createText', x: 0, y: 0, text: 'One' })).objectIds![0];
+      const outcomes = new Set<string>();
+      // Stops after 0, 1, 2… microtasks, so also between the click and the typing.
+      for (let delay = 0; delay < 40; delay++) {
+        cursors.setCaret('agent', null);
+        const controller = new AbortController();
+        const promise = actions.perform('agent', { type: 'typeText', objectId: id, text: 'abc' }, { instant: true, signal: controller.signal });
+        for (let i = 0; i < delay; i++) await Promise.resolve();
+        controller.abort();
+        const result = await settle(promise);
+        outcomes.add(result.completed ? 'completed' : 'stopped');
+        expect(cursors.get('agent')!.caret).toEqual(result.completed ? { objectId: id, isTyping: false, key: expect.any(Number) } : undefined);
+      }
+      expect([...outcomes].sort()).toEqual(['completed', 'stopped']);
     });
 
     it('refuses to type into objects that are not text or shapes', async () => {

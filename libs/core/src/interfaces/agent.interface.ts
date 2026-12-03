@@ -346,6 +346,8 @@ export interface UpmadeAwarenessAgent {
   selectedObjectIds: string[];
   /** Objects of the agent's running action. */
   claimedObjectIds: string[];
+  /** The text or shape the agent types or typed into: its caret shows at the end of the text. `key` is new for each typing. */
+  caret?: { objectId: string; isTyping: boolean; key: number };
 }
 
 /** An agent of a collaborator as reported in `agentsChange` (`isRemote: true`). */

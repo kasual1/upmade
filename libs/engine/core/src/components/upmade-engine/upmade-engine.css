@@ -16,6 +16,109 @@
 
 .ProseMirror {
   outline: none;
+  /* The native caret shows during IME composition and on phones and tablets */
+  caret-color: var(--upmade-text-caret-color, auto);
+}
+
+/* While the caret is drawn (see .upmade-caret), the native one is hidden */
+.upmade-caret-custom .ProseMirror {
+  caret-color: transparent;
+}
+
+/* Carets drawn over an object's text, in its rotated box, so they move, zoom and rotate with the text */
+.upmade-caret-layer {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 0;
+  height: 0;
+  overflow: visible;
+  pointer-events: none;
+}
+
+/* Marks the layer's x axis, which measuring the carets needs */
+.upmade-caret-axis {
+  position: absolute;
+  top: 0;
+  width: 0;
+  height: 0;
+}
+
+.upmade-caret {
+  --caret-width: calc(var(--upmade-text-caret-width, 2px) / var(--caret-zoom, 1));
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: var(--caret-width);
+  margin-left: calc(var(--caret-width) / -2);
+  border-radius: var(--caret-width);
+  pointer-events: none;
+}
+
+.upmade-caret::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background-color: var(--upmade-text-caret-color, currentColor);
+  animation: upmade-caret-blink 1s step-end infinite;
+}
+
+/* Restarts the blink when the caret moves */
+.upmade-caret.is-blink-alt::before {
+  animation-name: upmade-caret-blink-alt;
+}
+
+.upmade-caret.is-agent::before {
+  background-color: var(--caret-agent-color, var(--upmade-text-caret-color, currentColor));
+}
+
+/* Solid while typing */
+.upmade-caret.is-typing::before {
+  animation: none;
+}
+
+/* An agent's caret fades out with the agent's cursor once it idles */
+.upmade-caret.is-faded {
+  opacity: 0;
+  transition: opacity var(--upmade-agentic-cursor-fade-duration, var(--upmade-global-agentic-cursor-fade-duration, 600ms)) ease;
+}
+
+@keyframes upmade-caret-blink {
+  50% {
+    opacity: 0;
+  }
+}
+
+@keyframes upmade-caret-blink-alt {
+  50% {
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .upmade-caret::before,
+  .upmade-caret.is-blink-alt::before {
+    animation: none;
+  }
+}
+
+/*
+ * Forced colors (e.g. Windows High Contrast) override caret-color, so the native caret would show next to the drawn one:
+ * the person's caret is left to the native one. Agents' carets keep their colours.
+ */
+@media (forced-colors: active) {
+  .upmade-caret-custom .ProseMirror {
+    caret-color: auto;
+  }
+
+  .upmade-caret.is-local {
+    display: none;
+  }
+
+  .upmade-caret::before {
+    forced-color-adjust: none;
+  }
 }
 
 .ProseMirror::selection,

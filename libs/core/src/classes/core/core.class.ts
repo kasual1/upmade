@@ -28,6 +28,7 @@ import { UpmadeAgentBroadcaster } from '../managers/agent-broadcast.manager';
 import { UpmadeRemoteAgentManager } from '../managers/remote-agent.manager';
 import { UpmadeObjectTitlebarManager } from '../managers/object-titlebar.manager';
 import { UpmadeObjectAppearManager } from '../managers/object-appear.manager';
+import { UpmadeTextCaretManager } from '../managers/text-caret.manager';
 import { UpmadeObjectConfigManager } from '../managers/object-config.manager';
 import { ObjectHelper } from '../../helpers/object.helper';
 import { UpmadeZOrderHelper, UpmadeZOrderItem, UpmadeZOrderOperation } from '../../helpers/z-order.helper';
@@ -91,6 +92,7 @@ export class UpmadeCore {
   /** Manager for titlebars rendered above objects */
   private readonly _objectTitlebarManager: UpmadeObjectTitlebarManager;
   private readonly _objectAppearManager = new UpmadeObjectAppearManager();
+  private readonly _textCaretManager = new UpmadeTextCaretManager(this);
   private readonly _objectConfigManager: UpmadeObjectConfigManager;
   /** Per-core registry of drawing tools (one instance per editor). */
   private readonly _toolRegistry: UpmadeToolRegistry;
@@ -167,6 +169,11 @@ export class UpmadeCore {
   /** Tracks the objects that play the appear animation (see {@link insertPreparedObject}). */
   get objectAppearManager(): UpmadeObjectAppearManager {
     return this._objectAppearManager;
+  }
+
+  /** Draws the carets of the person editing a text and of the agents typing into one. */
+  get textCaretManager(): UpmadeTextCaretManager {
+    return this._textCaretManager;
   }
 
   /**

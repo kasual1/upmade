@@ -1,6 +1,6 @@
 import type { UpmadeCore } from '../core/core.class';
 import type { UpmadePoint } from '../../interfaces/point.interface';
-import type { UpmadeAgenticAttachment, UpmadeAgenticCursor } from '../../interfaces/agentic-cursor.interface';
+import type { UpmadeAgenticAttachment, UpmadeAgenticCaret, UpmadeAgenticCursor } from '../../interfaces/agentic-cursor.interface';
 import type { UpmadeAgenticActionType } from '../../interfaces/agentic-action.interface';
 import type { UpmadeAwarenessAgent, UpmadeRemoteAgentPresence } from '../../interfaces/agent.interface';
 import { AGENT_BROADCAST_INTERVAL_MS, AGENT_BROADCAST_MAX_IDS, AGENT_BROADCAST_MAX_STATUS_LENGTH } from './agent-broadcast.manager';
@@ -123,6 +123,7 @@ export class UpmadeRemoteAgentManager {
       queueLength: entry.agent.queueLength,
       canUndo: false,
       canRedo: false,
+      ...(entry.agent.caret ? { caret: { ...entry.agent.caret } } : {}),
     }));
   }
 
@@ -285,7 +286,20 @@ function parseAgent(raw: unknown): UpmadeAwarenessAgent | null {
     pressCount: UpmadeMathHelper.isFiniteNumber(value['pressCount']) ? Math.max(0, Math.floor(value['pressCount'])) : 0,
     selectedObjectIds: parseIds(value['selectedObjectIds']),
     claimedObjectIds: parseIds(value['claimedObjectIds']),
+    ...parseCaret(value['caret']),
   };
+}
+
+function parseCaret(raw: unknown): { caret?: UpmadeAgenticCaret } {
+  if (!raw || typeof raw !== 'object') {
+    return {};
+  }
+  const value = raw as Record<string, unknown>;
+  if (typeof value['objectId'] !== 'string' || value['objectId'].length === 0 || value['objectId'].length > MAX_NAME_LENGTH) {
+    return {};
+  }
+  const key = UpmadeMathHelper.isFiniteNumber(value['key']) ? Math.max(0, Math.floor(value['key'])) : 0;
+  return { caret: { objectId: value['objectId'], isTyping: value['isTyping'] === true, key } };
 }
 
 function parseAttachment(raw: unknown): UpmadeAgenticAttachment | null {

@@ -146,6 +146,21 @@ export interface UpmadeAgenticCursor {
   canRedo: boolean;
   /** Why the agent could not do what it was about to, for a few seconds after: shown on its label in place of its status or name. */
   notice?: UpmadeAgenticCursorNotice;
+  /** The text or shape the agent typed into, until its next action or move: its caret shows at the end of the text. */
+  caret?: UpmadeAgenticCaret;
+}
+
+/** Where an agent's caret is: at the end of the text it types or typed into. @internal */
+export interface UpmadeAgenticCaret {
+  /** The text or shape typed into. */
+  objectId: string;
+  /** Whether the agent is typing right now: the caret is solid while it types and blinks once it stops. */
+  isTyping: boolean;
+  /**
+   * New for each typing into a text, kept once the agent stops: tells a caret from the one before, which may be in the
+   * same text, when nothing in between was seen (e.g. instant actions).
+   */
+  key: number;
 }
 
 /** Why an agent could not do what it was about to, e.g. the user has the object selected. */

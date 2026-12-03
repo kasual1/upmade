@@ -106,6 +106,102 @@ describe('UpmadeAgenticCursorManager', () => {
     });
   });
 
+  describe('setCaret', () => {
+    it('should show the caret in snapshots and emit only on change', () => {
+      objects.set('t', createObject('t', 0, 0, 100, 20));
+      addCursor({ id: 'a' });
+      expect(manager.get('a')).not.toHaveProperty('caret');
+      const listener = jest.fn();
+      manager.onChange(listener);
+
+      manager.setCaret('a', { objectId: 't', isTyping: true });
+      manager.setCaret('a', { objectId: 't', isTyping: true });
+      expect(listener).toHaveBeenCalledTimes(1);
+      expect(manager.get('a')!.caret).toEqual({ objectId: 't', isTyping: true, key: 1 });
+
+      manager.setCaret('a', { objectId: 't', isTyping: false });
+      manager.setCaret('a', null);
+      manager.setCaret('a', null);
+      expect(listener).toHaveBeenCalledTimes(3);
+      expect(manager.get('a')).not.toHaveProperty('caret');
+    });
+
+    it('should give each typing a new caret key, and keep it as the agent stops typing', () => {
+      addCursor({ id: 'a' });
+      addCursor({ id: 'b' });
+      const listener = jest.fn();
+      manager.onChange(listener);
+      const keyOf = (id: string) => manager.get(id)!.caret!.key;
+
+      manager.setCaret('a', { objectId: 't', isTyping: true });
+      const first = keyOf('a');
+      manager.setCaret('a', { objectId: 't', isTyping: false });
+      expect(keyOf('a')).toBe(first);
+
+      // Typing again, also into the same text without the caret removed in between (as no one may have seen that).
+      manager.setCaret('a', { objectId: 't', isTyping: true });
+      const second = keyOf('a');
+      manager.setCaret('a', { objectId: 'u', isTyping: false });
+      const third = keyOf('a');
+      manager.setCaret('b', { objectId: 't', isTyping: true });
+      expect(new Set([first, second, third, keyOf('b')]).size).toBe(4);
+      expect(listener).toHaveBeenCalledTimes(5);
+    });
+
+    it('should hand out copies', () => {
+      objects.set('t', createObject('t', 0, 0, 100, 20));
+      addCursor({ id: 'a' });
+      manager.setCaret('a', { objectId: 't', isTyping: true });
+      manager.get('a')!.caret!.isTyping = false;
+      expect(manager.get('a')!.caret).toEqual({ objectId: 't', isTyping: true, key: 1 });
+    });
+
+    it('should keep the caret while the agent types and attaches, and clear it on a move', () => {
+      objects.set('t', createObject('t', 0, 0, 100, 20));
+      addCursor({ id: 'a', position: { x: 0, y: 0 } });
+      manager.setCaret('a', { objectId: 't', isTyping: true });
+
+      manager.setPosition('a', { x: 100, y: 10 });
+      void manager.fly('a', { x: 50, y: 0 });
+      manager.stopAnimation('a');
+      manager.attach('a', { objectId: 't', anchor: 'right' });
+      manager.tick(now);
+      expect(manager.get('a')!.caret).toEqual({ objectId: 't', isTyping: true, key: 1 });
+
+      void manager.move('a', { x: 300, y: 300 });
+      expect(manager.get('a')).not.toHaveProperty('caret');
+    });
+
+    it('should clear the caret once the object is gone or the person edits it here', () => {
+      objects.set('t', createObject('t', 0, 0, 100, 20));
+      objects.set('u', { ...createObject('u', 0, 50, 100, 20), editor: { editable: false } });
+      addCursor({ id: 'a' });
+      addCursor({ id: 'b' });
+      manager.setCaret('a', { objectId: 't', isTyping: false });
+      manager.setCaret('b', { objectId: 'u', isTyping: false });
+      const listener = jest.fn();
+      manager.onChange(listener);
+
+      objects.delete('t');
+      objects.get('u').editor.editable = true;
+      manager.tick(now);
+
+      expect(manager.get('a')).not.toHaveProperty('caret');
+      expect(manager.get('b')).not.toHaveProperty('caret');
+      expect(listener).toHaveBeenCalledWith(undefined);
+    });
+
+    it('should keep the caret on an object whose synced isEditing was left set, e.g. by an editor closed mid-edit', () => {
+      objects.set('t', { ...createObject('t', 0, 0, 100, 20), isEditing: true, editor: { editable: false } });
+      addCursor({ id: 'a' });
+      manager.setCaret('a', { objectId: 't', isTyping: false });
+
+      manager.tick(now);
+
+      expect(manager.get('a')!.caret).toEqual({ objectId: 't', isTyping: false, key: 1 });
+    });
+  });
+
   describe('resolveTarget', () => {
     it('should resolve anchors with offsets', () => {
       objects.set('a', createObject('a', 10, 20, 100, 50));

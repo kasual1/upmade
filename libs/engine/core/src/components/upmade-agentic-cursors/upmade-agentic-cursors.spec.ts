@@ -714,6 +714,272 @@ describe('UpmadeAgenticCursors', () => {
     });
   });
 
+  describe('caret', () => {
+    /** World points of the drawn carets' tops, by object ID, as the core's caret manager measures them. */
+    let caretPoints: Map<string, { x: number; y: number }>;
+    let setAgentCarets: jest.Mock;
+    const render = () => component.render() as unknown as VNode;
+    const cursorClasses = (root = render()) => byClass(root, 'agentic-cursor')[0].$attrs$!.class.split(' ');
+    const lastCarets = () => setAgentCarets.mock.calls.at(-1)?.[0];
+
+    beforeEach(() => {
+      jest.useFakeTimers();
+      jest.setSystemTime(0);
+      caretPoints = new Map([['note', { x: 30, y: 20 }]]);
+      setAgentCarets = jest.fn();
+      (component.core as any).textCaretManager = { getCaretPoint: (id: string) => caretPoints.get(id) ?? null, setAgentCarets };
+    });
+
+    afterEach(() => {
+      component.disconnectedCallback();
+      jest.useRealTimers();
+    });
+
+    it("shows the labels at the caret's top-right and hides the arrow, while the core draws the caret in the agent's color", () => {
+      cursors = [createCursor({ caret: { objectId: 'note', isTyping: true, key: 1 }, status: 'Writing' })];
+      const root = render();
+
+      const top = UpmadeViewportOverlayHelper.worldToScreen(state, 30, 20);
+      const label = byClass(root, 'agentic-caret-label')[0];
+      expect(label.$key$).toBe('agentic-caret-label-agent');
+      expect(label.$attrs$!.style.transform).toBe(`translate(${top.x}px, ${top.y}px)`);
+      expect(byClass(label, 'cursor-label-text')[0].$children$?.[0]).toMatchObject({ $text$: 'Writing' });
+      expect(cursorClasses(root)).toContain('is-at-caret');
+      expect(byClass(byClass(root, 'agentic-cursor')[0], 'agentic-cursor-labels')).toHaveLength(0);
+      expect(lastCarets()).toEqual([{ key: 'agent', objectId: 'note', color: '#7C3AED', isTyping: true, isFaded: false, isLabelAtCaret: true }]);
+    });
+
+    it('puts the labels at the caret rather than above the selection, and back above it once the caret is gone', () => {
+      isRotatable.mockReturnValue(false);
+      objects.set('note', createObject('note', 10, 0, 10, 5));
+      const cursor = createCursor({ selectedObjectIds: ['note'], caret: { objectId: 'note', isTyping: false, key: 1 } });
+      cursors = [cursor];
+
+      let root = render();
+      expect(byClass(root, 'agentic-caret-label')).toHaveLength(1);
+      expect(byClass(root, 'agentic-selection-label')).toHaveLength(0);
+
+      // The next action clears the caret: a frame re-renders the labels above the selection.
+      cursor.caret = undefined;
+      const versionBefore = component.version;
+      frameListener!();
+      flushWrites();
+      expect(component.version).toBe(versionBefore + 1);
+      root = render();
+      expect(byClass(root, 'agentic-caret-label')).toHaveLength(0);
+      expect(byClass(root, 'agentic-selection-label')).toHaveLength(1);
+      expect(cursorClasses(root)).not.toContain('is-at-caret');
+      expect(lastCarets()).toEqual([]);
+    });
+
+    it('keeps the labels at the arrow while the caret is not drawn, e.g. with the text off screen', () => {
+      cursors = [createCursor({ caret: { objectId: 'elsewhere', isTyping: true, key: 1 } })];
+      const root = render();
+      expect(byClass(root, 'agentic-caret-label')).toHaveLength(0);
+      expect(cursorClasses(root)).not.toContain('is-at-caret');
+      expect(byClass(byClass(root, 'agentic-cursor')[0], 'agentic-cursor-labels')).toHaveLength(1);
+      expect(lastCarets()).toEqual([expect.objectContaining({ objectId: 'elsewhere', isLabelAtCaret: false })]);
+    });
+
+    it('moves the labels with the caret on each frame without re-rendering', () => {
+      cursors = [createCursor({ caret: { objectId: 'note', isTyping: true, key: 1 } })];
+      const label = byClass(render(), 'agentic-caret-label')[0];
+      const element = { style: { transform: '' } };
+      (label.$attrs$!.ref as (el: unknown) => void)(element);
+
+      caretPoints.set('note', { x: 34, y: 20 });
+      const versionBefore = component.version;
+      frameListener!();
+      flushWrites();
+
+      const top = UpmadeViewportOverlayHelper.worldToScreen(state, 34, 20);
+      expect(element.style.transform).toBe(`translate(${top.x}px, ${top.y}px)`);
+      expect(component.version).toBe(versionBefore);
+    });
+
+    it('fades the caret 3.5s after the typing, even for the active agent with a status; the labels then leave it', () => {
+      isRotatable.mockReturnValue(false);
+      objects.set('note', createObject('note', 10, 0, 10, 5));
+      const cursor = createCursor({ selectedObjectIds: ['note'], status: 'Writing', caret: { objectId: 'note', isTyping: true, key: 1 } });
+      cursors = [cursor];
+      component.activeAgentId = 'agent';
+      render();
+
+      // Never while it types, and the 3.5s count from when it is done, even without a frame meanwhile.
+      const versionTyping = component.version;
+      jest.advanceTimersByTime(60_000);
+      expect(component.version).toBe(versionTyping);
+
+      cursor.caret = { objectId: 'note', isTyping: false, key: 1 };
+      let root = render();
+      expect(byClass(root, 'agentic-caret-label')).toHaveLength(1);
+      const versionDone = component.version;
+      jest.advanceTimersByTime(3_499);
+      expect(component.version).toBe(versionDone);
+      root = render();
+      expect(lastCarets()[0].isFaded).toBe(false);
+      expect(byClass(root, 'agentic-caret-label')).toHaveLength(1);
+      jest.advanceTimersByTime(1);
+      expect(component.version).toBe(versionDone + 1);
+      root = render();
+      expect(lastCarets()[0]).toMatchObject({ isFaded: true, isLabelAtCaret: false });
+      expect(byClass(root, 'agentic-caret-label')).toHaveLength(0);
+      expect(byClass(root, 'agentic-selection-label')).toHaveLength(1);
+      expect(cursorClasses(root)).not.toContain('is-at-caret');
+      // The active agent with a status itself does not fade.
+      expect(cursorClasses(root)).not.toContain('is-faded');
+    });
+
+    it('re-renders when the caret is due to fade', () => {
+      cursors = [createCursor({ status: 'Writing', caret: { objectId: 'note', isTyping: false, key: 1 } })];
+      render();
+      const versionBefore = component.version;
+      jest.advanceTimersByTime(3_499);
+      expect(component.version).toBe(versionBefore);
+      jest.advanceTimersByTime(1);
+      expect(component.version).toBe(versionBefore + 1);
+    });
+
+    it('leaves out the outline of the text its caret shows the labels in, which would run along the caret, until it fades', () => {
+      isRotatable.mockReturnValue(false);
+      objects.set('note', createObject('note', 10, 0, 10, 5));
+      objects.set('b', createObject('b', 40, 0, 10, 5));
+      cursors = [createCursor({ selectedObjectIds: ['note', 'b'], caret: { objectId: 'note', isTyping: false, key: 1 } })];
+      const outlined = (root: VNode) => byClass(root, 'agentic-selection').map(node => node.$key$);
+
+      expect(outlined(render())).toEqual(['agentic-selection-agent:b']);
+
+      // Once the caret fades, the labels and the outline are back on the selection, through a re-render.
+      jest.advanceTimersByTime(3_500);
+      expect(outlined(render())).toEqual(['agentic-selection-agent:note', 'agentic-selection-agent:b']);
+    });
+
+    it('shows the agent at its arrow while its caret is off screen, e.g. at the end of a long text', () => {
+      caretPoints.set('note', { x: 30, y: 5_000 });
+      cursors = [createCursor({ status: 'Writing', caret: { objectId: 'note', isTyping: true, key: 1 } })];
+      const root = render();
+
+      expect(byClass(root, 'agentic-caret-label')).toHaveLength(0);
+      expect(cursorClasses(root)).not.toContain('is-at-caret');
+      expect(byClass(byClass(root, 'agentic-cursor')[0], 'agentic-cursor-labels')).toHaveLength(1);
+      expect(lastCarets()).toEqual([expect.objectContaining({ objectId: 'note', isLabelAtCaret: false })]);
+    });
+
+    it('hides the edge indicator of an agent off screen while its labels show at its caret on screen', () => {
+      cursors = [createCursor({ position: { x: 5_000, y: 10 }, caret: { objectId: 'note', isTyping: true, key: 1 } })];
+      const root = render();
+
+      expect(byClass(root, 'agentic-caret-label')).toHaveLength(1);
+      expect(byClass(root, 'agentic-edge-indicator')[0].$attrs$!.class).toContain('is-idle');
+    });
+
+    it('keeps the arrow hidden as the labels move from the faded caret to the idle agent’s selection, until it acts', () => {
+      isRotatable.mockReturnValue(false);
+      objects.set('note', createObject('note', 10, 0, 10, 5));
+      const cursor = createCursor({ selectedObjectIds: ['note'], caret: { objectId: 'note', isTyping: false, key: 1 } });
+      cursors = [cursor];
+      component.activeAgentId = 'agent';
+
+      let root = render();
+      expect(cursorClasses(root)).toEqual(expect.arrayContaining(['is-at-caret', 'is-arrow-hidden']));
+
+      // The idle agent's cursor hides after a moment: the arrow doesn't show again meanwhile.
+      jest.advanceTimersByTime(3_500);
+      root = render();
+      expect(byClass(root, 'agentic-selection-label')).toHaveLength(1);
+      expect(cursorClasses(root)).toEqual(expect.arrayContaining(['is-idle', 'is-arrow-hidden']));
+      expect(cursorClasses(root)).not.toContain('is-at-caret');
+      expect(cursorClasses(render())).toContain('is-arrow-hidden');
+
+      cursor.caret = undefined;
+      cursor.queueLength = 1;
+      expect(cursorClasses(render())).not.toContain('is-arrow-hidden');
+    });
+
+    it('keeps the arrow hidden when the caret goes while the agent idles, e.g. as the person edits the text', () => {
+      isRotatable.mockReturnValue(false);
+      objects.set('note', createObject('note', 10, 0, 10, 5));
+      const cursor = createCursor({ selectedObjectIds: ['note'], caret: { objectId: 'note', isTyping: false, key: 1 } });
+      cursors = [cursor];
+      render();
+
+      cursor.caret = undefined;
+      frameListener!();
+      flushWrites();
+      const root = render();
+      expect(byClass(root, 'agentic-selection-label')).toHaveLength(1);
+      expect(cursorClasses(root)).toEqual(expect.arrayContaining(['is-idle', 'is-arrow-hidden']));
+    });
+
+    it('fades a new caret 3.5s after it, also one typed in an instant, without a frame seeing the typing', () => {
+      const cursor = createCursor({ caret: { objectId: 'note', isTyping: false, key: 1 } });
+      cursors = [cursor];
+      render();
+      jest.advanceTimersByTime(10_000);
+      render();
+      expect(lastCarets()[0]).toMatchObject({ isFaded: true });
+
+      // Typed again into the same text, all within one frame.
+      cursor.caret = { objectId: 'note', isTyping: false, key: 2 };
+      let root = render();
+      expect(lastCarets()[0]).toMatchObject({ isFaded: false, isLabelAtCaret: true });
+      expect(byClass(root, 'agentic-caret-label')).toHaveLength(1);
+      jest.advanceTimersByTime(3_499);
+      render();
+      expect(lastCarets()[0].isFaded).toBe(false);
+      jest.advanceTimersByTime(1);
+      root = render();
+      expect(lastCarets()[0].isFaded).toBe(true);
+      expect(byClass(root, 'agentic-caret-label')).toHaveLength(0);
+    });
+
+    it('keeps a caret faded once it was seen done, as the next action may show up before it removes the caret', () => {
+      const cursor = createCursor({ caret: { objectId: 'note', isTyping: false, key: 1 } });
+      cursors = [cursor];
+      render();
+      jest.advanceTimersByTime(3_500);
+      render();
+
+      // A collaborator's agent: its next action arrives queued, the caret is removed with the next update.
+      cursor.queueLength = 1;
+      const root = render();
+      expect(lastCarets()[0]).toMatchObject({ isFaded: true, isLabelAtCaret: false });
+      expect(byClass(root, 'agentic-caret-label')).toHaveLength(0);
+      cursor.queueLength = 0;
+      cursor.isMoving = true;
+      render();
+      expect(lastCarets()[0].isFaded).toBe(true);
+
+      // Until seen done, the agent's action keeps the caret on, e.g. as it finishes creating a text.
+      cursor.caret = { objectId: 'note', isTyping: false, key: 2 };
+      render();
+      jest.advanceTimersByTime(10_000);
+      render();
+      expect(lastCarets()[0].isFaded).toBe(false);
+      cursor.isMoving = false;
+      render();
+      jest.advanceTimersByTime(3_500);
+      render();
+      expect(lastCarets()[0].isFaded).toBe(true);
+    });
+
+    it("draws the carets of collaborators' agents by their cursor key, and none after disconnecting", () => {
+      cursors = [createCursor({ caret: { objectId: 'note', isTyping: false, key: 1 } })];
+      const remote = { ...createCursor({ color: '#0EA5E9', caret: { objectId: 'note', isTyping: true, key: 1 } }), key: 'r:7:agent', clientId: 7, isRemote: true };
+      (component.core as any).remoteAgentManager = { getAll: () => [remote], onChange: () => () => undefined, onFrame: () => () => undefined };
+
+      const root = render();
+      expect(byClass(root, 'agentic-caret-label').map(node => node.$key$)).toEqual(['agentic-caret-label-agent', 'agentic-caret-label-r:7:agent']);
+      expect(lastCarets().map((caret: { key: string; color: string }) => [caret.key, caret.color])).toEqual([
+        ['agent', '#7C3AED'],
+        ['r:7:agent', '#0EA5E9'],
+      ]);
+
+      component.disconnectedCallback();
+      expect(lastCarets()).toEqual([]);
+    });
+  });
+
   describe('home (the chat box)', () => {
     const classesOf = (key: string) => (flatten(component.render() as unknown as VNode).find(node => node.$key$ === key)!.$attrs$!.class as string).split(' ');
 
