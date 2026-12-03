@@ -84,8 +84,10 @@ jobs:
           git add -A
           git commit -m "chore: bump version to ${{ steps.version.outputs.version }}"
           git tag "v${{ steps.version.outputs.version }}"
-          git push
-          git push --tags
+          # One atomic push for the commit and its tag. Two separate pushes from this shallow clone could fail
+          # on the tag with "missing necessary objects" after main had already moved, leaving the bump commit
+          # on main without a tag or an npm release.
+          git push --atomic origin "HEAD:${GITHUB_REF_NAME}" "refs/tags/v${{ steps.version.outputs.version }}"
 
       # Explicit fail-fast sequencing: npm's --workspaces runner can continue after a failure.
       - name: Publish packages
