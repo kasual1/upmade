@@ -1,5 +1,15 @@
+import { deeplyNested } from './providers/shared/test-utils';
 import { chatRequest } from './test-utils';
-import { declaredLength, isJsonContentType, parseBody, readBody, toBytes, validateChatRequest } from './validate';
+import {
+  declaredLength,
+  isJsonContentType,
+  MAX_DEPTH,
+  parseBody,
+  readBody,
+  toBytes,
+  TOO_DEEP,
+  validateChatRequest,
+} from './validate';
 
 const INVALID_MESSAGE = 'The request has an invalid message.';
 
@@ -176,6 +186,27 @@ describe('validateChatRequest', () => {
   it('refuses an image URL with empty data when allowImageUrls is false', () => {
     const both = withParts({ type: 'image', mediaType: 'image/png', data: '', url: 'https://example.com/a.png' });
     expect(validateChatRequest(both, { allowImageUrls: false })).toBe('Images must be sent as data, not as URLs.');
+  });
+
+  it('refuses requests nested deeper than MAX_DEPTH', () => {
+    // The request, messages, the message, parts and the part are 5 levels; deeplyNested(n) adds n + 1.
+    const call = (input: unknown) => withParts({ type: 'tool-call', id: 'c1', name: 'create_shape', input });
+    expect(validateChatRequest(call(deeplyNested(MAX_DEPTH - 6)))).toBeUndefined();
+    expect(validateChatRequest(call(deeplyNested(MAX_DEPTH - 5)))).toBe(TOO_DEEP);
+    const result = withParts({
+      type: 'tool-result',
+      toolCallId: 'c1',
+      name: 'create_shape',
+      output: deeplyNested(500),
+    });
+    expect(validateChatRequest(result)).toBe(TOO_DEEP);
+    const schema = { ...chatRequest(), tools: [{ name: 'deep', description: 'Deep', inputSchema: deeplyNested(500) }] };
+    expect(validateChatRequest(schema)).toBe(TOO_DEEP);
+  });
+
+  it('checks the depth of requests too deep for JSON.stringify without overflowing', () => {
+    const call = withParts({ type: 'tool-call', id: 'c1', name: 'create_shape', input: deeplyNested(200_000) });
+    expect(validateChatRequest(call)).toBe(TOO_DEEP);
   });
 });
 

@@ -417,7 +417,7 @@ Before the answer starts streaming, an error is answered with a status and a JSO
 | Status | When | Message |
 |---|---|---|
 | 400 | The body isn't JSON, or the request is invalid. | e.g. "The request has no messages." |
-| 400 | The request is nested too deeply to send to the provider. | "The request is nested too deeply." |
+| 400 | Objects or arrays in the request nest more than 100 levels deep. | "The request is nested too deeply." |
 | 405 | The request isn't a POST (Web handler). | "Send chat requests with POST." |
 | 413 | The body is larger than `limits.maxBodyBytes`. | "The request is too large." |
 | 415 | The request isn't sent as JSON. | "Send chat requests as JSON (Content-Type: application/json)." |
@@ -426,7 +426,8 @@ Before the answer starts streaming, an error is answered with a status and a JSO
 | 429, 503 | Every model is busy or rate-limited. | "The model is busy right now. Try again in a moment." |
 | 502 | The provider failed, or its answer broke off. | "The model is not available right now. Try again later." or "The answer broke off. Try again." |
 | 502 | The model threw an error that isn't an `UpmadeChatError`. | "The model failed to answer." |
-| 503 | The key is missing, or the `apiKey` option is empty. | "The chat is not set up on this server (… is missing)." |
+| 503 | The key is missing. | "The chat is not set up on this server (ANTHROPIC_API_KEY is missing)." |
+| 503 | The `apiKey` option is given but empty. | "The chat is not set up on this server (the apiKey option is empty)." |
 | 500 | `onRequest` threw an error that isn't an `UpmadeChatError`, or the handler failed. | "The server could not handle the request." |
 
 Once the answer has started streaming, an error becomes the last line of the stream, and the session shows its message:

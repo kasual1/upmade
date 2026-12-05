@@ -1,4 +1,4 @@
-import { MODEL_BUSY, MODEL_UNAVAILABLE, UpmadeChatError } from '../../errors';
+import { isUpmadeChatError, MODEL_BUSY, MODEL_UNAVAILABLE } from '../../errors';
 import type { UpmadeChatRetry } from '../../types';
 import { HEADERS_TIMEOUT_MS, mergeHeaders, post, ProviderError, wait, type PostOptions } from './post';
 import { deeplyNested, errorOf, jsonResponse, mockFetch, neverAnswers, type FetchMock } from './test-utils';
@@ -79,15 +79,37 @@ describe('post', () => {
     expect(new Headers(call.init.headers).get('content-type')).toBe('application/json; charset=utf-8');
   });
 
-  it('answers 400 without calling the provider when the body is nested too deeply to serialize', async () => {
+  it.each([
+    ['a BigInt', { seed: BigInt(1) }, TypeError],
+    ['nesting too deep for JSON.stringify', { contents: [deeplyNested(100_000)] }, RangeError],
+  ])('fails as the server without calling the provider when the body has %s', async (_name, body, cause) => {
     const fetch = mockFetch(ok());
-    const { error } = await settle(send(fetch, { body: { contents: [deeplyNested(100_000)] } }));
-    expect(error).toBeInstanceOf(UpmadeChatError);
-    // Not a ProviderError: no fallback model can help with the request itself.
-    expect(error).not.toBeInstanceOf(ProviderError);
-    expect(error).toMatchObject({ status: 400, message: 'The request is nested too deeply.' });
-    expect((error as Error).cause).toBeInstanceOf(RangeError);
+    const { error } = await settle(send(fetch, { body }));
+    // The server's own data (requests are checked for depth when they arrive): not the client's fault, no 4xx, and
+    // not a ProviderError, which a fallback model could help with.
+    expect(isUpmadeChatError(error)).toBe(false);
+    expect((error as Error).message).toMatch(/^Could not write the request for Gemini: /);
+    expect((error as Error).cause).toBeInstanceOf(cause);
     expect(fetch).not.toHaveBeenCalled();
+    expect(onRetry).not.toHaveBeenCalled();
+  });
+
+  it('calls fetch without a `this`, as browsers and Workers need', async () => {
+    let self: unknown = 'not called';
+    const fetch = mockFetch(ok());
+    const unbound = function (this: unknown, ...args: Parameters<typeof globalThis.fetch>) {
+      self = this;
+      return fetch(...args);
+    };
+    await send(unbound as unknown as FetchMock);
+    expect(self).toBeUndefined();
+  });
+
+  it('makes no more calls than attempts', async () => {
+    const fetch = mockFetch(jsonResponse(503, { error: { message: 'Overloaded' } }), ok());
+    const { error } = await settle(send(fetch, { attempts: 1 }));
+    expect(error).toMatchObject({ busy: 'busy', status: 503 });
+    expect(fetch).toHaveBeenCalledTimes(1);
     expect(onRetry).not.toHaveBeenCalled();
   });
 

@@ -131,6 +131,28 @@ describe('createChatHandler', () => {
       expect(onError).not.toHaveBeenCalled();
     });
 
+    it('answers 400 to a request nested too deeply, before onRequest and the model', async () => {
+      // Too deep for JSON.stringify, which the handler and the adapters use on tool outputs and inputs.
+      const deep = '{"a":'.repeat(20_000) + '1' + '}'.repeat(20_000);
+      const parts = [{ type: 'tool-result', toolCallId: 'c1', name: 'create_shape', output: 'DEEP' }];
+      const body = JSON.stringify(chatRequest({ messages: [{ role: 'tool', parts }] } as Partial<UpmadeChatRequest>));
+      const model = hiModel();
+      const onRequest = jest.fn();
+      const onError = jest.fn();
+      const response = await createChatHandler({ model, onRequest, onError })(
+        new Request('http://localhost/api/chat', {
+          method: 'POST',
+          headers: json,
+          body: body.replace('"DEEP"', deep),
+        }),
+      );
+      expect(response.status).toBe(400);
+      expect(await response.json()).toEqual({ error: { message: 'The request is nested too deeply.' } });
+      expect(onRequest).not.toHaveBeenCalled();
+      expect(model.calls).toHaveLength(0);
+      expect(onError).not.toHaveBeenCalled();
+    });
+
     it('answers 400 to a POST without a body', async () => {
       const response = await createChatHandler({ model: hiModel() })(
         new Request('http://localhost/api/chat', { method: 'POST', headers: json }),

@@ -272,18 +272,50 @@ describe('createProviderModel', () => {
       expect(onRetry.mock.calls).toEqual([[{ ...retried, retryInMs: 1500 }], [{ ...retried, nextModel: 'model-b' }]]);
     });
 
-    it('moves on at once when the second try is answered busy: post() tried that one twice already', async () => {
-      const fetch = mockFetch(overloaded(), busyAnswer(503), busyAnswer(503), answer('From B'));
+    it('moves on when the second try is answered busy over HTTP, without a third call', async () => {
+      const fetch = mockFetch(overloaded(), busyAnswer(503), answer('From B'));
       const onRetry = jest.fn<void, [UpmadeChatRetry]>();
       const events = streamModel(model({ fetch }), chatRequest(), { onRetry });
-      await jest.advanceTimersByTimeAsync(RETRY_WAIT_MS + 1);
+      await jest.advanceTimersByTimeAsync(RETRY_WAIT_MS);
       expect((await events)[0]).toEqual({ type: 'text-delta', text: 'From B' });
-      expect(fetch).toHaveBeenCalledTimes(4);
+      expect(fetch.calls.map(call => call.url)).toEqual([
+        'https://example.test/model-a',
+        'https://example.test/model-a',
+        'https://example.test/model-b',
+      ]);
       expect(onRetry.mock.calls.map(([retry]) => [retry.retryInMs, retry.nextModel])).toEqual([
         [1500, undefined],
+        [undefined, 'model-b'],
+      ]);
+    });
+
+    it('moves on without a second in-stream try when post() already tried the model twice', async () => {
+      const fetch = mockFetch(busyAnswer(503), overloaded(), answer('From B'));
+      const onRetry = jest.fn<void, [UpmadeChatRetry]>();
+      const events = streamModel(model({ fetch }), chatRequest(), { onRetry });
+      await jest.advanceTimersByTimeAsync(RETRY_WAIT_MS);
+      expect((await events)[0]).toEqual({ type: 'text-delta', text: 'From B' });
+      expect(fetch.calls.map(call => call.url)).toEqual([
+        'https://example.test/model-a',
+        'https://example.test/model-a',
+        'https://example.test/model-b',
+      ]);
+      expect(onRetry.mock.calls.map(([retry]) => [retry.retryInMs, retry.nextModel])).toEqual([
         [1, undefined],
         [undefined, 'model-b'],
       ]);
+    });
+
+    it('reports the usage of the busy call when the caller stops during the wait', async () => {
+      const controller = new AbortController();
+      const fetch = mockFetch(sseResponse([{ usage: { inputTokens: 5, outputTokens: 0 } }, { busy: true }]), answer());
+      const onUsage = jest.fn<void, [UpmadeChatUsage]>();
+      const error = errorOf(streamModel(model({ fetch }), chatRequest(), { signal: controller.signal, onUsage }));
+      await jest.advanceTimersByTimeAsync(100);
+      controller.abort(new Error('client went away'));
+      await error;
+      expect(onUsage.mock.calls).toEqual([[{ provider: 'test', model: 'model-a', inputTokens: 5, outputTokens: 0 }]]);
+      expect(fetch).toHaveBeenCalledTimes(1);
     });
 
     it('reports only the usage of the call that answers, so a step reports once', async () => {

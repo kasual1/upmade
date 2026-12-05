@@ -14,6 +14,13 @@ export const TOO_LARGE = 'The request is too large.';
 export const SERVER_FAILED = 'The server could not handle the request.';
 /** The answer to a body that isn't sent as JSON. */
 export const NOT_JSON = 'Send chat requests as JSON (Content-Type: application/json).';
+/** The answer to a body nested deeper than `MAX_DEPTH`. */
+export const TOO_DEEP = 'The request is nested too deeply.';
+/**
+ * How deeply objects and arrays may nest in a request. A request uses about 6 levels for itself, tool inputs and
+ * schemas rarely more than 20. Deeper ones would make `JSON.stringify` overflow its stack further on.
+ */
+export const MAX_DEPTH = 100;
 
 const INVALID_MESSAGE = 'The request has an invalid message.';
 
@@ -24,6 +31,9 @@ const INVALID_MESSAGE = 'The request has an invalid message.';
 export function validateChatRequest(body: unknown, limits: UpmadeChatLimits = {}): string | undefined {
   if (!body || typeof body !== 'object') {
     return INVALID_BODY;
+  }
+  if (nestsDeeperThan(body, MAX_DEPTH)) {
+    return TOO_DEEP;
   }
   const request = body as Partial<Record<keyof UpmadeChatRequest, unknown>>;
   if (request.version !== UPMADE_CHAT_PROTOCOL_VERSION) {
@@ -104,6 +114,26 @@ function isValidPart(part: Record<string, unknown>): boolean {
     default:
       return typeof part.type === 'string';
   }
+}
+
+/** Whether objects and arrays in `value` nest deeper than `maxDepth`. Without recursion, so it can't overflow. */
+function nestsDeeperThan(value: unknown, maxDepth: number): boolean {
+  const pending: [unknown, number][] = [[value, 1]];
+  for (let next = pending.pop(); next; next = pending.pop()) {
+    const [current, depth] = next;
+    if (typeof current !== 'object' || current === null) {
+      continue;
+    }
+    if (depth > maxDepth) {
+      return true;
+    }
+    for (const child of Object.values(current)) {
+      if (typeof child === 'object' && child !== null) {
+        pending.push([child, depth + 1]);
+      }
+    }
+  }
+  return false;
 }
 
 function isProviderData(value: unknown): boolean {

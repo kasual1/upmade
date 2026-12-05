@@ -1,7 +1,7 @@
 import { MODEL_BUSY, MODEL_UNAVAILABLE, UpmadeChatError, type UpmadeChatErrorOptions } from '../../errors';
 import type { UpmadeChatRetry } from '../../types';
 
-/** Tries per model before moving on to the next fallback model (or giving up). */
+/** Provider calls per model before moving on to the next fallback model (or giving up). */
 export const ATTEMPTS = 2;
 
 /** How long a model may take to start answering. Overloaded models sometimes hang instead of answering 503. */
@@ -45,6 +45,8 @@ export interface PostOptions {
   body: unknown;
   signal: AbortSignal;
   fetch: typeof fetch;
+  /** The most calls to make, retries included. Default `ATTEMPTS`. */
+  attempts?: number;
   onRetry?(retry: UpmadeChatRetry): void;
 }
 
@@ -56,22 +58,25 @@ export interface PostOptions {
  */
 export async function post(options: PostOptions): Promise<Response> {
   const { provider, displayName, model, signal } = options;
+  // Called unbound: browsers and Workers throw "Illegal invocation" when fetch gets another `this`.
+  const fetchFn = options.fetch;
+  const attempts = options.attempts ?? ATTEMPTS;
   // A plain object, so that tests and custom fetches can read it.
   const headers = mergeHeaders({ 'content-type': 'application/json' }, options.headers);
-  // Once, before the tries: a body that can't be serialized is the request's fault, not a network error to retry.
+  // Once, before the tries, and not as a network error to retry. Requests are checked for depth when they arrive,
+  // so this fails for the server's own data, e.g. a BigInt in `params` or a request `onRequest` returned.
   let body: string;
   try {
     body = JSON.stringify(options.body);
   } catch (cause) {
-    // The request came as JSON, so serializing it only fails when it is nested deeper than JSON.stringify's stack.
-    throw new UpmadeChatError('The request is nested too deeply.', 400, { cause });
+    throw new Error(`Could not write the request for ${displayName}: ${errorText(cause)}`, { cause });
   }
   for (let attempt = 1; ; attempt++) {
     let response: Response;
     const timeout = new AbortController();
     const timer = setTimeout(() => timeout.abort(), HEADERS_TIMEOUT_MS);
     try {
-      response = await options.fetch(options.url, {
+      response = await fetchFn(options.url, {
         method: 'POST',
         signal: AbortSignal.any([signal, timeout.signal]),
         headers,
@@ -87,7 +92,7 @@ export async function post(options: PostOptions): Promise<Response> {
           detail: `${displayName} (${model}) did not start answering within ${HEADERS_TIMEOUT_MS / 1000} s.`,
         });
       }
-      if (attempt < ATTEMPTS) {
+      if (attempt < attempts) {
         const retryInMs = 500 * 2 ** attempt;
         options.onRetry?.({ provider, model, reason: 'network', message: errorText(error), retryInMs });
         await wait(retryInMs, signal);
@@ -106,7 +111,7 @@ export async function post(options: PostOptions): Promise<Response> {
     const retryable =
       (busy || response.status >= 500) && response.headers.get('x-should-retry') !== 'false' && !failure.perDay;
     const retryAfterMs = retryAfterOf(response) ?? failure.retryDelayMs;
-    if (retryable && attempt < ATTEMPTS) {
+    if (retryable && attempt < attempts) {
       const retryInMs = Math.min(retryAfterMs || RETRY_WAIT_MS, MAX_RETRY_WAIT_MS);
       options.onRetry?.({
         provider,

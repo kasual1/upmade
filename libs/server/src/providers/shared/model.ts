@@ -87,8 +87,14 @@ export function createProviderModel(
         const next = models[index + 1];
         const built = spec.request({ model: current, request, apiKey, options });
         const headers = mergeHeaders(built.headers, options.headers);
-        // post() tries a busy answer twice itself; an overload reported in the stream gets its second try here.
-        for (let attempt = 1; ; attempt++) {
+        // Each model gets ATTEMPTS calls in all: post() tries a busy answer again itself, and an overload reported in
+        // the stream gets its second try here, if post() didn't use it up.
+        let calls = 0;
+        const countedFetch: typeof fetch = (input, init) => {
+          calls++;
+          return fetchFn(input, init);
+        };
+        for (;;) {
           let answered = false;
           let started = false;
           // A call's usage waits for its first event: a call that is busy before answering anything is tried again
@@ -110,7 +116,8 @@ export function createProviderModel(
               headers,
               body: built.body,
               signal,
-              fetch: fetchFn,
+              fetch: countedFetch,
+              attempts: ATTEMPTS - calls,
               onRetry,
             });
             answered = true;
@@ -146,9 +153,15 @@ export function createProviderModel(
               status: error.providerStatus,
               message: error.detail,
             };
-            if (answered && attempt < ATTEMPTS) {
+            if (answered && calls < ATTEMPTS) {
               onRetry?.({ ...retry, retryInMs: RETRY_WAIT_MS });
-              await wait(RETRY_WAIT_MS, signal);
+              try {
+                await wait(RETRY_WAIT_MS, signal);
+              } catch (stopped) {
+                // Stopped while waiting: this call ends the step after all.
+                report(pending);
+                throw stopped;
+              }
               continue;
             }
             if (!next) {

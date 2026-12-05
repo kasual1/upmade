@@ -5,7 +5,6 @@ import { openai, toOpenAiMessages } from './openai';
 import { ProviderError, RETRY_WAIT_MS } from './shared/post';
 import {
   chatRequest,
-  deeplyNested,
   errorOf,
   firstEventThenStop,
   jsonResponse,
@@ -197,16 +196,13 @@ describe('openai', () => {
       ]);
     });
 
-    it('answers 400 without calling OpenAI when the request is nested too deeply to send', async () => {
+    it('fails without calling OpenAI or trying again when params can not be sent', async () => {
       const fetch = mockFetch(ok());
       const onRetry = jest.fn<void, [UpmadeChatRetry]>();
-      const deep = chatRequest({
-        tools: [{ name: 'deep', description: 'Deep', inputSchema: deeplyNested(100_000) }],
-      });
-      const error = await errorOf(streamModel(model({ fetch }), deep, { onRetry }));
-      expect(isUpmadeChatError(error)).toBe(true);
-      expect(error).not.toBeInstanceOf(ProviderError);
-      expect(error).toMatchObject({ status: 400, message: 'The request is nested too deeply.' });
+      const error = await errorOf(streamModel(model({ fetch, params: { seed: BigInt(1) } }), request, { onRetry }));
+      // A server error, answered 502 by the handler and passed to onError: not the client's fault.
+      expect(isUpmadeChatError(error)).toBe(false);
+      expect((error as Error).message).toMatch(/^Could not write the request for OpenAI: /);
       expect(fetch).not.toHaveBeenCalled();
       expect(onRetry).not.toHaveBeenCalled();
     });
