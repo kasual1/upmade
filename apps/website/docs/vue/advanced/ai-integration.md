@@ -1,13 +1,13 @@
 ---
-sidebar_label: Agents
+sidebar_label: AI Integration
 displayed_sidebar: tutorialSidebar
-title: "Agents | Upmade for Angular"
+title: "AI Integration | Upmade for Vue"
 description: "Connect the chat box to an LLM and let it work on the canvas, as the user or as an agent with its own cursor, selection, and undo history. Agents can also be driven from code."
 ---
 
 import LiveDemo from '@site/src/components/LiveDemo';
 
-# Agents
+# AI Integration
 
 ## Overview
 
@@ -18,33 +18,23 @@ Upmade lets an LLM work on the canvas next to people. Two classes make this work
 
 The model works either **as the user**, with instant changes that the user can undo, or **as an agent**, whose cursor the user watches while it works.
 
-<LiveDemo
-  repoUrl="https://github.com/kasual1/upmade/tree/main/apps/demos/angular"
-  demoPath="/advanced/chat-sessions/modes"
-  repoFiles={['src/app/pages/advanced/chat-sessions/chat-sessions-modes.component.ts', 'src/app/pages/advanced/chat-sessions/chat-session-script.ts']}
-/>
-
-The demo answers from a script instead of a model, so it works without a server. Switch between the modes, select an object, and ask to change it.
-
 ## Connecting the Chat Box
 
-Create an `UpmadeChatSession` once, as a field of your component, and pass it to the editor with the `chatSession` input. `createHttpTransport()` posts each step of the conversation to an endpoint of [your server](#your-server):
+Create an `UpmadeChatSession` once, as a plain constant in `<script setup>`, and pass it to the editor with the `chatSession` prop. Sessions and agents opt out of Vue's reactivity, so they never need `ref()`. `createHttpTransport()` posts each step of the conversation to an endpoint of [your server](#your-server):
 
-```ts
-import { Component } from '@angular/core';
-import { createHttpTransport, UpmadeChatSession, UpmadeEditor } from '@upmade/angular-editor';
+```html
+<script setup lang="ts">
+import { createHttpTransport, UpmadeChatSession, UpmadeEditor } from '@upmade/vue-editor'
 
-@Component({
-  selector: 'app-chat-board',
-  imports: [UpmadeEditor],
-  template: `<upmade-editor [chatSession]="session" [isChatBoxVisible]="true"></upmade-editor>`,
+const session = new UpmadeChatSession({
+  transport: createHttpTransport('/api/chat'),
+  system: 'You help the user with their whiteboard. Keep answers short.',
 })
-export class ChatBoardComponent {
-  session = new UpmadeChatSession({
-    transport: createHttpTransport('/api/chat'),
-    system: 'You help the user with their whiteboard. Keep answers short.',
-  });
-}
+</script>
+
+<template>
+  <UpmadeEditor :chatSession="session" :isChatBoxVisible="true" />
+</template>
 ```
 
 The chat box now sends its prompts to the session, shows its progress, and stops it with its stop button. The model can look at the canvas, create and change shapes, texts, strokes, and connectors, draw images, and pan and zoom the view. The editor shows a chip for every selected object, which tells it which objects a prompt is about.
@@ -68,7 +58,7 @@ Your server holds the API key and translates between Upmade's chat protocol and 
 
 ```ts
 import Anthropic from '@anthropic-ai/sdk';
-import type { UpmadeChatMessage, UpmadeChatPart, UpmadeChatRequest, UpmadeChatResponse } from '@upmade/angular-editor';
+import type { UpmadeChatMessage, UpmadeChatPart, UpmadeChatRequest, UpmadeChatResponse } from '@upmade/vue-editor';
 
 const client = new Anthropic(); // Reads ANTHROPIC_API_KEY on the server.
 
@@ -156,29 +146,26 @@ Working as the user suits quick commands. Working as an agent suits longer tasks
 
 An agent doesn't need a model. Add it to the editor once the editor is ready, and every action animates on the canvas, for example to walk a user through a board:
 
-```ts
-import { Component, viewChild } from '@angular/core';
-import { UpmadeAgent, UpmadeEditor } from '@upmade/angular-editor';
+```html
+<script setup lang="ts">
+import { getEditorRef, UpmadeAgent, UpmadeEditor } from '@upmade/vue-editor'
 
-@Component({
-  selector: 'app-guided-board',
-  imports: [UpmadeEditor],
-  template: `<upmade-editor (isReady)="onReady()"></upmade-editor>`,
-})
-export class GuidedBoardComponent {
-  editor = viewChild(UpmadeEditor);
-  guide = new UpmadeAgent({ name: 'Guide', color: '#0EA5E9' });
+const editor = getEditorRef('editor')
+const guide = new UpmadeAgent({ name: 'Guide', color: '#0EA5E9' })
 
-  async onReady() {
-    const guide = this.guide;
-    await this.editor()?.addAgent(guide);
-    await guide.task('Setting up the board', async () => {
-      const { objectIds } = await guide.createShape({ x: 0, y: 0, width: 240, height: 120, text: 'Ideas' });
-      await guide.createText({ x: 0, y: 160, text: 'Ask the assistant for a widget!' });
-      await guide.moveTo({ objectId: objectIds![0], anchor: 'bottom-right' });
-    });
-  }
+async function onReady() {
+  await editor.value?.addAgent(guide)
+  await guide.task('Setting up the board', async () => {
+    const { objectIds } = await guide.createShape({ x: 0, y: 0, width: 240, height: 120, text: 'Ideas' })
+    await guide.createText({ x: 0, y: 160, text: 'Ask the assistant for a widget!' })
+    await guide.moveTo({ objectId: objectIds![0], anchor: 'bottom-right' })
+  })
 }
+</script>
+
+<template>
+  <UpmadeEditor ref="editor" @isReady="onReady" />
+</template>
 ```
 
 `task()` shows its label as the agent's status and stops at the first action that does not complete. An agent can:
@@ -191,9 +178,9 @@ export class GuidedBoardComponent {
 `setStatus()` shows a message below the cursor, and `cancel()` stops the agent and rolls back its running action. See [Agent](../api-reference/agent.md) for all methods and options.
 
 <LiveDemo
-  repoUrl="https://github.com/kasual1/upmade/tree/main/apps/demos/angular"
+  repoUrl="https://github.com/kasual1/upmade/tree/main/apps/demos/vue"
   demoPath="/advanced/agents/actions"
-  repoFiles={['src/app/pages/advanced/agents/agents-actions.component.ts']}
+  repoFiles={['src/pages/advanced/agents/AgentsActionsPage.vue']}
 />
 
 ## Conflicts
@@ -213,7 +200,7 @@ Create an agent with `broadcast: false` to keep it to your editor. `getRemoteAge
 Pass your own tools in `tools`. Each has a `name`, a `description`, an `inputSchema` (a JSON Schema), and `run()`, which resolves with a string for the model. Its `actor` acts on the canvas as the session, so the changes undo and stop like those of the canvas tools:
 
 ```ts
-import { formatAgentToolResult, UpmadeIframeObject, type UpmadeChatTool } from '@upmade/angular-editor';
+import { formatAgentToolResult, UpmadeIframeObject, type UpmadeChatTool } from '@upmade/vue-editor';
 
 export const addReportTool: UpmadeChatTool = {
   name: 'add_sales_report',
@@ -239,7 +226,7 @@ To run the canvas tools in a tool loop of your own instead of a session, `agent.
 `createScriptedTransport()` answers from a script instead of a model, for demos and tests:
 
 ```ts
-import { createScriptedTransport, UpmadeChatSession } from '@upmade/angular-editor';
+import { createScriptedTransport, UpmadeChatSession } from '@upmade/vue-editor';
 
 const session = new UpmadeChatSession({
   transport: createScriptedTransport([

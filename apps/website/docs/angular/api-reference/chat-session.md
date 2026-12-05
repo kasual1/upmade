@@ -16,7 +16,7 @@ import { createHttpTransport, UpmadeChatSession } from '@upmade/angular-editor';
 const session = new UpmadeChatSession({ transport: createHttpTransport('/api/chat') });
 ```
 
-For a guided introduction, see [Agents](../advanced/agents.md). The `chatSession` prop is listed in the [Editor API Reference](./editor.md#ui-elements).
+For a guided introduction, see [AI Integration](../advanced/ai-integration.md). The `chatSession` prop is listed in the [Editor API Reference](./editor.md#ui-elements).
 
 ## Constructor
 
@@ -38,7 +38,7 @@ Throws a `TypeError` when `transport` is not a function or `maxSteps` is not a p
 | messages | UpmadeChatMessage[] | `[]` | A conversation to continue. Tool calls without a result get an `'aborted'` result. |
 | instant | boolean | `false` | Agent mode: skips the cursor animation. Working as the user is always instant. |
 | thinkingStatus | string \| false | `'Thinking…'` | Agent mode: the agent's status while the model thinks. `false` keeps the status. |
-| eagerToolCalls | boolean | `true` | Streamed answers: runs each tool call as soon as its part arrives and the calls started before it have run, while the model still writes the rest of the answer. `false` runs the calls once the answer has ended, like those of answers that are not streamed, for example for a server whose model can take back calls it already sent. See [Streaming](../advanced/agents.md#streaming). |
+| eagerToolCalls | boolean | `true` | Streamed answers: runs each tool call as soon as its part arrives and the calls started before it have run, while the model still writes the rest of the answer. `false` runs the calls once the answer has ended, like those of answers that are not streamed, for example for a server whose model can take back calls it already sent. See [Streaming](../advanced/ai-integration.md#streaming). |
 
 ## Properties
 
@@ -207,7 +207,7 @@ Chips are sent as a text part after the prompt that names their labels, `objectI
 
 ### UpmadeChatTool
 
-A tool of your app, passed in the `tools` option. Like [`UpmadeAgentTool`](./agent.md#upmadeagenttool), but `run()` and `begin()` get the session's `actor` to act on the canvas with. See [Adding Your Own Tools](../advanced/agents.md#adding-your-own-tools).
+A tool of your app, passed in the `tools` option. Like [`UpmadeAgentTool`](./agent.md#upmadeagenttool), but `run()` and `begin()` get the session's `actor` to act on the canvas with. See [Adding Your Own Tools](../advanced/ai-integration.md#adding-your-own-tools).
 
 ```ts
 interface UpmadeChatTool {

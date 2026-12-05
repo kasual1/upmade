@@ -60,7 +60,7 @@ const syncConfig = {
 | Property | Type | Description |
 |----------|------|-------------|
 | type | SyncProviderType | `'local'` for providers that resolve without a network, `'network'` for server-backed providers |
-| awareness | Awareness \| null | Yjs awareness instance used for presence: cursors, selections, and [agents](../advanced/agents.md#collaboration). Network providers expose one. Local providers return `null` or `undefined`, except `BroadcastSyncProvider` with `awareness: true`. The editor uses the awareness of the first network provider that has one, otherwise that of the first local provider that has one |
+| awareness | Awareness \| null | Yjs awareness instance used for presence: cursors, selections, and [agents](../advanced/ai-integration.md#collaboration). Network providers expose one. Local providers return `null` or `undefined`, except `BroadcastSyncProvider` with `awareness: true`. The editor uses the awareness of the first network provider that has one, otherwise that of the first local provider that has one |
 
 `type` controls initialization behavior: local providers are awaited during startup so their data is available immediately, while network providers connect in the background so a slow or unreachable server never blocks the editor.
 
@@ -181,7 +181,7 @@ const syncConfig = {
 
 `BroadcastSyncProvider` mirrors document updates between browser tabs of the same origin using the [BroadcastChannel API](https://developer.mozilla.org/en-US/docs/Web/API/BroadcastChannel). It stores nothing itself and is normally combined with a persisting provider.
 
-The channel name is the `docName`, so the same document is shared across tabs automatically. The tabs share only the document by default. With `awareness: true`, they also share presence: the cursors and selections of users, and [agents](../advanced/agents.md#collaboration). It is off by default, because the tabs of one person are usually not collaborators.
+The channel name is the `docName`, so the same document is shared across tabs automatically. The tabs share only the document by default. With `awareness: true`, they also share presence: the cursors and selections of users, and [agents](../advanced/ai-integration.md#collaboration). It is off by default, because the tabs of one person are usually not collaborators.
 
 ### Options
 

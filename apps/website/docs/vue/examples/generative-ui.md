@@ -21,7 +21,7 @@ Complete the [Quick Start](../getting-started/quick-start.md) guide to have a wo
 
 This example makes use of the following core concepts. Click on the links below to go into the details:
 
-- [Agents](/docs/vue/advanced/agents) - connecting the chat box to a model with `UpmadeChatSession`, its canvas tools, and transports
+- [AI Integration](/docs/vue/advanced/ai-integration) - connecting the chat box to a model with `UpmadeChatSession`, its canvas tools, and transports
 - [Rendering iFrames](/docs/vue/advanced/dynamic-objects#rendering-iframes) - how iframe objects run generated HTML, CSS, and JavaScript in a sandbox
 - [Object Titlebar](/docs/vue/fundamentals/controls#object-titlebar) - giving each UI an editable title, its size, and a fullscreen button
 
@@ -31,7 +31,7 @@ This example makes use of the following core concepts. Click on the links below 
 
 Choose whether to use your own API key or mocked requests, then type into the chat box or pick one of the example prompts. The UI appears as a placeholder as soon as the model has written its position and size, and its interface replaces the placeholder once the model has written the code. To change a UI, select it: it shows as a chip above the chat box, and the next prompt is about it. The ▶ button in a titlebar opens the UI in fullscreen.
 
-**Keep API keys off the client in production.** With your own key, the demo calls the provider straight from the browser, and the key only lives in the component's memory. That is fine for trying things out, but anyone can read a key in a web page. A real app sends the requests through [its own server](../advanced/agents.md#your-server) with `createHttpTransport()` instead, and only the transport changes.
+**Keep API keys off the client in production.** With your own key, the demo calls the provider straight from the browser, and the key only lives in the component's memory. That is fine for trying things out, but anyone can read a key in a web page. A real app sends the requests through [its own server](../advanced/ai-integration.md#your-server) with `createHttpTransport()` instead, and only the transport changes.
 
 <LiveDemo
   repoUrl="https://github.com/kasual1/upmade/tree/main/apps/demos/vue"

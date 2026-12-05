@@ -1,13 +1,13 @@
 ---
-sidebar_label: Agents
+sidebar_label: AI Integration
 displayed_sidebar: tutorialSidebar
-title: "Agents | Upmade for Vue"
+title: "AI Integration | Upmade for React"
 description: "Connect the chat box to an LLM and let it work on the canvas, as the user or as an agent with its own cursor, selection, and undo history. Agents can also be driven from code."
 ---
 
 import LiveDemo from '@site/src/components/LiveDemo';
 
-# Agents
+# AI Integration
 
 ## Overview
 
@@ -18,31 +18,25 @@ Upmade lets an LLM work on the canvas next to people. Two classes make this work
 
 The model works either **as the user**, with instant changes that the user can undo, or **as an agent**, whose cursor the user watches while it works.
 
-<LiveDemo
-  repoUrl="https://github.com/kasual1/upmade/tree/main/apps/demos/vue"
-  demoPath="/advanced/chat-sessions/modes"
-  repoFiles={['src/pages/advanced/chat-sessions/ChatSessionsModesPage.vue', 'src/pages/advanced/chat-sessions/chat-session-script.ts']}
-/>
-
-The demo answers from a script instead of a model, so it works without a server. Switch between the modes, select an object, and ask to change it.
-
 ## Connecting the Chat Box
 
-Create an `UpmadeChatSession` once, as a plain constant in `<script setup>`, and pass it to the editor with the `chatSession` prop. Sessions and agents opt out of Vue's reactivity, so they never need `ref()`. `createHttpTransport()` posts each step of the conversation to an endpoint of [your server](#your-server):
+Create an `UpmadeChatSession` once, for example in a lazy `useState` initializer, and pass it to the editor with `chatSession`. `createHttpTransport()` posts each step of the conversation to an endpoint of [your server](#your-server):
 
-```html
-<script setup lang="ts">
-import { createHttpTransport, UpmadeChatSession, UpmadeEditor } from '@upmade/vue-editor'
+```tsx
+import { useState } from 'react';
+import { createHttpTransport, UpmadeChatSession, UpmadeEditor } from '@upmade/react-editor';
 
-const session = new UpmadeChatSession({
-  transport: createHttpTransport('/api/chat'),
-  system: 'You help the user with their whiteboard. Keep answers short.',
-})
-</script>
+export function ChatBoard() {
+  const [session] = useState(
+    () =>
+      new UpmadeChatSession({
+        transport: createHttpTransport('/api/chat'),
+        system: 'You help the user with their whiteboard. Keep answers short.',
+      }),
+  );
 
-<template>
-  <UpmadeEditor :chatSession="session" :isChatBoxVisible="true" />
-</template>
+  return <UpmadeEditor chatSession={session} isChatBoxVisible={true} />;
+}
 ```
 
 The chat box now sends its prompts to the session, shows its progress, and stops it with its stop button. The model can look at the canvas, create and change shapes, texts, strokes, and connectors, draw images, and pan and zoom the view. The editor shows a chip for every selected object, which tells it which objects a prompt is about.
@@ -66,7 +60,7 @@ Your server holds the API key and translates between Upmade's chat protocol and 
 
 ```ts
 import Anthropic from '@anthropic-ai/sdk';
-import type { UpmadeChatMessage, UpmadeChatPart, UpmadeChatRequest, UpmadeChatResponse } from '@upmade/vue-editor';
+import type { UpmadeChatMessage, UpmadeChatPart, UpmadeChatRequest, UpmadeChatResponse } from '@upmade/react-editor';
 
 const client = new Anthropic(); // Reads ANTHROPIC_API_KEY on the server.
 
@@ -148,32 +142,31 @@ const session = new UpmadeChatSession({
 | Selection | The user's | The agent's own |
 | Objects the user has selected | The model works on them | Left alone |
 
-Working as the user suits quick commands. Working as an agent suits longer tasks that the user watches, or several assistants at once. To let the user switch, create one session per mode and bind the selected one to `chatSession`.
+Working as the user suits quick commands. Working as an agent suits longer tasks that the user watches, or several assistants at once. To let the user switch, create one session per mode and pass the selected one to `chatSession`.
 
 ## Driving Agents from Code
 
 An agent doesn't need a model. Add it to the editor once the editor is ready, and every action animates on the canvas, for example to walk a user through a board:
 
-```html
-<script setup lang="ts">
-import { getEditorRef, UpmadeAgent, UpmadeEditor } from '@upmade/vue-editor'
+```tsx
+import { useRef, useState } from 'react';
+import { UpmadeAgent, UpmadeEditor, type HTMLUpmadeEditorElement } from '@upmade/react-editor';
 
-const editor = getEditorRef('editor')
-const guide = new UpmadeAgent({ name: 'Guide', color: '#0EA5E9' })
+export function GuidedBoard() {
+  const editorRef = useRef<HTMLUpmadeEditorElement | null>(null);
+  const [guide] = useState(() => new UpmadeAgent({ name: 'Guide', color: '#0EA5E9' }));
 
-async function onReady() {
-  await editor.value?.addAgent(guide)
-  await guide.task('Setting up the board', async () => {
-    const { objectIds } = await guide.createShape({ x: 0, y: 0, width: 240, height: 120, text: 'Ideas' })
-    await guide.createText({ x: 0, y: 160, text: 'Ask the assistant for a widget!' })
-    await guide.moveTo({ objectId: objectIds![0], anchor: 'bottom-right' })
-  })
+  async function onReady() {
+    await editorRef.current?.addAgent(guide);
+    await guide.task('Setting up the board', async () => {
+      const { objectIds } = await guide.createShape({ x: 0, y: 0, width: 240, height: 120, text: 'Ideas' });
+      await guide.createText({ x: 0, y: 160, text: 'Ask the assistant for a widget!' });
+      await guide.moveTo({ objectId: objectIds![0], anchor: 'bottom-right' });
+    });
+  }
+
+  return <UpmadeEditor ref={editorRef} onIsReady={() => void onReady()} />;
 }
-</script>
-
-<template>
-  <UpmadeEditor ref="editor" @isReady="onReady" />
-</template>
 ```
 
 `task()` shows its label as the agent's status and stops at the first action that does not complete. An agent can:
@@ -186,29 +179,29 @@ async function onReady() {
 `setStatus()` shows a message below the cursor, and `cancel()` stops the agent and rolls back its running action. See [Agent](../api-reference/agent.md) for all methods and options.
 
 <LiveDemo
-  repoUrl="https://github.com/kasual1/upmade/tree/main/apps/demos/vue"
+  repoUrl="https://github.com/kasual1/upmade/tree/main/apps/demos/react"
   demoPath="/advanced/agents/actions"
-  repoFiles={['src/pages/advanced/agents/AgentsActionsPage.vue']}
+  repoFiles={['src/pages/advanced/agents/AgentsActionsPage.tsx']}
 />
 
 ## Conflicts
 
 Agents never take an object away from a person. Every action resolves with `{ completed, reason?, objectIds? }`. An action on an object that the user or a collaborator is working on, or that another agent has claimed, is refused or stops, with a `reason` such as `'user-selected'`. When the user has the object selected or is working on it, the agent's cursor label says so for a few seconds ("Selected by you") and wiggles, and its cursor goes to the object if the action had not started yet. In a chat session working as the agent, such a conflict also ends the prompt, with the status `'blocked'`. The canvas tools give the model the same reason, with a hint to leave the object alone. See [UpmadeAgenticActionFailureReason](../api-reference/agent.md#upmadeagenticactionfailurereason) for all reasons.
 
-Objects that an agent creates get its `id` as their `userId`, and `objectsAdded`, `objectsUpdated`, and `objectsRemoved` carry a `source` that names the agent.
+Objects that an agent creates get its `id` as their `userId`, and `onObjectsAdded`, `onObjectsUpdated`, and `onObjectsRemoved` carry a `source` that names the agent.
 
 ## Collaboration
 
 When the editor shares presence, collaborators see the cursor, status, selection, and avatar of each agent. Presence needs a sync provider with awareness, such as the WebSocket and Hocuspocus providers, or `BroadcastSyncProvider.with({ awareness: true })` between the tabs of a browser. Open the [demo above](#driving-agents-from-code) in two tabs to try it.
 
-Create an agent with `broadcast: false` to keep it to your editor. `getRemoteAgents()` and the `agentsChange` event list the agents of collaborators.
+Create an agent with `broadcast: false` to keep it to your editor. `getRemoteAgents()` and `onAgentsChange` list the agents of collaborators.
 
 ## Adding Your Own Tools
 
 Pass your own tools in `tools`. Each has a `name`, a `description`, an `inputSchema` (a JSON Schema), and `run()`, which resolves with a string for the model. Its `actor` acts on the canvas as the session, so the changes undo and stop like those of the canvas tools:
 
 ```ts
-import { formatAgentToolResult, UpmadeIframeObject, type UpmadeChatTool } from '@upmade/vue-editor';
+import { formatAgentToolResult, UpmadeIframeObject, type UpmadeChatTool } from '@upmade/react-editor';
 
 export const addReportTool: UpmadeChatTool = {
   name: 'add_sales_report',
@@ -234,7 +227,7 @@ To run the canvas tools in a tool loop of your own instead of a session, `agent.
 `createScriptedTransport()` answers from a script instead of a model, for demos and tests:
 
 ```ts
-import { createScriptedTransport, UpmadeChatSession } from '@upmade/vue-editor';
+import { createScriptedTransport, UpmadeChatSession } from '@upmade/react-editor';
 
 const session = new UpmadeChatSession({
   transport: createScriptedTransport([

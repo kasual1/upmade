@@ -26,6 +26,7 @@ const sidebars: SidebarsConfig = {
       label: 'Advanced',
       collapsed: true,
       items: [
+        'advanced/import-export',
         'advanced/user-management',
         {
           type: 'doc',
@@ -41,10 +42,9 @@ const sidebars: SidebarsConfig = {
             badge: 'Preview',
           },
         },
-        'advanced/import-export',
         {
           type: 'doc',
-          id: 'advanced/agents',
+          id: 'advanced/ai-integration',
           customProps: {
             badge: 'Preview',
           },

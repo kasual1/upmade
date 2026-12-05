@@ -19,7 +19,7 @@ await editor.addAgent(agent);
 await agent.createShape({ x: 0, y: 0, width: 160, height: 80, text: 'Idea' });
 ```
 
-For a guided introduction, see [Agents](../advanced/agents.md). The editor methods `addAgent`, `removeAgent`, `getAgent`, `getAgents`, and `getRemoteAgents`, and the `agentsChange` event are listed in the [Editor API Reference](./editor.md#agents). Collaborators see agents through presence, as described in [Collaboration](#collaboration), and [`tools()`](#tools) hands an agent to an LLM.
+For a guided introduction, see [AI Integration](../advanced/ai-integration.md). The editor methods `addAgent`, `removeAgent`, `getAgent`, `getAgents`, and `getRemoteAgents`, and the `agentsChange` event are listed in the [Editor API Reference](./editor.md#agents). Collaborators see agents through presence, as described in [Collaboration](#collaboration), and [`tools()`](#tools) hands an agent to an LLM.
 
 ## Constructor
 
@@ -157,7 +157,7 @@ hide(): void
 
 ### moveTo
 
-Animates the cursor to a point in world coordinates, to an anchor on an object, or to an element inside an object's content, such as a button in an iframe object (`{ objectId, selector, anchor?, offset? }`), where it sticks by default. Resolves when the cursor arrives; `completed` is `false` when another move, the removal of the agent, or the deletion of the target interrupted it. A running action of the agent stops with `'agent-moved'`. Rejects when the agent is not added, for an invalid target, for an object that does not exist, and when an element target's object isn't mounted or has no visible element that matches the selector. See [Driving Agents from Code](../advanced/agents.md#driving-agents-from-code).
+Animates the cursor to a point in world coordinates, to an anchor on an object, or to an element inside an object's content, such as a button in an iframe object (`{ objectId, selector, anchor?, offset? }`), where it sticks by default. Resolves when the cursor arrives; `completed` is `false` when another move, the removal of the agent, or the deletion of the target interrupted it. A running action of the agent stops with `'agent-moved'`. Rejects when the agent is not added, for an invalid target, for an object that does not exist, and when an element target's object isn't mounted or has no visible element that matches the selector. See [Driving Agents from Code](../advanced/ai-integration.md#driving-agents-from-code).
 
 ```ts
 moveTo(target: UpmadeAgenticTarget, options?: UpmadeAgenticMoveOptions): Promise<UpmadeAgenticMoveResult>
@@ -439,7 +439,7 @@ task<T>(label: string, fn: () => Promise<T> | T): Promise<T>
 
 ## LLM Tools
 
-Provider-neutral tool definitions and a canvas snapshot for LLMs. To connect the chat box to an LLM without writing the tool loop, use a [chat session](../advanced/agents.md#connecting-the-chat-box).
+Provider-neutral tool definitions and a canvas snapshot for LLMs. To connect the chat box to an LLM without writing the tool loop, use a [chat session](../advanced/ai-integration.md#connecting-the-chat-box).
 
 ### tools
 
@@ -504,7 +504,7 @@ tools(options?: UpmadeAgentToolsOptions): UpmadeAgentTool[]
 - `observe_canvas` resolves with a [`UpmadeCanvasSnapshot`](#upmadecanvassnapshot) as JSON. It uses the defaults of `observe()`; `maxTextLength` of `tools()` does not change them.
 - It never rejects for mistakes of the model, only for unexpected errors.
 
-`create_iframe` and `create_image` also have [`begin()`](#upmadeagenttool), which a runner that streams tool calls, such as a [chat session](../advanced/agents.md#streaming), calls while the model writes a call. They place a loading placeholder as soon as the position and size are written, `create_image` only with a `width` and `height`, and fill it in when the call finishes. Their schemas list the position and size before the content, because models write the fields in the order of the schema. Runners that don't stream tool calls only call `run()`.
+`create_iframe` and `create_image` also have [`begin()`](#upmadeagenttool), which a runner that streams tool calls, such as a [chat session](../advanced/ai-integration.md#streaming), calls while the model writes a call. They place a loading placeholder as soon as the position and size are written, `create_image` only with a `width` and `height`, and fill it in when the call finishes. Their schemas list the position and size before the content, because models write the fields in the order of the schema. Runners that don't stream tool calls only call `run()`.
 
 ### observe
 
@@ -573,7 +573,7 @@ const json = formatAgentToolResult(result.reason ? { ...result, hint: AGENT_TOOL
 
 ## Collaboration
 
-When the editor shares presence with collaborators, it shares every agent whose [`broadcast`](#properties) is `true`, the default. See [Collaboration](../advanced/agents.md#collaboration) for a guide.
+When the editor shares presence with collaborators, it shares every agent whose [`broadcast`](#properties) is `true`, the default. See [Collaboration](../advanced/ai-integration.md#collaboration) for a guide.
 
 - **What is shared:** the name, color, avatar URL, cursor icon, status, visibility, running action and queue length, cursor position and attachment, presses, the agent's selection, and the objects of its running action. The agent's history and the agent object itself are not shared. A cursor that sticks to an element inside an object is shared by its position only, sent at most every 100 ms like other cursor motion: the editors of collaborators don't track the element, so there the cursor follows it only through these updates.
 - **When:** only when something changed. Adding or removing the agent, renaming, recoloring, changing the avatar or cursor icon, hiding or showing it, and turning `broadcast` on or off are sent at once. The status, activity, selection, and cursor motion are sent at most every 100 ms. Each workspace has its own presence, so the agents are shared in the open workspace.
@@ -1119,7 +1119,7 @@ interface UpmadeAgentToolCall {
 }
 ```
 
-`begin()` is optional. A runner that streams tool calls, such as a [chat session](../advanced/agents.md#streaming), calls it when the model starts a call and gets an `UpmadeAgentToolCall`. It passes the input written so far to `update()` as the input streams, then either calls `finish()` with the complete input instead of `run()`, or `cancel()` when the call won't run, for example because it was dropped or the prompt was stopped. A begun call is finished or cancelled exactly once. Runners that don't stream tool calls only call `run()`. `create_iframe` and `create_image` use `begin()` to show a loading placeholder while the model writes, and [`parsePartialJson()`](#parsepartialjson) reads the input written so far.
+`begin()` is optional. A runner that streams tool calls, such as a [chat session](../advanced/ai-integration.md#streaming), calls it when the model starts a call and gets an `UpmadeAgentToolCall`. It passes the input written so far to `update()` as the input streams, then either calls `finish()` with the complete input instead of `run()`, or `cancel()` when the call won't run, for example because it was dropped or the prompt was stopped. A begun call is finished or cancelled exactly once. Runners that don't stream tool calls only call `run()`. `create_iframe` and `create_image` use `begin()` to show a loading placeholder while the model writes, and [`parsePartialJson()`](#parsepartialjson) reads the input written so far.
 
 ### UpmadeAgentToolSchema
 
