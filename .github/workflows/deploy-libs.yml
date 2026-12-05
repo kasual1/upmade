@@ -104,6 +104,9 @@ jobs:
           npm run release -w libs/editor/angular
           npm run release -w libs/editor/react
           npm run release -w libs/editor/vue
+          # Last on purpose: nothing depends on it, and its first publish needs NPM_TOKEN to be allowed to create
+          # the new @upmade/server package. If that fails, the nine packages above are already out.
+          npm run release -w libs/server
         env:
           NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
           # Read by every `npm publish`, including the ones run from dist/lib.

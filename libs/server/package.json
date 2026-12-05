@@ -1,0 +1,58 @@
+{
+  "name": "@upmade/server",
+  "version": "0.7.0-preview.3",
+  "homepage": "https://upmade.io/",
+  "description": "Serve Upmade's chat box from your backend: one handler that turns Upmade chat requests into Anthropic, OpenAI or Gemini calls and streams the answer back. No dependencies; runs on Node, Bun, Deno and edge runtimes.",
+  "keywords": [
+    "upmade",
+    "chat",
+    "llm",
+    "anthropic",
+    "openai",
+    "gemini",
+    "streaming"
+  ],
+  "license": "MIT",
+  "sideEffects": false,
+  "engines": {
+    "node": ">=22"
+  },
+  "main": "./dist/cjs/index.cjs",
+  "module": "./dist/esm/index.mjs",
+  "types": "./dist/types/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/types/index.d.ts",
+      "import": "./dist/esm/index.mjs",
+      "require": "./dist/cjs/index.cjs"
+    },
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "dist/",
+    "README.md",
+    "LICENSE.md"
+  ],
+  "publishConfig": {
+    "access": "public"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/kasual1/upmade.git",
+    "directory": "libs/server"
+  },
+  "scripts": {
+    "build": "rimraf dist && node build.mjs && tsc -p tsconfig.build.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit && tsc -p tsconfig.build.json --noEmit --emitDeclarationOnly false",
+    "test": "tsc -p tsconfig.compat.json && jest --maxWorkers=2",
+    "clean": "rimraf dist node_modules",
+    "release": "npm publish"
+  },
+  "devDependencies": {
+    "@types/jest": "^29.5.14",
+    "@types/node": "^22.14.1",
+    "esbuild": "^0.28.2",
+    "jest": "^29.7.0",
+    "ts-jest": "^29.4.4"
+  }
+}

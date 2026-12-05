@@ -1,0 +1,13 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "rootDir": "src",
+    "declaration": true,
+    "emitDeclarationOnly": true,
+    "declarationMap": true,
+    "outDir": "dist/types",
+    // No @types/node: the package must not use Node-only APIs, so that it runs on edge runtimes too.
+    "types": []
+  },
+  "exclude": ["node_modules", "src/**/*.spec.ts", "src/**/test-utils.ts"]
+}

@@ -1,0 +1,11 @@
+{
+  // Checks that the protocol types copied into src/protocol.ts still match @upmade/core's. Compiled with core's own
+  // settings, because core's interface file pulls in the rest of core's types.
+  "extends": "../core/tsconfig.json",
+  "compilerOptions": {
+    "rootDir": "..",
+    "noEmit": true
+  },
+  "include": [],
+  "files": ["compat/protocol.compat.ts"]
+}
