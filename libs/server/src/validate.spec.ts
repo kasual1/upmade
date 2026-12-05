@@ -1,5 +1,5 @@
 import { chatRequest } from './test-utils';
-import { declaredLength, parseBody, readBody, toBytes, validateChatRequest } from './validate';
+import { declaredLength, isJsonContentType, parseBody, readBody, toBytes, validateChatRequest } from './validate';
 
 const INVALID_MESSAGE = 'The request has an invalid message.';
 
@@ -123,7 +123,6 @@ describe('validateChatRequest', () => {
     ['a tool call without a name', { type: 'tool-call', id: 'c1', input: {} }],
     ['a tool result without a call ID', { type: 'tool-result', name: 'draw', output: '' }],
     ['a tool result without a name', { type: 'tool-result', toolCallId: 'c1', output: '' }],
-    ['a tool result with an object as output', { type: 'tool-result', toolCallId: 'c1', name: 'draw', output: {} }],
     [
       'a tool result with a text isError',
       { type: 'tool-result', toolCallId: 'c1', name: 'draw', output: '', isError: 'yes' },
@@ -133,6 +132,14 @@ describe('validateChatRequest', () => {
     ['provider data that is null', { type: 'text', text: 'hi', providerData: null }],
   ])('rejects %s', (_name, part) => {
     expect(validateChatRequest(withParts(part))).toBe(INVALID_MESSAGE);
+  });
+
+  it('accepts tool results without text output, which the handler turns into text', () => {
+    // The session sends no output when a tool returned undefined, and keeps that result in its history.
+    expect(validateChatRequest(withParts({ type: 'tool-result', toolCallId: 'c1', name: 'draw' }))).toBeUndefined();
+    expect(
+      validateChatRequest(withParts({ type: 'tool-result', toolCallId: 'c1', name: 'draw', output: { a: 1 } })),
+    ).toBeUndefined();
   });
 
   it('rejects provider data of a message that is not an object', () => {
@@ -165,6 +172,11 @@ describe('validateChatRequest', () => {
     expect(validateChatRequest(data, { allowImageUrls: false })).toBeUndefined();
     expect(validateChatRequest(url, { allowImageUrls: true })).toBeUndefined();
   });
+
+  it('refuses an image URL with empty data when allowImageUrls is false', () => {
+    const both = withParts({ type: 'image', mediaType: 'image/png', data: '', url: 'https://example.com/a.png' });
+    expect(validateChatRequest(both, { allowImageUrls: false })).toBe('Images must be sent as data, not as URLs.');
+  });
 });
 
 describe('body helpers', () => {
@@ -175,6 +187,20 @@ describe('body helpers', () => {
     expect(declaredLength(undefined)).toBeUndefined();
     expect(declaredLength('')).toBeUndefined();
     expect(declaredLength('abc')).toBeUndefined();
+  });
+
+  it('takes JSON content types only', () => {
+    expect(isJsonContentType('application/json')).toBe(true);
+    expect(isJsonContentType(' Application/JSON ; charset=utf-8')).toBe(true);
+    expect(isJsonContentType('application/vnd.api+json')).toBe(true);
+    expect(isJsonContentType(['application/json'])).toBe(true);
+    expect(isJsonContentType('text/plain')).toBe(false);
+    expect(isJsonContentType('text/plain; charset=application/json')).toBe(false);
+    expect(isJsonContentType('application/x-www-form-urlencoded')).toBe(false);
+    expect(isJsonContentType('multipart/form-data; boundary=x')).toBe(false);
+    expect(isJsonContentType('')).toBe(false);
+    expect(isJsonContentType(null)).toBe(false);
+    expect(isJsonContentType(undefined)).toBe(false);
   });
 
   it('reads chunks up to the limit and stops at the first chunk over it', async () => {

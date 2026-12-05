@@ -2,9 +2,18 @@ import { isUpmadeChatError, MODEL_BUSY, UpmadeChatError } from '../../errors';
 import type { UpmadeChatStreamEvent } from '../../protocol';
 import type { UpmadeChatModelOptions, UpmadeChatRetry, UpmadeChatUsage } from '../../types';
 import { createProviderModel, type ProviderSpec } from './model';
-import { HEADERS_TIMEOUT_MS, ProviderError } from './post';
+import { HEADERS_TIMEOUT_MS, ProviderError, RETRY_WAIT_MS } from './post';
 import { parseEvent, readServerSentEvents } from './sse';
-import { chatRequest, errorOf, jsonResponse, mockFetch, neverAnswers, sseResponse, streamModel } from './test-utils';
+import {
+  chatRequest,
+  errorOf,
+  jsonResponse,
+  mockFetch,
+  neverAnswers,
+  sseResponse,
+  streamModel,
+  useFakeTimers,
+} from './test-utils';
 
 /**
  * A provider whose stream holds Upmade events as they are. `{ busy: true }` is an in-stream overload error and
@@ -90,6 +99,24 @@ describe('createProviderModel', () => {
     expect(fetch.calls.map(call => call.headers['authorization'])).toEqual(['Bearer other-key', 'Bearer env-key']);
   });
 
+  it('answers 503 for an apiKey option that is empty, without falling back to the environment', async () => {
+    process.env.TEST_API_KEY = 'env-key';
+    const fetch = mockFetch(answer());
+    // e.g. `apiKey: process.env.OPENROUTER_API_KEY` with that variable unset: TEST_API_KEY must not go to its baseURL.
+    for (const apiKey of [undefined, '']) {
+      const error = await errorOf(streamModel(createProviderModel(spec, 'model-a', { apiKey, fetch }), chatRequest()));
+      expect(isUpmadeChatError(error)).toBe(true);
+      expect(error).toMatchObject({
+        status: 503,
+        message: 'The chat is not set up on this server (the apiKey option is empty).',
+      });
+    }
+    expect(fetch).not.toHaveBeenCalled();
+    // Without the option, the environment's key is used.
+    await streamModel(createProviderModel(spec, 'model-a', { fetch }), chatRequest());
+    expect(fetch.calls.map(call => call.headers['authorization'])).toEqual(['Bearer env-key']);
+  });
+
   it('uses the apiKey option over the environment', async () => {
     process.env.TEST_API_KEY = 'env-key';
     const fetch = mockFetch(answer());
@@ -105,6 +132,21 @@ describe('createProviderModel', () => {
       'authorization': 'Bearer custom',
       'x-beta': 'on',
     });
+  });
+
+  it('replaces provider headers that the headers option names in another case, instead of sending both', async () => {
+    const fetch = mockFetch(answer());
+    const headers = { 'Authorization': 'Bearer custom', 'Content-Type': 'application/json; charset=utf-8' };
+    await streamModel(model({ fetch, headers }), chatRequest());
+    const [call] = fetch.calls;
+    expect(call.headers).toEqual({
+      'content-type': 'application/json; charset=utf-8',
+      'authorization': 'Bearer custom',
+    });
+    // What fetch sends: two spellings of one header would be joined into one value.
+    const sent = new Headers(call.init.headers);
+    expect(sent.get('authorization')).toBe('Bearer custom');
+    expect(sent.get('content-type')).toBe('application/json; charset=utf-8');
   });
 
   it('looks the global fetch up at request time', async () => {
@@ -177,18 +219,106 @@ describe('createProviderModel', () => {
     expect(onRetry).not.toHaveBeenCalled();
   });
 
-  it('moves on when the stream reports an overload before the first event', async () => {
-    const fetch = mockFetch(sseResponse([{ busy: true }]), answer('From B'));
-    const onRetry = jest.fn<void, [UpmadeChatRetry]>();
-    const events = await streamModel(model({ fetch }), chatRequest(), { onRetry });
-    expect(events[0]).toEqual({ type: 'text-delta', text: 'From B' });
-    expect(onRetry).toHaveBeenCalledWith({
+  describe('an overload reported in the stream before the first event', () => {
+    const overloaded = () => sseResponse([{ busy: true }]);
+    const single = (fetch: typeof globalThis.fetch) => createProviderModel(spec, 'model-a', { apiKey: 'key', fetch });
+    const retried = {
       provider: 'test',
       model: 'model-a',
       reason: 'busy',
       status: undefined,
       message: 'model-a is overloaded.',
-      nextModel: 'model-b',
+    };
+
+    beforeEach(() => useFakeTimers());
+
+    it('tries the same model once more after 1.5 s', async () => {
+      const fetch = mockFetch(overloaded(), answer('Again'));
+      const onRetry = jest.fn<void, [UpmadeChatRetry]>();
+      const events = streamModel(single(fetch), chatRequest(), { onRetry });
+      await jest.advanceTimersByTimeAsync(RETRY_WAIT_MS - 1);
+      expect(fetch).toHaveBeenCalledTimes(1);
+      await jest.advanceTimersByTimeAsync(1);
+      expect(await events).toEqual([{ type: 'text-delta', text: 'Again' }, finish]);
+      expect(fetch.calls.map(call => call.url)).toEqual([
+        'https://example.test/model-a',
+        'https://example.test/model-a',
+      ]);
+      expect(onRetry.mock.calls).toEqual([[{ ...retried, retryInMs: 1500 }]]);
+    });
+
+    it('throws the second overload of the last model', async () => {
+      const fetch = mockFetch(overloaded(), overloaded(), answer());
+      const onRetry = jest.fn<void, [UpmadeChatRetry]>();
+      const error = errorOf(streamModel(single(fetch), chatRequest(), { onRetry }));
+      await jest.advanceTimersByTimeAsync(RETRY_WAIT_MS);
+      expect(await error).toBeInstanceOf(ProviderError);
+      expect(await error).toMatchObject({ status: 503, message: MODEL_BUSY, busy: 'busy' });
+      expect(fetch).toHaveBeenCalledTimes(2);
+      expect(onRetry).toHaveBeenCalledTimes(1);
+    });
+
+    it('moves on to the next model after the second overload', async () => {
+      const fetch = mockFetch(overloaded(), overloaded(), answer('From B'));
+      const onRetry = jest.fn<void, [UpmadeChatRetry]>();
+      const events = streamModel(model({ fetch }), chatRequest(), { onRetry });
+      await jest.advanceTimersByTimeAsync(RETRY_WAIT_MS);
+      expect((await events)[0]).toEqual({ type: 'text-delta', text: 'From B' });
+      expect(fetch.calls.map(call => call.url)).toEqual([
+        'https://example.test/model-a',
+        'https://example.test/model-a',
+        'https://example.test/model-b',
+      ]);
+      expect(onRetry.mock.calls).toEqual([[{ ...retried, retryInMs: 1500 }], [{ ...retried, nextModel: 'model-b' }]]);
+    });
+
+    it('moves on at once when the second try is answered busy: post() tried that one twice already', async () => {
+      const fetch = mockFetch(overloaded(), busyAnswer(503), busyAnswer(503), answer('From B'));
+      const onRetry = jest.fn<void, [UpmadeChatRetry]>();
+      const events = streamModel(model({ fetch }), chatRequest(), { onRetry });
+      await jest.advanceTimersByTimeAsync(RETRY_WAIT_MS + 1);
+      expect((await events)[0]).toEqual({ type: 'text-delta', text: 'From B' });
+      expect(fetch).toHaveBeenCalledTimes(4);
+      expect(onRetry.mock.calls.map(([retry]) => [retry.retryInMs, retry.nextModel])).toEqual([
+        [1500, undefined],
+        [1, undefined],
+        [undefined, 'model-b'],
+      ]);
+    });
+
+    it('reports only the usage of the call that answers, so a step reports once', async () => {
+      const usage = (inputTokens: number) => ({ usage: { inputTokens, outputTokens: 0 } });
+      const fetch = mockFetch(
+        sseResponse([usage(1), { busy: true }]),
+        sseResponse([usage(2), { busy: true }]),
+        sseResponse([usage(3), { type: 'text-delta', text: 'From B' }, finish]),
+      );
+      const onUsage = jest.fn<void, [UpmadeChatUsage]>();
+      const events = streamModel(model({ fetch }), chatRequest(), { onUsage });
+      await jest.advanceTimersByTimeAsync(RETRY_WAIT_MS);
+      await events;
+      expect(onUsage.mock.calls).toEqual([[{ provider: 'test', model: 'model-b', inputTokens: 3, outputTokens: 0 }]]);
+    });
+
+    it('reports the usage of the last busy call when no model is left', async () => {
+      const usage = (inputTokens: number) => ({ usage: { inputTokens, outputTokens: 0 } });
+      const fetch = mockFetch(sseResponse([usage(1), { busy: true }]), sseResponse([usage(2), { busy: true }]));
+      const onUsage = jest.fn<void, [UpmadeChatUsage]>();
+      const error = errorOf(streamModel(single(fetch), chatRequest(), { onUsage }));
+      await jest.advanceTimersByTimeAsync(RETRY_WAIT_MS);
+      expect(await error).toMatchObject({ busy: 'busy' });
+      expect(onUsage.mock.calls).toEqual([[{ provider: 'test', model: 'model-a', inputTokens: 2, outputTokens: 0 }]]);
+    });
+
+    it('stops waiting for the second try when the caller aborts', async () => {
+      const controller = new AbortController();
+      const reason = new Error('client went away');
+      const fetch = mockFetch(overloaded(), answer());
+      const error = errorOf(streamModel(model({ fetch }), chatRequest(), { signal: controller.signal }));
+      await jest.advanceTimersByTimeAsync(100);
+      controller.abort(reason);
+      expect(await error).toBe(reason);
+      expect(fetch).toHaveBeenCalledTimes(1);
     });
   });
 
@@ -220,6 +350,35 @@ describe('createProviderModel', () => {
     const onUsage = jest.fn<void, [UpmadeChatUsage]>();
     await streamModel(model({ fetch }), chatRequest(), { onUsage });
     expect(onUsage.mock.calls).toEqual([[{ provider: 'test', model: 'model-b', ...usage }]]);
+  });
+
+  it('reports usage before the first event when that event is finish', async () => {
+    const usage = { inputTokens: 4, outputTokens: 0 };
+    const order: string[] = [];
+    const fetch = mockFetch(sseResponse([{ usage }, finish]));
+    for await (const event of model({ fetch }).stream(chatRequest(), {
+      signal: new AbortController().signal,
+      onUsage: () => order.push('usage'),
+    })) {
+      order.push(event.type);
+    }
+    expect(order).toEqual(['usage', 'finish']);
+  });
+
+  it('reports usage of a call that fails before its first event with an error that is not busy', async () => {
+    const usage = { inputTokens: 7, outputTokens: 0 };
+    const fetch = mockFetch(sseResponse([{ usage }, { broken: true }]));
+    const onUsage = jest.fn<void, [UpmadeChatUsage]>();
+    expect(await errorOf(streamModel(model({ fetch }), chatRequest(), { onUsage }))).toMatchObject({ status: 502 });
+    expect(onUsage.mock.calls).toEqual([[{ provider: 'test', model: 'model-a', ...usage }]]);
+  });
+
+  it('reports usage of a call that ends without any event', async () => {
+    const usage = { inputTokens: 8, outputTokens: 0 };
+    const fetch = mockFetch(sseResponse([{ usage }]));
+    const onUsage = jest.fn<void, [UpmadeChatUsage]>();
+    expect(await streamModel(model({ fetch }), chatRequest(), { onUsage })).toEqual([]);
+    expect(onUsage.mock.calls).toEqual([[{ provider: 'test', model: 'model-a', ...usage }]]);
   });
 
   it('rethrows an abort as it is, without trying the next model', async () => {

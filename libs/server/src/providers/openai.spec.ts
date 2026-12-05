@@ -2,14 +2,17 @@ import { ANSWER_BROKE_OFF, isUpmadeChatError, MODEL_BUSY, MODEL_UNAVAILABLE } fr
 import type { UpmadeChatMessage, UpmadeChatRequest, UpmadeChatStreamEvent } from '../protocol';
 import type { UpmadeChatModelOptions, UpmadeChatRetry, UpmadeChatUsage } from '../types';
 import { openai, toOpenAiMessages } from './openai';
-import { ProviderError } from './shared/post';
+import { ProviderError, RETRY_WAIT_MS } from './shared/post';
 import {
   chatRequest,
+  deeplyNested,
   errorOf,
+  firstEventThenStop,
   jsonResponse,
   mockFetch,
   sseResponse,
   streamModel,
+  useFakeTimers,
   type SseInit,
 } from './shared/test-utils';
 
@@ -78,6 +81,7 @@ describe('openai', () => {
 
   afterEach(() => {
     process.env = { ...env };
+    jest.useRealTimers();
   });
 
   describe('request', () => {
@@ -156,6 +160,55 @@ describe('openai', () => {
       expect(body).toMatchObject({ temperature: 0.2, reasoning_effort: 'low', max_completion_tokens: 99 });
       expect(body).toMatchObject({ model: 'model-a', stream: true, stream_options: { include_usage: true } });
       expect(body.messages).toHaveLength(2);
+    });
+
+    it('replaces its authorization header when the headers option names it in another case', async () => {
+      const fetch = mockFetch(ok());
+      await streamModel(model({ fetch, headers: { Authorization: 'Bearer gateway-key' } }), request);
+      const [sent] = fetch.calls;
+      expect(sent.headers).toEqual({ 'content-type': 'application/json', 'authorization': 'Bearer gateway-key' });
+      expect(new Headers(sent.init.headers).get('authorization')).toBe('Bearer gateway-key');
+    });
+
+    it('sends image URLs as images to OpenAI, and as text to another baseURL', async () => {
+      const withImages = chatRequest({
+        messages: [
+          {
+            role: 'user',
+            parts: [
+              { type: 'text', text: 'Like these' },
+              { type: 'image', mediaType: 'image/png', data: 'iVBORw0=' },
+              { type: 'image', mediaType: 'image/jpeg', url: 'http://10.0.0.1/admin.jpg' },
+            ],
+          },
+        ],
+      });
+      const data = { type: 'image_url', image_url: { url: 'data:image/png;base64,iVBORw0=' } };
+      expect((await bodyFor(withImages)).messages[0].content).toEqual([
+        { type: 'text', text: 'Like these' },
+        data,
+        { type: 'image_url', image_url: { url: 'http://10.0.0.1/admin.jpg' } },
+      ]);
+      // A self-hosted server (e.g. vLLM) would download the URL from inside the server's network.
+      expect((await bodyFor(withImages, { baseURL: 'http://localhost:8000/v1' })).messages[0].content).toEqual([
+        { type: 'text', text: 'Like these' },
+        data,
+        { type: 'text', text: 'Image: http://10.0.0.1/admin.jpg' },
+      ]);
+    });
+
+    it('answers 400 without calling OpenAI when the request is nested too deeply to send', async () => {
+      const fetch = mockFetch(ok());
+      const onRetry = jest.fn<void, [UpmadeChatRetry]>();
+      const deep = chatRequest({
+        tools: [{ name: 'deep', description: 'Deep', inputSchema: deeplyNested(100_000) }],
+      });
+      const error = await errorOf(streamModel(model({ fetch }), deep, { onRetry }));
+      expect(isUpmadeChatError(error)).toBe(true);
+      expect(error).not.toBeInstanceOf(ProviderError);
+      expect(error).toMatchObject({ status: 400, message: 'The request is nested too deeply.' });
+      expect(fetch).not.toHaveBeenCalled();
+      expect(onRetry).not.toHaveBeenCalled();
     });
 
     it('reads the key from OPENAI_API_KEY', async () => {
@@ -372,6 +425,35 @@ describe('openai', () => {
       ]);
     });
 
+    it.each([
+      ['a refusal', [delta({ refusal: 'No.' }), finish()]],
+      ['the content filter', [text('Here'), finish('content_filter')]],
+    ])('reports the usage of an answer stopped by %s once', async (_name, chunks) => {
+      const fetch = mockFetch(stream([...chunks, usageChunk({ prompt_tokens: 50, completion_tokens: 3 })]));
+      const onUsage = jest.fn<void, [UpmadeChatUsage]>();
+      const error = await errorOf(streamModel(model({ fetch }), request, { onUsage }));
+      expect(error).toMatchObject({ status: 422 });
+      expect(onUsage.mock.calls).toEqual([
+        [{ provider: 'openai', model: 'model-a', inputTokens: 50, outputTokens: 3 }],
+      ]);
+    });
+
+    it('reports the usage so far when the reader stops early, from servers that send it with every chunk', async () => {
+      const withUsage = (chunk: object, completion: number) => ({
+        ...chunk,
+        usage: { prompt_tokens: 50, completion_tokens: completion },
+      });
+      const fetch = mockFetch(stream([withUsage(text('A'), 1), withUsage(text('B'), 2), withUsage(finish(), 2)]));
+      const onUsage = jest.fn<void, [UpmadeChatUsage]>();
+      const first = await firstEventThenStop(
+        model({ fetch }).stream(request, { signal: new AbortController().signal, onUsage }),
+      );
+      expect(first).toEqual({ type: 'text-delta', text: 'A' });
+      expect(onUsage.mock.calls).toEqual([
+        [{ provider: 'openai', model: 'model-a', inputTokens: 50, outputTokens: 1 }],
+      ]);
+    });
+
     it('reports usage without cached tokens when there were none, and none without a usage chunk', async () => {
       const fetch = mockFetch(
         stream([text('A'), finish(), usageChunk({ prompt_tokens: 5, completion_tokens: 2, total_tokens: 7 })]),
@@ -419,20 +501,26 @@ describe('openai', () => {
       [{ type: 'server_error', code: null }, 503],
       [{ type: 'overloaded_error' }, 503],
       [{ code: 429 }, 429],
-    ])('falls back when the stream reports a busy model before anything else (%o)', async (error, status) => {
-      const fetch = mockFetch(stream([{ error: { ...error, message: 'Try again later.' } }]), ok('From B'));
+    ])('tries again, then falls back, when the stream reports a busy model first (%o)', async (error, status) => {
+      useFakeTimers();
+      const busyStream = () => stream([{ error: { ...error, message: 'Try again later.' } }]);
+      const fetch = mockFetch(busyStream(), busyStream(), ok('From B'));
       const onRetry = jest.fn<void, [UpmadeChatRetry]>();
-      const events = await streamModel(model({ fetch }), request, { onRetry });
-      expect(events[0]).toEqual({ type: 'text-delta', text: 'From B' });
-      expect(fetch.calls[1].body.model).toBe('model-b');
-      expect(onRetry).toHaveBeenCalledWith(
-        expect.objectContaining({ model: 'model-a', reason: 'busy', nextModel: 'model-b' }),
-      );
+      const events = streamModel(model({ fetch }), request, { onRetry });
+      await jest.advanceTimersByTimeAsync(RETRY_WAIT_MS);
+      expect((await events)[0]).toEqual({ type: 'text-delta', text: 'From B' });
+      expect(fetch.calls.map(sent => sent.body.model)).toEqual(['model-a', 'model-a', 'model-b']);
+      expect(onRetry.mock.calls).toEqual([
+        [expect.objectContaining({ model: 'model-a', reason: 'busy', retryInMs: 1500 })],
+        [expect.objectContaining({ model: 'model-a', reason: 'busy', nextModel: 'model-b' })],
+      ]);
 
-      // The last model has no one to hand over to: the busy error is the answer.
-      const alone = mockFetch(stream([{ error: { ...error, message: 'Try again later.' } }]));
-      const busy = await errorOf(streamModel(openai('model-a', { apiKey: 'k', fetch: alone }), request));
-      expect(busy).toMatchObject({ status, message: MODEL_BUSY, busy: 'busy' });
+      // The last model has no one to hand over to: its second busy error is the answer.
+      const alone = mockFetch(busyStream(), busyStream());
+      const busy = errorOf(streamModel(openai('model-a', { apiKey: 'k', fetch: alone }), request));
+      await jest.advanceTimersByTimeAsync(RETRY_WAIT_MS);
+      expect(await busy).toMatchObject({ status, message: MODEL_BUSY, busy: 'busy' });
+      expect(alone).toHaveBeenCalledTimes(2);
     });
   });
 });
@@ -508,6 +596,32 @@ describe('toOpenAiMessages', () => {
         ],
       },
       { role: 'user', content: [{ type: 'image_url', image_url: { url: 'data:image/webp;base64,UklGRg==' } }] },
+    ]);
+  });
+
+  it('sends image URLs as text with imageUrlsAsText, and image data as data URLs', () => {
+    expect(
+      toOpenAiMessages(
+        [
+          {
+            role: 'user',
+            parts: [
+              { type: 'image', mediaType: 'image/jpeg', url: 'https://example.test/a.jpg' },
+              { type: 'image', mediaType: 'image/png', data: 'iVBORw0=' },
+              { type: 'image', mediaType: 'image/png', url: 'file:///etc/a.png' },
+            ],
+          },
+        ],
+        true,
+      ),
+    ).toEqual([
+      {
+        role: 'user',
+        content: [
+          { type: 'text', text: 'Image: https://example.test/a.jpg' },
+          { type: 'image_url', image_url: { url: 'data:image/png;base64,iVBORw0=' } },
+        ],
+      },
     ]);
   });
 

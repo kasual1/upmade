@@ -55,7 +55,8 @@ export interface UpmadeChatToolResultPart {
 }
 
 /** A part of a chat message. */
-export type UpmadeChatPart = UpmadeChatTextPart | UpmadeChatImagePart | UpmadeChatToolCallPart | UpmadeChatToolResultPart;
+export type UpmadeChatPart =
+  UpmadeChatTextPart | UpmadeChatImagePart | UpmadeChatToolCallPart | UpmadeChatToolResultPart;
 
 /**
  * A message of the conversation. `user` messages hold what the user sent, `assistant` messages what the model

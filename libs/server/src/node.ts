@@ -1,7 +1,17 @@
 import { errorResponse } from './errors';
 import type { ChatHandlerCore } from './handler';
 import type { UpmadeNodeArgs, UpmadeNodeOptions, UpmadeNodeRequest, UpmadeNodeResponse } from './types';
-import { declaredLength, INVALID_BODY, parseBody, readBody, SERVER_FAILED, toBytes, TOO_LARGE } from './validate';
+import {
+  declaredLength,
+  INVALID_BODY,
+  isJsonContentType,
+  NOT_JSON,
+  parseBody,
+  readBody,
+  SERVER_FAILED,
+  toBytes,
+  TOO_LARGE,
+} from './validate';
 
 type Listener = (...args: unknown[]) => void;
 
@@ -40,12 +50,13 @@ export function createNodeHandler<C>(
     res.on('close', onClose);
     // A broken response emits 'error'; without a listener that would crash the process.
     res.on('error', onClose);
+    let response: Response | undefined;
     try {
       const body = await readNodeBody(req, init, core.maxBodyBytes);
       if (connection.closed) {
         return;
       }
-      const response = body instanceof Response ? body : await core.respond(body.value, abort.signal, context);
+      response = body instanceof Response ? body : await core.respond(body.value, abort.signal, context);
       if (connection.closed) {
         await response.body?.cancel().catch(ignore);
         return;
@@ -53,6 +64,9 @@ export function createNodeHandler<C>(
       await send(res, response, connection);
     } catch (error) {
       core.report(error, context);
+      // E.g. setHeader() threw before the answer was copied: stop the model, which nobody reads now.
+      abort.abort();
+      response?.body?.cancel().catch(ignore);
       fail(res);
     } finally {
       res.removeListener?.('close', onClose);
@@ -70,12 +84,18 @@ async function readNodeBody(
   init: UpmadeNodeOptions | undefined,
   maxBytes: number,
 ): Promise<{ value: unknown } | Response> {
-  const given = init?.body !== undefined ? init.body : req.body;
+  const given = init?.body !== undefined ? init.body : isPlaceholder(req) ? undefined : req.body;
+  // Whatever read the body: e.g. Fastify parses text/plain into a string, which must not pass as JSON either.
+  if (!isJsonContentType(req.headers['content-type'])) {
+    // Browsers send other types from any site without asking first (no CORS preflight): never act on them.
+    const response = errorResponse(NOT_JSON, 415);
+    return given === undefined ? unread(response) : response;
+  }
   if (given !== undefined) {
     const bytes = toBytes(given);
     if (!bytes) {
-      // Already parsed, e.g. by express.json().
-      return { value: given };
+      // Already parsed, e.g. by express.json(): the limit still holds, measured as JSON.
+      return checkParsedSize(given, req, maxBytes) ?? { value: given };
     }
     if (bytes.byteLength > maxBytes) {
       return errorResponse(TOO_LARGE, 413);
@@ -85,7 +105,7 @@ async function readNodeBody(
 
   const length = declaredLength(req.headers['content-length']);
   if (length !== undefined && length > maxBytes) {
-    return tooLargeUnread();
+    return unread(errorResponse(TOO_LARGE, 413));
   }
   const iterate = req[Symbol.asyncIterator];
   if (typeof iterate !== 'function') {
@@ -101,15 +121,43 @@ async function readNodeBody(
   }
   if (bytes === 'too-large') {
     // Not iterator.return(): it would destroy the socket before the client gets the answer.
-    return tooLargeUnread();
+    return unread(errorResponse(TOO_LARGE, 413));
   }
   const parsed = bytes === 'invalid' ? undefined : parseBody(bytes);
   return parsed ?? errorResponse(INVALID_BODY, 400);
 }
 
-/** 413 for a body left (partly) unread: the connection can't be reused, as the rest of the body is still on it. */
-function tooLargeUnread(): Response {
-  const response = errorResponse(TOO_LARGE, 413);
+/**
+ * Express 4's empty placeholder: its body parser sets `req.body = {}` before it checks the content type, and leaves
+ * the raw body unread when the type isn't its own.
+ */
+function isPlaceholder(req: UpmadeNodeRequest): boolean {
+  const body = req.body;
+  return (
+    req.readableDidRead === false &&
+    Object.prototype.toString.call(body) === '[object Object]' &&
+    Reflect.ownKeys(body as object).length === 0
+  );
+}
+
+/** A 413 for a parsed body over the limit, by its declared or its JSON size; a 400 when it isn't JSON at all. */
+function checkParsedSize(body: unknown, req: UpmadeNodeRequest, maxBytes: number): Response | undefined {
+  const length = declaredLength(req.headers['content-length']);
+  if (length !== undefined && length > maxBytes) {
+    return errorResponse(TOO_LARGE, 413);
+  }
+  let size: number;
+  try {
+    size = new TextEncoder().encode(JSON.stringify(body)).byteLength;
+  } catch {
+    // Circular, a BigInt, or nested too deep (RangeError).
+    return errorResponse(INVALID_BODY, 400);
+  }
+  return size > maxBytes ? errorResponse(TOO_LARGE, 413) : undefined;
+}
+
+/** An answer to a body left (partly) unread: the connection can't be reused, as the rest of the body is still on it. */
+function unread(response: Response): Response {
   response.headers.set('Connection', 'close');
   return response;
 }

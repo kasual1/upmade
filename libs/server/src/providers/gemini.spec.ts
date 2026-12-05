@@ -2,8 +2,17 @@ import { ANSWER_BROKE_OFF, MODEL_BUSY, MODEL_UNAVAILABLE } from '../errors';
 import type { UpmadeChatMessage, UpmadeChatRequest, UpmadeChatStreamEvent } from '../protocol';
 import type { UpmadeChatModelOptions, UpmadeChatRetry, UpmadeChatUsage } from '../types';
 import { gemini, toGeminiContents } from './gemini';
-import { ProviderError } from './shared/post';
-import { chatRequest, errorOf, jsonResponse, mockFetch, sseResponse, streamModel } from './shared/test-utils';
+import { ProviderError, RETRY_WAIT_MS } from './shared/post';
+import {
+  chatRequest,
+  errorOf,
+  firstEventThenStop,
+  jsonResponse,
+  mockFetch,
+  sseResponse,
+  streamModel,
+  useFakeTimers,
+} from './shared/test-utils';
 
 const request: UpmadeChatRequest = chatRequest({
   system: 'Draw things.',
@@ -27,6 +36,7 @@ describe('gemini', () => {
 
   afterEach(() => {
     process.env = { ...env };
+    jest.useRealTimers();
   });
 
   describe('request', () => {
@@ -315,6 +325,50 @@ describe('gemini', () => {
       ]);
     });
 
+    it.each([
+      [
+        'stopped for safety',
+        { candidates: [{ finishReason: 'SAFETY', content: {} }], usageMetadata: { promptTokenCount: 12 } },
+        502,
+      ],
+      [
+        'blocked prompt',
+        { promptFeedback: { blockReason: 'PROHIBITED_CONTENT' }, usageMetadata: { promptTokenCount: 12 } },
+        422,
+      ],
+    ])('reports the usage of a %s once', async (_name, chunk, status) => {
+      const fetch = mockFetch(sseResponse([chunk]));
+      const onUsage = jest.fn<void, [UpmadeChatUsage]>();
+      const error = await errorOf(streamModel(model({ fetch }), request, { onUsage }));
+      expect(error).toMatchObject({ status });
+      expect(onUsage.mock.calls).toEqual([
+        [{ provider: 'gemini', model: 'model-a', inputTokens: 12, outputTokens: 0 }],
+      ]);
+    });
+
+    it('reports the last usage when the reader stops early, e.g. because the client went away', async () => {
+      const fetch = mockFetch(
+        sseResponse([
+          {
+            candidates: [{ content: { parts: [{ text: 'A' }] } }],
+            usageMetadata: { promptTokenCount: 100, candidatesTokenCount: 1, thoughtsTokenCount: 30 },
+          },
+          {
+            candidates: [{ finishReason: 'STOP', content: { parts: [{ text: 'B' }] } }],
+            usageMetadata: { promptTokenCount: 100, candidatesTokenCount: 2, thoughtsTokenCount: 30 },
+          },
+        ]),
+      );
+      const onUsage = jest.fn<void, [UpmadeChatUsage]>();
+      const first = await firstEventThenStop(
+        model({ fetch }).stream(request, { signal: new AbortController().signal, onUsage }),
+      );
+      expect(first).toEqual({ type: 'text-delta', text: 'A' });
+      expect(onUsage.mock.calls).toEqual([
+        [{ provider: 'gemini', model: 'model-a', inputTokens: 100, outputTokens: 31 }],
+      ]);
+    });
+
     it('reports usage without cached tokens when there were none, and none without usage', async () => {
       const usageMetadata = { promptTokenCount: 5, candidatesTokenCount: 2 };
       const fetch = mockFetch(
@@ -365,23 +419,30 @@ describe('gemini', () => {
       [{ code: 503, status: 'UNAVAILABLE' }, 503],
       [{ status: 'RESOURCE_EXHAUSTED' }, 429],
       [{ code: 429 }, 429],
-    ])('falls back when the stream reports an overload before anything else (%o)', async (error, status) => {
-      const fetch = mockFetch(
-        sseResponse([{ error: { ...error, message: 'The model is overloaded.' } }]),
-        ok('From B'),
-      );
+    ])('tries again, then falls back, when the stream reports an overload first (%o)', async (error, status) => {
+      useFakeTimers();
+      const busyStream = () => sseResponse([{ error: { ...error, message: 'The model is overloaded.' } }]);
+      const fetch = mockFetch(busyStream(), busyStream(), ok('From B'));
       const onRetry = jest.fn<void, [UpmadeChatRetry]>();
-      const events = await streamModel(model({ fetch }), request, { onRetry });
-      expect(events[0]).toEqual({ type: 'text-delta', text: 'From B' });
-      expect(fetch.calls[1].url).toContain('/models/model-b:');
-      expect(onRetry).toHaveBeenCalledWith(
-        expect.objectContaining({ model: 'model-a', reason: 'busy', nextModel: 'model-b' }),
-      );
+      const events = streamModel(model({ fetch }), request, { onRetry });
+      await jest.advanceTimersByTimeAsync(RETRY_WAIT_MS);
+      expect((await events)[0]).toEqual({ type: 'text-delta', text: 'From B' });
+      expect(fetch.calls.map(call => call.url.replace(/.*\/models\/|:.*/g, ''))).toEqual([
+        'model-a',
+        'model-a',
+        'model-b',
+      ]);
+      expect(onRetry.mock.calls).toEqual([
+        [expect.objectContaining({ model: 'model-a', reason: 'busy', retryInMs: 1500 })],
+        [expect.objectContaining({ model: 'model-a', reason: 'busy', nextModel: 'model-b' })],
+      ]);
 
-      // The last model has no one to hand over to: the busy error is the answer.
-      const alone = mockFetch(sseResponse([{ error: { ...error, message: 'The model is overloaded.' } }]));
-      const busy = await errorOf(streamModel(gemini('model-a', { apiKey: 'k', fetch: alone }), request));
-      expect(busy).toMatchObject({ status, message: MODEL_BUSY, busy: 'busy' });
+      // The last model has no one to hand over to: its second busy error is the answer.
+      const alone = mockFetch(busyStream(), busyStream());
+      const busy = errorOf(streamModel(gemini('model-a', { apiKey: 'k', fetch: alone }), request));
+      await jest.advanceTimersByTimeAsync(RETRY_WAIT_MS);
+      expect(await busy).toMatchObject({ status, message: MODEL_BUSY, busy: 'busy' });
+      expect(alone).toHaveBeenCalledTimes(2);
     });
 
     it('sends signatures back only to the model that wrote them', async () => {

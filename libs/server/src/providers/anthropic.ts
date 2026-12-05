@@ -105,8 +105,9 @@ const spec: ProviderSpec = {
               })),
             }
           : {}),
-        // Depends on the model: Claude's own blocks (thinking) only go back to the model that wrote them.
-        messages: toAnthropicMessages(request.messages, model),
+        // Depends on the model: Claude's own blocks (thinking) only go back to the model that wrote them. Another
+        // endpoint (a gateway) gets image URLs as text: it could download them from inside the server's network.
+        messages: toAnthropicMessages(request.messages, model, options.baseURL !== undefined),
       },
     };
   },
@@ -139,124 +140,132 @@ async function* readClaude(response: Response, context: ReadContext): AsyncGener
   let ended = false;
   let yielded = false;
   let usage: ClaudeUsage | undefined;
-  for await (const data of readServerSentEvents(response, DISPLAY_NAME)) {
-    const event = parseEvent<ClaudeEvent | null>(data, DISPLAY_NAME);
-    if (!event || typeof event !== 'object') {
-      continue;
-    }
-    const index = typeof event.index === 'number' ? event.index : 0;
-    if (event.type === 'message_start') {
-      usage = addUsage(usage, event.message?.usage);
-    } else if (event.type === 'content_block_start' && isPlainObject(event.content_block)) {
-      if (held) {
-        yielded = true;
-        yield held;
-        held = undefined;
+  try {
+    for await (const data of readServerSentEvents(response, DISPLAY_NAME)) {
+      const event = parseEvent<ClaudeEvent | null>(data, DISPLAY_NAME);
+      if (!event || typeof event !== 'object') {
+        continue;
       }
-      const block = { ...event.content_block } as StreamBlock;
-      blocks[index] = block;
-      if (block.type === 'tool_use') {
-        block.id = typeof block.id === 'string' && block.id ? block.id : newCallId('toolu_upmade_');
-        block.name = typeof block.name === 'string' ? block.name : '';
-        inputs.set(index, '');
-        yielded = true;
-        yield { type: 'tool-call-start', id: block.id, name: block.name };
-      }
-    } else if (event.type === 'content_block_delta' && event.delta && blocks[index] && !closed.has(index)) {
-      const block = blocks[index];
-      const delta = event.delta;
-      if (delta.type === 'text_delta' && typeof delta.text === 'string' && delta.text) {
-        block.text = `${block.text ?? ''}${delta.text}`;
-        yielded = true;
-        yield { type: 'text-delta', text: delta.text };
-      } else if (delta.type === 'input_json_delta' && inputs.has(index) && typeof delta.partial_json === 'string') {
-        if (delta.partial_json) {
-          inputs.set(index, `${inputs.get(index)}${delta.partial_json}`);
+      const index = typeof event.index === 'number' ? event.index : 0;
+      if (event.type === 'message_start') {
+        usage = addUsage(usage, event.message?.usage);
+      } else if (event.type === 'content_block_start' && isPlainObject(event.content_block)) {
+        if (held) {
           yielded = true;
-          yield { type: 'tool-call-delta', id: String(block.id), inputDelta: delta.partial_json };
+          yield held;
+          held = undefined;
         }
-      } else if (delta.type === 'thinking_delta') {
-        block.thinking = `${block.thinking ?? ''}${delta.thinking ?? ''}`;
-      } else if (delta.type === 'signature_delta') {
-        block.signature = delta.signature;
-      }
-    } else if (event.type === 'content_block_stop' && blocks[index] && !closed.has(index)) {
-      closed.add(index);
-      const block = blocks[index];
-      if (block.type === 'thinking' || block.type === 'redacted_thinking') {
-        thinking.push(block);
-      } else if (block.type === 'tool_use') {
-        const json = inputs.get(index) ?? '';
-        const input = json.trim() ? parseToolInput(json) : isPlainObject(block.input) ? block.input : {};
-        // Claude needs an object back; input that was cut off is answered by the tool with an error anyway.
-        block.input = toInputObject(input);
-        const part: UpmadeChatToolCallPart = {
-          type: 'tool-call',
-          id: String(block.id),
-          name: String(block.name),
-          input,
-          ...(thinking.length
-            ? { providerData: { anthropic: { blocks: thinking.map(item => ({ ...item })), model } } }
-            : {}),
-        };
-        thinking = [];
-        if (typeof input === 'string') {
-          held = { type: 'part', part };
-        } else {
+        const block = { ...event.content_block } as StreamBlock;
+        blocks[index] = block;
+        if (block.type === 'tool_use') {
+          block.id = typeof block.id === 'string' && block.id ? block.id : newCallId('toolu_upmade_');
+          block.name = typeof block.name === 'string' ? block.name : '';
+          inputs.set(index, '');
           yielded = true;
-          yield { type: 'part', part };
+          yield { type: 'tool-call-start', id: block.id, name: block.name };
         }
+      } else if (event.type === 'content_block_delta' && event.delta && blocks[index] && !closed.has(index)) {
+        const block = blocks[index];
+        const delta = event.delta;
+        if (delta.type === 'text_delta' && typeof delta.text === 'string' && delta.text) {
+          block.text = `${block.text ?? ''}${delta.text}`;
+          yielded = true;
+          yield { type: 'text-delta', text: delta.text };
+        } else if (delta.type === 'input_json_delta' && inputs.has(index) && typeof delta.partial_json === 'string') {
+          if (delta.partial_json) {
+            inputs.set(index, `${inputs.get(index)}${delta.partial_json}`);
+            yielded = true;
+            yield { type: 'tool-call-delta', id: String(block.id), inputDelta: delta.partial_json };
+          }
+        } else if (delta.type === 'thinking_delta') {
+          block.thinking = `${block.thinking ?? ''}${delta.thinking ?? ''}`;
+        } else if (delta.type === 'signature_delta') {
+          block.signature = delta.signature;
+        }
+      } else if (event.type === 'content_block_stop' && blocks[index] && !closed.has(index)) {
+        closed.add(index);
+        const block = blocks[index];
+        if (block.type === 'thinking' || block.type === 'redacted_thinking') {
+          thinking.push(block);
+        } else if (block.type === 'tool_use') {
+          const json = inputs.get(index) ?? '';
+          const input = json.trim() ? parseToolInput(json) : isPlainObject(block.input) ? block.input : {};
+          // Claude needs an object back; input that was cut off is answered by the tool with an error anyway.
+          block.input = toInputObject(input);
+          const part: UpmadeChatToolCallPart = {
+            type: 'tool-call',
+            id: String(block.id),
+            name: String(block.name),
+            input,
+            ...(thinking.length
+              ? { providerData: { anthropic: { blocks: thinking.map(item => ({ ...item })), model } } }
+              : {}),
+          };
+          thinking = [];
+          if (typeof input === 'string') {
+            held = { type: 'part', part };
+          } else {
+            yielded = true;
+            yield { type: 'part', part };
+          }
+        }
+      } else if (event.type === 'message_delta') {
+        usage = addUsage(usage, event.usage);
+        const delta = event.delta;
+        if (typeof delta?.stop_reason === 'string' && delta.stop_reason) {
+          stopReason = delta.stop_reason;
+        }
+        const details = delta?.stop_details?.explanation;
+        if (typeof details === 'string' && details.trim()) {
+          explanation = details.trim();
+        }
+        if (held && stopReason && stopReason !== 'refusal') {
+          yielded = true;
+          yield held;
+          held = undefined;
+        }
+      } else if (event.type === 'message_stop') {
+        ended = true;
+      } else if (event.type === 'error') {
+        throw streamError(event.error, model, yielded);
       }
-    } else if (event.type === 'message_delta') {
-      usage = addUsage(usage, event.usage);
-      const delta = event.delta;
-      if (typeof delta?.stop_reason === 'string' && delta.stop_reason) {
-        stopReason = delta.stop_reason;
-      }
-      const details = delta?.stop_details?.explanation;
-      if (typeof details === 'string' && details.trim()) {
-        explanation = details.trim();
-      }
-      if (held && stopReason && stopReason !== 'refusal') {
-        yielded = true;
-        yield held;
-        held = undefined;
-      }
-    } else if (event.type === 'message_stop') {
-      ended = true;
-    } else if (event.type === 'error') {
-      throw streamError(event.error, model, yielded);
     }
-  }
 
-  if (stopReason === 'refusal') {
-    // A held call goes with it: the refusal may have cut it off.
-    throw new UpmadeChatError(
-      explanation
-        ? `The model declined to answer: ${explanation}`
-        : 'The model declined to answer. Try asking for something else.',
-      422,
-    );
+    if (stopReason === 'refusal') {
+      // A held call goes with it: the refusal may have cut it off.
+      throw new UpmadeChatError(
+        explanation
+          ? `The model declined to answer: ${explanation}`
+          : 'The model declined to answer. Try asking for something else.',
+        422,
+      );
+    }
+    if (!ended || !stopReason) {
+      throw new ProviderError(ANSWER_BROKE_OFF, 502, { detail: `${DISPLAY_NAME} (${model}): the answer ended early.` });
+    }
+    if (held) {
+      yield held;
+    }
+    if (usage) {
+      context.onUsage(toStepUsage(usage));
+    }
+    yield {
+      type: 'finish',
+      stopReason:
+        stopReason === 'tool_use'
+          ? 'tool-calls'
+          : stopReason === 'max_tokens' || stopReason === 'model_context_window_exceeded'
+            ? 'max-tokens'
+            : 'end',
+      providerData: { anthropic: { content: blocks.filter((block, index) => block && closed.has(index)), model } },
+    };
+  } finally {
+    // Refused, broken-off and stopped answers are billed too: report what Claude counted. After a finished answer,
+    // this second report is dropped.
+    if (usage) {
+      context.onUsage(toStepUsage(usage));
+    }
   }
-  if (!ended || !stopReason) {
-    throw new ProviderError(ANSWER_BROKE_OFF, 502, { detail: `${DISPLAY_NAME} (${model}): the answer ended early.` });
-  }
-  if (held) {
-    yield held;
-  }
-  if (usage) {
-    context.onUsage(toStepUsage(usage));
-  }
-  yield {
-    type: 'finish',
-    stopReason:
-      stopReason === 'tool_use'
-        ? 'tool-calls'
-        : stopReason === 'max_tokens' || stopReason === 'model_context_window_exceeded'
-          ? 'max-tokens'
-          : 'end',
-    providerData: { anthropic: { content: blocks.filter((block, index) => block && closed.has(index)), model } },
-  };
 }
 
 /**
@@ -304,14 +313,20 @@ function toStepUsage(usage: ClaudeUsage): StepUsage {
 
 /**
  * Anthropic has no tool role: tool results are sent as user content. The Messages API wants the roles to take turns,
- * so messages of the same role are joined, e.g. the tool results and the next prompt in one user turn.
+ * so messages of the same role are joined, e.g. the tool results and the next prompt in one user turn. With
+ * `imageUrlsAsText`, image URLs go as text, so that a gateway doesn't download them.
  */
-export function toAnthropicMessages(messages: UpmadeChatMessage[], model: string): AnthropicMessage[] {
+export function toAnthropicMessages(
+  messages: UpmadeChatMessage[],
+  model: string,
+  imageUrlsAsText = false,
+): AnthropicMessage[] {
   const result: AnthropicMessage[] = [];
   for (const message of messages) {
     const role = message.role === 'assistant' ? 'assistant' : 'user';
     const content =
-      (message.role === 'assistant' && reusableContent(message, model)) || toAnthropicContent(message, model);
+      (message.role === 'assistant' && reusableContent(message, model)) ||
+      toAnthropicContent(message, model, imageUrlsAsText);
     if (!content.length) {
       continue;
     }
@@ -363,7 +378,7 @@ function cleanBlock(block: unknown): AnthropicBlock | undefined {
 }
 
 /** The blocks of a message that Claude didn't send in one piece, e.g. an answer the user stopped. */
-function toAnthropicContent(message: UpmadeChatMessage, model: string): AnthropicBlock[] {
+function toAnthropicContent(message: UpmadeChatMessage, model: string, imageUrlsAsText: boolean): AnthropicBlock[] {
   const content: AnthropicBlock[] = [];
   // Claude expects a turn with thinking to start with it: the thinking of the first call that has some leads.
   let lead: AnthropicBlock[] | undefined;
@@ -377,7 +392,7 @@ function toAnthropicContent(message: UpmadeChatMessage, model: string): Anthropi
       }
       content.push({ type: 'tool_use', id: part.id, name: part.name, input: toInputObject(part.input) });
     } else {
-      content.push(...toAnthropicBlocks(part));
+      content.push(...toAnthropicBlocks(part, imageUrlsAsText));
     }
   }
   return lead ? [...lead, ...content] : content;
@@ -394,13 +409,16 @@ function callThinking(part: UpmadeChatToolCallPart, model: string): AnthropicBlo
     .filter((block): block is AnthropicBlock => block?.type === 'thinking' || block?.type === 'redacted_thinking');
 }
 
-function toAnthropicBlocks(part: UpmadeChatPart): AnthropicBlock[] {
+function toAnthropicBlocks(part: UpmadeChatPart, imageUrlsAsText: boolean): AnthropicBlock[] {
   switch (part.type) {
     case 'text':
       return typeof part.text === 'string' && part.text ? [{ type: 'text', text: part.text }] : [];
     case 'image':
       if (!isSupportedImage(part)) {
         return [];
+      }
+      if (!part.data && imageUrlsAsText) {
+        return [{ type: 'text', text: `Image: ${part.url}` }];
       }
       return [
         {

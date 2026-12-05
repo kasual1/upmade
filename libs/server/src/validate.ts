@@ -12,6 +12,8 @@ export const INVALID_BODY = 'The body must be a JSON chat request.';
 export const TOO_LARGE = 'The request is too large.';
 /** The answer to unexpected errors of the handler or its hooks; the error itself goes to `onError`. */
 export const SERVER_FAILED = 'The server could not handle the request.';
+/** The answer to a body that isn't sent as JSON. */
+export const NOT_JSON = 'Send chat requests as JSON (Content-Type: application/json).';
 
 const INVALID_MESSAGE = 'The request has an invalid message.';
 
@@ -75,7 +77,8 @@ function checkMessage(message: unknown, allowImageUrls: boolean): string | undef
     if (!isPlainObject(part) || !isProviderData(part.providerData) || !isValidPart(part)) {
       return INVALID_MESSAGE;
     }
-    if (part.type === 'image' && !allowImageUrls && typeof part.data !== 'string') {
+    // Not just "has data": an empty `data` would let the `url` through.
+    if (part.type === 'image' && !allowImageUrls && (typeof part.data !== 'string' || !part.data)) {
       return 'Images must be sent as data, not as URLs.';
     }
   }
@@ -92,10 +95,10 @@ function isValidPart(part: Record<string, unknown>): boolean {
     case 'tool-call':
       return typeof part.id === 'string' && typeof part.name === 'string';
     case 'tool-result':
+      // Any output: the session sends none when a tool returned `undefined`, and the handler turns it into text.
       return (
         typeof part.toolCallId === 'string' &&
         typeof part.name === 'string' &&
-        typeof part.output === 'string' &&
         (part.isError === undefined || typeof part.isError === 'boolean')
       );
     default:
@@ -109,6 +112,19 @@ function isProviderData(value: unknown): boolean {
 
 function isPlainObject(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+/**
+ * Whether a `Content-Type` is JSON: `application/json` or a `+json` type. Browsers send other types (e.g.
+ * `text/plain`) from any site without asking the server first (no CORS preflight), so only JSON is taken.
+ */
+export function isJsonContentType(header: string | string[] | null | undefined): boolean {
+  const value = Array.isArray(header) ? header[0] : header;
+  if (typeof value !== 'string') {
+    return false;
+  }
+  const type = value.toLowerCase().split(';')[0].trim();
+  return type === 'application/json' || type.endsWith('+json');
 }
 
 /** The `Content-Length` a request announces, if any. */

@@ -156,3 +156,25 @@ export function chatRequest(overrides: Partial<UpmadeChatRequest> = {}): UpmadeC
     ...overrides,
   };
 }
+
+/** Fake timers that keep Response bodies readable: those are read with real microtasks and immediates. */
+export function useFakeTimers(): void {
+  jest.useFakeTimers({ doNotFake: ['nextTick', 'queueMicrotask', 'setImmediate'] });
+}
+
+/** Takes the first event of a step, then stops reading, as the handler does when the client goes away. */
+export async function firstEventThenStop<T>(events: AsyncIterable<T>): Promise<T | undefined> {
+  const iterator = events[Symbol.asyncIterator]();
+  const { value, done } = await iterator.next();
+  await iterator.return?.();
+  return done ? undefined : value;
+}
+
+/** An object nested `depth` levels deep, built without recursion: deeper than `JSON.stringify` can go. */
+export function deeplyNested(depth: number): Record<string, unknown> {
+  let value: Record<string, unknown> = {};
+  for (let level = 0; level < depth; level++) {
+    value = { items: value };
+  }
+  return value;
+}

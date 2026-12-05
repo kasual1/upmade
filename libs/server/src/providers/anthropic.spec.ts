@@ -2,8 +2,17 @@ import { ANSWER_BROKE_OFF, MODEL_BUSY, MODEL_UNAVAILABLE, UpmadeChatError } from
 import type { UpmadeChatMessage, UpmadeChatPart, UpmadeChatRequest, UpmadeChatStreamEvent } from '../protocol';
 import type { UpmadeChatModel, UpmadeChatModelOptions, UpmadeChatRetry, UpmadeChatUsage } from '../types';
 import { anthropic, toAnthropicMessages } from './anthropic';
-import { ProviderError } from './shared/post';
-import { chatRequest, errorOf, jsonResponse, mockFetch, sseResponse, streamModel } from './shared/test-utils';
+import { ProviderError, RETRY_WAIT_MS } from './shared/post';
+import {
+  chatRequest,
+  errorOf,
+  firstEventThenStop,
+  jsonResponse,
+  mockFetch,
+  sseResponse,
+  streamModel,
+  useFakeTimers,
+} from './shared/test-utils';
 
 const request: UpmadeChatRequest = chatRequest({
   system: 'Draw things.',
@@ -91,6 +100,7 @@ describe('anthropic', () => {
 
   afterEach(() => {
     process.env = { ...env };
+    jest.useRealTimers();
   });
 
   describe('request', () => {
@@ -188,6 +198,50 @@ describe('anthropic', () => {
         'anthropic-version': '2027-01-01',
         'anthropic-beta': 'thinking-binding-controls-2026-08-01',
       });
+    });
+
+    it('replaces its own headers when the headers option names them in another case', async () => {
+      const fetch = mockFetch(ok());
+      await streamModel(
+        model({ fetch, headers: { 'Anthropic-Version': '2027-01-01', 'X-Api-Key': 'gateway-key' } }),
+        request,
+      );
+      const [call] = fetch.calls;
+      expect(call.headers).toEqual({
+        'content-type': 'application/json',
+        'x-api-key': 'gateway-key',
+        'anthropic-version': '2027-01-01',
+      });
+      const sent = new Headers(call.init.headers);
+      expect(sent.get('anthropic-version')).toBe('2027-01-01');
+      expect(sent.get('x-api-key')).toBe('gateway-key');
+    });
+
+    it('sends image URLs as images to Anthropic, and as text to another baseURL', async () => {
+      const withImages = chatRequest({
+        messages: [
+          {
+            role: 'user',
+            parts: [
+              { type: 'text', text: 'Like these' },
+              { type: 'image', mediaType: 'image/png', data: 'iVBORw0=' },
+              { type: 'image', mediaType: 'image/jpeg', url: 'http://10.0.0.1/admin.jpg' },
+            ],
+          },
+        ],
+      });
+      const data = { type: 'image', source: { type: 'base64', media_type: 'image/png', data: 'iVBORw0=' } };
+      expect((await bodyFor(withImages)).messages[0].content).toEqual([
+        { type: 'text', text: 'Like these' },
+        data,
+        { type: 'image', source: { type: 'url', url: 'http://10.0.0.1/admin.jpg' } },
+      ]);
+      // A gateway could download the URL from inside the server's network.
+      expect((await bodyFor(withImages, { baseURL: 'https://gateway.test' })).messages[0].content).toEqual([
+        { type: 'text', text: 'Like these' },
+        data,
+        { type: 'text', text: 'Image: http://10.0.0.1/admin.jpg' },
+      ]);
     });
 
     it('reads the key from ANTHROPIC_API_KEY', async () => {
@@ -485,6 +539,52 @@ describe('anthropic', () => {
       ]);
     });
 
+    it('reports the usage of a refused answer once', async () => {
+      const fetch = mockFetch(
+        claude(
+          messageStart({ input_tokens: 10, output_tokens: 1 }),
+          textBlock(0, 'I'),
+          messageEnd('refusal', { output_tokens: 3 }),
+        ),
+      );
+      const onUsage = jest.fn<void, [UpmadeChatUsage]>();
+      const error = await errorOf(streamModel(model({ fetch }), request, { onUsage }));
+      expect(error).toMatchObject({ status: 422 });
+      expect(onUsage.mock.calls).toEqual([
+        [{ provider: 'anthropic', model: 'model-a', inputTokens: 10, outputTokens: 3 }],
+      ]);
+    });
+
+    it('reports the usage counted before an error in the stream', async () => {
+      const fetch = mockFetch(
+        claude(messageStart({ input_tokens: 10, output_tokens: 1 }), textBlock(0, 'Hal'), errorEvent('api_error', 'x')),
+      );
+      const onUsage = jest.fn<void, [UpmadeChatUsage]>();
+      const error = await errorOf(streamModel(model({ fetch }), request, { onUsage }));
+      expect(error).toMatchObject({ status: 502, message: ANSWER_BROKE_OFF });
+      expect(onUsage.mock.calls).toEqual([
+        [{ provider: 'anthropic', model: 'model-a', inputTokens: 10, outputTokens: 1 }],
+      ]);
+    });
+
+    it('reports the usage counted so far when the reader stops early, e.g. because the client went away', async () => {
+      const fetch = mockFetch(
+        claude(
+          messageStart({ input_tokens: 10, cache_read_input_tokens: 90, output_tokens: 1 }),
+          textBlock(0, 'A', 'B'),
+          messageEnd('end_turn', { output_tokens: 42 }),
+        ),
+      );
+      const onUsage = jest.fn<void, [UpmadeChatUsage]>();
+      const first = await firstEventThenStop(
+        model({ fetch }).stream(request, { signal: new AbortController().signal, onUsage }),
+      );
+      expect(first).toEqual({ type: 'text-delta', text: 'A' });
+      expect(onUsage.mock.calls).toEqual([
+        [{ provider: 'anthropic', model: 'model-a', inputTokens: 100, outputTokens: 1, cachedInputTokens: 90 }],
+      ]);
+    });
+
     it('takes the cumulative counts of message_delta, and reports nothing without usage', async () => {
       const fetch = mockFetch(
         claude(
@@ -537,25 +637,27 @@ describe('anthropic', () => {
     it.each([
       ['overloaded_error', 503],
       ['rate_limit_error', 429],
-    ])('falls back when the stream reports %s before anything else', async (type, status) => {
-      const fetch = mockFetch(claude(messageStart(), errorEvent(type, 'Busy.')), ok('From B'));
+    ])('tries again, then falls back, when the stream reports %s before anything else', async (type, status) => {
+      useFakeTimers();
+      const busyStream = () => claude(messageStart(), errorEvent(type, 'Busy.'));
+      const fetch = mockFetch(busyStream(), busyStream(), ok('From B'));
       const onRetry = jest.fn<void, [UpmadeChatRetry]>();
-      const events = await streamModel(model({ fetch }), request, { onRetry });
-      expect(events[0]).toEqual({ type: 'text-delta', text: 'From B' });
-      expect(fetch.calls[1].body.model).toBe('model-b');
-      expect(onRetry).toHaveBeenCalledWith(
-        expect.objectContaining({
-          model: 'model-a',
-          reason: 'busy',
-          message: `Claude (model-a) reported ${type}: Busy.`,
-          nextModel: 'model-b',
-        }),
-      );
+      const events = streamModel(model({ fetch }), request, { onRetry });
+      await jest.advanceTimersByTimeAsync(RETRY_WAIT_MS);
+      expect((await events)[0]).toEqual({ type: 'text-delta', text: 'From B' });
+      expect(fetch.calls.map(call => call.body.model)).toEqual(['model-a', 'model-a', 'model-b']);
+      const retry = { model: 'model-a', reason: 'busy', message: `Claude (model-a) reported ${type}: Busy.` };
+      expect(onRetry.mock.calls).toEqual([
+        [expect.objectContaining({ ...retry, retryInMs: 1500 })],
+        [expect.objectContaining({ ...retry, nextModel: 'model-b' })],
+      ]);
 
-      // The last model has no one to hand over to: the busy error is the answer.
-      const alone = mockFetch(claude(messageStart(), errorEvent(type, 'Busy.')));
-      const busy = await errorOf(streamModel(anthropic('model-a', { apiKey: 'k', fetch: alone }), request));
-      expect(busy).toMatchObject({ status, message: MODEL_BUSY, busy: 'busy' });
+      // The last model has no one to hand over to: its second busy error is the answer.
+      const alone = mockFetch(busyStream(), busyStream());
+      const busy = errorOf(streamModel(anthropic('model-a', { apiKey: 'k', fetch: alone }), request));
+      await jest.advanceTimersByTimeAsync(RETRY_WAIT_MS);
+      expect(await busy).toMatchObject({ status, message: MODEL_BUSY, busy: 'busy' });
+      expect(alone).toHaveBeenCalledTimes(2);
     });
 
     it("sends Claude's blocks back only to the model that wrote them", async () => {
@@ -602,6 +704,27 @@ describe('anthropic', () => {
 });
 
 describe('toAnthropicMessages', () => {
+  it('sends image URLs as text with imageUrlsAsText, and image data as it is', () => {
+    const [message] = toAnthropicMessages(
+      [
+        {
+          role: 'user',
+          parts: [
+            { type: 'image', mediaType: 'image/png', data: 'iVBORw0=' },
+            { type: 'image', mediaType: 'image/jpeg', url: 'https://example.test/a.jpg' },
+            { type: 'image', mediaType: 'image/png', url: 'file:///etc/passwd' },
+          ],
+        },
+      ],
+      'model-a',
+      true,
+    );
+    expect(message.content).toEqual([
+      { type: 'image', source: { type: 'base64', media_type: 'image/png', data: 'iVBORw0=' } },
+      { type: 'text', text: 'Image: https://example.test/a.jpg' },
+    ]);
+  });
+
   it('joins tool results and the next prompt into one user turn', () => {
     const messages = toAnthropicMessages(
       [

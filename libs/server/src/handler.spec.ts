@@ -24,6 +24,27 @@ const decode = (chunk: ReadableStreamReadResult<Uint8Array>) => new TextDecoder(
 /** Lets pending promise callbacks run. */
 const flush = () => new Promise(resolve => setImmediate(resolve));
 
+const json = { 'content-type': 'application/json' };
+
+/** A request body that counts how often it was read, and whether it was cancelled. Reads nothing ahead. */
+function countingBody(chunk: string) {
+  const state = { reads: 0, cancelled: false };
+  const body = new ReadableStream<Uint8Array>(
+    {
+      pull(controller) {
+        state.reads++;
+        controller.enqueue(new TextEncoder().encode(chunk));
+        controller.close();
+      },
+      cancel() {
+        state.cancelled = true;
+      },
+    },
+    { highWaterMark: 0 },
+  );
+  return Object.assign(state, { body });
+}
+
 describe('createChatHandler', () => {
   afterEach(() => {
     jest.useRealTimers();
@@ -43,18 +64,23 @@ describe('createChatHandler', () => {
       expect(model.calls).toHaveLength(0);
     });
 
-    it('answers 413 when the Content-Length is over the limit', async () => {
+    it('answers 413 when the Content-Length is over the limit, without reading the body', async () => {
       const model = hiModel();
-      const handler = createChatHandler({ model, limits: { maxBodyBytes: 100 } });
-      const body = JSON.stringify(chatRequest());
+      const handler = createChatHandler({ model, limits: { maxBodyBytes: 1000 } });
+      // A small, valid body: only the declared length is over the limit.
+      const upload = countingBody(JSON.stringify(chatRequest()));
       const request = new Request('http://localhost/api/chat', {
         method: 'POST',
-        headers: { 'content-type': 'application/json', 'content-length': String(body.length) },
-        body,
-      });
+        headers: { ...json, 'content-length': '1000000' },
+        body: upload.body,
+        duplex: 'half',
+      } as RequestInit);
       const response = await handler(request);
       expect(response.status).toBe(413);
       expect(await errorBody(response)).toEqual({ message: 'The request is too large.' });
+      await flush();
+      expect(upload.reads).toBe(0);
+      expect(upload.cancelled).toBe(true);
       expect(model.calls).toHaveLength(0);
     });
 
@@ -72,7 +98,12 @@ describe('createChatHandler', () => {
           cancelled = true;
         },
       });
-      const request = new Request('http://localhost/api/chat', { method: 'POST', body, duplex: 'half' } as RequestInit);
+      const request = new Request('http://localhost/api/chat', {
+        method: 'POST',
+        headers: json,
+        body,
+        duplex: 'half',
+      } as RequestInit);
       const response = await handler(request);
       expect(response.status).toBe(413);
       expect((await errorBody(response)).message).toBe('The request is too large.');
@@ -91,7 +122,7 @@ describe('createChatHandler', () => {
       const model = hiModel();
       const onError = jest.fn();
       const response = await createChatHandler({ model, onError })(
-        new Request('http://localhost/api/chat', { method: 'POST', body }),
+        new Request('http://localhost/api/chat', { method: 'POST', headers: json, body }),
       );
       expect(response.status).toBe(400);
       expect(response.headers.get('Content-Type')).toContain('application/json');
@@ -102,9 +133,81 @@ describe('createChatHandler', () => {
 
     it('answers 400 to a POST without a body', async () => {
       const response = await createChatHandler({ model: hiModel() })(
-        new Request('http://localhost/api/chat', { method: 'POST' }),
+        new Request('http://localhost/api/chat', { method: 'POST', headers: json }),
       );
       expect(response.status).toBe(400);
+    });
+
+    it('answers 415 to a body that is not sent as JSON, without reading it', async () => {
+      // A cross-site form or fetch can send text/plain without a CORS preflight.
+      const model = hiModel();
+      const onError = jest.fn();
+      const upload = countingBody(JSON.stringify(chatRequest()));
+      const response = await createChatHandler({ model, onError })(
+        new Request('http://localhost/api/chat', {
+          method: 'POST',
+          headers: { 'content-type': 'text/plain;charset=UTF-8' },
+          body: upload.body,
+          duplex: 'half',
+        } as RequestInit),
+      );
+      expect(response.status).toBe(415);
+      expect(await errorBody(response)).toEqual({
+        message: 'Send chat requests as JSON (Content-Type: application/json).',
+      });
+      await flush();
+      expect(upload.reads).toBe(0);
+      expect(upload.cancelled).toBe(true);
+      expect(model.calls).toHaveLength(0);
+      expect(onError).not.toHaveBeenCalled();
+    });
+
+    it('answers 415 to a body without a Content-Type', async () => {
+      const model = hiModel();
+      const request = new Request('http://localhost/api/chat', {
+        method: 'POST',
+        body: new TextEncoder().encode(JSON.stringify(chatRequest())),
+      });
+      expect(request.headers.get('content-type')).toBeNull();
+      const response = await createChatHandler({ model })(request);
+      expect(response.status).toBe(415);
+      expect(model.calls).toHaveLength(0);
+    });
+
+    it.each(['application/json; charset=utf-8', 'application/vnd.api+json'])('takes a body sent as %s', async type => {
+      const response = await createChatHandler({ model: hiModel() })(
+        postRequest(chatRequest(), { headers: { 'content-type': type } }),
+      );
+      expect(response.status).toBe(200);
+      expect((await readNdjson(response)).events).toEqual([hi, finish]);
+    });
+
+    it('gives the model tool results without output as text, also to onRequest', async () => {
+      // The session sends no output when a tool returned undefined, and keeps the result in its history.
+      const model = hiModel();
+      const onRequest = jest.fn();
+      const request = chatRequest({
+        messages: [
+          { role: 'user', parts: [{ type: 'text', text: 'Draw' }] },
+          { role: 'assistant', parts: [{ type: 'tool-call', id: 'c1', name: 'draw', input: {} }] },
+          {
+            role: 'tool',
+            parts: [
+              { type: 'tool-result', toolCallId: 'c1', name: 'draw' } as never,
+              { type: 'tool-result', toolCallId: 'c2', name: 'draw', output: { done: true } } as never,
+              { type: 'tool-result', toolCallId: 'c3', name: 'draw', output: '"ok"' },
+            ],
+          },
+        ],
+      });
+      const response = await createChatHandler({ model, onRequest })(postRequest(request));
+      expect(response.status).toBe(200);
+      await response.text();
+      const outputs = (model.request?.messages[2].parts ?? []).map(part => (part as { output?: unknown }).output);
+      expect(outputs).toEqual(['null', '{"done":true}', '"ok"']);
+      expect(onRequest.mock.calls[0][0]).toEqual(model.request);
+      // Messages without such results are passed on as they are.
+      expect(model.request?.messages[0]).toEqual(request.messages[0]);
     });
 
     it('answers 500 and tells onError when the body was already read', async () => {
@@ -518,6 +621,26 @@ describe('createChatHandler', () => {
       const text = response!.text();
       await jest.advanceTimersByTimeAsync(3_600_000);
       expect(await text).toBe(`${JSON.stringify(hi)}\n${JSON.stringify(finish)}\n`);
+    });
+
+    it('puts an error into the stream when the model ends without any event after the commit', async () => {
+      const gate = deferred();
+      const onError = jest.fn();
+      const model = fakeModel(async function* () {
+        await gate.promise;
+      });
+      const handler = createChatHandler({ model, onError, stream: { commitAfterMs: 1000, heartbeatMs: 0 } });
+      let response: Response | undefined;
+      void handler(postRequest(chatRequest())).then(result => (response = result));
+      await jest.advanceTimersByTimeAsync(1000);
+      expect(response?.status).toBe(200);
+      const reader = response!.body!.getReader();
+      expect(decode(await reader.read())).toBe('\n');
+      const read = reader.read();
+      gate.resolve();
+      expect(JSON.parse(decode(await read))).toEqual({ type: 'error', message: MODEL_FAILED });
+      expect((await reader.read()).done).toBe(true);
+      expect(onError).toHaveBeenCalledWith(new Error('The model ended its answer without any event.'), undefined);
     });
 
     it('cleans up its timers when the client cancels during a heartbeat wait', async () => {

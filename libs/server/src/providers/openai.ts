@@ -2,7 +2,7 @@ import { ANSWER_BROKE_OFF, MODEL_BUSY, UpmadeChatError } from '../errors';
 import type { UpmadeChatMessage, UpmadeChatStreamEvent } from '../protocol';
 import type { UpmadeChatModel, UpmadeChatModelOptions } from '../types';
 import { cutOffOrEnd, isSupportedImage, newCallId, parseToolInput, toInputObject } from './shared/input';
-import { createProviderModel, type ProviderSpec, type ReadContext } from './shared/model';
+import { createProviderModel, type ProviderSpec, type ReadContext, type StepUsage } from './shared/model';
 import { ProviderError } from './shared/post';
 import { parseEvent, readServerSentEvents } from './shared/sse';
 
@@ -72,7 +72,9 @@ const spec: ProviderSpec = {
         stream: true,
         // The usage comes in a last chunk of its own, and only when asked for.
         stream_options: { include_usage: true },
-        messages: [...system, ...toOpenAiMessages(request.messages)],
+        // Another endpoint, e.g. a self-hosted server, gets image URLs as text: it would download them from inside
+        // the server's network.
+        messages: [...system, ...toOpenAiMessages(request.messages, options.baseURL !== undefined)],
         ...(tools.length
           ? {
               tools: tools.map(tool => ({
@@ -103,77 +105,90 @@ async function* readOpenAi(response: Response, context: ReadContext): AsyncGener
   let finishReason: string | undefined;
   let usage: OpenAiChunk['usage'];
   let yielded = false;
-  for await (const data of readServerSentEvents(response, DISPLAY_NAME)) {
-    if (data === '[DONE]') {
-      break;
-    }
-    const chunk = parseEvent<OpenAiChunk>(data, DISPLAY_NAME);
-    if (chunk.error) {
-      throw streamError(chunk.error, model, yielded);
-    }
-    // Before the choices: the usage chunk has none.
-    if (chunk.usage) {
-      usage = chunk.usage;
-    }
-    const choice = chunk.choices?.[0];
-    if (!choice) {
-      continue;
-    }
-    const delta = choice.delta ?? {};
-    if (delta.content) {
-      yielded = true;
-      yield { type: 'text-delta', text: delta.content };
-    }
-    refusal += delta.refusal ?? '';
-    for (const toolCall of delta.tool_calls ?? []) {
-      const index = indexOf(toolCall, calls);
-      let call = calls.get(index);
-      if (!call) {
-        yield* finishCalls(calls);
-        call = {
-          id: toolCall.id || newCallId('call-'),
-          name: toolCall.function?.name ?? '',
-          json: '',
-          done: false,
-        };
-        calls.set(index, call);
-        yielded = true;
-        yield { type: 'tool-call-start', id: call.id, name: call.name };
-      } else if (!call.name && toolCall.function?.name) {
-        call.name = toolCall.function.name;
+  try {
+    for await (const data of readServerSentEvents(response, DISPLAY_NAME)) {
+      if (data === '[DONE]') {
+        break;
       }
-      const json = toolCall.function?.arguments;
-      if (json) {
-        call.json += json;
-        yielded = true;
-        yield { type: 'tool-call-delta', id: call.id, inputDelta: json };
+      const chunk = parseEvent<OpenAiChunk>(data, DISPLAY_NAME);
+      if (chunk.error) {
+        throw streamError(chunk.error, model, yielded);
       }
+      // Before the choices: the usage chunk has none.
+      if (chunk.usage) {
+        usage = chunk.usage;
+      }
+      const choice = chunk.choices?.[0];
+      if (!choice) {
+        continue;
+      }
+      const delta = choice.delta ?? {};
+      if (delta.content) {
+        yielded = true;
+        yield { type: 'text-delta', text: delta.content };
+      }
+      refusal += delta.refusal ?? '';
+      for (const toolCall of delta.tool_calls ?? []) {
+        const index = indexOf(toolCall, calls);
+        let call = calls.get(index);
+        if (!call) {
+          yield* finishCalls(calls);
+          call = {
+            id: toolCall.id || newCallId('call-'),
+            name: toolCall.function?.name ?? '',
+            json: '',
+            done: false,
+          };
+          calls.set(index, call);
+          yielded = true;
+          yield { type: 'tool-call-start', id: call.id, name: call.name };
+        } else if (!call.name && toolCall.function?.name) {
+          call.name = toolCall.function.name;
+        }
+        const json = toolCall.function?.arguments;
+        if (json) {
+          call.json += json;
+          yielded = true;
+          yield { type: 'tool-call-delta', id: call.id, inputDelta: json };
+        }
+      }
+      finishReason = choice.finish_reason ?? finishReason;
     }
-    finishReason = choice.finish_reason ?? finishReason;
-  }
-  yield* finishCalls(calls);
+    yield* finishCalls(calls);
 
-  if (refusal) {
-    throw new UpmadeChatError(`The model declined to answer: ${refusal}`, 422);
+    if (refusal) {
+      throw new UpmadeChatError(`The model declined to answer: ${refusal}`, 422);
+    }
+    if (finishReason === 'content_filter') {
+      throw new UpmadeChatError(
+        "The answer was stopped by the provider's content filter. Try asking for something else.",
+        422,
+      );
+    }
+    if (!finishReason) {
+      throw new ProviderError(ANSWER_BROKE_OFF, 502, { detail: `${DISPLAY_NAME} (${model}): the answer ended early.` });
+    }
+    if (usage) {
+      context.onUsage(toStepUsage(usage));
+    }
+    yield { type: 'finish', stopReason: calls.size ? 'tool-calls' : cutOffOrEnd(finishReason === 'length') };
+  } finally {
+    // Refused, filtered and stopped answers are billed too: report the usage that came (some servers send it with
+    // every chunk). After a finished answer, this second report is dropped.
+    if (usage) {
+      context.onUsage(toStepUsage(usage));
+    }
   }
-  if (finishReason === 'content_filter') {
-    throw new UpmadeChatError(
-      "The answer was stopped by the provider's content filter. Try asking for something else.",
-      422,
-    );
-  }
-  if (!finishReason) {
-    throw new ProviderError(ANSWER_BROKE_OFF, 502, { detail: `${DISPLAY_NAME} (${model}): the answer ended early.` });
-  }
-  if (usage) {
-    const cached = usage.prompt_tokens_details?.cached_tokens;
-    context.onUsage({
-      inputTokens: usage.prompt_tokens ?? 0,
-      outputTokens: usage.completion_tokens ?? 0,
-      ...(typeof cached === 'number' ? { cachedInputTokens: cached } : {}),
-    });
-  }
-  yield { type: 'finish', stopReason: calls.size ? 'tool-calls' : cutOffOrEnd(finishReason === 'length') };
+}
+
+/** OpenAI's counts as the model loop takes them; `prompt_tokens` includes the cached ones. */
+function toStepUsage(usage: NonNullable<OpenAiChunk['usage']>): StepUsage {
+  const cached = usage.prompt_tokens_details?.cached_tokens;
+  return {
+    inputTokens: usage.prompt_tokens ?? 0,
+    outputTokens: usage.completion_tokens ?? 0,
+    ...(typeof cached === 'number' ? { cachedInputTokens: cached } : {}),
+  };
 }
 
 /**
@@ -222,8 +237,11 @@ function streamError(error: NonNullable<OpenAiChunk['error']>, model: string, yi
   return new ProviderError(ANSWER_BROKE_OFF, 502, { detail: `${DISPLAY_NAME}: ${message}` });
 }
 
-/** OpenAI has a message per tool result, and takes the input of a tool call as JSON text. */
-export function toOpenAiMessages(messages: UpmadeChatMessage[]): OpenAiMessage[] {
+/**
+ * OpenAI has a message per tool result, and takes the input of a tool call as JSON text. With `imageUrlsAsText`,
+ * image URLs go as text, so that the server doesn't download them.
+ */
+export function toOpenAiMessages(messages: UpmadeChatMessage[], imageUrlsAsText = false): OpenAiMessage[] {
   return messages.flatMap((message): OpenAiMessage[] => {
     if (message.role === 'tool') {
       return message.parts.flatMap((part): OpenAiMessage[] =>
@@ -248,18 +266,16 @@ export function toOpenAiMessages(messages: UpmadeChatMessage[]): OpenAiMessage[]
         : [];
     }
     // Only common image types, as data or an http(s) URL: other media and URLs are dropped.
-    const images = message.parts.flatMap((part): OpenAiContentPart[] =>
-      part.type === 'image' && isSupportedImage(part)
-        ? [
-            {
-              type: 'image_url',
-              image_url: {
-                url: part.data ? `data:${part.mediaType.toLowerCase()};base64,${part.data}` : String(part.url),
-              },
-            },
-          ]
-        : [],
-    );
+    const images = message.parts.flatMap((part): OpenAiContentPart[] => {
+      if (part.type !== 'image' || !isSupportedImage(part)) {
+        return [];
+      }
+      if (!part.data && imageUrlsAsText) {
+        return [{ type: 'text', text: `Image: ${part.url}` }];
+      }
+      const url = part.data ? `data:${part.mediaType.toLowerCase()};base64,${part.data}` : String(part.url);
+      return [{ type: 'image_url', image_url: { url } }];
+    });
     if (!images.length) {
       return text ? [{ role: 'user', content: text }] : [];
     }

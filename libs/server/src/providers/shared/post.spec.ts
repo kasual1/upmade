@@ -1,7 +1,7 @@
-import { MODEL_BUSY, MODEL_UNAVAILABLE } from '../../errors';
+import { MODEL_BUSY, MODEL_UNAVAILABLE, UpmadeChatError } from '../../errors';
 import type { UpmadeChatRetry } from '../../types';
-import { HEADERS_TIMEOUT_MS, post, ProviderError, wait, type PostOptions } from './post';
-import { errorOf, jsonResponse, mockFetch, neverAnswers, type FetchMock } from './test-utils';
+import { HEADERS_TIMEOUT_MS, mergeHeaders, post, ProviderError, wait, type PostOptions } from './post';
+import { deeplyNested, errorOf, jsonResponse, mockFetch, neverAnswers, type FetchMock } from './test-utils';
 
 const ok = () => new Response('data: {}\n\n', { status: 200, headers: { 'content-type': 'text/event-stream' } });
 
@@ -65,6 +65,38 @@ describe('post', () => {
     expect(call.body).toEqual({ contents: [] });
     expect(call.signal).toBeInstanceOf(AbortSignal);
     expect(onRetry).not.toHaveBeenCalled();
+  });
+
+  it('sends one value per header when the headers name content-type in another case', async () => {
+    const fetch = mockFetch(ok());
+    await send(fetch, { headers: { 'X-Goog-Api-Key': 'key', 'Content-Type': 'application/json; charset=utf-8' } });
+    const [call] = fetch.calls;
+    expect(call.init.headers).toEqual({
+      'content-type': 'application/json; charset=utf-8',
+      'x-goog-api-key': 'key',
+    });
+    // What fetch sends: two spellings of one header would be joined into one value.
+    expect(new Headers(call.init.headers).get('content-type')).toBe('application/json; charset=utf-8');
+  });
+
+  it('answers 400 without calling the provider when the body is nested too deeply to serialize', async () => {
+    const fetch = mockFetch(ok());
+    const { error } = await settle(send(fetch, { body: { contents: [deeplyNested(100_000)] } }));
+    expect(error).toBeInstanceOf(UpmadeChatError);
+    // Not a ProviderError: no fallback model can help with the request itself.
+    expect(error).not.toBeInstanceOf(ProviderError);
+    expect(error).toMatchObject({ status: 400, message: 'The request is nested too deeply.' });
+    expect((error as Error).cause).toBeInstanceOf(RangeError);
+    expect(fetch).not.toHaveBeenCalled();
+    expect(onRetry).not.toHaveBeenCalled();
+  });
+
+  it('serializes the body once for both tries', async () => {
+    const toJSON = jest.fn(() => ({ contents: [] }));
+    const fetch = mockFetch(new TypeError('fetch failed'), ok());
+    await settle(send(fetch, { body: { toJSON } }));
+    expect(fetch.calls.map(call => call.body)).toEqual([{ contents: [] }, { contents: [] }]);
+    expect(toJSON).toHaveBeenCalledTimes(1);
   });
 
   it('tries once more after a network error', async () => {
@@ -277,6 +309,19 @@ describe('post', () => {
     const { error } = await promise;
     expect(error).toBe(reason);
     expect(fetch).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('mergeHeaders', () => {
+  it('joins header objects with lower-case names, later ones winning', () => {
+    expect(
+      mergeHeaders(
+        { 'x-api-key': 'adapter', 'anthropic-version': '2026-10-21' },
+        undefined,
+        { 'X-Api-Key': 'user', 'Anthropic-Beta': 'beta' },
+        { 'anthropic-beta': 'last' },
+      ),
+    ).toEqual({ 'x-api-key': 'user', 'anthropic-version': '2026-10-21', 'anthropic-beta': 'last' });
   });
 });
 

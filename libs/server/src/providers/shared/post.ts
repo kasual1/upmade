@@ -7,6 +7,9 @@ export const ATTEMPTS = 2;
 /** How long a model may take to start answering. Overloaded models sometimes hang instead of answering 503. */
 export const HEADERS_TIMEOUT_MS = 20_000;
 
+/** The wait before trying a busy model again, when the provider names none. */
+export const RETRY_WAIT_MS = 1500;
+
 /** The longest wait before trying a model again. */
 const MAX_RETRY_WAIT_MS = 10_000;
 
@@ -53,6 +56,16 @@ export interface PostOptions {
  */
 export async function post(options: PostOptions): Promise<Response> {
   const { provider, displayName, model, signal } = options;
+  // A plain object, so that tests and custom fetches can read it.
+  const headers = mergeHeaders({ 'content-type': 'application/json' }, options.headers);
+  // Once, before the tries: a body that can't be serialized is the request's fault, not a network error to retry.
+  let body: string;
+  try {
+    body = JSON.stringify(options.body);
+  } catch (cause) {
+    // The request came as JSON, so serializing it only fails when it is nested deeper than JSON.stringify's stack.
+    throw new UpmadeChatError('The request is nested too deeply.', 400, { cause });
+  }
   for (let attempt = 1; ; attempt++) {
     let response: Response;
     const timeout = new AbortController();
@@ -61,9 +74,8 @@ export async function post(options: PostOptions): Promise<Response> {
       response = await options.fetch(options.url, {
         method: 'POST',
         signal: AbortSignal.any([signal, timeout.signal]),
-        // A plain object, so that tests and custom fetches can read it.
-        headers: { 'content-type': 'application/json', ...options.headers },
-        body: JSON.stringify(options.body),
+        headers,
+        body,
       });
     } catch (error) {
       if (signal.aborted) {
@@ -95,7 +107,7 @@ export async function post(options: PostOptions): Promise<Response> {
       (busy || response.status >= 500) && response.headers.get('x-should-retry') !== 'false' && !failure.perDay;
     const retryAfterMs = retryAfterOf(response) ?? failure.retryDelayMs;
     if (retryable && attempt < ATTEMPTS) {
-      const retryInMs = Math.min(retryAfterMs || 1500, MAX_RETRY_WAIT_MS);
+      const retryInMs = Math.min(retryAfterMs || RETRY_WAIT_MS, MAX_RETRY_WAIT_MS);
       options.onRetry?.({
         provider,
         model,
@@ -120,6 +132,20 @@ export async function post(options: PostOptions): Promise<Response> {
   }
 }
 
+/**
+ * Joins header objects into one plain object with lower-case names, later ones winning. Names are case-insensitive:
+ * a user's `Authorization` must replace the adapter's `authorization`, not go next to it (fetch would join both).
+ */
+export function mergeHeaders(...sources: (Record<string, string> | undefined)[]): Record<string, string> {
+  const merged: Record<string, string> = {};
+  for (const source of sources) {
+    for (const [name, value] of Object.entries(source ?? {})) {
+      merged[name.toLowerCase()] = value;
+    }
+  }
+  return merged;
+}
+
 interface Failure {
   message: string;
   /** Google's `RetryInfo.retryDelay`. */
@@ -138,8 +164,7 @@ async function readFailure(response: Response): Promise<Failure> {
     json = undefined;
   }
   const error = (Array.isArray(json) ? json[0] : json) as
-    | { error?: { message?: unknown; details?: unknown } | string; message?: unknown }
-    | undefined;
+    { error?: { message?: unknown; details?: unknown } | string; message?: unknown } | undefined;
   const body = typeof error?.error === 'object' ? error.error : undefined;
   const message =
     (typeof body?.message === 'string' && body.message) ||

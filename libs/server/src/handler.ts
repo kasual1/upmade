@@ -1,11 +1,13 @@
 import { errorResponse, isUpmadeChatError, MODEL_FAILED } from './errors';
 import { createNodeHandler } from './node';
-import type { UpmadeChatRequest, UpmadeChatStreamEvent } from './protocol';
+import type { UpmadeChatPart, UpmadeChatRequest, UpmadeChatStreamEvent, UpmadeChatToolResultPart } from './protocol';
 import type { UpmadeChatContextArgs, UpmadeChatHandler, UpmadeChatHandlerOptions } from './types';
 import {
   declaredLength,
   DEFAULT_MAX_BODY_BYTES,
   INVALID_BODY,
+  isJsonContentType,
+  NOT_JSON,
   parseBody,
   readBody,
   SERVER_FAILED,
@@ -57,6 +59,11 @@ async function handle<C>(core: ChatHandlerCore<C>, request: Request, context: C)
       const response = errorResponse('Send chat requests with POST.', 405);
       response.headers.set('Allow', 'POST');
       return response;
+    }
+    if (!isJsonContentType(request.headers.get('content-type'))) {
+      // Browsers send other types from any site without asking first (no CORS preflight): never act on them.
+      request.body?.cancel().catch(ignore);
+      return errorResponse(NOT_JSON, 415);
     }
     const length = declaredLength(request.headers.get('content-length'));
     if (length !== undefined && length > core.maxBodyBytes) {
@@ -155,7 +162,7 @@ function createCore<C>(options: UpmadeChatHandlerOptions<C>): ChatHandlerCore<C>
       if (invalid) {
         return errorResponse(invalid, 400);
       }
-      let request = body as UpmadeChatRequest;
+      let request = withTextOutputs(body as UpmadeChatRequest);
       if (options.onRequest) {
         try {
           const replaced = await options.onRequest(request, context);
@@ -251,6 +258,8 @@ function createCore<C>(options: UpmadeChatHandlerOptions<C>): ChatHandlerCore<C>
     // The model's next event; after a heartbeat, the same one is awaited again.
     let next: Promise<Outcome<UpmadeChatStreamEvent>> | undefined = first;
     let ended = false;
+    // Whether an event line went out: a model that ends without any after the timer committed must not look done.
+    let sent = false;
     let heartbeat: ReturnType<typeof setTimeout> | undefined;
     let wake: (() => void) | undefined;
 
@@ -300,11 +309,17 @@ function createCore<C>(options: UpmadeChatHandlerOptions<C>): ChatHandlerCore<C>
             return;
           }
           if (outcome.result.done) {
+            if (!sent && !signal.aborted) {
+              const error = new Error('The model ended its answer without any event.');
+              report(error, context);
+              controller.enqueue(line({ type: 'error', message: MODEL_FAILED }));
+            }
             end(controller);
             return;
           }
           const event = outcome.result.value;
           controller.enqueue(line(event));
+          sent = true;
           if (event?.type === 'finish' || event?.type === 'error') {
             // The answer is complete: let the model clean up instead of reading on.
             end(controller);
@@ -348,6 +363,32 @@ function withSystem(request: UpmadeChatRequest, serverSystem: string | undefined
     delete result.system;
   }
   return result;
+}
+
+/**
+ * The request with every tool result's output as text. The session sends none when a tool returned `undefined`,
+ * and keeps that result in its history: refusing it would break every later request of the conversation. Copies
+ * what it changes, so that a body a framework parsed (`req.body`) stays as it was.
+ */
+function withTextOutputs(request: UpmadeChatRequest): UpmadeChatRequest {
+  const needsText = (part: UpmadeChatPart): part is UpmadeChatToolResultPart =>
+    part.type === 'tool-result' && typeof part.output !== 'string';
+  if (!request.messages.some(message => message.parts.some(needsText))) {
+    return request;
+  }
+  return {
+    ...request,
+    messages: request.messages.map(message =>
+      message.parts.some(needsText)
+        ? {
+            ...message,
+            parts: message.parts.map(part =>
+              needsText(part) ? { ...part, output: JSON.stringify(part.output ?? null) ?? 'null' } : part,
+            ),
+          }
+        : message,
+    ),
+  };
 }
 
 /** The model's next event as an outcome that never rejects, also when `next()` throws right away. */

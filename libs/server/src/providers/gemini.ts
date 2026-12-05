@@ -9,7 +9,7 @@ import {
   toInputObject,
   toResponseObject,
 } from './shared/input';
-import { createProviderModel, type ProviderSpec, type ReadContext } from './shared/model';
+import { createProviderModel, type ProviderSpec, type ReadContext, type StepUsage } from './shared/model';
 import { ProviderError } from './shared/post';
 import { parseEvent, readServerSentEvents } from './shared/sse';
 
@@ -115,71 +115,85 @@ async function* readGemini(response: Response, context: ReadContext): AsyncGener
   let finishMessage: string | undefined;
   // Each chunk carries the usage so far: the last one counts.
   let usage: GeminiUsage | undefined;
-  for await (const data of readServerSentEvents(response, DISPLAY_NAME)) {
-    const chunk = parseEvent<GeminiChunk>(data, DISPLAY_NAME);
-    if (chunk.error) {
-      throw streamError(chunk.error, model, yielded);
-    }
-    if (chunk.promptFeedback?.blockReason) {
-      throw new ProviderError(`The model blocked the prompt (${chunk.promptFeedback.blockReason}).`, 422);
-    }
-    if (chunk.usageMetadata) {
-      usage = chunk.usageMetadata;
-    }
-    const candidate = chunk.candidates?.[0];
-    for (const part of candidate?.content?.parts ?? []) {
-      parts.push(part);
-      if (part.functionCall) {
-        // Gemini writes each call in one piece, so it can run as soon as it arrives. Its signature stays with it, so
-        // that the call can go back with it even when the rest of the answer is lost (e.g. the user stopped it).
-        const id =
-          typeof part.functionCall.id === 'string' && part.functionCall.id
-            ? part.functionCall.id
-            : newCallId(CALL_ID_PREFIX);
-        calls++;
-        yielded = true;
-        yield { type: 'tool-call-start', id, name: part.functionCall.name };
-        yield {
-          type: 'part',
-          part: {
-            type: 'tool-call',
-            id,
-            name: part.functionCall.name,
-            input: part.functionCall.args ?? {},
-            ...(part.thoughtSignature
-              ? { providerData: { gemini: { thoughtSignature: part.thoughtSignature, model } } }
-              : {}),
-          },
-        };
-      } else if (part.text && !part.thought) {
-        yielded = true;
-        yield { type: 'text-delta', text: part.text };
+  try {
+    for await (const data of readServerSentEvents(response, DISPLAY_NAME)) {
+      const chunk = parseEvent<GeminiChunk>(data, DISPLAY_NAME);
+      // First: a chunk that blocks the prompt carries its usage too.
+      if (chunk.usageMetadata) {
+        usage = chunk.usageMetadata;
       }
+      if (chunk.error) {
+        throw streamError(chunk.error, model, yielded);
+      }
+      if (chunk.promptFeedback?.blockReason) {
+        throw new ProviderError(`The model blocked the prompt (${chunk.promptFeedback.blockReason}).`, 422);
+      }
+      const candidate = chunk.candidates?.[0];
+      for (const part of candidate?.content?.parts ?? []) {
+        parts.push(part);
+        if (part.functionCall) {
+          // Gemini writes each call in one piece, so it can run as soon as it arrives. Its signature stays with it, so
+          // that the call can go back with it even when the rest of the answer is lost (e.g. the user stopped it).
+          const id =
+            typeof part.functionCall.id === 'string' && part.functionCall.id
+              ? part.functionCall.id
+              : newCallId(CALL_ID_PREFIX);
+          calls++;
+          yielded = true;
+          yield { type: 'tool-call-start', id, name: part.functionCall.name };
+          yield {
+            type: 'part',
+            part: {
+              type: 'tool-call',
+              id,
+              name: part.functionCall.name,
+              input: part.functionCall.args ?? {},
+              ...(part.thoughtSignature
+                ? { providerData: { gemini: { thoughtSignature: part.thoughtSignature, model } } }
+                : {}),
+            },
+          };
+        } else if (part.text && !part.thought) {
+          yielded = true;
+          yield { type: 'text-delta', text: part.text };
+        }
+      }
+      finishReason = candidate?.finishReason ?? finishReason;
+      finishMessage = candidate?.finishMessage ?? finishMessage;
     }
-    finishReason = candidate?.finishReason ?? finishReason;
-    finishMessage = candidate?.finishMessage ?? finishMessage;
-  }
 
-  if (!finishReason) {
-    throw new ProviderError(ANSWER_BROKE_OFF, 502, { detail: `${DISPLAY_NAME} (${model}): the answer ended early.` });
+    if (!finishReason) {
+      throw new ProviderError(ANSWER_BROKE_OFF, 502, { detail: `${DISPLAY_NAME} (${model}): the answer ended early.` });
+    }
+    const cutOff = finishReason === 'MAX_TOKENS' || finishReason === 'CONTINUATION';
+    if (!calls && finishReason !== 'STOP' && !cutOff) {
+      throw new ProviderError(`The model stopped without an answer (${finishReason}).`, 502, {
+        detail: `${DISPLAY_NAME} (${model}) stopped with ${finishReason}${finishMessage ? `: ${finishMessage}` : ''}`,
+      });
+    }
+    if (usage) {
+      context.onUsage(toStepUsage(usage));
+    }
+    yield {
+      type: 'finish',
+      stopReason: calls ? 'tool-calls' : cutOffOrEnd(cutOff),
+      providerData: { gemini: { parts, model } },
+    };
+  } finally {
+    // Blocked, refused and stopped answers are billed too: report the last usage. After a finished answer, this
+    // second report is dropped.
+    if (usage) {
+      context.onUsage(toStepUsage(usage));
+    }
   }
-  const cutOff = finishReason === 'MAX_TOKENS' || finishReason === 'CONTINUATION';
-  if (!calls && finishReason !== 'STOP' && !cutOff) {
-    throw new ProviderError(`The model stopped without an answer (${finishReason}).`, 502, {
-      detail: `${DISPLAY_NAME} (${model}) stopped with ${finishReason}${finishMessage ? `: ${finishMessage}` : ''}`,
-    });
-  }
-  if (usage) {
-    context.onUsage({
-      inputTokens: (usage.promptTokenCount ?? 0) + (usage.toolUsePromptTokenCount ?? 0),
-      outputTokens: (usage.candidatesTokenCount ?? 0) + (usage.thoughtsTokenCount ?? 0),
-      ...(usage.cachedContentTokenCount !== undefined ? { cachedInputTokens: usage.cachedContentTokenCount } : {}),
-    });
-  }
-  yield {
-    type: 'finish',
-    stopReason: calls ? 'tool-calls' : cutOffOrEnd(cutOff),
-    providerData: { gemini: { parts, model } },
+}
+
+/** Gemini counts tool-use prompts and thoughts apart; the step's input and output include them. */
+function toStepUsage(usage: GeminiUsage): StepUsage {
+  return {
+    inputTokens: (usage.promptTokenCount ?? 0) + (usage.toolUsePromptTokenCount ?? 0),
+    outputTokens: (usage.candidatesTokenCount ?? 0) + (usage.thoughtsTokenCount ?? 0),
+    ...(usage.cachedContentTokenCount !== undefined ? { cachedInputTokens: usage.cachedContentTokenCount } : {}),
   };
 }
 
