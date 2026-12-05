@@ -6,6 +6,7 @@ It is built with Stencil and has wrappers for Angular, React, and Vue.
 Upmade is a monorepo containing the core library and its framework-specific wrappers. The core functionality is built with Stencil, and wrappers are provided for Angular, React, and Vue.
 
 - **`libs/core`**: `@upmade/core`, a plain TypeScript package (no Stencil) holding the business logic, canvas entities, providers, managers, helpers, interfaces, themes and locales. `@upmade/engine` and `@upmade/editor` depend on it and keep it external in their builds, so apps get one copy of every class.
+- **`libs/server`**: `@upmade/server`, a dependency-free server package (no browser code, no Node-only APIs) that answers the chat box's requests: `createChatHandler()` plus `anthropic()`, `openai()` and `gemini()` adapters that convert Upmade's chat protocol to each provider's API and stream the answer back. Runs on Node (`handler.node(req, res)`) and on Web-standard runtimes (`handler(request)`).
 - **`libs/engine/core`**: The engine Stencil library with the engine component and its internal child components. It imports all logic from `@upmade/core` and re-exports it.
 - **`libs/engine/angular`**, **`libs/engine/react`**, **`libs/engine/vue`**: Framework-specific wrapper package slots for engine-only consumption.
 - **`libs/editor/core`**: The editor package slot for the higher-level UI shell.

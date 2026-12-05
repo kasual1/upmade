@@ -12,6 +12,7 @@ const paths = {
   editorAngular: path.resolve(__dirname, '../libs/editor/angular/projects/lib/package.json'),
   editorReact: path.resolve(__dirname, '../libs/editor/react/package.json'),
   editorVue: path.resolve(__dirname, '../libs/editor/vue/package.json'),
+  server: path.resolve(__dirname, '../libs/server/package.json'),
   version: path.resolve(__dirname, '../libs/core/src/constants/version.ts'),
 };
 
@@ -81,6 +82,12 @@ function bump(bumpVersion) {
   corePackage.version = newVersion;
   writeJson(paths.core, corePackage);
   console.log(`Updated ${corePackage.name} package to version ${newVersion}`);
+
+  // @upmade/server has no @upmade dependencies: it only shares the version.
+  const serverPackage = readJson(paths.server);
+  serverPackage.version = newVersion;
+  writeJson(paths.server, serverPackage);
+  console.log(`Updated ${serverPackage.name} package to version ${newVersion}`);
 
   updateVersionFile(newVersion);
   console.log(`Updated version.ts to ${newVersion}`);

@@ -16,7 +16,7 @@ argument-hint: "Describe the feature, bug fix, or change to make in the stencil 
 
 ## Architecture Overview
 
-Logic lives in `libs/core/src/` (`@upmade/core`, plain TypeScript, no Stencil). Stencil components live in `libs/engine/core/src/components/` and import logic from `'@upmade/core'`, never by relative path. Locations below are relative to `libs/core/src/`, except components.
+Logic lives in `libs/core/src/` (`@upmade/core`, plain TypeScript, no Stencil). The chat server package `libs/server` (`@upmade/server`) is separate: it runs on servers, mirrors the chat protocol types of `libs/core/src/interfaces/chat-session.interface.ts` (kept in sync by `libs/server/compat/protocol.compat.ts`) and must not import `@upmade/core`. Stencil components live in `libs/engine/core/src/components/` and import logic from `'@upmade/core'`, never by relative path. Locations below are relative to `libs/core/src/`, except components.
 
 | Layer | Location | Responsibility |
 |-------|----------|----------------|
