@@ -17,7 +17,8 @@ export interface UpmadeChatErrorOptions {
  * An error with the HTTP status and the message the chat endpoint answers with, e.g. thrown from `onRequest` to
  * refuse a request: `throw new UpmadeChatError('Sign in to chat.', 401)`. The message is shown to the user.
  *
- * Errors of other types are answered with 502 and "The model failed to answer.", and passed to `onError`.
+ * Errors of other types are passed to `onError` and answered with 500 ("The server could not handle the request.")
+ * when thrown from `onRequest`, or with 502 ("The model failed to answer.") when thrown by the model.
  */
 export class UpmadeChatError extends Error {
   /** The HTTP status, e.g. `429`. Once the answer has started streaming, the error goes into the stream instead. */

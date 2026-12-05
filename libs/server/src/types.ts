@@ -64,7 +64,11 @@ export interface UpmadeChatModel {
 
 /** Options of `anthropic()`, `openai()` and `gemini()`. */
 export interface UpmadeChatModelOptions {
-  /** The API key. Defaults to the provider's environment variable, e.g. `ANTHROPIC_API_KEY`. */
+  /**
+   * The API key. Without this option, the provider's environment variable is read, e.g. `ANTHROPIC_API_KEY`. When
+   * the option is given but empty (e.g. `apiKey: process.env.MY_KEY` with `MY_KEY` unset), requests are answered with
+   * 503: the environment variable is not used then, so that a key is never sent to a `baseURL` it wasn't meant for.
+   */
   apiKey?: string;
   /**
    * Models tried in turn when the model before is busy (429, 503, 529, overloaded), or doesn't start answering
@@ -73,9 +77,16 @@ export interface UpmadeChatModelOptions {
   fallbackModels?: string[];
   /** The most tokens the model may write in one step. */
   maxTokens?: number;
-  /** Extra fields of the provider's request body, e.g. `{ temperature: 0.2 }` or `{ thinking: { type: 'adaptive' } }`. */
+  /**
+   * Extra fields of the provider's request body, e.g. `{ thinking: { type: 'adaptive' } }` (Claude, which rejects
+   * `temperature`, `top_p` and `top_k` on the API version `anthropic()` sends), `{ reasoning_effort: 'low' }` (OpenAI)
+   * or `{ generationConfig: { temperature: 0.2 } }` (Gemini).
+   */
   params?: Record<string, unknown>;
-  /** Another API endpoint, e.g. a gateway, a proxy or an OpenAI-compatible server. */
+  /**
+   * Another API endpoint, e.g. a gateway, a proxy or an OpenAI-compatible server. Image URLs from the client go to
+   * such endpoints as text, not as images: a self-hosted server would download them from inside your network.
+   */
   baseURL?: string;
   /** Extra request headers, e.g. a beta flag. */
   headers?: Record<string, string>;
@@ -85,13 +96,20 @@ export interface UpmadeChatModelOptions {
 
 /** Limits on what a client may send. */
 export interface UpmadeChatLimits {
-  /** The largest body, in bytes. Default 10 MB: images and long conversations add up. */
+  /**
+   * The largest body, in bytes. Default 10 MB: images and long conversations add up, and provider data (e.g. Gemini's
+   * parts, Claude's content blocks) repeats each tool input once more. Also checked when a framework already parsed
+   * the body, so its own limit must be at least this large.
+   */
   maxBodyBytes?: number;
   /** The most messages in one request. Default 400. */
   maxMessages?: number;
   /** The most tools in one request. Default 100. */
   maxTools?: number;
-  /** Whether image parts may be URLs, which the provider then downloads. Default `true`. */
+  /**
+   * Whether image parts may be URLs, which the provider then downloads. Default `true`. Turn it off for public
+   * endpoints.
+   */
   allowImageUrls?: boolean;
 }
 
@@ -133,8 +151,10 @@ export interface UpmadeChatHandlerOptions<C = undefined> {
    */
   onRequest?(request: UpmadeChatRequest, context: C): void | UpmadeChatRequest | Promise<void | UpmadeChatRequest>;
   /**
-   * Called once per model step with the tokens it used, e.g. to keep a budget. Not every provider reports usage
-   * (some OpenAI-compatible servers don't), and an aborted step reports none.
+   * Called once per model step with the tokens it used, e.g. to keep a budget. Refused, blocked and stopped steps
+   * report what the provider counted until then. Not every provider reports usage (some OpenAI-compatible servers
+   * don't), and a step stopped before the provider's first count reports none: for a strict budget, reserve an
+   * estimate in `onRequest` and settle it here.
    */
   onUsage?(usage: UpmadeChatUsage, context: C): void | Promise<void>;
   /** Called when a provider call is tried again or a fallback model takes over, e.g. to log it. */
@@ -158,6 +178,8 @@ export interface UpmadeNodeRequest {
   headers: Record<string, string | string[] | undefined>;
   /** The parsed body, when a body parser already read it (e.g. `express.json()`, Nest). */
   body?: unknown;
+  /** Whether the raw body was read; tells Express 4's empty placeholder body (`{}`) from a parsed one. */
+  readonly readableDidRead?: boolean;
   /** The raw body, read when there is no parsed one. */
   [Symbol.asyncIterator]?(): AsyncIterator<unknown>;
 }

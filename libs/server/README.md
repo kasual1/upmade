@@ -108,7 +108,9 @@ app.post('/api/chat', express.json({ limit: '10mb' }), async (req, res) => {
 });
 ```
 
-`node()` takes the body that a body parser already read from `req.body`. Without a body parser, it reads the body itself, up to `limits.maxBodyBytes`. It never rejects: failures are answered with a status.
+`node()` takes the body that a body parser already read from `req.body`. Without a body parser, it reads the body itself, up to `limits.maxBodyBytes`. A parsed body is held to `limits.maxBodyBytes` too, so set your body parser's limit at least as high. It never rejects: failures are answered with a status.
+
+Requests must be sent as JSON (`Content-Type: application/json`, which `createHttpTransport()` sends); others get 415. That also keeps other sites from posting to your endpoint with a plain form or `text/plain` request, which browsers send without asking your server first.
 
 ### NestJS
 
@@ -141,7 +143,7 @@ With Nest's Fastify adapter, do as in the Fastify example below.
 
 ### Fastify
 
-Fastify has already read the body, so pass it with `body`. `reply.hijack()` tells Fastify that the handler writes the response itself.
+Fastify has already read the body, so pass it with `body`. `reply.hijack()` tells Fastify that the handler writes the response itself. Fastify then no longer sends the headers set on `reply`, e.g. by `@fastify/cors`, so copy them to `reply.raw` first.
 
 ```ts
 import Fastify from 'fastify';
@@ -151,6 +153,11 @@ const chat = createChatHandler({ model: gemini('gemini-3-flash-preview') });
 const app = Fastify({ bodyLimit: 10 * 1024 * 1024 });
 
 app.post('/api/chat', async (request, reply) => {
+  for (const [name, value] of Object.entries(reply.getHeaders())) {
+    if (value !== undefined) {
+      reply.raw.setHeader(name, value);
+    }
+  }
   reply.hijack();
   await chat.node(request.raw, reply.raw, undefined, { body: request.body });
 });
@@ -205,9 +212,13 @@ The adapter stores this data in `providerData`, e.g. `{ anthropic: { content, mo
 - Claude blocks: `text`, `thinking`, `redacted_thinking`, `tool_use`.
 - Gemini parts: `text`, `thought`, `thoughtSignature`, `functionCall`, `functionResponse`.
 
-Images go to the model when they are PNG, JPEG, WebP or GIF, as data or an `http(s)` URL. Other media are left out. Gemini gets image URLs as text, so that Google doesn't fetch URLs a client names.
+Images go to the model when they are PNG, JPEG, WebP or GIF, as data or an `http(s)` URL. Other media are left out. Image URLs come from the browser, and the provider downloads them, so:
 
-The key comes from the `apiKey` option, else from the environment variable, read with each request. Without a key, the handler answers 503 with "The chat is not set up on this server (ANTHROPIC_API_KEY is missing)."
+- Gemini gets image URLs as text, so that Google doesn't fetch URLs a client names.
+- With a `baseURL`, `anthropic()` and `openai()` send image URLs as text too: a gateway or a self-hosted server would download them from inside your network.
+- On a public endpoint, set `limits.allowImageUrls: false`, so that images must be sent as data.
+
+The key comes from the `apiKey` option, else from the environment variable, read with each request. Without a key, the handler answers 503 with "The chat is not set up on this server (ANTHROPIC_API_KEY is missing)." When `apiKey` is given but empty, e.g. `apiKey: process.env.OPENROUTER_API_KEY` with the variable unset, the handler answers 503 too, and doesn't fall back to the provider's environment variable: that key isn't meant for your `baseURL`.
 
 What each adapter sends:
 
@@ -219,12 +230,12 @@ What each adapter sends:
 
 | Option | Default | Description |
 |---|---|---|
-| `apiKey` | The provider's environment variable | The API key. Needed where there is no `process.env`, e.g. Cloudflare Workers. |
+| `apiKey` | The provider's environment variable | The API key. Needed where there is no `process.env`, e.g. Cloudflare Workers. When given, the environment variable isn't read, even if `apiKey` is empty. |
 | `fallbackModels` | None | Models tried in turn when the model before is busy. See [Fallback Models](#fallback-models). |
 | `maxTokens` | Claude: 32 000. Others: the provider's default. | The most tokens the model may write in one step. |
 | `params` | None | Extra fields of the provider's request body, e.g. `{ reasoning_effort: 'low' }` for OpenAI. |
-| `baseURL` | The provider's API | Another endpoint: a gateway, a proxy or an OpenAI-compatible server. |
-| `headers` | None | Extra request headers. They win over the adapter's own, e.g. `anthropic-version`. |
+| `baseURL` | The provider's API | Another endpoint: a gateway, a proxy or an OpenAI-compatible server. Image URLs then go to the model as text. |
+| `headers` | None | Extra request headers. They win over the adapter's own, e.g. `anthropic-version`, whatever their letter case. |
 | `fetch` | The global `fetch`, looked up with each request | A `fetch` to call the provider with, e.g. for a proxy or logging. |
 
 ### Claude: Thinking, Effort and Beta Headers
@@ -303,15 +314,15 @@ Model-bound data only goes back to the model that wrote it. When a fallback mode
 |---|---|---|
 | `model` | Required | `anthropic(…)`, `openai(…)`, `gemini(…)` or your own [model](#custom-models). |
 | `system` | None | Your server's instructions, added after the ones the app sends (`request.system`), separated by a blank line. |
-| `limits.maxBodyBytes` | 10 MB | The largest body. Larger ones get 413. |
+| `limits.maxBodyBytes` | 10 MB | The largest body. Larger ones get 413. Also checked when a body parser already read the body, so set its limit at least as high. Provider data repeats each tool input once more, so a long tool loop with large inputs takes about twice their size. |
 | `limits.maxMessages` | 400 | The most messages in one request. |
 | `limits.maxTools` | 100 | The most tools in one request. |
-| `limits.allowImageUrls` | `true` | With `false`, images must be sent as data, not URLs. |
+| `limits.allowImageUrls` | `true` | With `false`, images must be sent as data, not URLs. Turn it off for public endpoints. |
 | `stream.commitAfterMs` | 25 000 | How long to wait for the model's first event before answering 200 anyway. Keep it below your proxy's or host's limit for the first byte (nginx: 60 s by default, Heroku: 30 s). |
 | `stream.heartbeatMs` | 15 000 | While the model is quiet, a blank line is sent this often, so that proxies keep the connection open. `0` turns it off. |
 | `exposeProviderErrors` | `false` | Shows users the provider's own error messages instead of generic ones. They can contain account or quota details. |
 | `onRequest(request, context)` | None | Called with each valid request before the model is. Throw an `UpmadeChatError` to refuse it. Return a request to use it instead. |
-| `onUsage(usage, context)` | None | Called once per model step with the tokens it used. |
+| `onUsage(usage, context)` | None | Called once per model step with the tokens it used. Refused, blocked and stopped steps report what the provider counted until then. |
 | `onRetry(retry, context)` | None | Called when a provider call is tried again, or a fallback model takes over. |
 | `onError(error, context)` | None | Called with errors that end a request after it reached the model: provider errors, broken answers, and errors of your hooks. Not called for refusals from `onRequest`, invalid requests or clients that went away. |
 
@@ -361,23 +372,37 @@ const chat = createChatHandler<{ userId: string }>({
 });
 ```
 
-Use `onUsage` to count tokens against a budget. It may not be called: an aborted or failed step reports nothing, and some providers (some OpenAI-compatible servers) don't report usage. For a hard budget, reserve an estimate in `onRequest`, and settle the difference in `onUsage`:
+Use `onUsage` to count tokens against a budget. Refused, blocked and stopped steps report what the provider counted until then. It may not be called: a step that fails or is stopped before the provider's first count reports nothing, and some providers (some OpenAI-compatible servers) don't report usage. To keep a budget anyway, reserve an estimate in `onRequest`, and settle the difference in `onUsage`. Each step sends the whole conversation again, so scale the estimate with the request's size:
 
 ```ts
-const ESTIMATE = 20_000;
+import { createChatHandler, gemini, type UpmadeChatRequest } from '@upmade/server';
 
-const chat = createChatHandler<{ userId: string }>({
-  model: gemini('gemini-3-flash-preview'),
-  onRequest(request, { userId }) {
-    budget.reserve(userId, ESTIMATE); // throws an UpmadeChatError with 429 when the budget is used up
+const OUTPUT_ESTIMATE = 4_000;
+
+/** About 4 bytes of JSON per input token, plus what the model may write. */
+function estimate(request: UpmadeChatRequest): number {
+  return Math.ceil(JSON.stringify(request).length / 4) + OUTPUT_ESTIMATE;
+}
+
+// Every hook gets the same context object, so onRequest can leave the reserved amount for onUsage.
+const chat = createChatHandler<{ userId: string; reserved: number }>({
+  model: gemini('gemini-3-flash-preview', { maxTokens: OUTPUT_ESTIMATE }),
+  onRequest(request, context) {
+    context.reserved = estimate(request);
+    budget.reserve(context.userId, context.reserved); // throws an UpmadeChatError with 429 when the budget is used up
   },
-  onUsage(usage, { userId }) {
-    budget.add(userId, Math.max(0, usage.inputTokens + usage.outputTokens - ESTIMATE));
+  onUsage(usage, { userId, reserved }) {
+    // The reserved estimate stays charged; only what goes beyond it is added.
+    budget.add(userId, Math.max(0, usage.inputTokens + usage.outputTokens - reserved));
   },
 });
+
+// In your route: chat(request, { userId, reserved: 0 })
 ```
 
-Choose the model, `maxTokens` and your instructions on the server. Limit the size of a request with `limits`.
+The estimate is a guess, and a step can cost more than it. Your provider's own spending limit is the hard cap.
+
+Choose the model, `maxTokens` and your instructions on the server. Limit the size of a request with `limits`. Requests must be JSON (`Content-Type: application/json`): browsers send other content types from any site without asking your server first, with the user's cookies.
 
 ## Errors
 
@@ -392,14 +417,16 @@ Before the answer starts streaming, an error is answered with a status and a JSO
 | Status | When | Message |
 |---|---|---|
 | 400 | The body isn't JSON, or the request is invalid. | e.g. "The request has no messages." |
+| 400 | The request is nested too deeply to send to the provider. | "The request is nested too deeply." |
 | 405 | The request isn't a POST (Web handler). | "Send chat requests with POST." |
 | 413 | The body is larger than `limits.maxBodyBytes`. | "The request is too large." |
+| 415 | The request isn't sent as JSON. | "Send chat requests as JSON (Content-Type: application/json)." |
 | Yours | `onRequest` threw an `UpmadeChatError`. | Its message. |
 | 422 | The model declined to answer, or blocked the prompt. | e.g. "The model declined to answer. Try asking for something else." |
 | 429, 503 | Every model is busy or rate-limited. | "The model is busy right now. Try again in a moment." |
 | 502 | The provider failed, or its answer broke off. | "The model is not available right now. Try again later." or "The answer broke off. Try again." |
 | 502 | The model threw an error that isn't an `UpmadeChatError`. | "The model failed to answer." |
-| 503 | The key is missing. | "The chat is not set up on this server (… is missing)." |
+| 503 | The key is missing, or the `apiKey` option is empty. | "The chat is not set up on this server (… is missing)." |
 | 500 | `onRequest` threw an error that isn't an `UpmadeChatError`, or the handler failed. | "The server could not handle the request." |
 
 Once the answer has started streaming, an error becomes the last line of the stream, and the session shows its message:
@@ -415,7 +442,7 @@ Users see generic messages for provider errors, because the provider's own messa
 The answer is newline-delimited JSON: one [`UpmadeChatStreamEvent`](https://upmade.io/docs/react/api-reference/chat-session/#upmadechatstreamevent) per line, sent as the model writes. Tool calls stream too, so the app runs each call as soon as the model has written it.
 
 - **Headers:** `Content-Type: application/x-ndjson; charset=utf-8`, `Cache-Control: no-cache, no-transform` and `X-Accel-Buffering: no`. They keep proxies, nginx and compression middleware from buffering the answer.
-- **First event:** the handler waits for the model's first event, at most `stream.commitAfterMs`, before it answers 200. Errors before that get a proper status, e.g. 429, which clients can react to. If the model takes longer, the handler answers 200 with a blank line, and a later error goes into the stream.
+- **First event:** the handler waits for the model's first event, at most `stream.commitAfterMs`, before it answers 200. Errors before that get a proper status, e.g. 429, which clients can react to. If the model takes longer, the handler answers 200 with a blank line, and a later error goes into the stream, as does a model that ends without any event.
 - **Heartbeats:** while the model is quiet, a blank line is sent every `stream.heartbeatMs`, so that proxies don't close the connection. `createHttpTransport()` skips blank lines.
 - **Disconnects:** when the client goes away or the user stops the answer, the provider call is aborted. On the Web handler, that is the request's `signal` or the response body being cancelled. On `node()`, it is the response closing before the answer ended.
 - **Backpressure:** events are read from the model as the client reads them. `node()` waits for `drain` when the client reads slower than the model writes.
