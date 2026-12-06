@@ -43,11 +43,32 @@ const sidebars: SidebarsConfig = {
           },
         },
         {
-          type: 'doc',
-          id: 'advanced/ai-integration',
-          customProps: {
-            badge: 'Preview',
-          },
+          type: 'category',
+          label: 'AI Integration',
+          collapsed: true,
+          items: [
+            {
+              type: 'doc',
+              id: 'advanced/ai-chat',
+              customProps: {
+                badge: 'Preview',
+              },
+            },
+            {
+              type: 'doc',
+              id: 'advanced/ai-agents',
+              customProps: {
+                badge: 'Preview',
+              },
+            },
+            {
+              type: 'doc',
+              id: 'advanced/generative-ui',
+              customProps: {
+                badge: 'Preview',
+              },
+            },
+          ],
         },
       ],
     },
