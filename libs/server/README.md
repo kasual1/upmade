@@ -354,8 +354,8 @@ Check sign-in before you call the handler, or in `onRequest`. `onRequest` runs a
 ```ts
 import { anthropic, createChatHandler, UpmadeChatError } from '@upmade/server';
 
-// The tools your app sends, e.g. the canvas tools it uses.
-const tools = new Set(['observe_canvas', 'create_shape', 'create_text', 'move_object', 'delete_objects']);
+// Tools this server doesn't offer, e.g. widgets of model-written HTML and JavaScript.
+const withheld = new Set(['create_iframe']);
 
 const chat = createChatHandler<{ userId: string }>({
   model: anthropic('claude-opus-5-5'),
@@ -364,13 +364,13 @@ const chat = createChatHandler<{ userId: string }>({
     if (wait !== undefined) {
       throw new UpmadeChatError('You have used up the chat for now. Try again later.', 429, { retryAfter: wait });
     }
-    if (request.tools.some(tool => !tools.has(tool.name))) {
-      throw new UpmadeChatError('This tool is not available.', 400);
-    }
-    // To replace the app's instructions or drop tools, return a changed request.
+    // A changed request goes to the model instead, e.g. with fewer tools or other instructions.
+    return { ...request, tools: request.tools.filter(tool => !withheld.has(tool.name)) };
   },
 });
 ```
+
+To accept only known tools instead, list every tool your sessions send: which canvas tools those are depends on the session's options (e.g. `canvasTools: { iframes: true }`, or working as an agent), so log `request.tools.map(tool => tool.name)` for each kind of session first.
 
 Use `onUsage` to count tokens against a budget. Refused, blocked and stopped steps report what the provider counted until then. It may not be called: a step that fails or is stopped before the provider's first count reports nothing, and some providers (some OpenAI-compatible servers) don't report usage. To keep a budget anyway, reserve an estimate in `onRequest`, and settle the difference in `onUsage`. Each step sends the whole conversation again, so scale the estimate with the request's size:
 
