@@ -288,6 +288,49 @@ describe('UpmadeEditor', () => {
       startWith({ fromSelection: true });
     });
 
+    describe('chatBoxValue', () => {
+      /** Lets the editor take a chat box element, as its ref does when the chat box renders. */
+      const showChatBox = async (element: any) => {
+        (component as any).setChatBoxElement(element);
+        await Promise.resolve();
+      };
+
+      it('puts its text in the chat box when the chat box appears', async () => {
+        component.chatBoxValue = 'Please add a rectangle';
+        const chatBox: any = { value: '' };
+        await showChatBox(chatBox);
+        expect(chatBox.value).toBe('Please add a rectangle');
+      });
+
+      it('replaces the text when it changes, and leaves it alone when unset', async () => {
+        const chatBox: any = { value: 'typed by the user' };
+        await showChatBox(chatBox);
+        expect(chatBox.value).toBe('typed by the user');
+
+        component.chatBoxValue = 'A suggestion';
+        component.onChatBoxValueChange();
+        expect(chatBox.value).toBe('A suggestion');
+
+        component.chatBoxValue = '';
+        component.onChatBoxValueChange();
+        expect(chatBox.value).toBe('');
+      });
+
+      it('does nothing while the chat box is hidden', () => {
+        component.chatBoxValue = 'A suggestion';
+        expect(() => component.onChatBoxValueChange()).not.toThrow();
+      });
+
+      it('does not put the text back when the same chat box renders again', async () => {
+        component.chatBoxValue = 'A suggestion';
+        const chatBox: any = { value: '' };
+        await showChatBox(chatBox);
+        chatBox.value = '';
+        await showChatBox(chatBox);
+        expect(chatBox.value).toBe('');
+      });
+    });
+
     describe('"Objects" in the "+" menu', () => {
       const shownSelectionItem = () => (component as any).getRenderedChatBoxMenuItems().find((item: any) => item.id === 'selection');
       const pickSelectionItem = () => (component as any).handleChatBoxMenuItemSelect({ item: shownSelectionItem(), parent: null });

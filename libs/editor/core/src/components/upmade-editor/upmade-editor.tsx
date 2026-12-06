@@ -493,6 +493,15 @@ export class UpmadeEditor {
   /** Initial chat box mode. A collapsed chat box expands automatically when its text overflows one row. */
   @Prop() chatBoxMode: UpmadeChatBoxMode = "collapsed";
   /**
+   * Text to put in the chat box, e.g. a suggested prompt. It is put there when the chat box appears and whenever this
+   * prop changes; the user can edit it, and sending a prompt clears it as usual.
+   */
+  @Prop() chatBoxValue?: string;
+  @Watch("chatBoxValue")
+  onChatBoxValueChange() {
+    this.applyChatBoxValue(this.chatBoxElement);
+  }
+  /**
    * Items of the chat box's "+" menu, left of the input. An item with `children` drills down: the menu stays open and
    * slides in its children (any depth) with a back button. Defaults to "Objects" and "File"
    * (`UPMADE_DEFAULT_CHAT_BOX_MENU_ITEMS`): "Objects" (`UPMADE_CHAT_BOX_MENU_SELECTION_ITEM`) turns chips for the selected
@@ -2245,7 +2254,16 @@ export class UpmadeEditor {
         return;
       }
       this.chatBoxElement = next;
+      // A chat box that appears starts with `chatBoxValue`.
+      this.applyChatBoxValue(next);
     });
+  }
+
+  /** Puts `chatBoxValue` in the chat box, when it is set and the chat box is shown. */
+  private applyChatBoxValue(element: HTMLElement | undefined) {
+    if (element && typeof this.chatBoxValue === "string") {
+      (element as HTMLUpmadeChatBoxElement).value = this.chatBoxValue;
+    }
   }
 
   handleCursorLabelAction(event: CustomEvent<UpmadeCursorLabelActionEvent>) {

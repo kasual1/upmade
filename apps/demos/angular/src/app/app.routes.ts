@@ -56,6 +56,7 @@ import { ImportExportWorkspaceImportComponent } from './pages/advanced/import-ex
 import { AgentsBasicComponent } from './pages/advanced/agents/agents-basic.component';
 import { AgentsActionsComponent } from './pages/advanced/agents/agents-actions.component';
 import { ChatSessionsModesComponent } from './pages/advanced/chat-sessions/chat-sessions-modes.component';
+import { AiIntegrationChatComponent } from './pages/advanced/ai-integration/ai-integration-chat.component';
 import { ThemingApplyComponent } from './pages/customization/theming/theming-apply.component';
 import { ThemingCustomComponent } from './pages/customization/theming/theming-custom.component';
 import { ThemingListenComponent } from './pages/customization/theming/theming-listen.component';
@@ -212,6 +213,10 @@ export const routes: Routes = [
       {
         path: 'chat-sessions',
         children: [{ path: 'modes', component: ChatSessionsModesComponent }],
+      },
+      {
+        path: 'ai-integration',
+        children: [{ path: 'chat', component: AiIntegrationChatComponent }],
       },
     ],
   },

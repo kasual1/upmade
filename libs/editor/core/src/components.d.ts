@@ -425,6 +425,10 @@ export namespace Components {
          */
         "chatBoxMode": UpmadeChatBoxMode1;
         /**
+          * Text to put in the chat box, e.g. a suggested prompt. It is put there when the chat box appears and whenever this prop changes; the user can edit it, and sending a prompt clears it as usual.
+         */
+        "chatBoxValue"?: string;
+        /**
           * Configures the chips above the chat box, which name what the next prompt refers to. Without it, selected objects get chips only once the user turns on "Objects" in the "+" menu (or with `fromSelection`), and elements picked inside a selected object then replace its chip with one chip per element. Which objects can become chips is decided by `objectConfig.isReferenceable`. The editor's agent chip (picked in the "+" menu) is shown before these chips.
          */
         "chatContext"?: UpmadeChatContextConfig;
@@ -2745,6 +2749,10 @@ declare namespace LocalJSX {
          */
         "chatBoxMode"?: UpmadeChatBoxMode1;
         /**
+          * Text to put in the chat box, e.g. a suggested prompt. It is put there when the chat box appears and whenever this prop changes; the user can edit it, and sending a prompt clears it as usual.
+         */
+        "chatBoxValue"?: string;
+        /**
           * Configures the chips above the chat box, which name what the next prompt refers to. Without it, selected objects get chips only once the user turns on "Objects" in the "+" menu (or with `fromSelection`), and elements picked inside a selected object then replace its chip with one chip per element. Which objects can become chips is decided by `objectConfig.isReferenceable`. The editor's agent chip (picked in the "+" menu) is shown before these chips.
          */
         "chatContext"?: UpmadeChatContextConfig;
@@ -3670,6 +3678,7 @@ declare namespace LocalJSX {
         "isToolbarVisible": boolean;
         "isChatBoxVisible": boolean;
         "chatBoxMode": UpmadeChatBoxMode;
+        "chatBoxValue": string;
         "isChatBoxLoading": boolean;
         "isUtilityPanelVisible": boolean;
         "isWorkspaceManagerVisible": boolean;
