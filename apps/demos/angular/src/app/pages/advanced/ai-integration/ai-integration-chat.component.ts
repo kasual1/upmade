@@ -1,5 +1,5 @@
 import { ChangeDetectionStrategy, Component } from '@angular/core';
-import { UpmadeChatSession, UpmadeEditor, UpmadeWorkspace } from '@upmade/angular-editor';
+import { UpmadeChatSession, UpmadeEditor } from '@upmade/angular-editor';
 import { angularThemeLight } from '../../../const/angular-theme-light';
 import { angularThemeDark } from '../../../const/angular-theme-dark';
 import { createDemoTransport, SUGGESTED_PROMPT } from './chat-script';
@@ -14,13 +14,9 @@ import { createDemoTransport, SUGGESTED_PROMPT } from './chat-script';
         editorId="ai-integration-chat"
         [theme]="'light'"
         [themes]="themes"
-        [workspaces]="workspaces"
-        [user]="user"
         [isChatBoxVisible]="true"
         [chatSession]="session"
         [chatBoxValue]="suggestedPrompt"
-        [isMoreMenuVisible]="false"
-        [isWorkspaceManagerVisible]="false"
       ></upmade-editor>
     </div>
   `,
@@ -44,10 +40,5 @@ export class AiIntegrationChatComponent {
 
   readonly themes = [angularThemeLight, angularThemeDark];
 
-  readonly workspaces = [new UpmadeWorkspace()];
-
-  readonly user = { id: 'demo-user', name: 'Demo User' };
-
-  // Created once: the session keeps the conversation and runs the model's tool calls on the canvas.
   readonly session = new UpmadeChatSession({ transport: createDemoTransport() });
 }
