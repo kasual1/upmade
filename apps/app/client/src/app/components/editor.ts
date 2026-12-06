@@ -40,6 +40,7 @@ data-like, such as a weather card, a timer or a chart, as a widget with create_i
         [loginConfig]="loginConfig"
         [activeWorkspaceId]="activeWorkspaceId"
         [isChatBoxVisible]="!!chatSession"
+        [isChatBoxAddAgentVisible]="true"
         [chatSession]="chatSession"
         [objectConfig]="objectConfig"
         [objectTitlebar]="objectTitlebar"

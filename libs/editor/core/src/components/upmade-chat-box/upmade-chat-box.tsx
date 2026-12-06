@@ -103,7 +103,16 @@ export class UpmadeChatBox {
    */
   @Prop() agentMentionsEnabled: boolean = false;
 
-  /** The agents "Add agent" (and the "+" after the agents) offers to add; picking one emits `agentMentionItemSelect`. */
+  /**
+   * Whether the agents row offers "Add agent" (the "+" after the agents once there are some) and its right Alt+"+"
+   * shortcut, to add the agents of `agentMentionItems`. Off by default. Agents already in the row show either way.
+   */
+  @Prop() isAddAgentVisible: boolean = false;
+
+  /**
+   * The agents "Add agent" (and the "+" after the agents) offers to add, with `isAddAgentVisible`; picking one emits
+   * `agentMentionItemSelect`.
+   */
   @Prop() agentMentionItems: UpmadeChatBoxAgentMentionItem[] = [];
 
   /**
@@ -343,7 +352,8 @@ export class UpmadeChatBox {
   private handleAddAgentShortcut(event: KeyboardEvent): boolean {
     // Which Alt is held is only told by its own key events; AltGr also reports the AltGraph modifier.
     const isRightAlt = this.isRightAltDown || !!event.getModifierState?.('AltGraph');
-    if (!isRightAlt || event.metaKey || !UpmadeChatBox.isPlusKey(event)) {
+    // Without "Add agent" there is no shortcut: the key types as usual.
+    if (!this.isAddAgentVisible || !isRightAlt || event.metaKey || !UpmadeChatBox.isPlusKey(event)) {
       return false;
     }
     if (this.disabled || !this.hasAgentMenu) {
@@ -1599,9 +1609,9 @@ export class UpmadeChatBox {
    */
   private boxRef?: HTMLDivElement;
 
-  /** Whether agents can be added from a menu: with `@` mentions on and agents to add. */
+  /** Whether agents can be added from a menu: with "Add agent" shown, `@` mentions on and agents to add. */
   private get hasAgentMenu(): boolean {
-    return this.agentMentionsEnabled && this.agentMentionItems?.length > 0;
+    return this.isAddAgentVisible && this.agentMentionsEnabled && this.agentMentionItems?.length > 0;
   }
 
   /** The small "+" after the agents, which opens the agent menu to add another one. */

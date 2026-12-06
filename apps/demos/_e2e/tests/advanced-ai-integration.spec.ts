@@ -34,6 +34,8 @@ test.describe('AI Integration: connect an LLM', () => {
     await editorPage.waitForReady();
 
     await expect(editorPage.chatInput).toHaveValue(PROMPT);
+    // "Add agent" is off by default.
+    await expect(editorPage.chatAddAgentButton).toHaveCount(0);
     await expect.poll(() => rectangles(page)).toEqual([]);
 
     await editorPage.chatSubmitButton.click();

@@ -193,6 +193,7 @@ Generated from Stencil docs JSON. For framework bindings, use the matching setup
 | editorId | string |  | Optional unique identifier for namespacing storage keys across multiple editor instances. |
 | fallbackLocale | "de" \| "en" \| "fr" \| string & {} |  | The locale used to resolve terms missing from the active locale. |
 | globalContextMenuItems | ContextMenuItem[] |  |  |
+| isChatBoxAddAgentVisible | boolean |  | Whether the chat box offers "Add agent" above it (a small "+" after the agents once there are some) and its right Alt+"+" shortcut. Off by default; agents can still be addressed with \`@\` and the labels of their cursors. |
 | isChatBoxLoading | boolean |  | Whether the chat box shows its progress ring and turns its send button into a stop button. |
 | isChatBoxVisible | boolean |  |  |
 | isMoreMenuVisible | boolean |  |  |

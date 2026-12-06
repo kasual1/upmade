@@ -490,6 +490,11 @@ export class UpmadeEditor {
   @Prop({ mutable: true }) isZoomingEnabled: boolean = true;
   @Prop() isToolbarVisible: boolean = true;
   @Prop() isChatBoxVisible: boolean = false;
+  /**
+   * Whether the chat box offers "Add agent" above it (a small "+" after the agents once there are some) and its right
+   * Alt+"+" shortcut. Off by default; agents can still be addressed with `@` and the labels of their cursors.
+   */
+  @Prop() isChatBoxAddAgentVisible: boolean = false;
   /** Initial chat box mode. A collapsed chat box expands automatically when its text overflows one row. */
   @Prop() chatBoxMode: UpmadeChatBoxMode = "collapsed";
   /**
@@ -3281,6 +3286,7 @@ export class UpmadeEditor {
                 event.stopPropagation();
                 this.handleChatBoxMenuItemSelect(event.detail);
               }}
+              isAddAgentVisible={this.isChatBoxAddAgentVisible}
               agentMentionsEnabled={this.chatContext?.agentMentions !== false}
               agentMentionItems={this.getChatAgentMentionItems()}
               mentionItems={this.getChatMentionItems()}

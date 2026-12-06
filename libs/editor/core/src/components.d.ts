@@ -148,7 +148,7 @@ export namespace Components {
          */
         "agent": UpmadeChatBoxChip | null;
         /**
-          * The agents "Add agent" (and the "+" after the agents) offers to add; picking one emits `agentMentionItemSelect`.
+          * The agents "Add agent" (and the "+" after the agents) offers to add, with `isAddAgentVisible`; picking one emits `agentMentionItemSelect`.
           * @default []
          */
         "agentMentionItems": UpmadeChatBoxAgentMentionItem[];
@@ -177,6 +177,11 @@ export namespace Components {
           * @default false
          */
         "disabled": boolean;
+        /**
+          * Whether the agents row offers "Add agent" (the "+" after the agents once there are some) and its right Alt+"+" shortcut, to add the agents of `agentMentionItems`. Off by default. Agents already in the row show either way.
+          * @default false
+         */
+        "isAddAgentVisible": boolean;
         /**
           * Whether the agent is working: an empty box shows a shimmering "Thinking..." label and the send button stops it.
           * @default false
@@ -544,6 +549,11 @@ export namespace Components {
         "highlightObjectElements": (objectId: string, highlights: UpmadeObjectElementHighlight[]) => Promise<void>;
         "importFromFile": () => Promise<void>;
         "importFromJson": (json: string) => Promise<void>;
+        /**
+          * Whether the chat box offers "Add agent" above it (a small "+" after the agents once there are some) and its right Alt+"+" shortcut. Off by default; agents can still be addressed with `@` and the labels of their cursors.
+          * @default false
+         */
+        "isChatBoxAddAgentVisible": boolean;
         /**
           * Whether the chat box shows its progress ring and turns its send button into a stop button.
           * @default false
@@ -2446,7 +2456,7 @@ declare namespace LocalJSX {
          */
         "agent"?: UpmadeChatBoxChip | null;
         /**
-          * The agents "Add agent" (and the "+" after the agents) offers to add; picking one emits `agentMentionItemSelect`.
+          * The agents "Add agent" (and the "+" after the agents) offers to add, with `isAddAgentVisible`; picking one emits `agentMentionItemSelect`.
           * @default []
          */
         "agentMentionItems"?: UpmadeChatBoxAgentMentionItem[];
@@ -2475,6 +2485,11 @@ declare namespace LocalJSX {
           * @default false
          */
         "disabled"?: boolean;
+        /**
+          * Whether the agents row offers "Add agent" (the "+" after the agents once there are some) and its right Alt+"+" shortcut, to add the agents of `agentMentionItems`. Off by default. Agents already in the row show either way.
+          * @default false
+         */
+        "isAddAgentVisible"?: boolean;
         /**
           * Whether the agent is working: an empty box shows a shimmering "Thinking..." label and the send button stops it.
           * @default false
@@ -2790,6 +2805,11 @@ declare namespace LocalJSX {
           * @default [     {       label: "menu.paste",       icon: "paste",       action: (menu) => this.engineRef.paste(menu.x, menu.y),     },     {       label: "menu.selectAll",       icon: "selectAll",       action: () => this.selectAllObjectsInViewport(),     },   ]
          */
         "globalContextMenuItems"?: ContextMenuItem[];
+        /**
+          * Whether the chat box offers "Add agent" above it (a small "+" after the agents once there are some) and its right Alt+"+" shortcut. Off by default; agents can still be addressed with `@` and the labels of their cursors.
+          * @default false
+         */
+        "isChatBoxAddAgentVisible"?: boolean;
         /**
           * Whether the chat box shows its progress ring and turns its send button into a stop button.
           * @default false
@@ -3624,6 +3644,7 @@ declare namespace LocalJSX {
         "disabled": boolean;
         "loading": boolean;
         "agentMentionsEnabled": boolean;
+        "isAddAgentVisible": boolean;
     }
     interface UpmadeColorAttributes {
         "value": string | ThemeAwareColor;
@@ -3677,6 +3698,7 @@ declare namespace LocalJSX {
         "isZoomingEnabled": boolean;
         "isToolbarVisible": boolean;
         "isChatBoxVisible": boolean;
+        "isChatBoxAddAgentVisible": boolean;
         "chatBoxMode": UpmadeChatBoxMode;
         "chatBoxValue": string;
         "isChatBoxLoading": boolean;
