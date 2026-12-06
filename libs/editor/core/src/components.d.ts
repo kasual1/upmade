@@ -420,6 +420,10 @@ export namespace Components {
         "centerObjectInViewport": (object: UpmadeBaseObject) => Promise<UpmadeBaseObject<HTMLElement | SVGElement>>;
         "centerObjects": (objects: UpmadeBaseObject[], animate?: boolean) => Promise<boolean>;
         /**
+          * The agent the chat box's prompts start addressed to, selected above the chat box: the ID of a default agent (`'pink'`, `'green'` or `'yellow'`, see `UPMADE_CHAT_BOX_MENU_AGENT_ITEMS`), which joins the board as when it is picked with "Add agent" (or is selected, when it is there already), or the ID of a local agent on the board. Applied once the editor is ready and the chat box shows, and whenever this prop changes; the user can pick another agent or let go of it.
+         */
+        "chatBoxAgentId"?: string;
+        /**
           * Items of the chat box's "+" menu, left of the input. An item with `children` drills down: the menu stays open and slides in its children (any depth) with a back button. Defaults to "Objects" and "File" (`UPMADE_DEFAULT_CHAT_BOX_MENU_ITEMS`): "Objects" (`UPMADE_CHAT_BOX_MENU_SELECTION_ITEM`) turns chips for the selected objects on or off and shows a check mark while they are on; `chatContext.fromSelection` sets whether they start on. "File" (`UPMADE_CHAT_BOX_MENU_FILE_ITEM`) does nothing of its own: handle it in `chatBoxMenuItemSelect`. "Mention" (`UPMADE_CHAT_BOX_MENU_MENTION_ITEM`) types `@` into the chat box, which opens its `@` menu; it shows only while `@` mentions are on (`chatContext.agentMentions`). Agents are not in this menu: they are added with "Add agent" above the chat box and its `@` menu. An item's `action` runs with its parent when it is picked. `[]` hides the "+".
           * @default [...UPMADE_DEFAULT_CHAT_BOX_MENU_ITEMS]
          */
@@ -2754,6 +2758,10 @@ declare namespace LocalJSX {
          */
         "assetStorageConfig"?: UpmadeAssetStorageConfig;
         /**
+          * The agent the chat box's prompts start addressed to, selected above the chat box: the ID of a default agent (`'pink'`, `'green'` or `'yellow'`, see `UPMADE_CHAT_BOX_MENU_AGENT_ITEMS`), which joins the board as when it is picked with "Add agent" (or is selected, when it is there already), or the ID of a local agent on the board. Applied once the editor is ready and the chat box shows, and whenever this prop changes; the user can pick another agent or let go of it.
+         */
+        "chatBoxAgentId"?: string;
+        /**
           * Items of the chat box's "+" menu, left of the input. An item with `children` drills down: the menu stays open and slides in its children (any depth) with a back button. Defaults to "Objects" and "File" (`UPMADE_DEFAULT_CHAT_BOX_MENU_ITEMS`): "Objects" (`UPMADE_CHAT_BOX_MENU_SELECTION_ITEM`) turns chips for the selected objects on or off and shows a check mark while they are on; `chatContext.fromSelection` sets whether they start on. "File" (`UPMADE_CHAT_BOX_MENU_FILE_ITEM`) does nothing of its own: handle it in `chatBoxMenuItemSelect`. "Mention" (`UPMADE_CHAT_BOX_MENU_MENTION_ITEM`) types `@` into the chat box, which opens its `@` menu; it shows only while `@` mentions are on (`chatContext.agentMentions`). Agents are not in this menu: they are added with "Add agent" above the chat box and its `@` menu. An item's `action` runs with its parent when it is picked. `[]` hides the "+".
           * @default [...UPMADE_DEFAULT_CHAT_BOX_MENU_ITEMS]
          */
@@ -3701,6 +3709,7 @@ declare namespace LocalJSX {
         "isChatBoxAddAgentVisible": boolean;
         "chatBoxMode": UpmadeChatBoxMode;
         "chatBoxValue": string;
+        "chatBoxAgentId": string;
         "isChatBoxLoading": boolean;
         "isUtilityPanelVisible": boolean;
         "isWorkspaceManagerVisible": boolean;

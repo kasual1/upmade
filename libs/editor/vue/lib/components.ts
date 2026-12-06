@@ -89,6 +89,7 @@ export const UpmadeEditor: StencilVueComponent<JSX.UpmadeEditor> = /*@__PURE__*/
   'isChatBoxAddAgentVisible',
   'chatBoxMode',
   'chatBoxValue',
+  'chatBoxAgentId',
   'chatBoxMenuItems',
   'isChatBoxLoading',
   'chatContext',

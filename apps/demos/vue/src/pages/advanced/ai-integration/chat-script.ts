@@ -19,7 +19,8 @@ function viewportCenter(output: string): { x: number; y: number } {
 /**
  * Stands in for your server and its model, so the demo works without an API key. A real model gets the same
  * request (the conversation, the system prompt and the canvas tools) and answers the same way: it looks at the
- * canvas, adds the rectangle and says it is done. A real app uses `createHttpTransport("/api/chat")` instead.
+ * canvas, adds the rectangle and says it is done, working as the user or as the agent the prompt is addressed to.
+ * A real app uses `createHttpTransport("/api/chat")` instead.
  */
 export function createDemoTransport() {
   return createScriptedTransport(
@@ -39,7 +40,7 @@ export function createDemoTransport() {
         };
       }
       if (result) {
-        return "Done. Press Ctrl+Z to take it back.";
+        return request.mode === "agent" ? "Done. Undo it with the agent's history." : "Done. Press Ctrl+Z to take it back.";
       }
       return { text: "Let me look at the canvas.", toolCalls: [{ tool: "observe_canvas", input: { scope: "viewport" } }] };
     },

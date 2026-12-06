@@ -507,6 +507,21 @@ export class UpmadeEditor {
     this.applyChatBoxValue(this.chatBoxElement);
   }
   /**
+   * The agent the chat box's prompts start addressed to, selected above the chat box: the ID of a default agent
+   * (`'pink'`, `'green'` or `'yellow'`, see `UPMADE_CHAT_BOX_MENU_AGENT_ITEMS`), which joins the board as when it is
+   * picked with "Add agent" (or is selected, when it is there already), or the ID of a local agent on the board.
+   * Applied once the editor is ready and the chat box shows, and whenever this prop changes; the user can pick another
+   * agent or let go of it.
+   */
+  @Prop() chatBoxAgentId?: string;
+  @Watch("chatBoxAgentId")
+  onChatBoxAgentIdChange() {
+    this.isChatBoxAgentIdPending = true;
+    this.applyChatBoxAgent();
+  }
+  /** Whether `chatBoxAgentId` still has to be applied: once per value, and again each time the chat box appears. */
+  private isChatBoxAgentIdPending = true;
+  /**
    * Items of the chat box's "+" menu, left of the input. An item with `children` drills down: the menu stays open and
    * slides in its children (any depth) with a back button. Defaults to "Objects" and "File"
    * (`UPMADE_DEFAULT_CHAT_BOX_MENU_ITEMS`): "Objects" (`UPMADE_CHAT_BOX_MENU_SELECTION_ITEM`) turns chips for the selected
@@ -719,6 +734,8 @@ export class UpmadeEditor {
   @Watch("resolvedTerms")
   onResolvedTermsChange() {
     this.chatChipsState.refresh();
+    // A default agent of `chatBoxAgentId` is named in the active locale.
+    this.applyChatBoxAgent();
   }
   /** The chips above the chat box, mirrored from `chatChipsState` so the box re-renders. */
   @State() chatChips: UpmadeChatBoxChip[] = [];
@@ -748,6 +765,9 @@ export class UpmadeEditor {
 
   @Watch("isEngineReady")
   onIsEngineReady(newValue: boolean) {
+    if (newValue) {
+      this.applyChatBoxAgent();
+    }
     if (newValue && this.isToolbarReady) {
       this.checkIsReady();
     }
@@ -2259,9 +2279,41 @@ export class UpmadeEditor {
         return;
       }
       this.chatBoxElement = next;
-      // A chat box that appears starts with `chatBoxValue`.
+      // A chat box that appears starts with `chatBoxValue` and `chatBoxAgentId`.
       this.applyChatBoxValue(next);
+      if (next) {
+        this.isChatBoxAgentIdPending = true;
+        this.applyChatBoxAgent();
+      }
     });
+  }
+
+  /**
+   * Addresses the chat box's prompts to `chatBoxAgentId`, once the engine is ready, the locale's terms are there and
+   * the chat box shows: a default agent joins as when it is picked with "Add agent", unless it is there already; an
+   * agent on the board is selected. Only once per value, so that the user can let go of it.
+   */
+  private applyChatBoxAgent(): void {
+    const id = this.chatBoxAgentId;
+    const hasTerms = Object.keys(this.resolvedTerms).length > 0;
+    if (!this.isChatBoxAgentIdPending || !id || !this.isEngineReady || !hasTerms || !this.isChatBoxVisible) {
+      return;
+    }
+    this.isChatBoxAgentIdPending = false;
+    const item = UPMADE_CHAT_BOX_MENU_AGENT_ITEMS.find((entry) => entry.id === id);
+    if (!item) {
+      this.messageAgent(id, { focus: false });
+      return;
+    }
+    const agentId = this.getChatBoxAgentChipId(item);
+    const there = this.getChatBoxAgents().find((agent) => agent.id === agentId);
+    if (there) {
+      this.setChatBoxAgent({ id: there.id, name: there.label, color: there.color });
+      return;
+    }
+    const agent = this.createNewChatBoxAgent(item, this.getTakenChatBoxAgentNames());
+    this.addPendingChatBoxAgent(agent);
+    void this.addChatBoxAgentToBoard(agent.id, agent.label, agent.color);
   }
 
   /** Puts `chatBoxValue` in the chat box, when it is set and the chat box is shown. */
@@ -2284,13 +2336,15 @@ export class UpmadeEditor {
   }
 
   /** Addresses the chat box's prompts to an agent on the board and focuses the input. */
-  private messageAgent(agentId: string): void {
+  private messageAgent(agentId: string, { focus = true }: { focus?: boolean } = {}): void {
     const agent = this.getLocalAgents().find((candidate) => candidate.id === agentId);
     if (!agent || agent.isLeaving || !this.isChatBoxVisible) {
       return;
     }
     this.setChatBoxAgent({ id: agent.id, name: agent.name, color: agent.color });
-    void this.getChatBox()?.setFocus();
+    if (focus) {
+      void this.getChatBox()?.setFocus();
+    }
   }
 
   handleObjectTitlebarAction(

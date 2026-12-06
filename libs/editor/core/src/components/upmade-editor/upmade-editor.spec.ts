@@ -201,6 +201,63 @@ describe('UpmadeEditor', () => {
         expect(chips()).toEqual([]);
       });
 
+      describe('chatBoxAgentId', () => {
+        beforeEach(() => {
+          component.isChatBoxVisible = true;
+          (component as any).isEngineReady = true;
+          component.resolvedTerms = { 'chatBox.menu.agent.pink': 'Pink', 'chatBox.menu.agent.green': 'Green' };
+        });
+
+        it('starts with a default agent selected, which joins the board as when it is picked', async () => {
+          component.chatBoxAgentId = 'pink';
+          component.onChatBoxAgentIdChange();
+          expect(agent()).toMatchObject({ id: 'upmade-chat-box-agent-pink', agentId: 'upmade-chat-box-agent-pink', color: '#FF6AB5' });
+          expect((component as any).getChatBoxAgents().map((entry: any) => entry.id)).toEqual(['upmade-chat-box-agent-pink']);
+          await Promise.resolve();
+          await Promise.resolve();
+          expect(mockEngine.addAgent).toHaveBeenCalledWith(expect.objectContaining({ id: 'upmade-chat-box-agent-pink', color: '#FF6AB5' }));
+
+          // The user lets go of it: it stays so, also when the locale changes.
+          (component as any).clearChatBoxAgentChip();
+          component.resolvedTerms = { ...component.resolvedTerms };
+          component.onResolvedTermsChange();
+          expect(agent()).toBeNull();
+
+          // When the chat box shows again, the same agent is selected instead of adding "Pink 2".
+          (component as any).setChatBoxElement({ value: '' });
+          await Promise.resolve();
+          expect(agent().id).toBe('upmade-chat-box-agent-pink');
+          expect((component as any).getChatBoxAgents()).toHaveLength(1);
+        });
+
+        it('waits for the engine and the terms of the locale, and names the agent in it', () => {
+          (component as any).isEngineReady = false;
+          component.resolvedTerms = {};
+          component.chatBoxAgentId = 'green';
+          component.onChatBoxAgentIdChange();
+          expect(agent()).toBeNull();
+
+          (component as any).isEngineReady = true;
+          component.onIsEngineReady(true);
+          expect(agent()).toBeNull();
+
+          component.resolvedTerms = { 'chatBox.menu.agent.green': 'Grün' };
+          component.onResolvedTermsChange();
+          expect(agent()).toMatchObject({ id: 'upmade-chat-box-agent-green', label: 'Grün' });
+        });
+
+        it('selects an agent on the board by its ID, and ignores unknown IDs', () => {
+          component.agents = [{ id: 'planner', name: 'Planner', color: '#123456' } as any];
+          component.chatBoxAgentId = 'nobody';
+          component.onChatBoxAgentIdChange();
+          expect(agent()).toBeNull();
+
+          component.chatBoxAgentId = 'planner';
+          component.onChatBoxAgentIdChange();
+          expect(agent()).toMatchObject({ id: 'planner', label: 'Planner', color: '#123456' });
+        });
+      });
+
       it('lets go of the agent with its remove button among the agents, without chatChipRemove', () => {
         const remove = jest.fn();
         (component as any).chatChipRemove = { emit: remove };

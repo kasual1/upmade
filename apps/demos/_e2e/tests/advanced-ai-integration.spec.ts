@@ -46,4 +46,26 @@ test.describe('AI Integration: connect an LLM', () => {
     const [rectangle] = await rectangles(page);
     expect(rectangle.offset).toBeLessThan(2);
   });
+
+  test('starts with Pink selected and the suggested prompt, which Pink carries out as an agent', async ({ page }) => {
+    const editorPage = new EditorPage(page);
+    await editorPage.goto('/advanced/ai-integration/agents');
+    await editorPage.waitForReady();
+
+    await expect(editorPage.chatAgents).toHaveCount(1);
+    await expect(editorPage.chatAgent).toHaveText('Pink');
+    await expect(editorPage.chatInput).toHaveAttribute('placeholder', 'Message Pink...');
+    await expect(editorPage.chatInput).toHaveValue(PROMPT);
+    await expect(editorPage.chatAddAgentButton).toHaveCount(1);
+
+    await editorPage.chatSubmitButton.click();
+    await expect(editorPage.chatInput).toHaveValue('');
+    await editorPage.waitForChatIdle();
+
+    await expect
+      .poll(() => rectangles(page))
+      .toEqual([{ userId: 'upmade-chat-box-agent-pink', offset: expect.any(Number) }]);
+    const [rectangle] = await rectangles(page);
+    expect(rectangle.offset).toBeLessThan(2);
+  });
 });
