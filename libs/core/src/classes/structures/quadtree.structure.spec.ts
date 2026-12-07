@@ -379,4 +379,304 @@ describe('UpmadeQuadtree', () => {
       expect(tree.size).toBe(3);
     });
   });
+
+  describe('remove (multiple matches)', () => {
+    it('should remove every matching object, including several stored in the same node', () => {
+      for (let i = 0; i < 5; i++) {
+        tree.insert(createObject(`x${i}`, 10, 10, 1, 1));
+      }
+      tree.insert(createObject('keep', 60, 60, 1, 1));
+
+      const removed = tree.remove(o => o.id.startsWith('x'));
+
+      expect(removed).toBe(5);
+      expect(tree.size).toBe(1);
+      expect(tree.allObjects().map((o: any) => o.id)).toEqual(['keep']);
+    });
+  });
+
+  describe('objects across quadrant boundaries', () => {
+    it('should find an object that straddles a quadrant boundary from either side', () => {
+      const smallTree = new UpmadeQuadtree<any>(WORLD_BOUNDS, 1);
+      smallTree.insert(createObject('filler', 10, 10, 1, 1));
+      smallTree.insert(createObject('filler2', 70, 70, 1, 1));
+      smallTree.insert(createObject('straddler', 40, 10, 20, 5)); // spans the x = 50 split
+
+      const ids = (range: UpmadeBoundingBox) => smallTree.query(range).map((o: any) => o.id);
+
+      expect(ids({ x: 42, y: 10, z: 0, width: 3, height: 3 })).toEqual(['straddler']);
+      expect(ids({ x: 55, y: 10, z: 0, width: 3, height: 3 })).toEqual(['straddler']);
+    });
+
+    it('should find an object that extends beyond the bounds where it does so', () => {
+      const smallTree = new UpmadeQuadtree<any>(WORLD_BOUNDS, 1);
+      smallTree.insert(createObject('a', 10, 10, 1, 1));
+      smallTree.insert(createObject('overlap', 90, 90, 20, 20));
+
+      expect(smallTree.query({ x: 105, y: 105, z: 0, width: 2, height: 2 }).map((o: any) => o.id)).toEqual(['overlap']);
+    });
+  });
+
+  describe('update (repositioning)', () => {
+    it('should reposition an object whose bounding box moved out of its node', () => {
+      const smallTree = new UpmadeQuadtree<any>(WORLD_BOUNDS, 1);
+      const moving = createObject('moving', 10, 10, 2, 2);
+      smallTree.insert(moving);
+      smallTree.insert(createObject('b', 60, 10, 2, 2));
+      smallTree.insert(createObject('c', 10, 60, 2, 2));
+      smallTree.insert(createObject('d', 12, 12, 2, 2));
+
+      moving.rotatedBoundingBox = { x: 80, y: 80, z: 0, width: 2, height: 2 };
+      expect(smallTree.update(moving)).toBe(true);
+
+      expect(smallTree.query({ x: 75, y: 75, z: 0, width: 10, height: 10 }).map((o: any) => o.id)).toEqual(['moving']);
+      expect(smallTree.query({ x: 5, y: 5, z: 0, width: 10, height: 10 }).map((o: any) => o.id)).toEqual(['d']);
+      expect(smallTree.size).toBe(4);
+    });
+
+    it('should keep an object that moved outside the bounds', () => {
+      const obj = createObject('a', 10, 10, 2, 2);
+      tree.insert(obj);
+
+      obj.rotatedBoundingBox = { x: 500, y: 500, z: 0, width: 2, height: 2 };
+      expect(tree.update(obj)).toBe(true);
+
+      expect(tree.size).toBe(1);
+      expect(tree.query({ x: 499, y: 499, z: 0, width: 5, height: 5 }).map((o: any) => o.id)).toEqual(['a']);
+    });
+  });
+
+  describe('result order', () => {
+    it('should return objects in insertion order from allObjects, filter and query', () => {
+      const smallTree = new UpmadeQuadtree<any>(WORLD_BOUNDS, 1);
+      const ids = ['se', 'nw', 'ne', 'sw', 'center'];
+      smallTree.insert(createObject('se', 80, 80, 5, 5));
+      smallTree.insert(createObject('nw', 10, 10, 5, 5));
+      smallTree.insert(createObject('ne', 80, 10, 5, 5));
+      smallTree.insert(createObject('sw', 10, 80, 5, 5));
+      smallTree.insert(createObject('center', 45, 45, 10, 10));
+
+      expect(smallTree.allObjects().map((o: any) => o.id)).toEqual(ids);
+      expect(smallTree.filter(() => true).map((o: any) => o.id)).toEqual(ids);
+      expect(smallTree.query(WORLD_BOUNDS).map((o: any) => o.id)).toEqual(ids);
+    });
+
+    it('should move a reindexed object to the end and keep an updated object in place', () => {
+      tree.insert(createObject('a', 10, 10, 5, 5));
+      tree.insert(createObject('b', 20, 20, 5, 5));
+      tree.insert(createObject('c', 30, 30, 5, 5));
+
+      tree.reindex(createObject('a', 70, 70, 5, 5));
+      tree.update(createObject('b', 80, 80, 5, 5));
+
+      expect(tree.allObjects().map((o: any) => o.id)).toEqual(['b', 'c', 'a']);
+      expect(tree.query(WORLD_BOUNDS).map((o: any) => o.id)).toEqual(['b', 'c', 'a']);
+    });
+  });
+
+  describe('unbounded (infinite bounds, as used by the object map)', () => {
+    const UNBOUNDED: UpmadeBoundingBox = { x: -Infinity, y: -Infinity, z: 0, width: Infinity, height: Infinity };
+    let unbounded: UpmadeQuadtree<any>;
+
+    beforeEach(() => {
+      unbounded = new UpmadeQuadtree<any>(UNBOUNDED, 8);
+    });
+
+    it('should accept objects anywhere and find them', () => {
+      const objects = [
+        createObject('origin', 0, 0, 10, 10),
+        createObject('negative', -123456.5, -98765.25, 40, 40),
+        createObject('far', 3e7, -2e7, 100, 100),
+        createObject('huge', -1e6, -1e6, 2e6, 2e6),
+        createObject('point', 512, 512, 0, 0),
+      ];
+      objects.forEach(o => expect(unbounded.insert(o)).toBe(true));
+
+      expect(unbounded.size).toBe(5);
+      expect(unbounded.query({ x: -123460, y: -98770, z: 0, width: 10, height: 10 }).map((o: any) => o.id)).toEqual(['negative', 'huge']);
+      expect(unbounded.query({ x: 3e7 + 50, y: -2e7 + 50, z: 0, width: 1, height: 1 }).map((o: any) => o.id)).toEqual(['far']);
+      expect(unbounded.query({ x: 500, y: 500, z: 0, width: 20, height: 20 }).map((o: any) => o.id)).toEqual(['huge', 'point']);
+    });
+
+    it('should only examine objects near the queried range', () => {
+      let reads = 0;
+      const countingObject = (id: string, x: number, y: number) => {
+        const box = { x, y, z: 0, width: 50, height: 50 };
+        return {
+          id,
+          get rotatedBoundingBox() {
+            reads++;
+            return box;
+          },
+        };
+      };
+      for (let i = 0; i < 20000; i++) {
+        unbounded.insert(countingObject(`o${i}`, (i % 200) * 500, Math.floor(i / 200) * 500));
+      }
+
+      reads = 0;
+      const results = unbounded.query({ x: 10010, y: 10010, z: 0, width: 600, height: 600 });
+
+      expect(results.map((o: any) => o.id).sort()).toEqual(['o4020', 'o4021', 'o4220', 'o4221']);
+      expect(reads).toBeLessThan(200);
+    });
+
+    it('should hold many objects without deep recursion', () => {
+      for (let i = 0; i < 100000; i++) {
+        unbounded.insert(createObject(`o${i}`, (i * 7919) % 100000, (i * 104729) % 100000, 20, 20));
+      }
+
+      expect(unbounded.size).toBe(100000);
+      expect(unbounded.query({ x: -1, y: -1, z: 0, width: 200002, height: 200002 })).toHaveLength(100000);
+    });
+
+    it('should handle many objects at the same spot', () => {
+      for (let i = 0; i < 5000; i++) {
+        unbounded.insert(createObject(`p${i}`, 100, 100, 0, 0));
+      }
+
+      expect(unbounded.query({ x: 99, y: 99, z: 0, width: 2, height: 2 })).toHaveLength(5000);
+      expect(unbounded.remove(o => o.id.startsWith('p'))).toBe(5000);
+      expect(unbounded.size).toBe(0);
+    });
+
+    it('should keep objects whose bounding box is not finite or too far out', () => {
+      unbounded.insert(createObject('normal', 0, 0, 10, 10));
+      unbounded.insert(createObject('nan', NaN, NaN, 10, 10));
+      unbounded.insert(createObject('remote', 1e20, 1e20, 10, 10));
+
+      expect(unbounded.size).toBe(3);
+      expect(unbounded.allObjects().map((o: any) => o.id)).toEqual(['normal', 'nan', 'remote']);
+      expect(unbounded.query({ x: 1e20 - 1e5, y: 1e20 - 1e5, z: 0, width: 2e5, height: 2e5 }).map((o: any) => o.id)).toEqual(['nan', 'remote']);
+
+      const remote = unbounded.allObjects()[2];
+      remote.rotatedBoundingBox = { x: 50, y: 50, z: 0, width: 10, height: 10 };
+      expect(unbounded.update(remote)).toBe(true);
+      expect(unbounded.query({ x: 55, y: 55, z: 0, width: 1, height: 1 }).map((o: any) => o.id)).toEqual(['nan', 'remote']);
+
+      expect(unbounded.remove(o => o.id === 'nan')).toBe(1);
+      expect(unbounded.size).toBe(2);
+    });
+
+    it('should start over after reset', () => {
+      unbounded.insert(createObject('a', 1e6, 1e6, 10, 10));
+      unbounded.reset();
+      unbounded.insert(createObject('b', -5, -5, 10, 10));
+
+      expect(unbounded.size).toBe(1);
+      expect(unbounded.query({ x: 0, y: 0, z: 0, width: 1, height: 1 }).map((o: any) => o.id)).toEqual(['b']);
+    });
+  });
+
+  describe('randomized comparison with a linear scan', () => {
+    // Small deterministic PRNG so failures are reproducible.
+    const prng = (seed: number) => () => {
+      seed |= 0;
+      seed = (seed + 0x6d2b79f5) | 0;
+      let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+    const overlaps = (a: UpmadeBoundingBox, b: UpmadeBoundingBox) =>
+      !(a.x >= b.x + b.width || a.x + a.width <= b.x || a.y >= b.y + b.height || a.y + a.height <= b.y);
+
+    const scenarios = [
+      { name: 'finite bounds, capacity 1', bounds: { x: 0, y: 0, z: 0, width: 1000, height: 1000 }, capacity: 1, spread: 1200, seed: 1 },
+      { name: 'finite bounds, capacity 4', bounds: { x: -300, y: 200, z: 0, width: 777.7, height: 333.3 }, capacity: 4, spread: 1500, seed: 2 },
+      { name: 'infinite bounds, capacity 8', bounds: { x: -Infinity, y: -Infinity, z: 0, width: Infinity, height: Infinity }, capacity: 8, spread: 200000, seed: 3 },
+      { name: 'infinite bounds, capacity 2', bounds: { x: -Infinity, y: -Infinity, z: 0, width: Infinity, height: Infinity }, capacity: 2, spread: 5000, seed: 4 },
+    ];
+
+    scenarios.forEach(({ name, bounds, capacity, spread, seed }) => {
+      it(`should match a linear scan (${name})`, () => {
+        const random = prng(seed);
+        const isBounded = Number.isFinite(bounds.width);
+        const centerX = isBounded ? bounds.x + bounds.width / 2 : 0;
+        const centerY = isBounded ? bounds.y + bounds.height / 2 : 0;
+        const randomBox = (): UpmadeBoundingBox => {
+          const roll = random();
+          if (roll < 0.01) {
+            return { x: NaN, y: 0, z: 0, width: 10, height: 10 };
+          }
+          if (roll < 0.03 && !isBounded) {
+            return { x: (random() - 0.5) * 1e9, y: (random() - 0.5) * 1e9, z: 0, width: 10, height: 10 };
+          }
+          const size = roll < 0.13 ? 0 : roll < 0.9 ? random() * spread * 0.02 : random() * spread * 0.6;
+          return {
+            x: centerX + (random() - 0.5) * spread,
+            y: centerY + (random() - 0.5) * spread,
+            z: 0,
+            width: size * random() * 2,
+            height: size * random() * 2,
+          };
+        };
+
+        const tree = new UpmadeQuadtree<any>(bounds, capacity);
+        let model: MockObject[] = [];
+        let nextId = 0;
+        const modelInsert = (object: MockObject): boolean => {
+          if (isBounded && !overlaps(object.rotatedBoundingBox, bounds)) {
+            return false;
+          }
+          model.push(object);
+          return true;
+        };
+        const pick = () => model[Math.floor(random() * model.length)];
+        const ids = (objects: MockObject[]) => objects.map(o => o.id);
+
+        for (let step = 0; step < 3000; step++) {
+          const roll = random();
+          if (roll < 0.45 || model.length === 0) {
+            const object = createObject(`o${nextId++}`, 0, 0, 0, 0);
+            object.rotatedBoundingBox = randomBox();
+            expect(tree.insert(object)).toBe(modelInsert(object));
+          } else if (roll < 0.6) {
+            // Moved in place, then updated
+            const object = pick();
+            object.rotatedBoundingBox = randomBox();
+            expect(tree.update(object)).toBe(true);
+          } else if (roll < 0.7) {
+            // Replaced by a new instance with the same id
+            const object = pick();
+            const replacement = createObject(object.id, 0, 0, 0, 0);
+            replacement.rotatedBoundingBox = randomBox();
+            expect(tree.update(replacement)).toBe(true);
+            model[model.indexOf(object)] = replacement;
+          } else if (roll < 0.82) {
+            const object = pick();
+            object.rotatedBoundingBox = randomBox();
+            model = model.filter(o => o !== object);
+            expect(tree.reindex(object)).toBe(modelInsert(object));
+          } else if (roll < 0.97) {
+            const object = pick();
+            model = model.filter(o => o !== object);
+            expect(tree.remove(o => o.id === object.id)).toBe(1);
+          } else if (roll < 0.995) {
+            const digit = String(Math.floor(random() * 10));
+            const before = model.length;
+            model = model.filter(o => !o.id.endsWith(digit));
+            expect(tree.remove(o => o.id.endsWith(digit))).toBe(before - model.length);
+          } else {
+            tree.reset();
+            model = [];
+          }
+
+          expect(tree.size).toBe(model.length);
+          if (step % 10 === 0) {
+            for (let q = 0; q < 5; q++) {
+              const range = randomBox();
+              if (q === 0) {
+                range.width = 0;
+              }
+              const expected = model.filter(o => overlaps(o.rotatedBoundingBox, range));
+              expect(ids(tree.query(range))).toEqual(ids(expected));
+            }
+          }
+          if (step % 100 === 0) {
+            expect(ids(tree.allObjects())).toEqual(ids(model));
+          }
+        }
+      });
+    });
+  });
 });
