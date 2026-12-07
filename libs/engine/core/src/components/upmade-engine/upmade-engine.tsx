@@ -3952,8 +3952,9 @@ export class UpmadeEngine implements UpmadeEngineHost {
 
                     return (
                       // The image's frame holds its shadow (`filter`), opacity and rotation, so it can draw the shadow
-                      // smaller than the image when zoomed in far (see `getImageShadowReduction()`). Keyed, so it
-                      // never reuses the element of the loading placeholder it replaces.
+                      // smaller than the image when zoomed in far (see `getImageShadowReduction()`). It has the
+                      // image's box on screen, and is keyed so it never reuses the element of the placeholder it
+                      // replaces.
                       <div
                         key="image-frame"
                         class={this.shouldAnimateImageFirstReveal(object) ? 'upmade-image-frame upmade-image-frame--first-reveal' : 'upmade-image-frame'}
@@ -3961,9 +3962,13 @@ export class UpmadeEngine implements UpmadeEngineHost {
                           position: 'absolute',
                           left: '0',
                           top: '0',
+                          width: object.totalWidth * shadowReduction + 'px',
+                          height: object.totalHeight * shadowReduction + 'px',
                           transform: this.getImageFrameTransform(object, shadowReduction),
                           transformOrigin: '0 0',
                           opacity: effectiveOpacityString,
+                          // Pointers go to the image, which sets its own.
+                          pointerEvents: 'none',
                           // Overrides the theme's drop shadow (`.upmade-image-frame`).
                           filter: object.dropShadow,
                         }}

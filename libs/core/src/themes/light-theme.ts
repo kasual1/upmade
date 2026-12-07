@@ -164,7 +164,7 @@ export const lightTheme: UpmadeTheme = {
   },
 
   image: {
-    dropShadow: 'drop-shadow(0 1px 2px rgba(16, 16, 24, 0.04)) drop-shadow(0 14px 36px rgba(16, 16, 24, 0.12))',
+    dropShadow: 'none',
   },
 
   loadingPlaceholder: {

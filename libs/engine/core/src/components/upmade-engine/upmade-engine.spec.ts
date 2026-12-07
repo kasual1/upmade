@@ -3562,7 +3562,9 @@ describe('UpmadeEngine', () => {
         core.store.state.scale = 1;
         const styles = renderImage(loadedImage({ dropShadow: 'drop-shadow(0 8px 12px red)' }));
 
-        expect(styles.frame).toEqual(expect.objectContaining({ filter: 'drop-shadow(0 8px 12px red)', opacity: '1' }));
+        expect(styles.frame).toEqual(
+          expect.objectContaining({ filter: 'drop-shadow(0 8px 12px red)', opacity: '1', width: '300px', height: '200px', pointerEvents: 'none' }),
+        );
         expect(styles.frame.transform).toBeUndefined();
         expect(styles.img.transform).toBeUndefined();
         expect(styles.img).not.toHaveProperty('filter');
@@ -3579,11 +3581,28 @@ describe('UpmadeEngine', () => {
 
         expect(styles.frame.transform).toBe('scale(0.02)');
         expect(styles.img.transform).toBe('scale(50)');
+        // The frame keeps the image's box on screen.
+        expect(styles.frame).toEqual(expect.objectContaining({ width: '15000px', height: '10000px' }));
         for (const corner of corners) {
           const [x, y] = placeInObject(styles, corner);
           expect(x).toBeCloseTo(corner[0], 9);
           expect(y).toBeCloseTo(corner[1], 9);
         }
+      });
+
+      it('draws no shadow unless the theme or the image sets one, also over a loading image', () => {
+        const { readFileSync } = jest.requireActual<{ readFileSync(path: string, encoding: 'utf8'): string }>('fs');
+        const css = readFileSync(`${__dirname}/upmade-engine.css`, 'utf8');
+        /** The declarations of the stylesheet's rule for `selector`. */
+        const rule = (selector: string) => {
+          const start = css.indexOf(`\n${selector} {`);
+          return start === -1 ? '' : css.slice(start, css.indexOf('}', start));
+        };
+
+        expect(rule('.upmade-image-frame')).toContain('filter: var(--upmade-image-drop-shadow, none);');
+        expect(rule('.object--image > .upmade-loading-placeholder')).toContain('box-shadow: var(--upmade-loading-placeholder-box-shadow, none);');
+        // Without its own shadow, an image leaves the frame's filter to the stylesheet.
+        expect(renderImage(loadedImage()).frame.filter).toBeUndefined();
       });
 
       it('measures the zoom from the scale the image was added at', () => {

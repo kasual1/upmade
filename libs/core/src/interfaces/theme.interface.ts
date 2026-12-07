@@ -332,6 +332,11 @@ export interface UpmadeTheme {
   image?: {
     /** Corner radius of images. Unset by default, so images keep square corners. */
     borderRadius?: string;
+    /**
+     * Shadow of images: a CSS `filter` of `drop-shadow()` functions, which follows the shape of transparent images.
+     * `'none'` by default. Shown larger than the size they were added at, images keep the shadow of that size, so
+     * zooming in does not make it ever more expensive to draw.
+     */
     dropShadow?: string;
   };
 
@@ -341,7 +346,10 @@ export interface UpmadeTheme {
     backgroundColor?: string;
     /** Defaults to the radius of the object it covers, so content keeps its corners when it replaces the placeholder. */
     borderRadius?: string;
-    /** Defaults to `object.boxShadow`, so content keeps its shadow when it replaces the placeholder. */
+    /**
+     * Defaults to `object.boxShadow`, so content keeps its shadow when it replaces the placeholder; over images, which
+     * have no shadow by default, to none.
+     */
     boxShadow?: string;
     glareColor?: string;
   };
