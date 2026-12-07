@@ -11,11 +11,11 @@ import LiveDemo from '@site/src/components/LiveDemo';
 
 ## Overview
 
-To extend your canvas with AI capabilities, Upmade uses the concept of chat sessions. A chat session connects the editor's chatbox to an LLM of your choice and handles it's responses to interact with the upmade-engine.
+To extend your canvas with AI capabilities, Upmade uses the concept of chat sessions. A chat session connects the editor's chatbox to an LLM of your choice and handles it's responses to interact with the upmade-engine. 
 
 Chat sessions keep the conversation, provide the model with tools, orchestrate changes on the board, runs those tools in the browser, and reaches the model through your server, so your API key stays there. On top of it, you can give the model [your own tools](#adding-your-own-tools), let it work through [agents](./ai-agents.md) with cursors of their own, or let it build [widgets](./generative-ui.md).
 
-## Your First Chat Session
+## Creating a Chat Session
 
 The demo below sends its prompt to a session and a mocked model, so it works without an API key. Send the prompt in the chat box: the model looks at the canvas, adds a rectangle at the center of the view, and says it is done. Press Ctrl+Z to take the rectangle back.
 
@@ -63,57 +63,49 @@ Out of the box, the model gets the **canvas tools**. With them it can:
 
 The full list is under [LLM Tools](../api-reference/agent.md#tools). `canvasTools` turns the optional ones on or off, for example `{ iframes: true }` for [widgets](./generative-ui.md). All changes of one prompt are one step of the user's undo history.
 
-## How a Prompt Runs
+## Understanding the Tool Loop
 
-The session runs the **tool loop** in the browser, one model step at a time:
+A prompt is rarely one request. The model works in **steps**: in each one, it answers with text, tool calls, or both. The session runs the tool calls in the browser, on the canvas, adds their results to the conversation, and sends it back for the next step. This is the **tool loop**, and it ends when the model answers without a tool call.
 
-1. It sends the conversation, the system prompt, and the tools through the transport.
-2. The model answers with text, tool calls, or both.
-3. The session runs each tool call on the canvas, adds the results to the conversation, and goes back to 1.
-4. When the model answers without a tool call, the prompt is done.
-
-The demo's transport plays the model's part. [`createScriptedTransport()`](../api-reference/chat-session.md#createscriptedtransport) answers each step from a function instead of a model, and it gets the same request a real model would. Its first answer calls `observe_canvas`; once the result is there, it reads the view from it and calls `create_shape`; after that, it only answers with text:
-
-```ts
-import { createScriptedTransport, type UpmadeChatRequest } from '@upmade/angular-editor';
-
-const transport = createScriptedTransport(
-  (request: UpmadeChatRequest) => {
-    const last = request.messages.at(-1);
-    const result = last?.role === 'tool' ? last.parts.find(part => part.type === 'tool-result') : undefined;
-
-    if (result?.name === 'observe_canvas') {
-      const { viewport } = JSON.parse(result.output);
-      const x = viewport.x + viewport.width / 2 - 100;
-      const y = viewport.y + viewport.height / 2 - 60;
-      return {
-        text: 'Adding a rectangle at the center.',
-        toolCalls: [{ tool: 'create_shape', input: { shapeType: 'rectangle', x, y, width: 200, height: 120 } }],
-      };
-    }
-    if (result) {
-      return 'Done. Press Ctrl+Z to take it back.';
-    }
-    return { text: 'Let me look at the canvas.', toolCalls: [{ tool: 'observe_canvas', input: { scope: 'viewport' } }] };
-  },
-  { delayMs: 400, stream: true },
-);
+```mermaid
+flowchart LR
+  chat[Chat box] <--> session[Chat session]
+  session <--> server[Your server]
+  server <--> model[Model]
+  session <-->|tool calls| canvas[Canvas]
 ```
 
-A scripted transport is also how you test your app without a model: the session, the tools, and the canvas run for real, and every run gives the same result. For a fixed script, pass an array of answers instead of a function:
+In the demo above, the model first answers "Let me look at the canvas." and calls `observe_canvas`, and the session sends back what is visible. Next, the model calls `create_shape` with the center of the view, and the session creates the rectangle. Finally, the model answers "Done." without a tool call, and the prompt ends.
+
+The model never touches the canvas itself: it only asks for tool calls, and the session runs them with the user's permissions, in the user's browser. That is why your server needs no access to the board.
+
+### How a Prompt Ends
+
+`session.send()`, which the chat box calls for you, resolves with how the prompt ended: `'completed'` when the model answered without a tool call, `'stopped'` when the user pressed the stop button or your app called `session.stop()`, `'step-limit'` when the prompt reached `maxSteps` (default `25`), and `'error'` when the transport failed, for example because your server answered with an error. Changes made before a prompt stopped are kept.
+
+A tool that fails doesn't end the prompt: the model gets an error result and can try something else. All changes of one prompt are one step of the user's undo history, so Ctrl+Z takes back the whole prompt. See [UpmadeChatSendResult](../api-reference/chat-session.md#upmadechatsendresult) for all statuses.
+
+### Following the Loop
+
+The session's events tell your app what happens in each step, for example to log the model's tool calls or to show progress of your own:
 
 ```ts
-const transport = createScriptedTransport([
-  { text: 'Adding a note.', toolCalls: [{ tool: 'create_shape', input: { x: 0, y: 0, width: 160, height: 80, text: 'Hello' } }] },
-  'Done.',
-]);
+session.on('message', message => {
+  for (const part of message.parts) {
+    if (part.type === 'tool-call') {
+      console.log(`The model calls ${part.name}`, part.input);
+    }
+  }
+});
+
+session.on('end', result => console.log(`The prompt ended: ${result.status}`));
 ```
 
-`session.send()` resolves with how the prompt ended, for example `'completed'`, `'stopped'`, or `'error'`, and `maxSteps` (default `25`) limits the steps of one prompt. See [UpmadeChatSendResult](../api-reference/chat-session.md#upmadechatsendresult).
+`session.messages` holds the whole conversation, tool calls and results included. See [Events](../api-reference/chat-session.md#events) for all events.
 
 ## Connecting Your Server
 
-In your app, swap the scripted transport for `createHttpTransport()`. It posts each step to an endpoint of your server. Pass `{ url, headers }` to add, for example, an auth token:
+In your app, swap the demo's [scripted transport](#testing-without-a-model) for `createHttpTransport()`. It posts each step to an endpoint of your server. Pass `{ url, headers }` to add, for example, an auth token:
 
 ```ts
 const session = new UpmadeChatSession({
@@ -281,6 +273,23 @@ export const addReportTool: UpmadeChatTool = {
 ```
 
 A tool that throws doesn't end the prompt: the model gets an error result and can try something else. To run the canvas tools in a tool loop of your own instead of a session, `agent.tools()` returns them for any provider. See [LLM Tools](../api-reference/agent.md#llm-tools).
+
+## Testing Without a Model
+
+[`createScriptedTransport()`](../api-reference/chat-session.md#createscriptedtransport) answers from a script instead of a model, so the session, the tools, and the canvas run for real, without an API key, and every run gives the same result. Use it for tests, demos, and to try your own tools:
+
+```ts
+import { createScriptedTransport, UpmadeChatSession } from '@upmade/angular-editor';
+
+const session = new UpmadeChatSession({
+  transport: createScriptedTransport([
+    { text: 'Adding a note.', toolCalls: [{ tool: 'create_shape', input: { x: 0, y: 0, width: 160, height: 80, text: 'Hello' } }] },
+    'Done.',
+  ]),
+});
+```
+
+Each answer of the script answers one step, in order. For a script that reacts to the request, pass a function instead: it gets the same request a model would, for example the result of `observe_canvas`. The demo's `chat-script.ts` above works this way. Pass `{ stream: true }` to stream the answers like a model, and `delayMs` to make them take time.
 
 ## API Details
 

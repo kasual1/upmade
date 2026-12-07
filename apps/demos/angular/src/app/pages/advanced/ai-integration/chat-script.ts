@@ -40,7 +40,7 @@ export function createDemoTransport() {
         };
       }
       if (result) {
-        return request.mode === 'agent' ? "Done. Undo it with the agent's history." : 'Done. Press Ctrl+Z to take it back.';
+        return 'Done.';
       }
       return { text: 'Let me look at the canvas.', toolCalls: [{ tool: 'observe_canvas', input: { scope: 'viewport' } }] };
     },

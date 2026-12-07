@@ -344,6 +344,19 @@ const config: Config = {
       disableSwitch: true,
       respectPrefersColorScheme: false,
     },
+    // Diagrams are laid out in the docs' font and spacing; their colours come from src/css/docs.css, in the
+    // framework's accent.
+    mermaid: {
+      theme: { light: 'base', dark: 'base' },
+      options: {
+        fontFamily: '"Inter Variable", Inter, ui-sans-serif, system-ui, sans-serif',
+        themeVariables: {
+          fontFamily: '"Inter Variable", Inter, ui-sans-serif, system-ui, sans-serif',
+          fontSize: '15px',
+        },
+        flowchart: { curve: 'basis', padding: 14, nodeSpacing: 36, rankSpacing: 52 },
+      },
+    },
     prism: {
       theme: prismThemes.github,
     },

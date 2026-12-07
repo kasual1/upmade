@@ -359,6 +359,59 @@ html.plugin-docs .theme-doc-markdown table tr:last-child td {
   border-bottom: 0;
 }
 
+/* ---- diagrams (Mermaid): a window like the code blocks', the boxes in the framework's wash with an ink outline,
+   the arrows in ink and their labels in the framework's text colour. Mermaid puts its own styles in the SVG under
+   an ID selector, hence !important. Font and spacing are set in docusaurus.config.ts (themeConfig.mermaid), so that
+   Mermaid measures the boxes in the font they are drawn in. ---- */
+html.plugin-docs .theme-doc-markdown .docusaurus-mermaid-container {
+  margin-bottom: var(--ifm-leading);
+  padding: 28px 20px;
+  overflow-x: auto;
+  border: var(--lp-stroke-s) solid var(--lp-ink);
+  border-radius: 18px;
+  background: var(--lp-grad-window);
+}
+
+html.plugin-docs .docusaurus-mermaid-container svg {
+  display: block;
+  margin: 0 auto;
+}
+
+html.plugin-docs .docusaurus-mermaid-container .node .label-container {
+  fill: var(--fw-tint) !important;
+  stroke: var(--lp-ink) !important;
+  stroke-width: 2px !important;
+  rx: 12px;
+  ry: 12px;
+  filter: none !important;
+}
+
+html.plugin-docs .docusaurus-mermaid-container .nodeLabel,
+html.plugin-docs .docusaurus-mermaid-container .nodeLabel p {
+  color: var(--lp-ink) !important;
+  font-weight: 600;
+}
+
+html.plugin-docs .docusaurus-mermaid-container .flowchart-link {
+  stroke: var(--lp-ink) !important;
+  stroke-width: 1.75px !important;
+}
+
+html.plugin-docs .docusaurus-mermaid-container .marker,
+html.plugin-docs .docusaurus-mermaid-container .arrowMarkerPath {
+  fill: var(--lp-ink) !important;
+  stroke: var(--lp-ink) !important;
+}
+
+html.plugin-docs .docusaurus-mermaid-container .edgeLabel,
+html.plugin-docs .docusaurus-mermaid-container .edgeLabel p,
+html.plugin-docs .docusaurus-mermaid-container .labelBkg {
+  background: #fdfdfc !important;
+  color: var(--fw-text) !important;
+  font-size: 13.5px;
+  font-weight: 500;
+}
+
 /* overview cards (.doc-card, general.css): outlined like the landing cards, the framework's wash on hover */
 html.plugin-docs .doc-card {
   border: var(--lp-stroke-s) solid var(--lp-ink);
