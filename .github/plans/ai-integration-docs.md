@@ -43,8 +43,7 @@ The basics: connecting an LLM to the editor with a chat session, then connecting
    canvas tools run in the browser. Optionally a diagram. Link to the Agents and Generative UI pages.
 2. **Creating a Chat Session**: LiveDemo `/advanced/ai-integration/chat`, then the code:
    - create the session once;
-   - `chatSession`, `isChatBoxVisible`, `chatBoxValue`;
-   - what the model can do out of the box (the canvas tools).
+   - `chatSession`, `isChatBoxVisible`, `chatBoxValue` (no code block: the LiveDemo's code tab shows it).
 3. **Understanding the Tool Loop**: the steps of a prompt (a flow diagram, and the demo's three steps as prose).
 4. **Connecting Your Server**:
    - `createHttpTransport('/api/chat')` and `@upmade/server`;
@@ -53,9 +52,10 @@ The basics: connecting an LLM to the editor with a chat session, then connecting
    - keep `### Streaming` and `### Servers in Other Languages`, moved over from the old page.
 5. **Session Options**: `system`, `context`, `messages` (saving and continuing a conversation), and the chips of
    selected objects (`chatContext`).
-6. **Adding Your Own Tools**: moved over from the old page.
-7. **Testing Without a Model**: `createScriptedTransport()`, with a fixed script and a pointer to the demo's script.
-8. **API Details**: links to Chat Session, Editor and `@upmade/server`.
+6. **Default Tools**: what the model can do out of the box (the canvas tools), and `canvasTools`.
+7. **Adding Your Own Tools**: moved over from the old page.
+8. **Testing Without a Model**: `createScriptedTransport()`, with a fixed script and a pointer to the demo's script.
+9. **API Details**: links to Chat Session, Editor and `@upmade/server`.
 
 ### 2. Agents (`advanced/ai-agents`)
 

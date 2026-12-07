@@ -25,43 +25,11 @@ The demo below sends its prompt to a session and a mocked model, so it works wit
   repoFiles={['src/app/pages/advanced/ai-integration/ai-integration-chat.component.ts', 'src/app/pages/advanced/ai-integration/chat-script.ts']}
 />
 
-Create the session once, as a field of your component, and pass it to the editor with the `chatSession` input. The session keeps the conversation, so create it once per editor:
-
-```ts
-import { Component } from '@angular/core';
-import { createHttpTransport, UpmadeChatSession, UpmadeEditor } from '@upmade/angular-editor';
-
-@Component({
-  selector: 'app-chat-board',
-  imports: [UpmadeEditor],
-  template: `
-    <upmade-editor
-      [chatSession]="session"
-      [isChatBoxVisible]="true"
-      chatBoxValue="Please add a rectangle at the center of the viewport"
-    ></upmade-editor>
-  `,
-})
-export class ChatBoardComponent {
-  session = new UpmadeChatSession({
-    transport: createHttpTransport('/api/chat'),
-    system: 'You help the user with their whiteboard. Keep answers short.',
-  });
-}
-```
+Create the session once, as a field of your component, and pass it to the editor with the `chatSession` input, as the demo's code does. The session keeps the conversation, so create it once per editor. The demo sets three inputs of the editor:
 
 - `chatSession` binds the session: the chat box sends its prompts to it, shows its progress, and stops it with its stop button.
 - `isChatBoxVisible` shows the chat box in place of the toolbar.
 - `chatBoxValue` puts text in the chat box, for example a suggested prompt. The user can change it before sending.
-
-Out of the box, the model gets the **canvas tools**. With them it can:
-
-- look at the canvas (`observe_canvas`) and at the elements inside an object (`inspect_elements`);
-- create shapes, texts, strokes, connectors, and images drawn as SVG;
-- move, resize, rotate, copy, group, order, restyle, and delete objects, and select them;
-- pan and zoom the user's view.
-
-The full list is under [LLM Tools](../api-reference/agent.md#tools). `canvasTools` turns the optional ones on or off, for example `{ iframes: true }` for [widgets](./generative-ui.md). All changes of one prompt are one step of the user's undo history.
 
 ## Understanding the Tool Loop
 
@@ -223,6 +191,17 @@ session.on('change', () => localStorage.setItem('chat', JSON.stringify(session.m
 The chips above the chat box tell the model which objects a prompt is about. With "Objects" checked in the chat box's "+" menu, every selected object gets a chip, and the session sends their labels and IDs with the prompt. The `chatContext` input changes this, for example `{ fromSelection: true }` to start with "Objects" checked, or `clearOnSubmit` to remove the chips after each prompt. See [Chat box chips](../api-reference/editor.md#chat-box-chips).
 
 See [Chat Session](../api-reference/chat-session.md) for all options, properties, and events.
+
+## Default Tools
+
+Out of the box, the model gets the **canvas tools**. With them it can:
+
+- look at the canvas (`observe_canvas`) and at the elements inside an object (`inspect_elements`);
+- create shapes, texts, strokes, connectors, and images drawn as SVG;
+- move, resize, rotate, copy, group, order, restyle, and delete objects, and select them;
+- pan and zoom the user's view.
+
+The full list is under [LLM Tools](../api-reference/agent.md#tools). `canvasTools` turns the optional ones on or off, for example `{ iframes: true }` for [widgets](./generative-ui.md). All changes of one prompt are one step of the user's undo history.
 
 ## Adding Your Own Tools
 
