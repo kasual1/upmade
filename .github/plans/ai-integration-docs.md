@@ -45,8 +45,7 @@ The basics: connecting an LLM to the editor with a chat session, then connecting
    - create the session once;
    - `chatSession`, `isChatBoxVisible`, `chatBoxValue`;
    - what the model can do out of the box (the canvas tools).
-3. **Understanding the Tool Loop**: the steps of a prompt (a sequence diagram, and the demo's three steps as a table),
-   `### How a Prompt Ends` (the statuses, undo, stop) and `### Following the Loop` (the session's events).
+3. **Understanding the Tool Loop**: the steps of a prompt (a flow diagram, and the demo's three steps as prose).
 4. **Connecting Your Server**:
    - `createHttpTransport('/api/chat')` and `@upmade/server`;
    - install, Next.js and Express snippets, choosing a provider;

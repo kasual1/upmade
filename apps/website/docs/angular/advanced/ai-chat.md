@@ -79,30 +79,6 @@ In the demo above, the model first answers "Let me look at the canvas." and call
 
 The model never touches the canvas itself: it only asks for tool calls, and the session runs them with the user's permissions, in the user's browser. That is why your server needs no access to the board.
 
-### How a Prompt Ends
-
-`session.send()`, which the chat box calls for you, resolves with how the prompt ended: `'completed'` when the model answered without a tool call, `'stopped'` when the user pressed the stop button or your app called `session.stop()`, `'step-limit'` when the prompt reached `maxSteps` (default `25`), and `'error'` when the transport failed, for example because your server answered with an error. Changes made before a prompt stopped are kept.
-
-A tool that fails doesn't end the prompt: the model gets an error result and can try something else. All changes of one prompt are one step of the user's undo history, so Ctrl+Z takes back the whole prompt. See [UpmadeChatSendResult](../api-reference/chat-session.md#upmadechatsendresult) for all statuses.
-
-### Following the Loop
-
-The session's events tell your app what happens in each step, for example to log the model's tool calls or to show progress of your own:
-
-```ts
-session.on('message', message => {
-  for (const part of message.parts) {
-    if (part.type === 'tool-call') {
-      console.log(`The model calls ${part.name}`, part.input);
-    }
-  }
-});
-
-session.on('end', result => console.log(`The prompt ended: ${result.status}`));
-```
-
-`session.messages` holds the whole conversation, tool calls and results included. See [Events](../api-reference/chat-session.md#events) for all events.
-
 ## Connecting Your Server
 
 In your app, swap the demo's [scripted transport](#testing-without-a-model) for `createHttpTransport()`. It posts each step to an endpoint of your server. Pass `{ url, headers }` to add, for example, an auth token:
