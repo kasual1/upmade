@@ -39,23 +39,22 @@ Each page has the same `#`/`##` headings in all three frameworks (`tests/live-de
 
 The basics: connecting an LLM to the editor with a chat session, then connecting a real server.
 
-1. **Overview**: what happens on each prompt: chat box → `UpmadeChatSession` → transport → your server → model →
-   canvas tools run in the browser. Optionally a diagram. Link to the Agents and Generative UI pages.
+1. **Overview**: chat sessions as the way to add AI, the tool loop in two sentences and a flow diagram, links to the
+   Agents and Generative UI pages.
 2. **Creating a Chat Session**: LiveDemo `/advanced/ai-integration/chat`, then the code:
    - create the session once;
    - `chatSession`, `isChatBoxVisible`, `chatBoxValue` (no code block: the LiveDemo's code tab shows it).
-3. **Understanding the Tool Loop**: the steps of a prompt (a flow diagram, and the demo's three steps as prose).
-4. **Connecting Your Server**:
+3. **Connecting Your Server**:
    - `createHttpTransport('/api/chat')` and `@upmade/server`;
    - install, Next.js and Express snippets, choosing a provider;
    - `onRequest` for auth and rate limits, and the trusted context;
    - keep `### Streaming` and `### Servers in Other Languages`, moved over from the old page.
-5. **Session Options**: `system`, `context`, `messages` (saving and continuing a conversation), and the chips of
+4. **Session Options**: `system`, `context`, `messages` (saving and continuing a conversation), and the chips of
    selected objects (`chatContext`).
-6. **Default Tools**: what the model can do out of the box (the canvas tools), and `canvasTools`.
-7. **Adding Your Own Tools**: moved over from the old page.
-8. **Testing Without a Model**: `createScriptedTransport()`, with a fixed script and a pointer to the demo's script.
-9. **API Details**: links to Chat Session, Editor and `@upmade/server`.
+5. **Default Tools**: what the model can do out of the box (the canvas tools), and `canvasTools`.
+6. **Adding Your Own Tools**: moved over from the old page.
+7. **Testing Without a Model**: `createScriptedTransport()`, with a fixed script and a pointer to the demo's script.
+8. **API Details**: links to Chat Session, Editor and `@upmade/server`.
 
 ### 2. Agents (`advanced/ai-agents`)
 

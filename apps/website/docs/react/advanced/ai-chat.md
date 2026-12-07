@@ -11,9 +11,19 @@ import LiveDemo from '@site/src/components/LiveDemo';
 
 ## Overview
 
-A chat session is how you bring AI into Upmade. It connects the editor's chat box to an LLM of your choice: users describe what they want, and the model carries it out on the canvas, right next to them.
+To extend your canvas with AI capabilities, Upmade uses chat sessions. A chat session connects the editor's chat box to an LLM of your choice and keeps the conversation. It reaches the model through your server, so your API key stays there.
 
-The chat session is the central piece that every AI feature builds on. It keeps the conversation, gives the model tools to look at and change the board, runs those tools in the browser, and reaches the model through your server, so your API key stays there. On top of it, you can give the model [your own tools](#adding-your-own-tools), let it work through [agents](./ai-agents.md) with cursors of their own, or let it build [widgets](./generative-ui.md).
+The model never changes the canvas itself. It answers with text and tool calls; the session runs those tools in the browser, sends the results back, and repeats until the model answers without a tool call. This is the **tool loop**:
+
+```mermaid
+flowchart LR
+  chat[Chat box] <--> session[Chat session]
+  session <--> server[Your server]
+  server <--> model[Model]
+  session <-->|tool calls| canvas[Canvas]
+```
+
+On top of a chat session, you can give the model [your own tools](#adding-your-own-tools), let it work through [agents](./ai-agents.md) with cursors of their own, or let it build [widgets](./generative-ui.md).
 
 ## Creating a Chat Session
 
@@ -30,22 +40,6 @@ Create the session once, for example in a lazy `useState` initializer, and pass 
 - `chatSession` binds the session: the chat box sends its prompts to it, shows its progress, and stops it with its stop button.
 - `isChatBoxVisible` shows the chat box in place of the toolbar.
 - `chatBoxValue` puts text in the chat box, for example a suggested prompt. The user can change it before sending.
-
-## Understanding the Tool Loop
-
-A prompt is rarely one request. The model works in **steps**: in each one, it answers with text, tool calls, or both. The session runs the tool calls in the browser, on the canvas, adds their results to the conversation, and sends it back for the next step. This is the **tool loop**, and it ends when the model answers without a tool call.
-
-```mermaid
-flowchart LR
-  chat[Chat box] <--> session[Chat session]
-  session <--> server[Your server]
-  server <--> model[Model]
-  session <-->|tool calls| canvas[Canvas]
-```
-
-In the demo above, the model first answers "Let me look at the canvas." and calls `observe_canvas`, and the session sends back what is visible. Next, the model calls `create_shape` with the center of the view, and the session creates the rectangle. Finally, the model answers "Done." without a tool call, and the prompt ends.
-
-The model never touches the canvas itself: it only asks for tool calls, and the session runs them with the user's permissions, in the user's browser. That is why your server needs no access to the board.
 
 ## Connecting Your Server
 

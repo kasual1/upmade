@@ -69,7 +69,10 @@ const config: Config = {
     appUrl: APP_URL,
     copyrightYear: COPYRIGHT_YEAR,
   },
-  clientModules: [require.resolve("./src/clientModules/pageTransition.ts")],
+  clientModules: [
+    require.resolve("./src/clientModules/pageTransition.ts"),
+    require.resolve("./src/clientModules/mermaidTooltipFix.ts"),
+  ],
   themes: ["@docusaurus/theme-mermaid"],
 
   presets: [
