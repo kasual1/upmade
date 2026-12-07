@@ -239,8 +239,10 @@ p, h1, h2, h3, h4, h5, h6, blockquote, pre {
 
 /*
  * Shadows of the objects that are cards, from the theme (`object`, `iframe`, `dynamicObject`, `image`). An object's
- * own `boxShadow` (images: `dropShadow`) is set inline and wins. Images use a `drop-shadow()` filter, which follows
- * transparent images (SVGs, icons) instead of their box.
+ * own `boxShadow` (images: `dropShadow`) is set inline and wins. Images have none by default; theirs is a `drop-shadow()`
+ * filter, which follows transparent images (SVGs, icons) instead of their box, and is set on the image's frame. The
+ * frame draws it smaller than the image when zoomed in far: drawn at the image's size, it would take the browser
+ * seconds per frame.
  */
 .upmade-iframe-object {
   box-shadow: var(--upmade-iframe-box-shadow, var(--upmade-object-box-shadow, 0 1px 2px rgba(20, 18, 31, 0.06), 0 12px 32px -12px rgba(20, 18, 31, 0.22)));
@@ -250,12 +252,12 @@ p, h1, h2, h3, h4, h5, h6, blockquote, pre {
   box-shadow: var(--upmade-dynamic-object-box-shadow, var(--upmade-object-box-shadow, 0 1px 2px rgba(20, 18, 31, 0.06), 0 12px 32px -12px rgba(20, 18, 31, 0.22)));
 }
 
-.upmade-image-object {
-  filter: var(--upmade-image-drop-shadow, drop-shadow(0 1px 1px rgba(20, 18, 31, 0.06)) drop-shadow(0 8px 12px rgba(20, 18, 31, 0.14)));
+.upmade-image-frame {
+  filter: var(--upmade-image-drop-shadow, none);
 }
 
 /* Fades `opacity` (to the object's own) rather than `filter`, which holds the image's shadow. */
-.upmade-image-object--first-reveal {
+.upmade-image-frame--first-reveal {
   animation: upmade-image-first-reveal 180ms ease-out backwards;
   will-change: opacity;
 }
@@ -267,7 +269,7 @@ p, h1, h2, h3, h4, h5, h6, blockquote, pre {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .upmade-image-object--first-reveal {
+  .upmade-image-frame--first-reveal {
     animation: none;
   }
 }
@@ -302,6 +304,11 @@ p, h1, h2, h3, h4, h5, h6, blockquote, pre {
   border-radius: var(--upmade-loading-placeholder-border-radius, var(--upmade-content-border-radius, var(--upmade-object-border-radius, 12px)));
   box-shadow: var(--upmade-loading-placeholder-box-shadow, var(--upmade-object-box-shadow, 0 1px 2px rgba(20, 18, 31, 0.06), 0 12px 32px -12px rgba(20, 18, 31, 0.22)));
   animation: upmade-loading-placeholder-reveal 200ms ease-out backwards;
+}
+
+/* Images have no shadow by default, so neither has their placeholder: it would vanish when the image replaces it. */
+.object--image > .upmade-loading-placeholder {
+  box-shadow: var(--upmade-loading-placeholder-box-shadow, none);
 }
 
 .upmade-loading-placeholder::after {

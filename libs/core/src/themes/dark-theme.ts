@@ -169,7 +169,7 @@ export const darkTheme: UpmadeTheme = {
   },
 
   image: {
-    dropShadow: 'drop-shadow(0 1px 2px rgba(0, 0, 0, 0.4)) drop-shadow(0 14px 36px rgba(0, 0, 0, 0.5))',
+    dropShadow: 'none',
   },
 
   loadingPlaceholder: {

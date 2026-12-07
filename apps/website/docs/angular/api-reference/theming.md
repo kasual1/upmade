@@ -179,12 +179,12 @@ Overrides the [Object](#object) corner radius and shadow for iframe objects, as 
 
 ## Image
 
-The corner radius and shadow of images, as the CSS variables `--upmade-image-border-radius` and `--upmade-image-drop-shadow`. Images are not cards, so they do not use the [Object](#object) defaults: the radius is unset by default, which keeps square corners. The shadow is a CSS `filter` made of `drop-shadow()` functions rather than a `box-shadow`, so it follows the visible shape of transparent images such as SVGs and icons, rounded corners included. Set it to `none` to remove it. An image's own `borderRadius` and `dropShadow` override both.
+The corner radius and shadow of images, as the CSS variables `--upmade-image-border-radius` and `--upmade-image-drop-shadow`. Images are not cards, so they do not use the [Object](#object) defaults: by default they have square corners and no shadow. A shadow is a CSS `filter` made of `drop-shadow()` functions rather than a `box-shadow`, so it follows the visible shape of transparent images such as SVGs and icons, rounded corners included, for example `drop-shadow(0 1px 2px rgba(16, 16, 24, 0.04)) drop-shadow(0 14px 36px rgba(16, 16, 24, 0.12))`. Filters are costly to draw, so expect canvases with many images to pan and zoom less smoothly with one. An image shown larger than the size it was added at keeps the shadow of that size, so zooming in does not make it more expensive. An image's own `borderRadius` and `dropShadow` override both (`'none'` removes the shadow from that image).
 
 | Property | Light default | Dark default |
 |----------|---------------|--------------|
 | borderRadius | (unset: `0`) | (unset: `0`) |
-| dropShadow | drop-shadow(0 1px 1px rgba(20, 18, 31, 0.06)) drop-shadow(0 8px 12px rgba(20, 18, 31, 0.14)) | drop-shadow(0 1px 1px rgba(0, 0, 0, 0.32)) drop-shadow(0 8px 12px rgba(0, 0, 0, 0.44)) |
+| dropShadow | none | none |
 
 ## Line Endings
 
@@ -197,7 +197,7 @@ The corner radius and shadow of images, as the CSS variables `--upmade-image-bor
 
 ## Loading Placeholder
 
-Applies to the placeholder the engine draws over an object while its [`isLoading`](./objects.md#loading-state) is `true`: a grey surface with rounded corners and a glare that sweeps across it. The values are applied as the CSS variables `--upmade-loading-placeholder-background-color`, `--upmade-loading-placeholder-border-radius`, `--upmade-loading-placeholder-glare-color`, `--upmade-loading-placeholder-box-shadow`, and `--upmade-loading-placeholder-animation-duration`. `borderRadius` and `boxShadow` are unset by default, so the placeholder takes the corner radius of the object it covers and `object.boxShadow`, and content keeps its corners and shadow when it replaces the placeholder. The glare stops when the user prefers reduced motion.
+Applies to the placeholder the engine draws over an object while its [`isLoading`](./objects.md#loading-state) is `true`: a grey surface with rounded corners and a glare that sweeps across it. The values are applied as the CSS variables `--upmade-loading-placeholder-background-color`, `--upmade-loading-placeholder-border-radius`, `--upmade-loading-placeholder-glare-color`, `--upmade-loading-placeholder-box-shadow`, and `--upmade-loading-placeholder-animation-duration`. `borderRadius` and `boxShadow` are unset by default, so the placeholder takes the corner radius of the object it covers and `object.boxShadow` (no shadow over images, which have none by default), and content keeps its corners and shadow when it replaces the placeholder. The glare stops when the user prefers reduced motion.
 
 | Property | Light default | Dark default |
 |----------|---------------|--------------|
@@ -338,7 +338,7 @@ Applies to the placeholder the engine draws over an object while its [`isLoading
 
 ## Object
 
-The default corner radius and shadow of the canvas objects that are cards: [iframes](#iframe) and [dynamic objects](#dynamic-object). They are applied as the CSS variables `--upmade-object-border-radius` and `--upmade-object-box-shadow`; set the shadow to `none` to remove it. `iframe` and `dynamicObject` override them for one kind of object, and an object's own `borderRadius` and `boxShadow` override both (`'none'` removes the shadow for that object). Images have their own shadow, see [Image](#image).
+The default corner radius and shadow of the canvas objects that are cards: [iframes](#iframe) and [dynamic objects](#dynamic-object). They are applied as the CSS variables `--upmade-object-border-radius` and `--upmade-object-box-shadow`; set the shadow to `none` to remove it. `iframe` and `dynamicObject` override them for one kind of object, and an object's own `borderRadius` and `boxShadow` override both (`'none'` removes the shadow for that object). Images have their own shadow, off by default, see [Image](#image).
 
 An iframe's document is always clipped to its rounded corners. A dynamic object clips its content to them too, unless its `clipContent` is `false`. Inside a card object, `var(--upmade-content-border-radius)` holds its resolved radius, so content can round its own corners to match.
 

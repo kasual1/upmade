@@ -81,7 +81,8 @@ export class UpmadeImage extends UpmadeBaseObject<HTMLImageElement> {
 
   /**
    * CSS `filter` of this image, made of `drop-shadow()` functions so the shadow follows transparent images (SVGs,
-   * icons) instead of their box. `undefined` uses the theme's (`image.dropShadow`), `'none'` removes it.
+   * icons) instead of their box. `undefined` uses the theme's (`image.dropShadow`), which is `'none'` by default;
+   * `'none'` removes it.
    */
   dropShadow?: string;
 

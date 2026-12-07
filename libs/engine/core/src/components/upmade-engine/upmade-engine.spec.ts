@@ -3515,6 +3515,126 @@ describe('UpmadeEngine', () => {
       );
     });
 
+    describe('image shadow', () => {
+      type Point = [number, number];
+
+      /** A loaded image, 300 by 200, added at 100% zoom unless `scale` says otherwise. */
+      const loadedImage = (config: ConstructorParameters<typeof UpmadeImage>[0] = {}) => {
+        const image = new UpmadeImage({ width: 300, height: 200, ...config });
+        image.id = 'image-shadow';
+        image.loadState = 'ready';
+        image.resolvedSrc = 'blob:image';
+        return image;
+      };
+
+      /** The styles of an image's frame, which holds its shadow, and of its `<img>` inside the frame. */
+      const renderImage = (image: UpmadeImage) => {
+        const { container } = renderParts(image, 'upmade-image-frame');
+        const [frame] = findVNodes(container, node => classes(node).includes('upmade-image-frame'));
+        const [img] = findVNodes(frame, node => classes(node).includes('upmade-image-object'));
+        return { frame: frame.$attrs$?.style ?? {}, img: img.$attrs$?.style ?? {} };
+      };
+
+      /** Maps a point through a CSS transform of `translate()`, `rotate()` and `scale()` with its origin at 0 0. */
+      const applyTransform = (transform: string | undefined, point: Point): Point =>
+        [...(transform ?? '').matchAll(/(\w+)\(([^)]*)\)/g)].reduceRight<Point>(([x, y], [, name, args]) => {
+          const [a, b] = args.split(',').map(arg => parseFloat(arg));
+          if (name === 'translate') return [x + a, y + b];
+          if (name === 'scale') return [x * a, y * (b ?? a)];
+          if (name === 'rotate') {
+            const angle = (a * Math.PI) / 180;
+            return [x * Math.cos(angle) - y * Math.sin(angle), x * Math.sin(angle) + y * Math.cos(angle)];
+          }
+          throw new Error(`Unexpected transform ${name}`);
+        }, point);
+
+      /** Where a point of the image lands in its object: through the image's transform, then its frame's. */
+      const placeInObject = (styles: ReturnType<typeof renderImage>, point: Point) => applyTransform(styles.frame.transform, applyTransform(styles.img.transform, point));
+
+      const corners: Point[] = [
+        [0, 0],
+        [300, 0],
+        [300, 200],
+        [0, 200],
+      ];
+
+      it('draws the shadow, opacity and rotation on the frame, leaving the image untransformed up to 100% zoom', () => {
+        core.store.state.scale = 1;
+        const styles = renderImage(loadedImage({ dropShadow: 'drop-shadow(0 8px 12px red)' }));
+
+        expect(styles.frame).toEqual(
+          expect.objectContaining({ filter: 'drop-shadow(0 8px 12px red)', opacity: '1', width: '300px', height: '200px', pointerEvents: 'none' }),
+        );
+        expect(styles.frame.transform).toBeUndefined();
+        expect(styles.img.transform).toBeUndefined();
+        expect(styles.img).not.toHaveProperty('filter');
+        expect(styles.img).not.toHaveProperty('opacity');
+
+        // Zoomed out, the shadow shrinks with the image.
+        core.store.state.scale = 0.25;
+        expect(renderImage(loadedImage()).frame.transform).toBeUndefined();
+      });
+
+      it('keeps the shadow at its 100% size on screen when zoomed in further, leaving the image at its size', () => {
+        core.store.state.scale = 50;
+        const styles = renderImage(loadedImage());
+
+        expect(styles.frame.transform).toBe('scale(0.02)');
+        expect(styles.img.transform).toBe('scale(50)');
+        // The frame keeps the image's box on screen.
+        expect(styles.frame).toEqual(expect.objectContaining({ width: '15000px', height: '10000px' }));
+        for (const corner of corners) {
+          const [x, y] = placeInObject(styles, corner);
+          expect(x).toBeCloseTo(corner[0], 9);
+          expect(y).toBeCloseTo(corner[1], 9);
+        }
+      });
+
+      it('draws no shadow unless the theme or the image sets one, also over a loading image', () => {
+        const { readFileSync } = jest.requireActual<{ readFileSync(path: string, encoding: 'utf8'): string }>('fs');
+        const css = readFileSync(`${__dirname}/upmade-engine.css`, 'utf8');
+        /** The declarations of the stylesheet's rule for `selector`. */
+        const rule = (selector: string) => {
+          const start = css.indexOf(`\n${selector} {`);
+          return start === -1 ? '' : css.slice(start, css.indexOf('}', start));
+        };
+
+        expect(rule('.upmade-image-frame')).toContain('filter: var(--upmade-image-drop-shadow, none);');
+        expect(rule('.object--image > .upmade-loading-placeholder')).toContain('box-shadow: var(--upmade-loading-placeholder-box-shadow, none);');
+        // Without its own shadow, an image leaves the frame's filter to the stylesheet.
+        expect(renderImage(loadedImage()).frame.filter).toBeUndefined();
+      });
+
+      it('measures the zoom from the scale the image was added at', () => {
+        // Added at 10%, so at 100% zoom it appears 10 times its size.
+        core.store.state.scale = 1;
+        expect(renderImage(loadedImage({ scale: 0.1 })).img.transform).toBe('scale(10)');
+
+        core.store.state.scale = 4;
+        expect(renderImage(loadedImage({ scale: 8 })).img.transform).toBeUndefined();
+      });
+
+      it('rotates the image about its center whether or not its shadow is reduced', () => {
+        const center: Point = [150, 100];
+        const rotatedAboutCenter = ([x, y]: Point): Point => {
+          const angle = (30 * Math.PI) / 180;
+          const [dx, dy] = [x - center[0], y - center[1]];
+          return [center[0] + dx * Math.cos(angle) - dy * Math.sin(angle), center[1] + dx * Math.sin(angle) + dy * Math.cos(angle)];
+        };
+
+        for (const scale of [1, 7.5]) {
+          core.store.state.scale = scale;
+          const styles = renderImage(loadedImage({ rotation: 30 }));
+          for (const corner of corners) {
+            const [x, y] = placeInObject(styles, corner);
+            const [expectedX, expectedY] = rotatedAboutCenter(corner);
+            expect(x).toBeCloseTo(expectedX, 9);
+            expect(y).toBeCloseTo(expectedY, 9);
+          }
+        }
+      });
+    });
+
     describe('appear animation', () => {
       afterEach(() => {
         core.objectAppearManager.clear();
