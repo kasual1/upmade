@@ -133,6 +133,9 @@ describe('UpmadeContextMenuHandler', () => {
         get allObjects() {
           return storeObjects;
         },
+        findObjectById(id: string) {
+          return storeObjects.find(object => (object as { id?: string }).id === id) ?? null;
+        },
         get selectionGroup() {
           return mockSelectionGroup;
         },

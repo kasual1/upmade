@@ -222,8 +222,12 @@ describe('UpmadeEngine', () => {
       selectionGroup: null as any,
       activeText: null as any,
       activeShape: null as any,
+      findObjectById(id: string) {
+        return this.allObjects.find((o: any) => o.id === id) ?? null;
+      },
       objects: {
         remove: jest.fn(),
+        removeById: jest.fn(),
         clearLocalSelectionBox: jest.fn(),
         clearCursorPosition: jest.fn(),
         findById: jest.fn().mockReturnValue(null),
@@ -2341,6 +2345,66 @@ describe('UpmadeEngine', () => {
       expect((engine as any).objectsInViewportChange.emit).toHaveBeenCalledWith(visible);
     });
 
+    describe('viewport events of a render', () => {
+      const emitViewportEvents = (visible: any[]) => (engine as any).emitViewportEvents(visible, 0);
+      const viewportChangeEmit = () => (engine as any).viewportChange.emit as jest.Mock;
+      const objectsInViewportEmit = () => (engine as any).objectsInViewportChange.emit as jest.Mock;
+
+      beforeEach(() => {
+        core.store.filterObjectsInViewport = jest.fn((objects: any[]) => objects.slice());
+        core.store.totalObjectCount = 2;
+        core.store.state.hasViewportChanged = false;
+      });
+
+      it('emits nothing before the viewport first changes', () => {
+        emitViewportEvents([{ id: 'a' }]);
+
+        expect(viewportChangeEmit()).not.toHaveBeenCalled();
+        expect(objectsInViewportEmit()).not.toHaveBeenCalled();
+      });
+
+      it('emits both events once per viewport change and consumes the flag', () => {
+        const visible = [{ id: 'a' }, { id: 'b' }];
+        core.store.state.hasViewportChanged = true;
+
+        emitViewportEvents(visible);
+        emitViewportEvents(visible);
+
+        expect(core.store.state.hasViewportChanged).toBe(false);
+        expect(viewportChangeEmit()).toHaveBeenCalledTimes(1);
+        expect(objectsInViewportEmit()).toHaveBeenCalledTimes(1);
+        expect(objectsInViewportEmit()).toHaveBeenCalledWith(visible);
+
+        core.store.state.hasViewportChanged = true;
+        emitViewportEvents(visible);
+
+        expect(viewportChangeEmit()).toHaveBeenCalledTimes(2);
+        expect(objectsInViewportEmit()).toHaveBeenCalledTimes(2);
+      });
+
+      it('emits objectsInViewportChange without a viewport change when the visible objects change', () => {
+        core.store.state.hasViewportChanged = true;
+        emitViewportEvents([{ id: 'a' }]);
+
+        const visible = [{ id: 'a' }, { id: 'b' }];
+        emitViewportEvents(visible);
+
+        expect(viewportChangeEmit()).toHaveBeenCalledTimes(1);
+        expect(objectsInViewportEmit()).toHaveBeenCalledTimes(2);
+        expect(objectsInViewportEmit()).toHaveBeenLastCalledWith(visible);
+      });
+
+      it('does not emit objectsInViewportChange for an empty canvas', () => {
+        core.store.totalObjectCount = 0;
+        core.store.state.hasViewportChanged = true;
+
+        emitViewportEvents([]);
+
+        expect(viewportChangeEmit()).toHaveBeenCalledTimes(1);
+        expect(objectsInViewportEmit()).not.toHaveBeenCalled();
+      });
+    });
+
     it('emitObjectsChange emits empty arrays when no objects map exists', () => {
       core.store.objects = null;
 
@@ -3116,6 +3180,7 @@ describe('UpmadeEngine', () => {
 
       await engine.removeObject(object);
 
+      expect(core.store.objects.removeById).toHaveBeenCalledWith(object.id);
       expect((engine as any).objectsChange.emit).toHaveBeenCalled();
     });
 

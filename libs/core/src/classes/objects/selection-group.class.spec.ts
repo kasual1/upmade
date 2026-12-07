@@ -35,6 +35,7 @@ describe('UpmadeSelectionGroup', () => {
         filter: (predicate: (obj: UpmadeBaseObject<HTMLElement>) => boolean) => {
           return mockObjectsStore.filter(predicate);
         },
+        findById: (id: string) => mockObjectsStore.find(obj => obj.id === id),
       });
       // Copy current items from mockObjectsStore
       mockObjectsStore.forEach(item => arr.push(item));

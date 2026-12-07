@@ -27,6 +27,7 @@ describe('UpmadeGroup', () => {
         filter: (predicate: (obj: UpmadeBaseObject<HTMLElement>) => boolean) => {
           return mockObjectsStore.filter(predicate);
         },
+        findById: (id: string) => mockObjectsStore.find(obj => obj.id === id),
       });
       mockObjectsStore.forEach(item => arr.push(item));
       return arr;

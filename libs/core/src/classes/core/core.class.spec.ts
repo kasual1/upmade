@@ -83,9 +83,12 @@ describe('UpmadeCore', () => {
       isReady: false,
       initialize: jest.fn().mockResolvedValue(undefined),
       insert: jest.fn().mockReturnValue(true),
-      findById: jest.fn(),
+      // findById(id) resolves like filter(o => o.id === id)[0].
+      findById: jest.fn((id: string) => mockObjectsMap.filter((o: { id: string }) => o.id === id)?.[0]),
       update: jest.fn().mockReturnValue(true),
       remove: jest.fn(),
+      // removeById(id) is remove(o => o.id === id) without the scan.
+      removeById: jest.fn((id: string) => mockObjectsMap.remove((o: { id: string }) => o.id === id)),
       filter: jest.fn().mockReturnValue([]),
       allObjects: jest.fn().mockReturnValue([]),
       query: jest.fn().mockReturnValue([]),
@@ -176,6 +179,9 @@ describe('UpmadeCore', () => {
       get objects() { return this.state.objects; },
       allObjects: [],
       allNonSelectionObjects: [],
+      findObjectById(id: string) {
+        return this.allObjects.find((object: { id: string }) => object.id === id) ?? null;
+      },
       selectedObjects: [],
       selectionGroup: null,
       selectionBox: null,

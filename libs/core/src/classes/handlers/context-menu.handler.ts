@@ -190,7 +190,7 @@ export class UpmadeContextMenuHandler extends UpmadeBaseHandler {
     }
 
     if (objectId) {
-      const targetObject = this._core.store.allObjects.find(obj => obj.id === objectId);
+      const targetObject = this._core.store.findObjectById(objectId);
       if (targetObject && !(targetObject instanceof UpmadeSelectionGroup) && !(targetObject instanceof UpmadeSelectionBox)) {
         const selectionGroup = UpmadeSelectionGroup.create(this._core);
         selectionGroup.addOrRemove(targetObject);

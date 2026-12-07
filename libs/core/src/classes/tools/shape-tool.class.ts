@@ -286,7 +286,7 @@ export class UpmadeShapeTool extends UpmadeBaseTool {
     // Compare in screen space
     if (this.currentShape.width < 10 && this.currentShape.height < 10) {
       const shapeId = this.currentShape.id;
-      this._core.store.objects.remove(o => o.id === shapeId);
+      this._core.store.objects.removeById(shapeId);
     } else {
       this.currentShape.zIndex = this._core.store.currentZIndex;
       this._core.store.objects.update(this.currentShape);

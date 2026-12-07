@@ -137,7 +137,8 @@ describe('UpmadeAnchorManager', () => {
     mockObjectsMap = {
       filter: jest.fn().mockReturnValue([]),
       update: jest.fn().mockReturnValue(true),
-      findById: jest.fn((id: string) => knownObjects.get(id)),
+      // Consistent with the objects the tests expose through filter().
+      findById: jest.fn((id: string) => knownObjects.get(id) ?? mockObjectsMap.filter((o: any) => o.id === id)?.[0]),
     };
 
     mockState = {
@@ -154,6 +155,9 @@ describe('UpmadeAnchorManager', () => {
         get objects() { return mockState.objects; },
         allObjects: [],
         allNonSelectionObjects: [],
+        findNonSelectionObjectById(id: string) {
+          return this.allNonSelectionObjects.find((object: { id: string }) => object.id === id) ?? null;
+        },
         selectionGroup: null,
         get currentZIndex() { return 1; },
       },

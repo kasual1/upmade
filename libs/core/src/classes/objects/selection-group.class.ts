@@ -57,7 +57,8 @@ export class UpmadeSelectionGroup extends UpmadeBaseObject<HTMLElement> {
 
   // Cached objects array - invalidated when objectIds changes
   private _cachedObjects: UpmadeBaseObject<any>[] | null = null;
-  private _cachedObjectIdsHash: string = '';
+  /** Copy of the object IDs `_cachedObjects` was resolved for (the ID array can be changed in place). */
+  private _cachedObjectIdsHash: string[] = [];
 
   // Store snapshots of object state for transformations (rotation, resize)
   unchangedObjectSnapshots: Map<string, UnchangedObjectSnapshot> = new Map();
@@ -120,20 +121,36 @@ export class UpmadeSelectionGroup extends UpmadeBaseObject<HTMLElement> {
    * @returns Array of UpmadeBaseObject instances corresponding to the stored IDs
    */
   get objects(): UpmadeBaseObject<any>[] {
-    const currentHash = this._objectIds.join(',');
-    if (this._cachedObjects !== null && this._cachedObjectIdsHash === currentHash) {
+    const ids = this._objectIds;
+    if (this._cachedObjects !== null && UpmadeSelectionGroup.sameIds(ids, this._cachedObjectIdsHash)) {
       return this._cachedObjects;
     }
 
-    const idSet = new Set(this._objectIds);
-    const foundObjects = this._core.store.objects.filter(obj => idSet.has(obj.id));
-    // Preserve the original order from objectIds
-    const objectMap = new Map(foundObjects.map(obj => [obj.id, obj]));
-    this._cachedObjects = this._objectIds
-      .map(id => objectMap.get(id))
-      .filter((obj): obj is UpmadeBaseObject<any> => obj !== undefined);
-    this._cachedObjectIdsHash = currentHash;
+    // Look the objects up by ID, preserving the order of objectIds
+    const objects = this._core.store.objects;
+    const found: UpmadeBaseObject<any>[] = [];
+    for (const id of ids) {
+      const object = objects.findById(id);
+      if (object !== undefined) {
+        found.push(object);
+      }
+    }
+    this._cachedObjects = found;
+    this._cachedObjectIdsHash = ids.slice();
     return this._cachedObjects;
+  }
+
+  /** Whether two ID lists are equal element by element. */
+  private static sameIds(a: string[], b: string[]): boolean {
+    if (a.length !== b.length) {
+      return false;
+    }
+    for (let i = 0; i < a.length; i++) {
+      if (a[i] !== b[i]) {
+        return false;
+      }
+    }
+    return true;
   }
 
   private syncChildSelectionState(children: UpmadeBaseObject<any>[]): void {

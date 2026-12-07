@@ -328,6 +328,9 @@ export class UpmadeText extends UpmadeBaseObject<HTMLDivElement> {
           this.translateY += rotatedDeltaY - deltaHeight;
         }
       }
+
+      // The measured size is not persisted here; the spatial index must still follow it.
+      this.refreshSpatialIndex();
     }
   }
 

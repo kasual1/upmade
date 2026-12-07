@@ -10,6 +10,7 @@ import { UpmadeZOrderHelper } from '../../helpers/z-order.helper';
 import { UpmadeEmbeddedObject } from '../../interfaces/embedded-object.interface';
 import { StateChangeListener, StatePropertyKey } from '../../types/state.types';
 import { UpmadeObjectMap } from '../structures/object-map.structure';
+import { UpmadeQuadtree } from '../structures/quadtree.structure';
 import { UpmadeBaseObject } from '../objects/base-object.class';
 import { UpmadeGroup } from '../objects/group.class';
 
@@ -74,7 +75,8 @@ export class UpmadeStore {
    * @returns The next z-index value to use for new objects
    */
   get currentZIndex() {
-    return Math.max(0, ...this.objects.filter(o => !(o instanceof UpmadeSelectionGroup) && !(o instanceof UpmadeSelectionBox)).map(o => o.zIndex)) + 1;
+    // The object map keeps the highest zIndex of its non-selection objects, so this is O(1).
+    return Math.max(0, this.objects.maxZIndex) + 1;
   }
 
   /**
@@ -148,7 +150,31 @@ export class UpmadeStore {
    * @returns Array of matching objects, sorted by z-index ascending
    */
   getObjectsInViewport(padding: number = 0): UpmadeBaseObject<Element>[] {
-    const viewportBounds = {
+    return this.objects.query(this.getViewportQueryBounds(padding)).sort(UpmadeZOrderHelper.compareStackOrder);
+  }
+
+  /**
+   * Returns the objects of `candidates` that `getObjectsInViewport()` (without padding) would return, in the same
+   * order, given that `candidates` is the result of `getObjectsInViewport(padding)` for some `padding >= 0`.
+   * Lets a caller that already queried a padded viewport skip a second index query.
+   * @param candidates - The result of `getObjectsInViewport(padding)` for the current viewport
+   * @param padding - The padding `candidates` was queried with
+   * @returns The objects in the unpadded viewport, sorted by z-index ascending
+   */
+  filterObjectsInViewport(candidates: UpmadeBaseObject<Element>[], padding: number): UpmadeBaseObject<Element>[] {
+    if (padding === 0) {
+      return candidates.slice();
+    }
+    if (!(padding > 0) || !Number.isFinite(padding)) {
+      return this.getObjectsInViewport();
+    }
+    const bounds = this.getViewportQueryBounds(0);
+    return candidates.filter(object => UpmadeQuadtree.intersects(object.rotatedBoundingBox, bounds));
+  }
+
+  /** The range `getObjectsInViewport(padding)` queries. */
+  private getViewportQueryBounds(padding: number): { x: number; y: number; z: number; width: number; height: number; depth: number } {
+    return {
       x: -this._state.translateX / this._state.scale - padding,
       y: -this._state.translateY / this._state.scale - padding,
       z: this._state.scale,
@@ -156,8 +182,33 @@ export class UpmadeStore {
       height: this._state.viewportHeight / this._state.scale + padding * 2,
       depth: 100,
     };
+  }
 
-    return this.objects.query(viewportBounds).sort(UpmadeZOrderHelper.compareStackOrder);
+  /**
+   * Finds an object by ID among `allObjects` (so, with viewport boundaries set, only among the objects within
+   * them), like `allObjects.find(o => o.id === id)` without building the list.
+   * @param id - The ID of the object
+   * @returns The object, or null when there is none
+   */
+  findObjectById(id: string): UpmadeBaseObject<Element> | null {
+    const object = this.objects.findById(id);
+    if (!object) {
+      return null;
+    }
+    if (this.hasViewportBoundaries && !UpmadeQuadtree.intersects(object.rotatedBoundingBox, this.viewportBoundaryBounds)) {
+      return null;
+    }
+    return object;
+  }
+
+  /**
+   * Like `allNonSelectionObjects.find(o => o.id === id)`, without building the list.
+   * @param id - The ID of the object
+   * @returns The object, or null when there is none or it is a selection group or box
+   */
+  findNonSelectionObjectById(id: string): UpmadeBaseObject<Element> | null {
+    const object = this.findObjectById(id);
+    return object && !(object instanceof UpmadeSelectionGroup) && !(object instanceof UpmadeSelectionBox) ? object : null;
   }
 
   /**

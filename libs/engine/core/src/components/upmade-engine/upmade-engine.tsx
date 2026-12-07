@@ -1258,8 +1258,7 @@ export class UpmadeEngine implements UpmadeEngineHost {
    */
   @Method()
   async getObjectById<T extends UpmadeBaseObject>(id: string): Promise<T | null> {
-    const object = this.core.store.allObjects.find(obj => obj.id === id) as T | undefined;
-    return object || null;
+    return (this.core.store.findObjectById(id) as T | null) || null;
   }
 
   /** Returns all objects on the canvas across all layers. */
@@ -1405,7 +1404,7 @@ export class UpmadeEngine implements UpmadeEngineHost {
 
     this.core.deselectAllObjects();
 
-    objectsMap.remove(o => o.id === object.id);
+    objectsMap.removeById(object.id);
     this.core.rerender();
     this.emitObjectsChange();
     this.emitObjectsRemoved([object]);
@@ -2684,6 +2683,10 @@ export class UpmadeEngine implements UpmadeEngineHost {
   private _workspacesRevision: number = 0;
   /** Embedded objects rendered by the previous render, by id, so they can be unmounted even after they were deleted. */
   private _previousVisibleDynamicObjects: Map<string, { unmount(): void }> = new Map();
+  /** Whether a viewport change was ever rendered; until then objectsInViewportChange only follows viewport changes. */
+  private _hasViewportEverChanged: boolean = false;
+  /** IDs of the objects last emitted with objectsInViewportChange, in order. */
+  private _lastObjectsInViewportIds: string[] | null = null;
   private _revealedImageKeys: Set<string> = new Set();
   /** Owners whose titlebar plays the appear animation with them, see `resolveAppearingTitlebarOwners`. */
   private _appearingTitlebarOwners: Set<string> = new Set();
@@ -3446,7 +3449,50 @@ export class UpmadeEngine implements UpmadeEngineHost {
 
   emitObjectsInViewportChange() {
     const visibleObjects = this.core.store.objectsInViewport;
+    this._lastObjectsInViewportIds = visibleObjects.map(object => object.id);
     this.objectsInViewportChange.emit(visibleObjects);
+  }
+
+  /**
+   * Emits `viewportChange` once per viewport change (pan, zoom, resize: whatever sets `hasViewportChanged`, which is
+   * consumed here), and `objectsInViewportChange` with it or, once the viewport has changed at least once, whenever
+   * the objects in the viewport differ from the last emitted ones. Reuses the objects render() queried.
+   * @param visibleObjects - The result of `store.getObjectsInViewport(padding)` of this render
+   * @param padding - The padding `visibleObjects` was queried with
+   */
+  private emitViewportEvents(visibleObjects: UpmadeBaseObject<any>[], padding: number): void {
+    const state = this.core.store.state;
+    const viewportChanged = state.hasViewportChanged;
+    if (viewportChanged) {
+      state.hasViewportChanged = false;
+      this._hasViewportEverChanged = true;
+      this.viewportChange.emit(this.viewport.getViewport());
+    }
+
+    if (!this._hasViewportEverChanged) {
+      return;
+    }
+
+    const objectsInViewport = this.core.store.filterObjectsInViewport(visibleObjects, padding);
+    if (!viewportChanged && this.hasSameIds(objectsInViewport, this._lastObjectsInViewportIds)) {
+      return;
+    }
+    if (this.core.store.totalObjectCount > 0) {
+      this._lastObjectsInViewportIds = objectsInViewport.map(object => object.id);
+      this.objectsInViewportChange.emit(objectsInViewport);
+    }
+  }
+
+  private hasSameIds(objects: UpmadeBaseObject<any>[], ids: string[] | null): boolean {
+    if (ids === null || objects.length !== ids.length) {
+      return false;
+    }
+    for (let i = 0; i < objects.length; i++) {
+      if (objects[i].id !== ids[i]) {
+        return false;
+      }
+    }
+    return true;
   }
 
   private _registerStateChangeListeners() {
@@ -3642,7 +3688,8 @@ export class UpmadeEngine implements UpmadeEngineHost {
     const titlebarManager = this.core.objectTitlebarManager;
     const titlebarMetrics = titlebarManager.getMetrics(computedStyle);
     // Titlebars hang above their objects, so the render query is widened while titlebars are configured.
-    const visibleObjects = this.core.store.getObjectsInViewport(titlebarManager.getCullingPadding(titlebarMetrics));
+    const cullingPadding = titlebarManager.getCullingPadding(titlebarMetrics);
+    const visibleObjects = this.core.store.getObjectsInViewport(cullingPadding);
     // Objects that app code or agents just inserted, with their stagger index.
     const appear = this.core.objectAppearManager.resolve(
       visibleObjects,
@@ -3721,12 +3768,7 @@ export class UpmadeEngine implements UpmadeEngineHost {
 
     this.core.cursorManager.applyCursor();
 
-    if (this.core.store.state.hasViewportChanged) {
-      this.viewportChange.emit(this.viewport.getViewport());
-      if (this.core.store.totalObjectCount > 0) {
-        this.emitObjectsInViewportChange();
-      }
-    }
+    this.emitViewportEvents(visibleObjects, cullingPadding);
 
     return (
       <Host>

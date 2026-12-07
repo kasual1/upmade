@@ -387,7 +387,7 @@ export class UpmadeObjectMap<T extends UpmadeBaseObject<any>> {
     );
 
     for (const group of orphanedGroups) {
-      this.quadtree.remove(o => o.id === group.id);
+      this.quadtree.removeById(group.id);
       this._idMap.delete(group.id);
 
       if (this._objectsMap) {
@@ -507,7 +507,14 @@ export class UpmadeObjectMap<T extends UpmadeBaseObject<any>> {
         width: Infinity,
         height: Infinity,
       },
-      8
+      8,
+      {
+        // Selection frames change their geometry in many places without telling the map; there are only a
+        // few, so every query tests their current bounds instead of indexing them.
+        alwaysScan: object => object instanceof UpmadeSelectionGroup || object instanceof UpmadeSelectionBox,
+        // Feeds `maxZIndex` (store.currentZIndex), which ignores selection frames.
+        countsForZIndex: object => !(object instanceof UpmadeSelectionGroup) && !(object instanceof UpmadeSelectionBox),
+      },
     );
   }
 
@@ -792,7 +799,7 @@ export class UpmadeObjectMap<T extends UpmadeBaseObject<any>> {
         existingObject.unmount();
       }
 
-      this.quadtree.remove(o => o.id === objectId);
+      this.quadtree.removeById(objectId);
       this._idMap.delete(objectId);
     });
 
@@ -1239,19 +1246,39 @@ export class UpmadeObjectMap<T extends UpmadeBaseObject<any>> {
     }
     this.markUndoBoundary();
     for (const object of objectsToRemove) {
-      this.quadtree.remove(o => o.id === object.id);
-      this._idMap.delete(object.id);
+      this.removeOne(object);
+    }
+  }
 
-      if (this._objectsMap && this.isPersistable(object)) {
-        const routed = this.routedOrigin(object.id);
-        if (routed && this._transactionDepth > 0) {
-          this._deferredRoutedWrites.set(object.id, routed);
-          continue;
-        }
-        this._ydoc?.transact(() => {
-          this._objectsMap?.delete(object.id);
-        }, routed ?? this.writeOrigin);
+  /**
+   * Removes the object with the given ID from both the spatial index and the Yjs map, like
+   * `remove(o => o.id === id)` without scanning every object.
+   *
+   * @param id - The ID of the object to remove
+   */
+  removeById(id: string): void {
+    const object = this.quadtree.get(id);
+    if (!object) {
+      return;
+    }
+    this.markUndoBoundary();
+    this.removeOne(object);
+  }
+
+  /** Removes one object from the index and the Yjs map (see `remove`). */
+  private removeOne(object: T): void {
+    this.quadtree.removeById(object.id);
+    this._idMap.delete(object.id);
+
+    if (this._objectsMap && this.isPersistable(object)) {
+      const routed = this.routedOrigin(object.id);
+      if (routed && this._transactionDepth > 0) {
+        this._deferredRoutedWrites.set(object.id, routed);
+        return;
       }
+      this._ydoc?.transact(() => {
+        this._objectsMap?.delete(object.id);
+      }, routed ?? this.writeOrigin);
     }
   }
 
@@ -1270,7 +1297,7 @@ export class UpmadeObjectMap<T extends UpmadeBaseObject<any>> {
     if (!this._idMap.has(objectId)) {
       return;
     }
-    this.quadtree.remove(o => o.id === objectId);
+    this.quadtree.removeById(objectId);
     this._idMap.delete(objectId);
     if (this._localActiveDrawingObjectId === objectId) {
       this._localActiveDrawingObjectId = null;
@@ -1338,6 +1365,25 @@ export class UpmadeObjectMap<T extends UpmadeBaseObject<any>> {
    */
   query(range: { x: number; y: number; z: number; width: number; height: number; depth?: number }): T[] {
     return this.quadtree.query(range);
+  }
+
+  /**
+   * Tells the spatial index that the geometry of a stored object changed in place (e.g. a text measured its
+   * content), without persisting anything or changing the object order. No-op for objects that are not the
+   * stored instance.
+   *
+   * @param object - The object whose position, size or rotation changed
+   */
+  refreshIndex(object: T): void {
+    this.quadtree.refresh(object);
+  }
+
+  /**
+   * Highest zIndex among the stored objects other than selection groups and boxes (`-Infinity` when there are
+   * none, `NaN` when one of them is not a number), as of their last insert or update.
+   */
+  get maxZIndex(): number {
+    return this.quadtree.maxZIndex;
   }
 
   /**

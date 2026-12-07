@@ -67,6 +67,7 @@ describe('UpmadeShapeTool', () => {
       insert: jest.fn(),
       update: jest.fn(),
       remove: jest.fn(),
+      removeById: jest.fn(),
       setActiveDrawingObject: jest.fn(),
       stopUndoCapturing: jest.fn(),
       transaction: jest.fn((cb: () => void) => cb()),
@@ -683,7 +684,7 @@ describe('UpmadeShapeTool', () => {
       // Finish drawing
       tool.handlePointerUp(createMouseEvent());
 
-      expect(mockObjectsMap.remove).toHaveBeenCalledWith(expect.any(Function));
+      expect(mockObjectsMap.removeById).toHaveBeenCalledWith(mockCreatedShape.id);
       expect(mockCore.engine.emitObjectsChange).not.toHaveBeenCalled();
       expect(mockCore.selectObjects).not.toHaveBeenCalled();
       expect(mockCore.rerender).toHaveBeenCalled();
@@ -696,7 +697,7 @@ describe('UpmadeShapeTool', () => {
 
       tool.handlePointerUp(createMouseEvent());
 
-      expect(mockObjectsMap.remove).not.toHaveBeenCalled();
+      expect(mockObjectsMap.removeById).not.toHaveBeenCalled();
       expect(mockCore.selectObjects).toHaveBeenCalledWith([mockCreatedShape]);
     });
 
@@ -707,7 +708,7 @@ describe('UpmadeShapeTool', () => {
 
       tool.handlePointerUp(createMouseEvent());
 
-      expect(mockObjectsMap.remove).not.toHaveBeenCalled();
+      expect(mockObjectsMap.removeById).not.toHaveBeenCalled();
       expect(mockCore.selectObjects).toHaveBeenCalledWith([mockCreatedShape]);
     });
 
@@ -718,7 +719,7 @@ describe('UpmadeShapeTool', () => {
 
       tool.handlePointerUp(createMouseEvent());
 
-      expect(mockObjectsMap.remove).not.toHaveBeenCalled();
+      expect(mockObjectsMap.removeById).not.toHaveBeenCalled();
       expect(mockCore.selectObjects).toHaveBeenCalledWith([mockCreatedShape]);
     });
 
@@ -778,7 +779,7 @@ describe('UpmadeShapeTool', () => {
 
       tool.handlePointerUp(createTouchEvent());
 
-      expect(mockObjectsMap.remove).toHaveBeenCalled();
+      expect(mockObjectsMap.removeById).toHaveBeenCalled();
       expect(mockCore.selectObjects).not.toHaveBeenCalled();
     });
 
@@ -842,7 +843,7 @@ describe('UpmadeShapeTool', () => {
 
       // 3. Pointer up - shape too small, removed
       tool.handlePointerUp(createMouseEvent());
-      expect(mockObjectsMap.remove).toHaveBeenCalled();
+      expect(mockObjectsMap.removeById).toHaveBeenCalled();
       expect(mockCore.selectObjects).not.toHaveBeenCalled();
       expect(mockCore.rerender).toHaveBeenCalled();
     });

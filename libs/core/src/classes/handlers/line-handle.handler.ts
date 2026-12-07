@@ -202,7 +202,7 @@ export class UpmadeLineHandleHandler extends UpmadeBaseHandler {
         this.updateLineEndpoint(line, localCoords.x, localCoords.y, this.initialEndX, this.initialEndY);
 
         // Calculate edge intersection point using AnchorManager to support curves
-        const targetObject = this._core.store.allNonSelectionObjects.find(obj => obj.id === snapTarget.objectId);
+        const targetObject = this._core.store.findNonSelectionObjectById(snapTarget.objectId);
         let edgeX: number | undefined;
         let edgeY: number | undefined;
         let t: number | undefined;
@@ -263,7 +263,7 @@ export class UpmadeLineHandleHandler extends UpmadeBaseHandler {
         this.updateLineEndpoint(line, this.initialStartX, this.initialStartY, localCoords.x, localCoords.y);
 
         // Calculate edge intersection point using AnchorManager to support curves
-        const targetObject = this._core.store.allNonSelectionObjects.find(obj => obj.id === snapTarget.objectId);
+        const targetObject = this._core.store.findNonSelectionObjectById(snapTarget.objectId);
         let edgeX: number | undefined;
         let edgeY: number | undefined;
         let t: number | undefined;

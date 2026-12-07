@@ -125,6 +125,9 @@ describe('UpmadeLineHandleHandler', () => {
         get allNonSelectionObjects() {
           return [];
         },
+        findNonSelectionObjectById(id: string) {
+          return this.allNonSelectionObjects.find((object: { id: string }) => object.id === id) ?? null;
+        },
         offsetX: 0,
         offsetY: 0,
       },

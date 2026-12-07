@@ -107,6 +107,23 @@ describe('UpmadeStore', () => {
 
       expect(store.currentZIndex).toBe(4);
     });
+
+    it('follows zIndex changes and removals reported to the object map', () => {
+      const low = new UpmadeBaseObject<Element>();
+      low.zIndex = 2;
+      const high = new UpmadeBaseObject<Element>();
+      high.zIndex = 8;
+      mockState.objects.insert(low);
+      mockState.objects.insert(high);
+      expect(store.currentZIndex).toBe(9);
+
+      high.zIndex = 1;
+      mockState.objects.update(high, { skipReindex: true });
+      expect(store.currentZIndex).toBe(3);
+
+      mockState.objects.removeById(low.id);
+      expect(store.currentZIndex).toBe(2);
+    });
   });
 
   describe('totalObjectCount', () => {
@@ -887,6 +904,65 @@ describe('UpmadeStore', () => {
       store.getObjectsInViewport(17);
 
       expect(query).toHaveBeenCalledWith({ x: 33, y: -42, z: 2, width: 534, height: 434, depth: 100 });
+    });
+  });
+
+  describe('filterObjectsInViewport', () => {
+    const createAt = (x: number, y: number, zIndex: number) => {
+      const object = new UpmadeBaseObject<Element>();
+      object.translateX = x;
+      object.translateY = y;
+      object.scale = 1;
+      object.width = 10;
+      object.height = 10;
+      object.zIndex = zIndex;
+      return object;
+    };
+
+    it('returns what getObjectsInViewport() returns, from a padded result', () => {
+      mockState.scale = 2;
+      mockState.translateX = -100;
+      mockState.translateY = 50;
+      // Inside, at the left edge of the padding, and far away.
+      const objects = [createAt(100, 0, 3), createAt(40, 0, 1), createAt(60, 10, 2), createAt(5000, 5000, 4)];
+      objects.forEach(object => mockState.objects.insert(object));
+
+      const padded = store.getObjectsInViewport(30);
+      expect(padded).toHaveLength(3);
+      expect(store.getObjectsInViewport()).toHaveLength(2);
+
+      expect(store.filterObjectsInViewport(padded, 30)).toEqual(store.getObjectsInViewport());
+      expect(store.filterObjectsInViewport(padded, 0)).toEqual(padded);
+    });
+  });
+
+  describe('findObjectById', () => {
+    it('finds stored objects, only within the viewport boundaries when they are set', () => {
+      const object = new UpmadeBaseObject<Element>();
+      object.translateX = 500;
+      object.translateY = 0;
+      object.scale = 1;
+      object.width = 10;
+      object.height = 10;
+      mockState.objects.insert(object);
+
+      expect(store.findObjectById(object.id)).toBe(object);
+      expect(store.findObjectById('missing')).toBeNull();
+
+      mockState.viewportBoundaryLeft = 0;
+      mockState.viewportBoundaryRight = 100;
+      mockState.viewportBoundaryTop = -Infinity;
+      mockState.viewportBoundaryBottom = Infinity;
+      expect(store.allObjects.find(o => o.id === object.id)).toBeUndefined();
+      expect(store.findObjectById(object.id)).toBeNull();
+    });
+
+    it('skips selection objects in findNonSelectionObjectById', () => {
+      const selectionGroup = new UpmadeSelectionGroup();
+      mockState.objects.insert(selectionGroup);
+
+      expect(store.findObjectById(selectionGroup.id)).toBe(selectionGroup);
+      expect(store.findNonSelectionObjectById(selectionGroup.id)).toBeNull();
     });
   });
 });

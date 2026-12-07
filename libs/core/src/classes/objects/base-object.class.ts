@@ -108,14 +108,52 @@ export class UpmadeBaseObject<T extends Element = HTMLElement | SVGElement> impl
    * @returns The bounding box accounting for rotation
    */
   get rotatedBoundingBox(): UpmadeBoundingBox {
-    const polygon = this.rotatedPolygon;
-    const xValues = [polygon.topLeft.x, polygon.topRight.x, polygon.bottomRight.x, polygon.bottomLeft.x];
-    const yValues = [polygon.topLeft.y, polygon.topRight.y, polygon.bottomRight.y, polygon.bottomLeft.y];
+    let minX: number;
+    let maxX: number;
+    let minY: number;
+    let maxY: number;
 
-    const minX = Math.min(...xValues);
-    const maxX = Math.max(...xValues);
-    const minY = Math.min(...yValues);
-    const maxY = Math.max(...yValues);
+    if (UpmadeBaseObject.hasBaseRotatedPolygon(this)) {
+      // Same arithmetic as `rotatedPolygon`, without building the polygon.
+      const cx = this.translateX + this.totalWidth / 2 / this.scale;
+      const cy = this.translateY + this.totalHeight / 2 / this.scale;
+      const angle = this.rotation;
+      const cos = Math.cos(angle);
+      const sin = Math.sin(angle);
+
+      const adjustedWidth = this.totalWidth / this.scale;
+      const adjustedHeight = this.totalHeight / this.scale;
+
+      const x1 = this.translateX;
+      const y1 = this.translateY;
+      const x2 = x1 + adjustedWidth;
+      const y2 = y1 + adjustedHeight;
+
+      const dx1 = x1 - cx;
+      const dx2 = x2 - cx;
+      const dy1 = y1 - cy;
+      const dy2 = y2 - cy;
+
+      const topLeftX = cos * dx1 - sin * dy1 + cx;
+      const topRightX = cos * dx2 - sin * dy1 + cx;
+      const bottomRightX = cos * dx2 - sin * dy2 + cx;
+      const bottomLeftX = cos * dx1 - sin * dy2 + cx;
+      const topLeftY = sin * dx1 + cos * dy1 + cy;
+      const topRightY = sin * dx2 + cos * dy1 + cy;
+      const bottomRightY = sin * dx2 + cos * dy2 + cy;
+      const bottomLeftY = sin * dx1 + cos * dy2 + cy;
+
+      minX = Math.min(topLeftX, topRightX, bottomRightX, bottomLeftX);
+      maxX = Math.max(topLeftX, topRightX, bottomRightX, bottomLeftX);
+      minY = Math.min(topLeftY, topRightY, bottomRightY, bottomLeftY);
+      maxY = Math.max(topLeftY, topRightY, bottomRightY, bottomLeftY);
+    } else {
+      const polygon = this.rotatedPolygon;
+      minX = Math.min(polygon.topLeft.x, polygon.topRight.x, polygon.bottomRight.x, polygon.bottomLeft.x);
+      maxX = Math.max(polygon.topLeft.x, polygon.topRight.x, polygon.bottomRight.x, polygon.bottomLeft.x);
+      minY = Math.min(polygon.topLeft.y, polygon.topRight.y, polygon.bottomRight.y, polygon.bottomLeft.y);
+      maxY = Math.max(polygon.topLeft.y, polygon.topRight.y, polygon.bottomRight.y, polygon.bottomLeft.y);
+    }
 
     return {
       x: minX,
@@ -124,6 +162,31 @@ export class UpmadeBaseObject<T extends Element = HTMLElement | SVGElement> impl
       width: maxX - minX,
       height: maxY - minY,
     };
+  }
+
+  /** Per prototype: whether `rotatedPolygon` is the base implementation (so `rotatedBoundingBox` can inline it). */
+  private static readonly _baseRotatedPolygonByPrototype = new WeakMap<object, boolean>();
+
+  /**
+   * Whether an object uses the base `rotatedPolygon` getter (not overridden by a subclass or on the instance).
+   */
+  private static hasBaseRotatedPolygon(object: UpmadeBaseObject<any>): boolean {
+    if (Object.prototype.hasOwnProperty.call(object, 'rotatedPolygon')) {
+      return false;
+    }
+    const prototype = Object.getPrototypeOf(object);
+    let result = UpmadeBaseObject._baseRotatedPolygonByPrototype.get(prototype);
+    if (result === undefined) {
+      let owner = prototype;
+      let descriptor: PropertyDescriptor | undefined;
+      while (owner && !(descriptor = Object.getOwnPropertyDescriptor(owner, 'rotatedPolygon'))) {
+        owner = Object.getPrototypeOf(owner);
+      }
+      const baseDescriptor = Object.getOwnPropertyDescriptor(UpmadeBaseObject.prototype, 'rotatedPolygon');
+      result = !!descriptor && !!baseDescriptor && descriptor.get === baseDescriptor.get;
+      UpmadeBaseObject._baseRotatedPolygonByPrototype.set(prototype, result);
+    }
+    return result;
   }
 
   /**
@@ -167,9 +230,9 @@ export class UpmadeBaseObject<T extends Element = HTMLElement | SVGElement> impl
    * @returns The leftmost X coordinate of the rotated object
    */
   get minXRotated(): number {
-    const corners = [this.rotatedPolygon.topLeft.x, this.rotatedPolygon.topRight.x, this.rotatedPolygon.bottomRight.x, this.rotatedPolygon.bottomLeft.x];
+    const polygon = this.rotatedPolygon;
 
-    return Math.min(...corners);
+    return Math.min(polygon.topLeft.x, polygon.topRight.x, polygon.bottomRight.x, polygon.bottomLeft.x);
   }
 
   /**
@@ -177,9 +240,9 @@ export class UpmadeBaseObject<T extends Element = HTMLElement | SVGElement> impl
    * @returns The topmost Y coordinate of the rotated object
    */
   get minYRotated(): number {
-    const corners = [this.rotatedPolygon.topLeft.y, this.rotatedPolygon.topRight.y, this.rotatedPolygon.bottomRight.y, this.rotatedPolygon.bottomLeft.y];
+    const polygon = this.rotatedPolygon;
 
-    return Math.min(...corners);
+    return Math.min(polygon.topLeft.y, polygon.topRight.y, polygon.bottomRight.y, polygon.bottomLeft.y);
   }
 
   /**
@@ -187,9 +250,9 @@ export class UpmadeBaseObject<T extends Element = HTMLElement | SVGElement> impl
    * @returns The rightmost X coordinate of the rotated object
    */
   get maxXRotated(): number {
-    const corners = [this.rotatedPolygon.topLeft.x, this.rotatedPolygon.topRight.x, this.rotatedPolygon.bottomRight.x, this.rotatedPolygon.bottomLeft.x];
+    const polygon = this.rotatedPolygon;
 
-    return Math.max(...corners);
+    return Math.max(polygon.topLeft.x, polygon.topRight.x, polygon.bottomRight.x, polygon.bottomLeft.x);
   }
 
   /**
@@ -197,9 +260,9 @@ export class UpmadeBaseObject<T extends Element = HTMLElement | SVGElement> impl
    * @returns The bottommost Y coordinate of the rotated object
    */
   get maxYRotated(): number {
-    const corners = [this.rotatedPolygon.topLeft.y, this.rotatedPolygon.topRight.y, this.rotatedPolygon.bottomRight.y, this.rotatedPolygon.bottomLeft.y];
+    const polygon = this.rotatedPolygon;
 
-    return Math.max(...corners);
+    return Math.max(polygon.topLeft.y, polygon.topRight.y, polygon.bottomRight.y, polygon.bottomLeft.y);
   }
 
   /**
@@ -335,6 +398,15 @@ export class UpmadeBaseObject<T extends Element = HTMLElement | SVGElement> impl
     const deltaY = targetCenterY - objectCenterY;
 
     this.updatePosition(this.translateX + deltaX, this.translateY + deltaY);
+  }
+
+  /**
+   * Tells the object map's spatial index that this object's geometry changed in place, without persisting it.
+   * Call after changing the position, size or rotation of a stored object outside `update()`; no-op when this
+   * instance is not the stored one.
+   */
+  refreshSpatialIndex(): void {
+    this._core?.store?.state?.objects?.refreshIndex?.(this);
   }
 
   /**

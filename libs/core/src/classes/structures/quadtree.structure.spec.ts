@@ -380,3 +380,238 @@ describe('UpmadeQuadtree', () => {
     });
   });
 });
+
+/**
+ * Randomized check of the grid index against a brute-force model: the model keeps the insertion order the index
+ * documents (insert/reindex move an id to the end, update/refresh keep its place) and answers every query by
+ * filtering all objects by their live bounding box.
+ */
+describe('UpmadeQuadtree (randomized against brute force)', () => {
+  interface RandomObject {
+    id: string;
+    zIndex: number;
+    scanned: boolean;
+    countsZ: boolean;
+    rotatedBoundingBox: UpmadeBoundingBox;
+  }
+
+  const INFINITE_BOUNDS: UpmadeBoundingBox = { x: -Infinity, y: -Infinity, z: 0, width: Infinity, height: Infinity };
+
+  /** Small deterministic PRNG (mulberry32). */
+  const createRandom = (seed: number) => {
+    let a = seed >>> 0;
+    return (): number => {
+      a = (a + 0x6d2b79f5) >>> 0;
+      let t = a;
+      t = Math.imul(t ^ (t >>> 15), t | 1);
+      t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  };
+
+  const randomBox = (random: () => number, cellSize: number): UpmadeBoundingBox => {
+    const kind = random();
+    const coordinate = () => (random() - 0.5) * cellSize * 40;
+    if (kind < 0.02) {
+      return { x: NaN, y: coordinate(), z: 0, width: 10, height: 10 };
+    }
+    if (kind < 0.04) {
+      return { x: coordinate(), y: coordinate(), z: 0, width: Infinity, height: 10 };
+    }
+    if (kind < 0.06) {
+      // Huge: more cells than one object may occupy in the grid.
+      return { x: coordinate(), y: coordinate(), z: 0, width: cellSize * 30, height: cellSize * 30 };
+    }
+    if (kind < 0.08) {
+      return { x: coordinate(), y: coordinate(), z: 0, width: 0, height: random() * cellSize };
+    }
+    if (kind < 0.1) {
+      // Exactly on cell edges.
+      const x = Math.round(coordinate() / cellSize) * cellSize;
+      const y = Math.round(coordinate() / cellSize) * cellSize;
+      return { x, y, z: 0, width: cellSize, height: cellSize };
+    }
+    if (kind < 0.11) {
+      return { x: coordinate(), y: coordinate(), z: 0, width: -random() * cellSize, height: random() * cellSize };
+    }
+    const scale = kind < 0.7 ? cellSize / 2 : cellSize * 4;
+    return { x: coordinate(), y: coordinate(), z: 0, width: random() * scale, height: random() * scale };
+  };
+
+  const randomRange = (random: () => number, cellSize: number): UpmadeBoundingBox => {
+    const kind = random();
+    if (kind < 0.03) {
+      return INFINITE_BOUNDS;
+    }
+    if (kind < 0.05) {
+      return { x: NaN, y: 0, z: 0, width: 100, height: 100 };
+    }
+    if (kind < 0.1) {
+      // A point.
+      return { x: (random() - 0.5) * cellSize * 40, y: (random() - 0.5) * cellSize * 40, z: 0, width: 0, height: 0 };
+    }
+    const scale = kind < 0.6 ? cellSize * 3 : cellSize * 25;
+    return {
+      x: (random() - 0.5) * cellSize * 50,
+      y: (random() - 0.5) * cellSize * 50,
+      z: 0,
+      width: random() * scale,
+      height: random() * scale,
+    };
+  };
+
+  const ids = (objects: RandomObject[]) => objects.map(o => o.id);
+
+  const run = (seed: number, cellSize: number, operations: number) => {
+    const random = createRandom(seed);
+    const index = new UpmadeQuadtree<RandomObject>(INFINITE_BOUNDS, 8, {
+      cellSize,
+      alwaysScan: o => o.scanned,
+      countsForZIndex: o => o.countsZ,
+    });
+    // Model: id -> object, in index order.
+    let model: RandomObject[] = [];
+    let nextId = 0;
+
+    const pick = (): RandomObject | undefined => model[Math.floor(random() * model.length)];
+    const replaceInModel = (object: RandomObject, moveToEnd: boolean) => {
+      const at = model.findIndex(o => o.id === object.id);
+      if (moveToEnd) {
+        model.splice(at, 1);
+        model.push(object);
+      } else {
+        model[at] = object;
+      }
+    };
+
+    for (let step = 0; step < operations; step++) {
+      const op = random();
+      const target = pick();
+
+      if (op < 0.3 || !target) {
+        const object: RandomObject = {
+          id: `o${nextId++}`,
+          zIndex: Math.floor(random() * 50),
+          scanned: random() < 0.05,
+          countsZ: random() < 0.9,
+          rotatedBoundingBox: randomBox(random, cellSize),
+        };
+        expect(index.insert(object)).toBe(true);
+        model.push(object);
+      } else if (op < 0.45) {
+        // Move in place, then update with the same instance.
+        target.rotatedBoundingBox = randomBox(random, cellSize);
+        target.zIndex = Math.floor(random() * 50);
+        expect(index.update(target)).toBe(true);
+      } else if (op < 0.55) {
+        // Update with a new instance (like a remote change).
+        const copy = { ...target, rotatedBoundingBox: randomBox(random, cellSize) };
+        expect(index.update(copy)).toBe(true);
+        replaceInModel(copy, false);
+      } else if (op < 0.65) {
+        const copy = { ...target, rotatedBoundingBox: randomBox(random, cellSize), zIndex: Math.floor(random() * 50) };
+        expect(index.reindex(copy)).toBe(true);
+        replaceInModel(copy, true);
+      } else if (op < 0.72) {
+        target.rotatedBoundingBox = randomBox(random, cellSize);
+        expect(index.refresh(target)).toBe(true);
+        // A stale instance is not repositioned.
+        expect(index.refresh({ ...target })).toBe(false);
+      } else if (op < 0.75) {
+        // Same id inserted again: replaced and moved to the end.
+        const copy = { ...target, rotatedBoundingBox: randomBox(random, cellSize) };
+        expect(index.insert(copy)).toBe(true);
+        replaceInModel(copy, true);
+      } else if (op < 0.85) {
+        expect(index.removeById(target.id)).toBe(true);
+        expect(index.removeById(target.id)).toBe(false);
+        model = model.filter(o => o.id !== target.id);
+      } else if (op < 0.88) {
+        const threshold = Math.floor(random() * 50);
+        const removed = model.filter(o => o.zIndex < threshold && random() < 0.3).map(o => o.id);
+        const removedSet = new Set(removed);
+        expect(index.remove(o => removedSet.has(o.id))).toBe(removed.length);
+        model = model.filter(o => !removedSet.has(o.id));
+      } else if (op < 0.9) {
+        // Objects that are always scanned may move without telling the index.
+        const scanned = model.filter(o => o.scanned);
+        if (scanned.length > 0) {
+          scanned[Math.floor(random() * scanned.length)].rotatedBoundingBox = randomBox(random, cellSize);
+        }
+      } else if (op < 0.901) {
+        index.reset();
+        model = [];
+      }
+
+      // Queries, in index order and without duplicates.
+      for (let q = 0; q < 3; q++) {
+        const range = randomRange(random, cellSize);
+        const expected = model.filter(o => UpmadeQuadtree.intersects(o.rotatedBoundingBox, range));
+        expect(ids(index.query(range))).toEqual(ids(expected));
+      }
+
+      if (step % 25 === 0) {
+        expect(index.size).toBe(model.length);
+        expect(ids(index.allObjects())).toEqual(ids(model));
+        expect(ids(index.filter(o => o.zIndex % 2 === 0))).toEqual(ids(model.filter(o => o.zIndex % 2 === 0)));
+        const counted = model.filter(o => o.countsZ).map(o => o.zIndex);
+        expect(index.maxZIndex).toBe(Math.max(...counted));
+        const probe = pick();
+        if (probe) {
+          expect(index.get(probe.id)).toBe(probe);
+          expect(index.has(probe.id)).toBe(true);
+        }
+      }
+    }
+
+    expect(ids(index.allObjects())).toEqual(ids(model));
+  };
+
+  it.each([
+    [1, 512],
+    [2, 512],
+    [3, 64],
+    [4, 1000],
+    [5, 7],
+  ])('matches brute force (seed %i, cell size %i)', (seed, cellSize) => {
+    run(seed, cellSize, 1500);
+  });
+
+  it('tracks maxZIndex like Math.max, including NaN zIndex values', () => {
+    const index = new UpmadeQuadtree<RandomObject>(INFINITE_BOUNDS, 8, { countsForZIndex: o => o.countsZ });
+    const box = { x: 0, y: 0, z: 0, width: 10, height: 10 };
+    const a: RandomObject = { id: 'a', zIndex: 3, scanned: false, countsZ: true, rotatedBoundingBox: box };
+    const b: RandomObject = { id: 'b', zIndex: 9, scanned: false, countsZ: true, rotatedBoundingBox: box };
+    const ignored: RandomObject = { id: 'c', zIndex: 99, scanned: false, countsZ: false, rotatedBoundingBox: box };
+
+    expect(index.maxZIndex).toBe(-Infinity);
+    index.insert(a);
+    index.insert(b);
+    index.insert(ignored);
+    expect(index.maxZIndex).toBe(9);
+
+    b.zIndex = 2;
+    index.update(b);
+    expect(index.maxZIndex).toBe(3);
+
+    a.zIndex = NaN;
+    index.update(a);
+    expect(index.maxZIndex).toBeNaN();
+
+    index.removeById('a');
+    expect(index.maxZIndex).toBe(2);
+  });
+
+  it('only finds an object moved in place after the index is told', () => {
+    const index = new UpmadeQuadtree<RandomObject>(INFINITE_BOUNDS, 8);
+    const object: RandomObject = { id: 'a', zIndex: 1, scanned: false, countsZ: true, rotatedBoundingBox: { x: 0, y: 0, z: 0, width: 10, height: 10 } };
+    const farRange = { x: 100000, y: 100000, z: 0, width: 10, height: 10 };
+    index.insert(object);
+
+    object.rotatedBoundingBox = { x: 100000, y: 100000, z: 0, width: 10, height: 10 };
+    expect(index.query(farRange)).toEqual([]);
+
+    index.refresh(object);
+    expect(index.query(farRange)).toEqual([object]);
+  });
+});

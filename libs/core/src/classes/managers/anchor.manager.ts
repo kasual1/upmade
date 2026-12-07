@@ -784,11 +784,7 @@ export class UpmadeAnchorManager {
    * @returns The UpmadeLine object if found and is a line, null otherwise.
    */
   private getLineById(lineId: string): UpmadeLine | null {
-    const objects = this._core.store.objects.filter(o => o.id === lineId);
-    if (objects.length === 0) {
-      return null;
-    }
-    const object = objects[0];
+    const object = this._core.store.objects.findById(lineId);
     return object instanceof UpmadeLine ? object : null;
   }
 
@@ -799,8 +795,7 @@ export class UpmadeAnchorManager {
    * @returns The UpmadeBaseObject if found, null otherwise.
    */
   private getObjectById(objectId: string): UpmadeBaseObject<Element> | null {
-    const objects = this._core.store.objects.filter(o => o.id === objectId);
-    return objects.length > 0 ? objects[0] : null;
+    return this._core.store.objects.findById(objectId) ?? null;
   }
 
   /**
@@ -816,7 +811,7 @@ export class UpmadeAnchorManager {
     if (!anchor) {
       return null;
     }
-    return this._core.store.allNonSelectionObjects.find(obj => obj.id === anchor.objectId) ?? null;
+    return this._core.store.findNonSelectionObjectById(anchor.objectId);
   }
 
   // ============================================

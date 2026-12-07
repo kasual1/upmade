@@ -65,6 +65,9 @@ const mockQuadtreeInsert = jest.fn().mockReturnValue(true);
 const mockQuadtreeUpdate = jest.fn().mockReturnValue(true);
 const mockQuadtreeReindex = jest.fn().mockReturnValue(true);
 const mockQuadtreeRemove = jest.fn().mockReturnValue(1);
+const mockQuadtreeRemoveById = jest.fn().mockReturnValue(true);
+const mockQuadtreeGet = jest.fn().mockReturnValue(undefined);
+const mockQuadtreeRefresh = jest.fn().mockReturnValue(true);
 const mockQuadtreeFilter = jest.fn().mockReturnValue([]);
 const mockQuadtreeAllObjects = jest.fn().mockReturnValue([]);
 const mockQuadtreeQuery = jest.fn().mockReturnValue([]);
@@ -77,6 +80,10 @@ jest.mock('./quadtree.structure', () => ({
     update: mockQuadtreeUpdate,
     reindex: mockQuadtreeReindex,
     remove: mockQuadtreeRemove,
+    removeById: mockQuadtreeRemoveById,
+    get: mockQuadtreeGet,
+    refresh: mockQuadtreeRefresh,
+    maxZIndex: 0,
     filter: mockQuadtreeFilter,
     allObjects: mockQuadtreeAllObjects,
     query: mockQuadtreeQuery,
@@ -195,6 +202,7 @@ describe('UpmadeObjectMap', () => {
       expect(UpmadeQuadtree).toHaveBeenCalledWith(
         { x: -Infinity, y: -Infinity, z: 0, width: Infinity, height: Infinity },
         8,
+        expect.objectContaining({ alwaysScan: expect.any(Function), countsForZIndex: expect.any(Function) }),
       );
     });
 
@@ -492,7 +500,7 @@ describe('UpmadeObjectMap', () => {
 
       objectMap.remove(o => o.id === 'obj-1');
 
-      expect(mockQuadtreeRemove).toHaveBeenCalled();
+      expect(mockQuadtreeRemoveById).toHaveBeenCalledWith('obj-1');
       expect(mockMapDelete).toHaveBeenCalledWith('obj-1');
     });
 
@@ -502,7 +510,7 @@ describe('UpmadeObjectMap', () => {
 
       objectMap.remove(o => o.id === 'sb-1');
 
-      expect(mockQuadtreeRemove).toHaveBeenCalled();
+      expect(mockQuadtreeRemoveById).toHaveBeenCalledWith('sb-1');
       expect(mockMapDelete).not.toHaveBeenCalled();
     });
 
@@ -512,6 +520,7 @@ describe('UpmadeObjectMap', () => {
       objectMap.remove(o => o.id === 'nonexistent');
 
       expect(mockQuadtreeRemove).not.toHaveBeenCalled();
+      expect(mockQuadtreeRemoveById).not.toHaveBeenCalled();
     });
   });
 
@@ -1427,7 +1436,7 @@ describe('UpmadeObjectMap', () => {
 
       map2.removeOrphanedSelectionGroups();
 
-      expect(mockQuadtreeRemove).toHaveBeenCalled();
+      expect(mockQuadtreeRemoveById).toHaveBeenCalledWith('sg-remote');
       expect(mockMapDelete).toHaveBeenCalledWith('sg-remote');
       expect(coreWithUser.store.invalidateSelectionCache).toHaveBeenCalled();
       expect(coreWithUser.rerender).toHaveBeenCalled();
@@ -1456,7 +1465,7 @@ describe('UpmadeObjectMap', () => {
 
       map2.removeOrphanedSelectionGroups();
 
-      expect(mockQuadtreeRemove).not.toHaveBeenCalled();
+      expect(mockQuadtreeRemoveById).not.toHaveBeenCalled();
       expect(coreWithUser.store.invalidateSelectionCache).not.toHaveBeenCalled();
     });
 
@@ -1484,7 +1493,7 @@ describe('UpmadeObjectMap', () => {
 
       map2.removeOrphanedSelectionGroups();
 
-      expect(mockQuadtreeRemove).not.toHaveBeenCalled();
+      expect(mockQuadtreeRemoveById).not.toHaveBeenCalled();
     });
 
     it('should be triggered when awareness reports removed clients', async () => {
@@ -1517,7 +1526,7 @@ describe('UpmadeObjectMap', () => {
       // Simulate a client disconnect
       awarenessHandler({ added: [], updated: [], removed: [2] });
 
-      expect(mockQuadtreeRemove).toHaveBeenCalled();
+      expect(mockQuadtreeRemoveById).toHaveBeenCalledWith('sg-orphan');
       expect(mockMapDelete).toHaveBeenCalledWith('sg-orphan');
     });
   });

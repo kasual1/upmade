@@ -80,11 +80,9 @@ export class UpmadeGroup extends UpmadeBaseObject<HTMLElement> {
             return this._pendingChildren;
         }
 
+        const objects = this._core.store.objects;
         return this.childIds
-            .map(id => {
-                const found = this._core.store.objects.filter(obj => obj.id === id);
-                return found.length > 0 ? found[0] : null;
-            })
+            .map(id => objects.findById(id) ?? null)
             .filter((obj): obj is UpmadeBaseObject<any> => obj !== null);
     }
 
@@ -264,7 +262,9 @@ export class UpmadeGroup extends UpmadeBaseObject<HTMLElement> {
         this.children.forEach(child => {
             child.translateX += deltaX;
             child.translateY += deltaY;
+            child.refreshSpatialIndex();
         });
+        this.refreshSpatialIndex();
 
         this.captureChildSnapshots();
     }
@@ -276,7 +276,15 @@ export class UpmadeGroup extends UpmadeBaseObject<HTMLElement> {
      * Updates translateX, translateY, width, and height properties.
      */
     refreshBoundingBox(): void {
-        if (this.children.length === 0) {
+        this.computeBoundingBox();
+        // The group may be stored already (e.g. finalize() after its children changed); keep the index in step.
+        this.refreshSpatialIndex();
+    }
+
+    /** Sets translateX/Y, width and height from the children (see refreshBoundingBox). */
+    private computeBoundingBox(): void {
+        const children = this.children;
+        if (children.length === 0) {
             this.width = 0;
             this.height = 0;
             this.translateX = 0;
@@ -284,9 +292,9 @@ export class UpmadeGroup extends UpmadeBaseObject<HTMLElement> {
             return;
         }
 
-        if (this.children.length === 1) {
+        if (children.length === 1) {
             // Single child: inherit its bounding box
-            const child = this.children[0];
+            const child = children[0];
             this.translateX = child.boundingBox.x;
             this.translateY = child.boundingBox.y;
             this.width = child.boundingBox.width * this.scale;
@@ -304,7 +312,7 @@ export class UpmadeGroup extends UpmadeBaseObject<HTMLElement> {
         let minY = Infinity;
         let maxY = -Infinity;
 
-        this.children.forEach(child => {
+        children.forEach(child => {
             const polygon = child.rotatedPolygon;
             const corners = [polygon.topLeft, polygon.topRight, polygon.bottomRight, polygon.bottomLeft];
 

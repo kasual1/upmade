@@ -662,7 +662,7 @@ export class UpmadeCore {
         if (ObjectHelper.isUpmadeElementAwareObject(object) && typeof object.adoptElementStateFrom === 'function') {
           object.adoptElementStateFrom(existingObject);
         }
-        objectsMap.remove(o => o.id === object.id);
+        objectsMap.removeById(object.id);
         this.prepareObjectForWorkspace(object, workspaceId, object.zIndex ?? nextZIndex(), scaleFallback);
         objectsMap.insert(object);
         diff.updated.push(object);
@@ -674,7 +674,7 @@ export class UpmadeCore {
         }
 
         this.detachObject(object);
-        objectsMap.remove(o => o.id === object.id);
+        objectsMap.removeById(object.id);
         diff.removed.push(object);
       }
     });
@@ -698,8 +698,8 @@ export class UpmadeCore {
    * Returns the next free z-index within an object map.
    */
   private nextZIndexOf(objectsMap: UpmadeObjectMap<UpmadeBaseObject<any>>): number {
-    const objects = objectsMap.allObjects().filter(o => !(o instanceof UpmadeSelectionGroup) && !(o instanceof UpmadeSelectionBox));
-    return Math.max(0, ...objects.map(o => o.zIndex)) + 1;
+    // The map keeps the highest zIndex of its non-selection objects.
+    return Math.max(0, objectsMap.maxZIndex) + 1;
   }
 
   /**
@@ -770,12 +770,7 @@ export class UpmadeCore {
    * @returns The found object or null if not found
    */
   findObjectById(id: string): UpmadeBaseObject<any> | null {
-    for (const object of this._store.allObjects) {
-      if (object.id === id) {
-        return object;
-      }
-    }
-    return null;
+    return this._store.findObjectById(id);
   }
 
   /**
@@ -1149,7 +1144,7 @@ export class UpmadeCore {
     }
 
     object.isMounted = false;
-    this._store.objects.remove(o => o.id === object.id);
+    this._store.objects.removeById(object.id);
   }
 
   /**
@@ -1275,7 +1270,7 @@ export class UpmadeCore {
   removeSelectionBox(): void {
     const selectionBox = this._store.selectionBox;
     if (selectionBox) {
-      this._store.objects.remove(object => object.id === selectionBox.id);
+      this._store.objects.removeById(selectionBox.id);
       this._store.setSelectionBox(null);
       this._store.objects.clearLocalSelectionBox();
     }
@@ -1840,7 +1835,7 @@ export class UpmadeCore {
     const selectedObject = elementAtPoint.closest(selector) as HTMLElement | null;
 
     if (selectedObject) {
-      const foundObject = this._store.allObjects.find(object => selectedObject.id === object.id);
+      const foundObject = this._store.findObjectById(selectedObject.id);
 
       if (!foundObject) return null;
 
