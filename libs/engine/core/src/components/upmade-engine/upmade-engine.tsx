@@ -117,6 +117,9 @@ interface WorkspaceJsonExportPayload extends Record<string, unknown> {
 
 const TITLEBAR_CONTROL_KEYS = new Set(['Enter', ' ', 'Spacebar', 'Tab', 'ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown']);
 
+/** `===`, except that NaN equals NaN. */
+const sameNumber = (a: number, b: number): boolean => a === b || (a !== a && b !== b);
+
 @Component({
   tag: 'upmade-engine',
   styleUrl: 'upmade-engine.css',
@@ -2683,10 +2686,15 @@ export class UpmadeEngine implements UpmadeEngineHost {
   private _workspacesRevision: number = 0;
   /** Embedded objects rendered by the previous render, by id, so they can be unmounted even after they were deleted. */
   private _previousVisibleDynamicObjects: Map<string, { unmount(): void }> = new Map();
-  /** Whether a viewport change was ever rendered; until then objectsInViewportChange only follows viewport changes. */
+  /** Whether a viewport change was ever rendered; until then render() emits no viewport events. */
   private _hasViewportEverChanged: boolean = false;
+  /** The viewport last emitted with viewportChange (a copy). */
+  private _lastEmittedViewport: UpmadeViewportState | null = null;
   /** IDs of the objects last emitted with objectsInViewportChange, in order. */
   private _lastObjectsInViewportIds: string[] | null = null;
+  /** Membership revision of the object map (unique per map) and total object count at the last objectsInViewportChange. */
+  private _lastObjectsInViewportRevision: number = -1;
+  private _lastObjectsInViewportTotal: number = -1;
   private _revealedImageKeys: Set<string> = new Set();
   /** Owners whose titlebar plays the appear animation with them, see `resolveAppearingTitlebarOwners`. */
   private _appearingTitlebarOwners: Set<string> = new Set();
@@ -3449,38 +3457,72 @@ export class UpmadeEngine implements UpmadeEngineHost {
 
   emitObjectsInViewportChange() {
     const visibleObjects = this.core.store.objectsInViewport;
-    this._lastObjectsInViewportIds = visibleObjects.map(object => object.id);
+    this.rememberObjectsInViewport(visibleObjects, this.core.store.totalObjectCount);
     this.objectsInViewportChange.emit(visibleObjects);
   }
 
+  private rememberObjectsInViewport(objectsInViewport: UpmadeBaseObject<any>[], totalObjectCount: number): void {
+    this._lastObjectsInViewportIds = objectsInViewport.map(object => object.id);
+    this._lastObjectsInViewportRevision = this.core.store.objects?.membershipRevision ?? 0;
+    this._lastObjectsInViewportTotal = totalObjectCount;
+  }
+
   /**
-   * Emits `viewportChange` once per viewport change (pan, zoom, resize: whatever sets `hasViewportChanged`, which is
-   * consumed here), and `objectsInViewportChange` with it or, once the viewport has changed at least once, whenever
-   * the objects in the viewport differ from the last emitted ones. Reuses the objects render() queried.
+   * Viewport events of a render. Nothing is emitted until a render sees `hasViewportChanged` (set by pan, zoom and
+   * resize, consumed here). From then on:
+   * - `viewportChange` fires when `hasViewportChanged` is set or the viewport (translate, scale, size) differs from
+   *   the last emitted one, e.g. after a workspace switch or `updateWorkspace`;
+   * - `objectsInViewportChange` fires with it, or when the objects in the viewport, the objects on the canvas (added
+   *   or removed, also off-screen) or their count differ from the last emission; never while the canvas is empty.
+   * Reuses the objects render() queried.
    * @param visibleObjects - The result of `store.getObjectsInViewport(padding)` of this render
    * @param padding - The padding `visibleObjects` was queried with
    */
   private emitViewportEvents(visibleObjects: UpmadeBaseObject<any>[], padding: number): void {
-    const state = this.core.store.state;
-    const viewportChanged = state.hasViewportChanged;
+    const store = this.core.store;
+    const state = store.state;
+    let viewportChanged = state.hasViewportChanged;
     if (viewportChanged) {
       state.hasViewportChanged = false;
       this._hasViewportEverChanged = true;
-      this.viewportChange.emit(this.viewport.getViewport());
     }
 
     if (!this._hasViewportEverChanged) {
       return;
     }
 
-    const objectsInViewport = this.core.store.filterObjectsInViewport(visibleObjects, padding);
-    if (!viewportChanged && this.hasSameIds(objectsInViewport, this._lastObjectsInViewportIds)) {
+    const viewport = this.viewport.getViewport();
+    if (viewportChanged || !this.isSameViewport(viewport, this._lastEmittedViewport)) {
+      viewportChanged = true;
+      this._lastEmittedViewport = { ...viewport };
+      this.viewportChange.emit(viewport);
+    }
+
+    const objectsInViewport = store.filterObjectsInViewport(visibleObjects, padding);
+    const totalObjectCount = store.totalObjectCount;
+    if (
+      !viewportChanged &&
+      totalObjectCount === this._lastObjectsInViewportTotal &&
+      (store.objects?.membershipRevision ?? 0) === this._lastObjectsInViewportRevision &&
+      this.hasSameIds(objectsInViewport, this._lastObjectsInViewportIds)
+    ) {
       return;
     }
-    if (this.core.store.totalObjectCount > 0) {
-      this._lastObjectsInViewportIds = objectsInViewport.map(object => object.id);
+    if (totalObjectCount > 0) {
+      this.rememberObjectsInViewport(objectsInViewport, totalObjectCount);
       this.objectsInViewportChange.emit(objectsInViewport);
     }
+  }
+
+  private isSameViewport(a: UpmadeViewportState, b: UpmadeViewportState | null): boolean {
+    return (
+      b !== null &&
+      sameNumber(a.translateX, b.translateX) &&
+      sameNumber(a.translateY, b.translateY) &&
+      sameNumber(a.scale, b.scale) &&
+      sameNumber(a.width, b.width) &&
+      sameNumber(a.height, b.height)
+    );
   }
 
   private hasSameIds(objects: UpmadeBaseObject<any>[], ids: string[] | null): boolean {

@@ -486,6 +486,14 @@ export class UpmadeObjectMap<T extends UpmadeBaseObject<any>> {
   }
 
   /**
+   * Changes whenever an object is added to or removed from the map (not when one is updated); never equal to
+   * another map's, see {@link UpmadeQuadtree.membershipRevision}.
+   */
+  get membershipRevision(): number {
+    return this.quadtree.membershipRevision;
+  }
+
+  /**
    * Retrieves an object from the map by its ID in O(1) time.
    * @param id - The ID of the object to find
    * @returns The object if found, or undefined

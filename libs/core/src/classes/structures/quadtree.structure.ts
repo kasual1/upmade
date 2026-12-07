@@ -82,6 +82,9 @@ export class UpmadeQuadtree<T extends UpmadeIndexable> {
 
   private seqCounter = 0;
   private queryStamp = 0;
+  /** Source of membership revisions, shared by all instances so that two indexes never report the same one. */
+  private static revisionCounter = 0;
+  private _membershipRevision = ++UpmadeQuadtree.revisionCounter;
 
   private zMax = -Infinity;
   private zMaxValid = true;
@@ -92,6 +95,15 @@ export class UpmadeQuadtree<T extends UpmadeIndexable> {
    */
   get size(): number {
     return this.entries.size;
+  }
+
+  /**
+   * Changes whenever an object id is added to or removed from the index (insert of a new id, remove, reset), but
+   * not when an indexed object is updated, refreshed or reindexed. Unique across instances: another index never
+   * reports the same value.
+   */
+  get membershipRevision(): number {
+    return this._membershipRevision;
   }
 
   /**
@@ -112,6 +124,9 @@ export class UpmadeQuadtree<T extends UpmadeIndexable> {
    * Removes every object.
    */
   reset(): void {
+    if (this.entries.size > 0) {
+      this._membershipRevision = ++UpmadeQuadtree.revisionCounter;
+    }
     this.entries.clear();
     this.cells.clear();
     this.overflow.clear();
@@ -136,8 +151,15 @@ export class UpmadeQuadtree<T extends UpmadeIndexable> {
     const previous = this.entries.get(object.id);
     if (previous) {
       this.removeEntry(previous);
+    } else {
+      this._membershipRevision = ++UpmadeQuadtree.revisionCounter;
     }
+    this.addEntry(object, box);
+    return true;
+  }
 
+  /** Adds an entry for `object` at the end of the insertion order; its id must not be indexed. */
+  private addEntry(object: T, box: UpmadeBoundingBox): void {
     const entry: UpmadeSpatialEntry<T> = {
       object,
       seq: ++this.seqCounter,
@@ -152,7 +174,6 @@ export class UpmadeQuadtree<T extends UpmadeIndexable> {
     this.entries.set(object.id, entry);
     this.place(entry, box);
     this.addZ(entry);
-    return true;
   }
 
   /**
@@ -200,7 +221,13 @@ export class UpmadeQuadtree<T extends UpmadeIndexable> {
       return false;
     }
     this.removeEntry(entry);
-    return this.insert(object);
+    const box = object.rotatedBoundingBox;
+    if (!UpmadeQuadtree.intersects(box, this.bounds)) {
+      this._membershipRevision = ++UpmadeQuadtree.revisionCounter;
+      return false;
+    }
+    this.addEntry(object, box);
+    return true;
   }
 
   /**
@@ -219,6 +246,9 @@ export class UpmadeQuadtree<T extends UpmadeIndexable> {
     for (const entry of matches) {
       this.removeEntry(entry);
     }
+    if (matches.length > 0) {
+      this._membershipRevision = ++UpmadeQuadtree.revisionCounter;
+    }
     return matches.length;
   }
 
@@ -234,6 +264,7 @@ export class UpmadeQuadtree<T extends UpmadeIndexable> {
       return false;
     }
     this.removeEntry(entry);
+    this._membershipRevision = ++UpmadeQuadtree.revisionCounter;
     return true;
   }
 

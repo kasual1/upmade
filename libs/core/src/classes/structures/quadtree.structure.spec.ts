@@ -614,4 +614,30 @@ describe('UpmadeQuadtree (randomized against brute force)', () => {
     index.refresh(object);
     expect(index.query(farRange)).toEqual([object]);
   });
+
+  it('changes membershipRevision only when an id is added or removed', () => {
+    const index = new UpmadeQuadtree<RandomObject>(INFINITE_BOUNDS, 8);
+    const box = { x: 0, y: 0, z: 0, width: 10, height: 10 };
+    const a: RandomObject = { id: 'a', zIndex: 1, scanned: false, countsZ: true, rotatedBoundingBox: box };
+    const b: RandomObject = { id: 'b', zIndex: 2, scanned: false, countsZ: true, rotatedBoundingBox: box };
+    const changes = (action: () => void) => {
+      const before = index.membershipRevision;
+      action();
+      return index.membershipRevision !== before;
+    };
+
+    expect(changes(() => index.insert(a))).toBe(true);
+    expect(changes(() => index.insert(b))).toBe(true);
+    expect(changes(() => index.insert({ ...a }))).toBe(false);
+    expect(changes(() => index.update(a))).toBe(false);
+    expect(changes(() => index.refresh(a))).toBe(false);
+    expect(changes(() => index.reindex(b))).toBe(false);
+    expect(changes(() => index.remove(() => false))).toBe(false);
+    expect(changes(() => index.removeById('missing'))).toBe(false);
+    expect(changes(() => index.removeById('a'))).toBe(true);
+    expect(changes(() => index.remove(o => o.id === 'b'))).toBe(true);
+    expect(changes(() => index.reset())).toBe(false);
+    index.insert(a);
+    expect(changes(() => index.reset())).toBe(true);
+  });
 });

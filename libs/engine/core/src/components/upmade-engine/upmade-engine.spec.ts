@@ -2394,6 +2394,50 @@ describe('UpmadeEngine', () => {
         expect(objectsInViewportEmit()).toHaveBeenLastCalledWith(visible);
       });
 
+      it('emits both events when the viewport moved without the flag, e.g. on a workspace switch', () => {
+        const visible = [{ id: 'a' }];
+        core.store.state.hasViewportChanged = true;
+        emitViewportEvents(visible);
+
+        const viewport = { translateX: 10, translateY: 20, scale: 0.4, width: 1000, height: 800 };
+        (engine as any).viewport.getViewport.mockReturnValue(viewport);
+        emitViewportEvents(visible);
+        emitViewportEvents(visible);
+
+        expect(viewportChangeEmit()).toHaveBeenCalledTimes(2);
+        expect(viewportChangeEmit()).toHaveBeenLastCalledWith(viewport);
+        expect(objectsInViewportEmit()).toHaveBeenCalledTimes(2);
+      });
+
+      it('does not emit for a viewport moved without the flag before the viewport first changes', () => {
+        (engine as any).viewport.getViewport.mockReturnValue({ translateX: 10, translateY: 20, scale: 0.4, width: 1000, height: 800 });
+
+        emitViewportEvents([{ id: 'a' }]);
+
+        expect(viewportChangeEmit()).not.toHaveBeenCalled();
+        expect(objectsInViewportEmit()).not.toHaveBeenCalled();
+      });
+
+      it('emits objectsInViewportChange when objects are added or removed off-screen', () => {
+        const visible: any[] = [];
+        core.store.objects.membershipRevision = 1;
+        core.store.state.hasViewportChanged = true;
+        emitViewportEvents(visible);
+        emitViewportEvents(visible);
+        expect(objectsInViewportEmit()).toHaveBeenCalledTimes(1);
+
+        // An object added and another removed off-screen in the same render: same count, other objects.
+        core.store.objects.membershipRevision = 2;
+        emitViewportEvents(visible);
+        expect(objectsInViewportEmit()).toHaveBeenCalledTimes(2);
+
+        core.store.totalObjectCount = 3;
+        emitViewportEvents(visible);
+        emitViewportEvents(visible);
+        expect(objectsInViewportEmit()).toHaveBeenCalledTimes(3);
+        expect(viewportChangeEmit()).toHaveBeenCalledTimes(1);
+      });
+
       it('does not emit objectsInViewportChange for an empty canvas', () => {
         core.store.totalObjectCount = 0;
         core.store.state.hasViewportChanged = true;
