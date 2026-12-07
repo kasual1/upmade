@@ -117,6 +117,14 @@ interface WorkspaceJsonExportPayload extends Record<string, unknown> {
 
 const TITLEBAR_CONTROL_KEYS = new Set(['Enter', ' ', 'Spacebar', 'Tab', 'ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown']);
 
+/**
+ * The largest on-screen scale at which an image's shadow (the CSS `filter` of its frame) is drawn. A filter's lengths
+ * are in the image's own units, so without a limit the shadow grows with the zoom: zoomed in 50×, the theme's 36px
+ * blur is 1800px wide, and drawing it takes the browser seconds per frame. Above this scale the shadow keeps its
+ * on-screen size while the image grows.
+ */
+const IMAGE_SHADOW_MAX_SCALE = 1;
+
 @Component({
   tag: 'upmade-engine',
   styleUrl: 'upmade-engine.css',
@@ -3609,6 +3617,36 @@ export class UpmadeEngine implements UpmadeEngineHost {
     return null;
   }
 
+  /**
+   * How much an image's frame shrinks its shadow, so the shadow is drawn at most at `IMAGE_SHADOW_MAX_SCALE`: the
+   * frame scales down by this factor and the image inside it scales back up, which leaves the image as it was and
+   * the frame's filter smaller. 1 while the image appears at most at that scale.
+   */
+  private getImageShadowReduction(image: UpmadeImage): number {
+    const screenScale = this.core.store.state.scale / image.scale;
+    return Number.isFinite(screenScale) && screenScale > IMAGE_SHADOW_MAX_SCALE ? screenScale / IMAGE_SHADOW_MAX_SCALE : 1;
+  }
+
+  /**
+   * The transform of an image's frame: the image's rotation about its center, then the reduction of its shadow.
+   * The frame's origin is its top left corner, which the image inside it shares.
+   */
+  private getImageFrameTransform(image: UpmadeImage, shadowReduction: number): string | undefined {
+    const transforms: string[] = [];
+
+    if (image.rotationDegrees !== 0) {
+      const centerX = image.totalWidth / 2;
+      const centerY = image.totalHeight / 2;
+      transforms.push(`translate(${centerX}px, ${centerY}px) rotate(${image.rotationDegrees}deg) translate(${-centerX}px, ${-centerY}px)`);
+    }
+
+    if (shadowReduction !== 1) {
+      transforms.push(`scale(${1 / shadowReduction})`);
+    }
+
+    return transforms.length > 0 ? transforms.join(' ') : undefined;
+  }
+
   private shouldAnimateImageFirstReveal(image: UpmadeImage): boolean {
     if (image.loadState !== 'ready') {
       return false;
@@ -3907,38 +3945,60 @@ export class UpmadeEngine implements UpmadeEngineHost {
                   </svg>
                 )}
 
-                {object instanceof UpmadeImage && object.loadState === 'ready' && (
-                  <img
-                    ref={el => el && object.mount(el)}
-                    class={this.shouldAnimateImageFirstReveal(object) ? 'upmade-image-object upmade-image-object--first-reveal' : 'upmade-image-object'}
-                    src={object.resolvedSrc || object.src}
-                    style={{
-                      position: 'absolute',
-                      left: '0',
-                      top: '0',
-                      width: object.totalWidth + 'px',
-                      height: object.totalHeight + 'px',
-                      transform: object.rotationDegrees !== 0 ? `rotate(${object.rotationDegrees}deg)` : undefined,
-                      transformOrigin: object.rotationDegrees !== 0 ? `${object.totalWidth / 2}px ${object.totalHeight / 2}px` : undefined,
-                      opacity: effectiveOpacityString,
-                      pointerEvents: object.markedForRemoval ? 'none' : 'auto',
-                      backgroundColor: UpmadeColorHelper.resolveThemeColor(object.backgroundColor, currentTheme),
-                      borderColor: UpmadeColorHelper.resolveThemeColor(object.borderColor, currentTheme),
-                      borderWidth: object.borderWidth + 'px',
-                      borderStyle: 'solid',
-                      padding: object.padding + 'px',
-                      overflow: 'visible',
-                      userSelect: 'none',
-                      // Overrides the theme's drop shadow (`.upmade-image-object`).
-                      filter: object.dropShadow,
-                      imageRendering: this.core.store.state.isScaling || this.core.store.state.isPanning ? 'pixelated' : 'auto',
-                    }}
-                    draggable={false}
-                    decoding="async"
-                    loading="eager"
-                    onDragStart={e => e.preventDefault()}
-                  />
-                )}
+                {object instanceof UpmadeImage &&
+                  object.loadState === 'ready' &&
+                  (() => {
+                    const shadowReduction = this.getImageShadowReduction(object);
+
+                    return (
+                      // The image's frame holds its shadow (`filter`), opacity and rotation, so it can draw the shadow
+                      // smaller than the image when zoomed in far (see `getImageShadowReduction()`). Keyed, so it
+                      // never reuses the element of the loading placeholder it replaces.
+                      <div
+                        key="image-frame"
+                        class={this.shouldAnimateImageFirstReveal(object) ? 'upmade-image-frame upmade-image-frame--first-reveal' : 'upmade-image-frame'}
+                        style={{
+                          position: 'absolute',
+                          left: '0',
+                          top: '0',
+                          transform: this.getImageFrameTransform(object, shadowReduction),
+                          transformOrigin: '0 0',
+                          opacity: effectiveOpacityString,
+                          // Overrides the theme's drop shadow (`.upmade-image-frame`).
+                          filter: object.dropShadow,
+                        }}
+                      >
+                        <img
+                          ref={el => el && object.mount(el)}
+                          class="upmade-image-object"
+                          src={object.resolvedSrc || object.src}
+                          style={{
+                            position: 'absolute',
+                            left: '0',
+                            top: '0',
+                            width: object.totalWidth + 'px',
+                            height: object.totalHeight + 'px',
+                            // Undoes the frame's reduction of the shadow.
+                            transform: shadowReduction !== 1 ? `scale(${shadowReduction})` : undefined,
+                            transformOrigin: '0 0',
+                            pointerEvents: object.markedForRemoval ? 'none' : 'auto',
+                            backgroundColor: UpmadeColorHelper.resolveThemeColor(object.backgroundColor, currentTheme),
+                            borderColor: UpmadeColorHelper.resolveThemeColor(object.borderColor, currentTheme),
+                            borderWidth: object.borderWidth + 'px',
+                            borderStyle: 'solid',
+                            padding: object.padding + 'px',
+                            overflow: 'visible',
+                            userSelect: 'none',
+                            imageRendering: this.core.store.state.isScaling || this.core.store.state.isPanning ? 'pixelated' : 'auto',
+                          }}
+                          draggable={false}
+                          decoding="async"
+                          loading="eager"
+                          onDragStart={e => e.preventDefault()}
+                        />
+                      </div>
+                    );
+                  })()}
 
                 {object instanceof UpmadeImage && object.loadState !== 'ready' && (
                   <div
