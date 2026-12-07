@@ -334,8 +334,10 @@ export interface UpmadeTheme {
     borderRadius?: string;
     /**
      * Shadow of images: a CSS `filter` of `drop-shadow()` functions, which follows the shape of transparent images.
-     * `'none'` by default. Shown larger than the size they were added at, images keep the shadow of that size, so
-     * zooming in does not make it ever more expensive to draw.
+     * `'none'` by default. Zoomed in beyond an image's own size, its size at 100% zoom or, for an image pasted or added
+     * with the image tool, its size on screen when it was added, the shadow stays the size it has there, so zooming in
+     * does not make it ever more expensive to draw. Once an image is millions of pixels across on screen, it is drawn
+     * without its shadow.
      */
     dropShadow?: string;
   };

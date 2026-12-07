@@ -3517,14 +3517,25 @@ describe('UpmadeEngine', () => {
 
     describe('image shadow', () => {
       type Point = [number, number];
+      const SHADOW = 'drop-shadow(0 8px 12px red)';
 
-      /** A loaded image, 300 by 200, added at 100% zoom unless `scale` says otherwise. */
+      afterEach(() => jest.restoreAllMocks());
+
+      /** A loaded image, 300 by 200, with its own shadow, added at 100% zoom unless `scale` says otherwise. */
       const loadedImage = (config: ConstructorParameters<typeof UpmadeImage>[0] = {}) => {
-        const image = new UpmadeImage({ width: 300, height: 200, ...config });
+        const image = new UpmadeImage({ width: 300, height: 200, dropShadow: SHADOW, ...config });
         image.id = 'image-shadow';
         image.loadState = 'ready';
         image.resolvedSrc = 'blob:image';
         return image;
+      };
+
+      /** Sets the theme's image shadow, `--upmade-image-drop-shadow`, as the engine reads it from its host. */
+      const withThemeImageShadow = (value: string) => {
+        const computed = window.getComputedStyle(engine.host);
+        jest.spyOn(window, 'getComputedStyle').mockReturnValue({
+          getPropertyValue: (name: string) => (name === '--upmade-image-drop-shadow' ? value : computed.getPropertyValue(name)),
+        } as CSSStyleDeclaration);
       };
 
       /** The styles of an image's frame, which holds its shadow, and of its `<img>` inside the frame. */
@@ -3535,21 +3546,31 @@ describe('UpmadeEngine', () => {
         return { frame: frame.$attrs$?.style ?? {}, img: img.$attrs$?.style ?? {} };
       };
 
-      /** Maps a point through a CSS transform of `translate()`, `rotate()` and `scale()` with its origin at 0 0. */
-      const applyTransform = (transform: string | undefined, point: Point): Point =>
-        [...(transform ?? '').matchAll(/(\w+)\(([^)]*)\)/g)].reduceRight<Point>(([x, y], [, name, args]) => {
-          const [a, b] = args.split(',').map(arg => parseFloat(arg));
-          if (name === 'translate') return [x + a, y + b];
-          if (name === 'scale') return [x * a, y * (b ?? a)];
-          if (name === 'rotate') {
-            const angle = (a * Math.PI) / 180;
-            return [x * Math.cos(angle) - y * Math.sin(angle), x * Math.sin(angle) + y * Math.cos(angle)];
-          }
-          throw new Error(`Unexpected transform ${name}`);
-        }, point);
+      /** Maps a point through an element's CSS transform of `translate()`, `rotate()` and `scale()` about its origin. */
+      const applyTransform = ({ transform, transformOrigin }: Record<string, string | undefined>, point: Point): Point => {
+        if (!transform) return point;
+        // Only origins the engine sets are understood: the CSS default (the element's center) depends on its box.
+        const [originX, originY] = transformOrigin === '0 0' ? [0, 0] : (transformOrigin ?? '').split(' ').map(length => parseFloat(length));
+        if (!Number.isFinite(originX) || !Number.isFinite(originY)) throw new Error(`Unexpected transform origin ${transformOrigin}`);
+
+        const [x, y] = [...transform.matchAll(/(\w+)\(([^)]*)\)/g)].reduceRight<Point>(
+          ([x, y], [, name, args]) => {
+            const [a, b] = args.split(',').map(arg => parseFloat(arg));
+            if (name === 'translate') return [x + a, y + b];
+            if (name === 'scale') return [x * a, y * (b ?? a)];
+            if (name === 'rotate') {
+              const angle = (a * Math.PI) / 180;
+              return [x * Math.cos(angle) - y * Math.sin(angle), x * Math.sin(angle) + y * Math.cos(angle)];
+            }
+            throw new Error(`Unexpected transform ${name}`);
+          },
+          [point[0] - originX, point[1] - originY],
+        );
+        return [x + originX, y + originY];
+      };
 
       /** Where a point of the image lands in its object: through the image's transform, then its frame's. */
-      const placeInObject = (styles: ReturnType<typeof renderImage>, point: Point) => applyTransform(styles.frame.transform, applyTransform(styles.img.transform, point));
+      const placeInObject = (styles: ReturnType<typeof renderImage>, point: Point) => applyTransform(styles.frame, applyTransform(styles.img, point));
 
       const corners: Point[] = [
         [0, 0],
@@ -3558,14 +3579,23 @@ describe('UpmadeEngine', () => {
         [0, 200],
       ];
 
+      /** Expects every corner of the image to land where `expected` puts it. */
+      const expectCorners = (styles: ReturnType<typeof renderImage>, expected: (point: Point) => Point) => {
+        for (const corner of corners) {
+          const [x, y] = placeInObject(styles, corner);
+          const [expectedX, expectedY] = expected(corner);
+          expect(x).toBeCloseTo(expectedX, 6);
+          expect(y).toBeCloseTo(expectedY, 6);
+        }
+      };
+
       it('draws the shadow, opacity and rotation on the frame, leaving the image untransformed up to 100% zoom', () => {
         core.store.state.scale = 1;
-        const styles = renderImage(loadedImage({ dropShadow: 'drop-shadow(0 8px 12px red)' }));
+        const styles = renderImage(loadedImage({ rotation: 30 }));
 
-        expect(styles.frame).toEqual(
-          expect.objectContaining({ filter: 'drop-shadow(0 8px 12px red)', opacity: '1', width: '300px', height: '200px', pointerEvents: 'none' }),
-        );
-        expect(styles.frame.transform).toBeUndefined();
+        expect(styles.frame).toEqual(expect.objectContaining({ filter: SHADOW, opacity: '1', width: '300px', height: '200px', pointerEvents: 'none' }));
+        // The filter is applied before its element's own transform, so the shadow turns with the image.
+        expect(parseFloat(/rotate\(([^)]*)deg\)/.exec(styles.frame.transform)?.[1] ?? 'NaN')).toBeCloseTo(30, 9);
         expect(styles.img.transform).toBeUndefined();
         expect(styles.img).not.toHaveProperty('filter');
         expect(styles.img).not.toHaveProperty('opacity');
@@ -3583,11 +3613,28 @@ describe('UpmadeEngine', () => {
         expect(styles.img.transform).toBe('scale(50)');
         // The frame keeps the image's box on screen.
         expect(styles.frame).toEqual(expect.objectContaining({ width: '15000px', height: '10000px' }));
-        for (const corner of corners) {
-          const [x, y] = placeInObject(styles, corner);
-          expect(x).toBeCloseTo(corner[0], 9);
-          expect(y).toBeCloseTo(corner[1], 9);
-        }
+        expectCorners(styles, point => point);
+      });
+
+      it('reduces the shadow only for images that have one, their own or the theme', () => {
+        core.store.state.scale = 50;
+        const reduction = (config: ConstructorParameters<typeof UpmadeImage>[0]) => renderImage(loadedImage(config)).img.transform;
+
+        // Without a shadow the frame does nothing, so the image draws as it would without it.
+        expect(reduction({ dropShadow: undefined })).toBeUndefined();
+        expect(reduction({ dropShadow: 'none' })).toBeUndefined();
+        const plain = renderImage(loadedImage({ dropShadow: 'none' }));
+        expect(plain.frame).toEqual(expect.objectContaining({ width: '300px', height: '200px' }));
+        expect(plain.frame.transform).toBeUndefined();
+
+        withThemeImageShadow(' NONE ');
+        expect(reduction({ dropShadow: undefined })).toBeUndefined();
+
+        withThemeImageShadow(SHADOW);
+        expect(reduction({ dropShadow: undefined })).toBe('scale(50)');
+        // An empty own shadow leaves the theme's, as the inline style does; `none` removes it.
+        expect(reduction({ dropShadow: '' })).toBe('scale(50)');
+        expect(reduction({ dropShadow: 'none' })).toBeUndefined();
       });
 
       it('draws no shadow unless the theme or the image sets one, also over a loading image', () => {
@@ -3602,7 +3649,7 @@ describe('UpmadeEngine', () => {
         expect(rule('.upmade-image-frame')).toContain('filter: var(--upmade-image-drop-shadow, none);');
         expect(rule('.object--image > .upmade-loading-placeholder')).toContain('box-shadow: var(--upmade-loading-placeholder-box-shadow, none);');
         // Without its own shadow, an image leaves the frame's filter to the stylesheet.
-        expect(renderImage(loadedImage()).frame.filter).toBeUndefined();
+        expect(renderImage(loadedImage({ dropShadow: undefined })).frame.filter).toBeUndefined();
       });
 
       it('measures the zoom from the scale the image was added at', () => {
@@ -3612,6 +3659,29 @@ describe('UpmadeEngine', () => {
 
         core.store.state.scale = 4;
         expect(renderImage(loadedImage({ scale: 8 })).img.transform).toBeUndefined();
+      });
+
+      it('draws an image without its shadow once it is millions of pixels across, where browsers would lose it', () => {
+        // Added at 0.01%: 3 million pixels wide at 100% zoom, so its frame stays small enough to keep the shadow.
+        core.store.state.scale = 1;
+        const kept = renderImage(loadedImage({ scale: 0.0001 }));
+        expect(kept.img.transform).toBe('scale(10000)');
+        expect(kept.frame.filter).toBe(SHADOW);
+
+        // At 200% it would be 6 million pixels wide: the image is drawn as one without a shadow, the theme's included.
+        core.store.state.scale = 2;
+        withThemeImageShadow(SHADOW);
+        for (const dropShadow of [SHADOW, undefined]) {
+          const styles = renderImage(loadedImage({ scale: 0.0001, dropShadow }));
+          expect(styles.frame).toEqual(expect.objectContaining({ filter: 'none', width: '300px', height: '200px' }));
+          expect(styles.frame.transform).toBeUndefined();
+          expect(styles.img.transform).toBeUndefined();
+        }
+
+        // Also at an infinite zoom.
+        const unscaled = loadedImage();
+        unscaled.scale = 0;
+        expect(renderImage(unscaled).frame).toEqual(expect.objectContaining({ filter: 'none', width: '300px' }));
       });
 
       it('rotates the image about its center whether or not its shadow is reduced', () => {
@@ -3625,12 +3695,8 @@ describe('UpmadeEngine', () => {
         for (const scale of [1, 7.5]) {
           core.store.state.scale = scale;
           const styles = renderImage(loadedImage({ rotation: 30 }));
-          for (const corner of corners) {
-            const [x, y] = placeInObject(styles, corner);
-            const [expectedX, expectedY] = rotatedAboutCenter(corner);
-            expect(x).toBeCloseTo(expectedX, 9);
-            expect(y).toBeCloseTo(expectedY, 9);
-          }
+          expect(styles.img.transform ?? '').not.toContain('rotate');
+          expectCorners(styles, rotatedAboutCenter);
         }
       });
     });

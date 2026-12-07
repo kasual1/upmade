@@ -119,11 +119,20 @@ const TITLEBAR_CONTROL_KEYS = new Set(['Enter', ' ', 'Spacebar', 'Tab', 'ArrowLe
 
 /**
  * The largest on-screen scale at which an image's shadow (the CSS `filter` of its frame) is drawn. A filter's lengths
- * are in the image's own units, so without a limit the shadow grows with the zoom: zoomed in 50×, the theme's 36px
- * blur is 1800px wide, and drawing it takes the browser seconds per frame. Above this scale the shadow keeps its
- * on-screen size while the image grows.
+ * are in the image's own units, so without a limit the shadow grows with the zoom: zoomed in 50×, a 36px blur is
+ * 1800px wide, and drawing it takes the browser seconds per frame. Above this scale the shadow keeps its on-screen
+ * size while the image grows.
  */
 const IMAGE_SHADOW_MAX_SCALE = 1;
+
+/**
+ * The largest size, in its own units, of the frame of an image whose shadow it reduces: the image's on-screen size. Browsers
+ * lose precision drawing content that far into an element, and leave it blank beyond about 8 million units (2^23) when they
+ * composite it, as they do while it or the canvas fades in, so an image added while zoomed far out and then zoomed far into
+ * would vanish. An image larger on screen is drawn without its shadow, which is then a sliver at the edge of an image
+ * millions of pixels across.
+ */
+const IMAGE_SHADOW_MAX_FRAME_EXTENT = 4e6;
 
 @Component({
   tag: 'upmade-engine',
@@ -3618,13 +3627,27 @@ export class UpmadeEngine implements UpmadeEngineHost {
   }
 
   /**
-   * How much an image's frame shrinks its shadow, so the shadow is drawn at most at `IMAGE_SHADOW_MAX_SCALE`: the
-   * frame scales down by this factor and the image inside it scales back up, which leaves the image as it was and
-   * the frame's filter smaller. 1 while the image appears at most at that scale.
+   * How an image's frame draws its shadow. `reduction` is how much the frame shrinks the shadow, so it is drawn at most
+   * at `IMAGE_SHADOW_MAX_SCALE`: the frame scales down by it and the image inside it scales back up, which leaves the
+   * image as it was and the frame's filter smaller. It is 1 while the image appears at most at that scale, and for images
+   * without a shadow, which then draw exactly as they would without the frame. `hidden` when the image appears too large
+   * to keep its shadow (`IMAGE_SHADOW_MAX_FRAME_EXTENT`), which the frame then leaves out.
+   * @param themeHasImageShadow - Whether the theme (`--upmade-image-drop-shadow`) gives images a shadow.
    */
-  private getImageShadowReduction(image: UpmadeImage): number {
-    const screenScale = this.core.store.state.scale / image.scale;
-    return Number.isFinite(screenScale) && screenScale > IMAGE_SHADOW_MAX_SCALE ? screenScale / IMAGE_SHADOW_MAX_SCALE : 1;
+  private getImageShadowDrawing(image: UpmadeImage, themeHasImageShadow: boolean): { reduction: number; hidden: boolean } {
+    // An image's own empty shadow leaves the theme's in place, as the inline style does.
+    const ownShadow = image.dropShadow?.trim().toLowerCase();
+    const hasShadow = ownShadow ? ownShadow !== 'none' : themeHasImageShadow;
+    const reduction = this.core.store.state.scale / image.scale / IMAGE_SHADOW_MAX_SCALE;
+    if (!hasShadow || !(reduction > 1)) {
+      return { reduction: 1, hidden: false };
+    }
+
+    // Also hides it at an infinite zoom.
+    if (!(Math.max(image.totalWidth, image.totalHeight) * reduction <= IMAGE_SHADOW_MAX_FRAME_EXTENT)) {
+      return { reduction: 1, hidden: true };
+    }
+    return { reduction, hidden: false };
   }
 
   /**
@@ -3673,6 +3696,8 @@ export class UpmadeEngine implements UpmadeEngineHost {
     const currentTheme = this.core.themeManager.getStoredTheme();
     const computedStyle = window.getComputedStyle(this.host);
     const baseHandleSizePx = computedStyle.getPropertyValue('--upmade-selection-handle-size').trim() || '6px';
+    const themeImageShadow = computedStyle.getPropertyValue('--upmade-image-drop-shadow').trim().toLowerCase();
+    const themeHasImageShadow = themeImageShadow !== '' && themeImageShadow !== 'none';
     const baseHandleSize = parseFloat(baseHandleSizePx);
     const baseHandleTouchSize = baseHandleSize * 2 < 14 ? 14 : baseHandleSize;
     const viewportCenterX = this.core.store.state.viewportWidth / 2 + this.core.store.state.translateX;
@@ -3948,11 +3973,11 @@ export class UpmadeEngine implements UpmadeEngineHost {
                 {object instanceof UpmadeImage &&
                   object.loadState === 'ready' &&
                   (() => {
-                    const shadowReduction = this.getImageShadowReduction(object);
+                    const shadow = this.getImageShadowDrawing(object, themeHasImageShadow);
 
                     return (
                       // The image's frame holds its shadow (`filter`), opacity and rotation, so it can draw the shadow
-                      // smaller than the image when zoomed in far (see `getImageShadowReduction()`). It has the
+                      // smaller than the image when zoomed in far (see `getImageShadowDrawing()`). It has the
                       // image's box on screen, and is keyed so it never reuses the element of the placeholder it
                       // replaces.
                       <div
@@ -3962,15 +3987,15 @@ export class UpmadeEngine implements UpmadeEngineHost {
                           position: 'absolute',
                           left: '0',
                           top: '0',
-                          width: object.totalWidth * shadowReduction + 'px',
-                          height: object.totalHeight * shadowReduction + 'px',
-                          transform: this.getImageFrameTransform(object, shadowReduction),
+                          width: object.totalWidth * shadow.reduction + 'px',
+                          height: object.totalHeight * shadow.reduction + 'px',
+                          transform: this.getImageFrameTransform(object, shadow.reduction),
                           transformOrigin: '0 0',
                           opacity: effectiveOpacityString,
                           // Pointers go to the image, which sets its own.
                           pointerEvents: 'none',
                           // Overrides the theme's drop shadow (`.upmade-image-frame`).
-                          filter: object.dropShadow,
+                          filter: shadow.hidden ? 'none' : object.dropShadow,
                         }}
                       >
                         <img
@@ -3984,7 +4009,7 @@ export class UpmadeEngine implements UpmadeEngineHost {
                             width: object.totalWidth + 'px',
                             height: object.totalHeight + 'px',
                             // Undoes the frame's reduction of the shadow.
-                            transform: shadowReduction !== 1 ? `scale(${shadowReduction})` : undefined,
+                            transform: shadow.reduction !== 1 ? `scale(${shadow.reduction})` : undefined,
                             transformOrigin: '0 0',
                             pointerEvents: object.markedForRemoval ? 'none' : 'auto',
                             backgroundColor: UpmadeColorHelper.resolveThemeColor(object.backgroundColor, currentTheme),
