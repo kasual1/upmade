@@ -101,8 +101,10 @@ import {
   isOverlayControlEvent,
   isRemoteSelectionGroup,
   getSelectionGroupColor,
+  UpmadeFontRegistry,
 } from '@upmade/core';
 import throttle from 'lodash/throttle';
+import { preventDefaultHandler, UpmadeObjectRenderContext, UpmadeObjectRenderEntry } from './object-render-entry';
 import { toPng, toSvg } from 'html-to-image';
 
 type WorkspaceExportMode = 'lightweight' | 'portable';
@@ -119,6 +121,73 @@ const TITLEBAR_CONTROL_KEYS = new Set(['Enter', ' ', 'Spacebar', 'Tab', 'ArrowLe
 
 /** `===`, except that NaN equals NaN. */
 const sameNumber = (a: number, b: number): boolean => a === b || (a !== a && b !== b);
+
+/** Adds a rotation to the style of one of an object's content elements; left out when it isn't rotated. */
+function rotated(style: Record<string, string>, rotationDegrees: number, totalWidth: number, totalHeight: number): Record<string, string> {
+  if (rotationDegrees !== 0) {
+    style.transform = `rotate(${rotationDegrees}deg)`;
+    style.transformOrigin = `${totalWidth / 2}px ${totalHeight / 2}px`;
+  }
+  return style;
+}
+
+/** Adds an object's rotation to the style of one of its content elements; left out when it isn't rotated. */
+function withRotation(style: Record<string, string>, object: UpmadeBaseObject<any>): Record<string, string> {
+  return rotated(style, object.rotationDegrees, object.totalWidth, object.totalHeight);
+}
+
+/** Sets a style value, left out when unset (Stencil would otherwise clear it again on every render). */
+function setStyle(style: Record<string, string>, name: string, value: string | null | undefined): void {
+  if (value != null) {
+    style[name] = value;
+  }
+}
+
+// Constant styles, shared by every render so Stencil skips them.
+const SHAPE_SVG_STYLE: Record<string, string> = {
+  position: 'absolute',
+  top: '0',
+  left: '0',
+  width: '100%',
+  height: '100%',
+  overflow: 'visible',
+  pointerEvents: 'none',
+};
+const SHAPE_EDITOR_STYLE_BASE: Record<string, string> = {
+  position: 'absolute',
+  top: '0',
+  left: '0',
+  width: '100%',
+  height: '100%',
+  display: 'flex',
+  alignItems: 'center',
+  justifyContent: 'center',
+  textAlign: 'center',
+  overflow: 'hidden',
+};
+const SHAPE_EDITOR_STYLE: Record<string, string> = { ...SHAPE_EDITOR_STYLE_BASE, pointerEvents: 'none' };
+const SHAPE_EDITOR_STYLE_EDITING: Record<string, string> = { ...SHAPE_EDITOR_STYLE_BASE, pointerEvents: 'auto' };
+
+/** The engine as its object render entries see it. */
+function createObjectRenderContext(engine: UpmadeEngine): UpmadeObjectRenderContext {
+  const internals = engine as unknown as { _layoutEpoch: number; _renderCssFontFamilies: Map<string, string> };
+  return {
+    get core() {
+      return engine.core;
+    },
+    get layoutEpoch() {
+      return internals._layoutEpoch;
+    },
+    resolveCssFontFamily(fontFamily: string): string {
+      let resolved = internals._renderCssFontFamilies.get(fontFamily);
+      if (resolved === undefined) {
+        resolved = UpmadeFontRegistry.resolveCssFontFamily(fontFamily);
+        internals._renderCssFontFamilies.set(fontFamily, resolved);
+      }
+      return resolved;
+    },
+  };
+}
 
 @Component({
   tag: 'upmade-engine',
@@ -412,6 +481,7 @@ export class UpmadeEngine implements UpmadeEngineHost {
   @Watch('theme')
   onThemeChange(newValue: ThemeName) {
     this.core.themeManager.setTheme(newValue);
+    this._invalidateHostStyle();
     this.refreshObjectElementThemes();
   }
 
@@ -425,6 +495,7 @@ export class UpmadeEngine implements UpmadeEngineHost {
     if (newValue && newValue.length > 0) {
       this.core.themeManager.registerThemes(newValue);
       this.core.themeManager.applyTheme(this.core.themeManager.currentTheme);
+      this._invalidateHostStyle();
       this.refreshObjectElementThemes();
     }
   }
@@ -2698,6 +2769,31 @@ export class UpmadeEngine implements UpmadeEngineHost {
   private _revealedImageKeys: Set<string> = new Set();
   /** Owners whose titlebar plays the appear animation with them, see `resolveAppearingTitlebarOwners`. */
   private _appearingTitlebarOwners: Set<string> = new Set();
+  /** The render entries (stable callbacks, mount state) of the objects rendered by the previous render, by id. */
+  private _objectRenderEntries: Map<string, UpmadeObjectRenderEntry> = new Map();
+  /** CSS font families resolved during the current render (`UpmadeFontRegistry.resolveCssFontFamily`). */
+  private _renderCssFontFamilies: Map<string, string> = new Map();
+  /** Bumped when the host's computed style may have changed (see `observeHostStyle`), or fonts loaded. */
+  private _layoutEpoch: number = 0;
+  private readonly _objectRenderContext: UpmadeObjectRenderContext = createObjectRenderContext(this);
+  /** Values read from the host's computed style, kept until the host's style may have changed. */
+  private _hostStyleValues: {
+    baseHandleSize: number;
+    titlebarMetrics: ReturnType<UpmadeCore['objectTitlebarManager']['getMetrics']>;
+    appearTiming: UpmadeObjectAppearTiming;
+  } | null = null;
+  /** Watches what the host's computed style depends on (see `observeHostStyle`). */
+  private _hostStyleObserver: MutationObserver | null = null;
+  private _colorSchemeQuery: MediaQueryList | null = null;
+  private readonly _invalidateHostStyle = (): void => {
+    this._hostStyleValues = null;
+    this._layoutEpoch++;
+  };
+  /** What the last `applyCursor` call was based on, and the cursor it left on its target. */
+  private _appliedCursorTarget: HTMLElement | null = null;
+  private _appliedCursorIcon: string | undefined = undefined;
+  private _appliedCursorRotation: number | undefined = undefined;
+  private _appliedCursorValue: string | null = null;
   private _sceneBootstrapOpacity: number = 1;
   private _sceneBootstrapTransitionEnabled: boolean = false;
   private _sceneBootstrapTransitionTimer: ReturnType<typeof setTimeout> | null = null;
@@ -2914,6 +3010,7 @@ export class UpmadeEngine implements UpmadeEngineHost {
   }
 
   disconnectedCallback() {
+    this.unobserveHostStyle();
     this.unbindChatSession();
     // From now on, the agents of this engine can be added to another editor.
     this.core.agentManager.setDisposed(true);
@@ -3636,25 +3733,383 @@ export class UpmadeEngine implements UpmadeEngineHost {
   }
 
   /**
-   * The radius a card object or image sets itself, as the inline style that overrides the theme's; empty to use the
+   * What the render reads from the host's computed style (theme variables, app CSS). Read again only once that may have
+   * changed: the theme changed, an attribute (style, class, ...) of the host or of one of its ancestors changed, the
+   * style sheets of the document head or of an ancestor shadow root changed, the window was resized (media queries),
+   * the color scheme changed or fonts loaded. Read on every render where this can't be observed.
+   */
+  private getHostStyleValues(): NonNullable<UpmadeEngine['_hostStyleValues']> {
+    this.takeHostStyleRecords();
+    if (this._hostStyleValues) {
+      return this._hostStyleValues;
+    }
+    const computedStyle = window.getComputedStyle(this.host);
+    const baseHandleSizePx = computedStyle.getPropertyValue('--upmade-selection-handle-size').trim() || '6px';
+    const values = {
+      baseHandleSize: parseFloat(baseHandleSizePx),
+      titlebarMetrics: this.core.objectTitlebarManager.getMetrics(computedStyle),
+      appearTiming: this.getObjectAppearTiming(computedStyle),
+    };
+    if (this.observeHostStyle()) {
+      this._hostStyleValues = values;
+    }
+    return values;
+  }
+
+  /** Installs what invalidates `getHostStyleValues`; false where that isn't possible. */
+  private observeHostStyle(): boolean {
+    if (this._hostStyleObserver) {
+      return true;
+    }
+    if (typeof MutationObserver === 'undefined' || typeof window === 'undefined' || typeof document === 'undefined' || !this.host.isConnected) {
+      return false;
+    }
+    const observer = new MutationObserver(this._invalidateHostStyle);
+    let node: Node | null = this.host;
+    while (node) {
+      if (node.nodeType === 1 /* element */) {
+        const isTopLevel = node === document.documentElement || node === document.body;
+        observer.observe(node, isTopLevel ? { attributes: true, childList: true } : { attributes: true });
+        node = node.parentNode;
+      } else if (node.nodeType === 11 /* shadow root */ && (node as ShadowRoot).host) {
+        // Its own style sheets (direct <style>/<link> children).
+        observer.observe(node, { childList: true });
+        node = (node as ShadowRoot).host;
+      } else {
+        break;
+      }
+    }
+    if (document.head) {
+      observer.observe(document.head, { childList: true, subtree: true, attributes: true, characterData: true });
+    }
+    window.addEventListener('resize', this._invalidateHostStyle);
+    this._colorSchemeQuery = window.matchMedia?.('(prefers-color-scheme: dark)') ?? null;
+    this._colorSchemeQuery?.addEventListener?.('change', this._invalidateHostStyle);
+    (document as Document & { fonts?: FontFaceSet }).fonts?.addEventListener?.('loadingdone', this._invalidateHostStyle);
+    this._hostStyleObserver = observer;
+    return true;
+  }
+
+  /** Mutations not delivered yet (e.g. made earlier in the same task) invalidate the host's style values now. */
+  private takeHostStyleRecords(): void {
+    if (this._hostStyleObserver && this._hostStyleObserver.takeRecords().length > 0) {
+      this._invalidateHostStyle();
+    }
+  }
+
+  private unobserveHostStyle(): void {
+    if (this._hostStyleObserver) {
+      this._hostStyleObserver.disconnect();
+      this._hostStyleObserver = null;
+      window.removeEventListener('resize', this._invalidateHostStyle);
+      this._colorSchemeQuery?.removeEventListener?.('change', this._invalidateHostStyle);
+      this._colorSchemeQuery = null;
+      (document as Document & { fonts?: FontFaceSet }).fonts?.removeEventListener?.('loadingdone', this._invalidateHostStyle);
+    }
+    this._invalidateHostStyle();
+  }
+
+  /**
+   * `cursorManager.applyCursor()`, called only when the cursor it computes may differ from the one it left on its
+   * target: it depends on the cursor state, whether a pointer is down and the target.
+   */
+  private applyCursor(): void {
+    const cursorManager = this.core.cursorManager;
+    const target = typeof cursorManager.getTargetElement === 'function' ? cursorManager.getTargetElement() : null;
+    const state = this.core.store.state;
+    const icon = state.cursor?.icon;
+    const iconName = this.core.store.isPointerDown ? (state.cursor?.iconActive ?? icon) : icon;
+    const rotation = state.cursor?.rotation;
+    if (
+      target &&
+      target === this._appliedCursorTarget &&
+      iconName === this._appliedCursorIcon &&
+      rotation === this._appliedCursorRotation &&
+      target.style.cursor === this._appliedCursorValue
+    ) {
+      return;
+    }
+
+    // The cursor is written to an observed element (by default the body): only its own write is no change of the host's style.
+    this.takeHostStyleRecords();
+    cursorManager.applyCursor();
+    this._hostStyleObserver?.takeRecords();
+
+    this._appliedCursorTarget = target;
+    this._appliedCursorIcon = iconName;
+    this._appliedCursorRotation = rotation;
+    this._appliedCursorValue = target ? target.style.cursor : null;
+  }
+
+  /**
+   * The radius a card object or image sets itself, as the inline style that overrides the theme's; undefined to use the
    * theme's.
    */
-  private getOwnBorderRadiusStyle(object: UpmadeBaseObject<any>): Record<string, string> {
+  private getOwnBorderRadius(object: UpmadeBaseObject<any>): string | undefined {
     if (!(object instanceof UpmadeIframeObject) && !(object instanceof UpmadeDynamicObject) && !(object instanceof UpmadeImage)) {
-      return {};
+      return undefined;
     }
     const radius = object.borderRadius;
     if (radius === undefined || radius === '') {
-      return {};
+      return undefined;
     }
-    return { '--upmade-content-border-radius': typeof radius === 'number' ? `${radius}px` : radius };
+    return typeof radius === 'number' ? `${radius}px` : radius;
   }
-  private getObjectEffectiveOpacity(object: UpmadeBaseObject<any>): { multiplied: number; overridden: string } {
-    const safeObjectOpacity = Number.isFinite(object.opacity) ? object.opacity : 1;
-    const multiplied = (object.markedForRemoval ? 0.5 : 1) * safeObjectOpacity;
-    const overridden = (object.markedForRemoval ? 0.5 : safeObjectOpacity).toString();
 
-    return { multiplied, overridden };
+  // The content of the most common objects. Each vnode is built only from the values it is cached by, so an object
+  // whose values didn't change gets the vnode it got last render (see UpmadeObjectRenderEntry.cachedContent).
+
+  private renderPathContent(entry: UpmadeObjectRenderEntry, object: UpmadePath, pointerEvents: string, effectiveOpacity: number, theme: ThemeName) {
+    const totalWidth = object?.totalWidth;
+    const totalHeight = object?.totalHeight;
+    const rotation = object.rotationDegrees;
+    const viewBox = object?.viewBox;
+    const d = object?.d;
+    const fill = UpmadeColorHelper.applyOpacity(object.fill, effectiveOpacity, theme);
+    const stroke = UpmadeColorHelper.applyOpacity(object?.stroke, effectiveOpacity, theme);
+    const shapeRendering = object.isLowRes() ? 'optimizeSpeed' : 'auto';
+    const values = [totalWidth, totalHeight, rotation, pointerEvents, viewBox, d, fill, stroke, shapeRendering];
+    return (
+      entry.cachedContent(values) ??
+      entry.setContent(
+        <svg
+          ref={entry.mainRef}
+          xmlns="http://www.w3.org/2000/svg"
+          style={rotated(
+            {
+              height: totalHeight + 'px',
+              width: totalWidth + 'px',
+              left: '0',
+              top: '0',
+              position: 'absolute',
+              pointerEvents,
+              overflow: 'visible',
+            },
+            rotation,
+            totalWidth,
+            totalHeight,
+          )}
+          viewBox={viewBox}
+        >
+          <path d={d} fill={fill} stroke={stroke} shape-rendering={shapeRendering} />
+        </svg>,
+      )
+    );
+  }
+
+  private renderLineContent(entry: UpmadeObjectRenderEntry, object: UpmadeLine, pointerEvents: string, effectiveOpacity: number, theme: ThemeName) {
+    const totalWidth = object?.totalWidth;
+    const totalHeight = object?.totalHeight;
+    const rotation = object.rotationDegrees;
+    const viewBox = object?.viewBox;
+    const hasStartArrow = object.hasStartArrow;
+    const hasEndArrow = object.hasEndArrow;
+    const startMarkerId = hasStartArrow ? object.startMarkerId : undefined;
+    const startArrowSize = hasStartArrow ? object.getArrowSize('start') : undefined;
+    const startArrowPath = hasStartArrow ? object.getArrowPath(object.arrows?.start?.style) : undefined;
+    const startArrowFill = hasStartArrow ? UpmadeColorHelper.applyOpacity(object.getArrowFill('start'), effectiveOpacity) : undefined;
+    const endMarkerId = hasEndArrow ? object.endMarkerId : undefined;
+    const endArrowSize = hasEndArrow ? object.getArrowSize('end') : undefined;
+    const endArrowPath = hasEndArrow ? object.getArrowPath(object.arrows?.end?.style) : undefined;
+    const endArrowFill = hasEndArrow ? UpmadeColorHelper.applyOpacity(object.getArrowFill('end'), effectiveOpacity) : undefined;
+    const clippedPath = this.core.anchorManager.computeClippedLinePath(object);
+    const strokeWidth = object?.strokeWidth;
+    const stroke = UpmadeColorHelper.applyOpacity(object?.stroke, effectiveOpacity, theme);
+    const values = [
+      totalWidth,
+      totalHeight,
+      rotation,
+      pointerEvents,
+      viewBox,
+      hasStartArrow,
+      hasEndArrow,
+      startMarkerId,
+      startArrowSize,
+      startArrowPath,
+      startArrowFill,
+      endMarkerId,
+      endArrowSize,
+      endArrowPath,
+      endArrowFill,
+      clippedPath,
+      strokeWidth,
+      stroke,
+    ];
+    return (
+      entry.cachedContent(values) ??
+      entry.setContent(
+        <svg
+          ref={entry.mainRef}
+          xmlns="http://www.w3.org/2000/svg"
+          style={rotated(
+            {
+              height: totalHeight + 'px',
+              width: totalWidth + 'px',
+              left: '0',
+              top: '0',
+              position: 'absolute',
+              pointerEvents,
+              overflow: 'visible',
+            },
+            rotation,
+            totalWidth,
+            totalHeight,
+          )}
+          viewBox={viewBox}
+        >
+          {(hasStartArrow || hasEndArrow) && (
+            <defs>
+              {hasStartArrow && (
+                <marker
+                  id={startMarkerId}
+                  markerWidth={startArrowSize}
+                  markerHeight={startArrowSize}
+                  refX={0}
+                  refY={startArrowSize! / 2}
+                  orient="auto-start-reverse"
+                  markerUnits="userSpaceOnUse"
+                >
+                  <path d={startArrowPath} fill={startArrowFill} transform={`scale(${startArrowSize! / 10})`} />
+                </marker>
+              )}
+              {hasEndArrow && (
+                <marker
+                  id={endMarkerId}
+                  markerWidth={endArrowSize}
+                  markerHeight={endArrowSize}
+                  refX={0}
+                  refY={endArrowSize! / 2}
+                  orient="auto"
+                  markerUnits="userSpaceOnUse"
+                >
+                  <path d={endArrowPath} fill={endArrowFill} transform={`scale(${endArrowSize! / 10})`} />
+                </marker>
+              )}
+            </defs>
+          )}
+          <path d={clippedPath} fill="none" stroke="transparent" stroke-width={Math.max(strokeWidth || 0, 10)} stroke-linecap="round" />
+          <path
+            d={clippedPath}
+            fill="none"
+            stroke={stroke}
+            stroke-width={strokeWidth}
+            stroke-linecap="round"
+            marker-start={hasStartArrow ? `url(#${startMarkerId})` : undefined}
+            marker-end={hasEndArrow ? `url(#${endMarkerId})` : undefined}
+          />
+        </svg>,
+      )
+    );
+  }
+
+  private renderTextContent(entry: UpmadeObjectRenderEntry, object: UpmadeText, pointerEvents: string, opacity: string, theme: ThemeName) {
+    const totalWidth = object.totalWidth;
+    const totalHeight = object.totalHeight;
+    const rotation = object.rotationDegrees;
+    const initialWidth = object.initialWidth;
+    const initialHeight = object.initialHeight;
+    const scaleFactor = object.scaleFactor;
+    const backgroundColor = UpmadeColorHelper.resolveThemeColor(object.backgroundColor, theme);
+    const values = [totalWidth, totalHeight, rotation, pointerEvents, opacity, initialWidth, initialHeight, scaleFactor, backgroundColor];
+    const cached = entry.cachedContent(values);
+    if (cached) {
+      return cached;
+    }
+    const textStyle: Record<string, string> = {
+      minWidth: initialWidth + 'px',
+      minHeight: initialHeight + 'px',
+      maxWidth: '500px',
+      height: 'auto',
+      width: 'max-content',
+      transformOrigin: 'top left',
+      transform: `scale(${scaleFactor})`,
+    };
+    setStyle(textStyle, 'backgroundColor', backgroundColor);
+    textStyle.overflow = 'visible';
+    return entry.setContent(
+      <div
+        style={rotated(
+          {
+            position: 'absolute',
+            left: '0',
+            top: '0',
+            width: totalWidth + 'px',
+            height: totalHeight + 'px',
+            opacity,
+            pointerEvents,
+          },
+          rotation,
+          totalWidth,
+          totalHeight,
+        )}
+      >
+        <div
+          id="text-object"
+          ref={entry.mainRef}
+          onPointerDown={entry.onPointerDown}
+          onPointerMove={entry.onPointerMove}
+          onPointerUp={entry.onPointerUp}
+          style={textStyle}
+        ></div>
+        <div class="upmade-caret-layer" ref={entry.caretRef}></div>
+      </div>,
+    );
+  }
+
+  private renderShapeContent(entry: UpmadeObjectRenderEntry, object: UpmadeShape, pointerEvents: string, effectiveOpacity: number, theme: ThemeName) {
+    const fillResolved = UpmadeColorHelper.resolveThemeColor(object.fillColor, theme);
+    const strokeResolved = UpmadeColorHelper.resolveThemeColor(object.strokeColor, theme);
+    const isFilled = !!fillResolved && fillResolved !== 'transparent';
+    const strokeMatchesFill = isFilled && strokeResolved === fillResolved;
+
+    const totalWidth = object.totalWidth;
+    const totalHeight = object.totalHeight;
+    const rotation = object.rotationDegrees;
+    const viewBox = object.viewBox;
+    const svgPath = object.getSvgPath();
+    const fill = UpmadeColorHelper.applyOpacity(object.fillColor, effectiveOpacity, theme);
+    const stroke = strokeMatchesFill ? 'none' : UpmadeColorHelper.applyOpacity(object.strokeColor, effectiveOpacity, theme);
+    const strokeWidth = strokeMatchesFill ? 0 : object.strokeWidth;
+    const isEditing = object.isEditing;
+    const values = [totalWidth, totalHeight, rotation, pointerEvents, viewBox, svgPath, fill, stroke, strokeWidth, isEditing];
+    return (
+      entry.cachedContent(values) ??
+      entry.setContent(
+        <div
+          ref={entry.mainRef}
+          onPointerDown={entry.onPointerDown}
+          onPointerMove={entry.onPointerMove}
+          onPointerUp={entry.onPointerUp}
+          style={rotated(
+            {
+              position: 'absolute',
+              left: '0',
+              top: '0',
+              width: totalWidth + 'px',
+              height: totalHeight + 'px',
+              pointerEvents,
+              overflow: 'visible',
+            },
+            rotation,
+            totalWidth,
+            totalHeight,
+          )}
+        >
+          <svg xmlns="http://www.w3.org/2000/svg" style={SHAPE_SVG_STYLE} viewBox={viewBox} preserveAspectRatio="none">
+            <path d={svgPath} fill={fill} stroke={stroke} stroke-width={strokeWidth} />
+          </svg>
+          <div ref={entry.editorRef} style={isEditing ? SHAPE_EDITOR_STYLE_EDITING : SHAPE_EDITOR_STYLE}></div>
+          <div class="upmade-caret-layer" ref={entry.caretRef}></div>
+        </div>,
+      )
+    );
+  }
+
+  /** Does, once per render after the patch, what the rendered objects' refs did on every render (see UpmadeObjectRenderEntry). */
+  private syncRenderedObjects(entries: UpmadeObjectRenderEntry[]): void {
+    for (const entry of entries) {
+      entry.sync();
+    }
   }
 
   private readonly handleTitlebarElementClick = (ownerId: string, section: UpmadeTitlebarSection, elementId: string, event: MouseEvent, anchor: HTMLElement) => {
@@ -3721,14 +4176,13 @@ export class UpmadeEngine implements UpmadeEngineHost {
     }
 
     const currentTheme = this.core.themeManager.getStoredTheme();
-    const computedStyle = window.getComputedStyle(this.host);
-    const baseHandleSizePx = computedStyle.getPropertyValue('--upmade-selection-handle-size').trim() || '6px';
-    const baseHandleSize = parseFloat(baseHandleSizePx);
+    const hostStyle = this.getHostStyleValues();
+    const baseHandleSize = hostStyle.baseHandleSize;
     const baseHandleTouchSize = baseHandleSize * 2 < 14 ? 14 : baseHandleSize;
     const viewportCenterX = this.core.store.state.viewportWidth / 2 + this.core.store.state.translateX;
     const viewportCenterY = this.core.store.state.viewportHeight / 2 + this.core.store.state.translateY;
     const titlebarManager = this.core.objectTitlebarManager;
-    const titlebarMetrics = titlebarManager.getMetrics(computedStyle);
+    const titlebarMetrics = hostStyle.titlebarMetrics;
     // Titlebars hang above their objects, so the render query is widened while titlebars are configured.
     const cullingPadding = titlebarManager.getCullingPadding(titlebarMetrics);
     const visibleObjects = this.core.store.getObjectsInViewport(cullingPadding);
@@ -3736,7 +4190,7 @@ export class UpmadeEngine implements UpmadeEngineHost {
     const appear = this.core.objectAppearManager.resolve(
       visibleObjects,
       object => this.isReadyToAppear(object),
-      this.getObjectAppearTiming(computedStyle),
+      hostStyle.appearTiming,
       performance.now(),
     );
     const appearingObjects = appear.appearing;
@@ -3748,18 +4202,6 @@ export class UpmadeEngine implements UpmadeEngineHost {
     const rotationHandleDistance = selectionGroup
       ? titlebarManager.getRotationHandleDistance(selectionGroup, { titlebars, metrics: titlebarMetrics })
       : UPMADE_ROTATION_HANDLE_DISTANCE;
-
-    const getObjectWrapperPointerEvents = (object: UpmadeBaseObject<any>): 'none' | 'auto' => {
-      if (this.core.store.state.isScaling) {
-        return 'none';
-      }
-
-      if (object instanceof UpmadeSelectionGroup) {
-        return 'none';
-      }
-
-      return 'auto';
-    };
 
     // A group's children are rendered as objects of their own, so the group's loading placeholder can't hide them.
     // A group contains its children, so it is in the viewport whenever one of them is.
@@ -3808,9 +4250,26 @@ export class UpmadeEngine implements UpmadeEngineHost {
     // Update tracking set for next render
     this._previousVisibleDynamicObjects = currentVisibleDynamicObjects;
 
-    this.core.cursorManager.applyCursor();
+    this.applyCursor();
 
     this.emitViewportEvents(visibleObjects, cullingPadding);
+
+    // The rendered objects' stable callbacks (see UpmadeObjectRenderEntry), kept for the objects rendered now.
+    const previousRenderEntries = this._objectRenderEntries;
+    const renderEntries = new Map<string, UpmadeObjectRenderEntry>();
+    const renderedEntries: UpmadeObjectRenderEntry[] = [];
+    this._objectRenderEntries = renderEntries;
+    this._renderCssFontFamilies.clear();
+    const isScaling = this.core.store.state.isScaling;
+
+    const originStyle: Record<string, string> = {
+      transform: `matrix(${this.core.store.state?.scale}, 0, 0, ${this.core.store.state?.scale}, ${this.core.store.state?.translateX}, ${this.core.store.state?.translateY})`,
+      opacity: this._sceneBootstrapOpacity.toString(),
+      transition: this._sceneBootstrapTransitionEnabled ? 'opacity 220ms ease-out' : 'none',
+    };
+    if (this._sceneBootstrapTransitionEnabled) {
+      originStyle.willChange = 'opacity';
+    }
 
     return (
       <Host>
@@ -3856,202 +4315,120 @@ export class UpmadeEngine implements UpmadeEngineHost {
         <div
           id="origin"
           class="origin"
-          style={{
-            transform: `matrix(${this.core.store.state?.scale}, 0, 0, ${this.core.store.state?.scale}, ${this.core.store.state?.translateX}, ${this.core.store.state?.translateY})`,
-            opacity: this._sceneBootstrapOpacity.toString(),
-            transition: this._sceneBootstrapTransitionEnabled ? 'opacity 220ms ease-out' : 'none',
-            willChange: this._sceneBootstrapTransitionEnabled ? 'opacity' : undefined,
-          }}
+          // Runs once per render, after the patch: the per-render work of the objects' refs (see UpmadeObjectRenderEntry).
+          ref={() => this.syncRenderedObjects(renderedEntries)}
+          style={originStyle}
         >
           {visibleObjects?.map(object => {
-            const { multiplied: effectiveOpacity, overridden: effectiveOpacityString } = this.getObjectEffectiveOpacity(object);
+            let entry = previousRenderEntries.get(object.id);
+            if (!entry || entry.object !== object) {
+              entry = new UpmadeObjectRenderEntry(object, this._objectRenderContext);
+            }
+            renderEntries.set(object.id, entry);
+            renderedEntries.push(entry);
+
+            const safeObjectOpacity = Number.isFinite(object.opacity) ? object.opacity : 1;
+            const effectiveOpacity = (object.markedForRemoval ? 0.5 : 1) * safeObjectOpacity;
+            const effectiveOpacityString = (object.markedForRemoval ? 0.5 : safeObjectOpacity).toString();
+            const contentPointerEvents = object.markedForRemoval ? 'none' : 'auto';
+            const totalWidthPx = object.totalWidth + 'px';
+            const totalHeightPx = object.totalHeight + 'px';
+            const displaysSelectionLineUI = this.core.displaySelectionLineUI(object);
+            const appearIndex = appearingObjects.get(object.id);
+            const isAppearing = appearIndex !== undefined || appearingObjects.has(object.id);
+            const containerClass = this.getObjectContainerClass(object);
+
+            const wrapperStyle = entry.wrapperStyle(
+              this.getOwnBorderRadius(object),
+              isAppearing ? String(appearIndex) : undefined,
+              object?.transformationMatrix,
+              // The object wrapper establishes its own stacking context (transform + z-index),
+              // so the selection-line handles inside it cannot escape above the snap/anchor
+              // layers (z-index 9999/9998) rendered later at the origin level. Lift the
+              // selected line's wrapper above those layers so its handles always paint on top.
+              displaysSelectionLineUI ? '10001' : object.zIndex.toString(),
+              isScaling || object instanceof UpmadeSelectionGroup ? 'none' : 'auto',
+              hiddenByLoadingGroup.has(object.id),
+            );
 
             return (
-              <div
-                key={object.id}
-                id={object.id}
-                class={appearingObjects.has(object.id) ? `${this.getObjectContainerClass(object)} object--appearing` : this.getObjectContainerClass(object)}
-                style={{
-                  // The radius of a card object (iframe, dynamic object), for its wrapper, its content and its
-                  // loading placeholder; without its own, the theme's applies (`.object--iframe`, ...).
-                  // Left out when unset, so the variable is removed rather than set to an empty value.
-                  ...this.getOwnBorderRadiusStyle(object),
-                  // Its place in its batch, which delays its appear animation (`.object--appearing`).
-                  ...(appearingObjects.has(object.id) ? { '--upmade-object-appear-index': String(appearingObjects.get(object.id)) } : {}),
-                  transform: object?.transformationMatrix,
-                  transformOrigin: 'top left',
-                  position: 'absolute',
-                  // The object wrapper establishes its own stacking context (transform + z-index),
-                  // so the selection-line handles inside it cannot escape above the snap/anchor
-                  // layers (z-index 9999/9998) rendered later at the origin level. Lift the
-                  // selected line's wrapper above those layers so its handles always paint on top.
-                  zIndex: this.core.displaySelectionLineUI(object) ? '10001' : object.zIndex.toString(),
-                  pointerEvents: getObjectWrapperPointerEvents(object),
-                  // Kept mounted, so the content keeps loading underneath the group's placeholder.
-                  visibility: hiddenByLoadingGroup.has(object.id) ? 'hidden' : undefined,
-                }}
-              >
-                {object instanceof UpmadePath && (
-                  <svg
-                    ref={el => el && object.mount(el)}
-                    xmlns="http://www.w3.org/2000/svg"
-                    style={{
-                      height: object?.totalHeight + 'px',
-                      width: object?.totalWidth + 'px',
-                      left: '0',
-                      top: '0',
-                      position: 'absolute',
-                      transform: object.rotationDegrees !== 0 ? `rotate(${object.rotationDegrees}deg)` : undefined,
-                      transformOrigin: object.rotationDegrees !== 0 ? `${object.totalWidth / 2}px ${object.totalHeight / 2}px` : undefined,
-                      pointerEvents: object.markedForRemoval ? 'none' : 'auto',
-                      overflow: 'visible',
-                    }}
-                    viewBox={object?.viewBox}
-                  >
-                    <path
-                      d={object?.d}
-                      fill={UpmadeColorHelper.applyOpacity(object.fill, effectiveOpacity, currentTheme)}
-                      stroke={UpmadeColorHelper.applyOpacity(object?.stroke, effectiveOpacity, currentTheme)}
-                      shape-rendering={object.isLowRes() ? 'optimizeSpeed' : 'auto'}
-                    />
-                  </svg>
-                )}
+              <div key={object.id} id={object.id} class={isAppearing ? `${containerClass} object--appearing` : containerClass} style={wrapperStyle}>
+                {object instanceof UpmadePath && this.renderPathContent(entry, object, contentPointerEvents, effectiveOpacity, currentTheme)}
 
-                {object instanceof UpmadeLine && (
-                  <svg
-                    ref={el => el && object.mount(el)}
-                    xmlns="http://www.w3.org/2000/svg"
-                    style={{
-                      height: object?.totalHeight + 'px',
-                      width: object?.totalWidth + 'px',
-                      left: '0',
-                      top: '0',
-                      position: 'absolute',
-                      transform: object.rotationDegrees !== 0 ? `rotate(${object.rotationDegrees}deg)` : undefined,
-                      transformOrigin: object.rotationDegrees !== 0 ? `${object.totalWidth / 2}px ${object.totalHeight / 2}px` : undefined,
-                      pointerEvents: object.markedForRemoval ? 'none' : 'auto',
-                      overflow: 'visible',
-                    }}
-                    viewBox={object?.viewBox}
-                  >
-                    {(object.hasStartArrow || object.hasEndArrow) && (
-                      <defs>
-                        {object.hasStartArrow && (
-                          <marker
-                            id={object.startMarkerId}
-                            markerWidth={object.getArrowSize('start')}
-                            markerHeight={object.getArrowSize('start')}
-                            refX={0}
-                            refY={object.getArrowSize('start') / 2}
-                            orient="auto-start-reverse"
-                            markerUnits="userSpaceOnUse"
-                          >
-                            <path
-                              d={object.getArrowPath(object.arrows?.start?.style)}
-                              fill={UpmadeColorHelper.applyOpacity(object.getArrowFill('start'), effectiveOpacity)}
-                              transform={`scale(${object.getArrowSize('start') / 10})`}
-                            />
-                          </marker>
-                        )}
-                        {object.hasEndArrow && (
-                          <marker
-                            id={object.endMarkerId}
-                            markerWidth={object.getArrowSize('end')}
-                            markerHeight={object.getArrowSize('end')}
-                            refX={0}
-                            refY={object.getArrowSize('end') / 2}
-                            orient="auto"
-                            markerUnits="userSpaceOnUse"
-                          >
-                            <path
-                              d={object.getArrowPath(object.arrows?.end?.style)}
-                              fill={UpmadeColorHelper.applyOpacity(object.getArrowFill('end'), effectiveOpacity)}
-                              transform={`scale(${object.getArrowSize('end') / 10})`}
-                            />
-                          </marker>
-                        )}
-                      </defs>
-                    )}
-                    <path
-                      d={this.core.anchorManager.computeClippedLinePath(object)}
-                      fill="none"
-                      stroke="transparent"
-                      stroke-width={Math.max(object?.strokeWidth || 0, 10)}
-                      stroke-linecap="round"
-                    />
-                    <path
-                      d={this.core.anchorManager.computeClippedLinePath(object)}
-                      fill="none"
-                      stroke={UpmadeColorHelper.applyOpacity(object?.stroke, effectiveOpacity, currentTheme)}
-                      stroke-width={object?.strokeWidth}
-                      stroke-linecap="round"
-                      marker-start={object.hasStartArrow ? `url(#${object.startMarkerId})` : undefined}
-                      marker-end={object.hasEndArrow ? `url(#${object.endMarkerId})` : undefined}
-                    />
-                  </svg>
-                )}
+                {object instanceof UpmadeLine && this.renderLineContent(entry, object, contentPointerEvents, effectiveOpacity, currentTheme)}
 
                 {object instanceof UpmadeImage && object.loadState === 'ready' && (
                   <img
-                    ref={el => el && object.mount(el)}
+                    ref={entry.mainRef}
                     class={this.shouldAnimateImageFirstReveal(object) ? 'upmade-image-object upmade-image-object--first-reveal' : 'upmade-image-object'}
                     src={object.resolvedSrc || object.src}
-                    style={{
-                      position: 'absolute',
-                      left: '0',
-                      top: '0',
-                      width: object.totalWidth + 'px',
-                      height: object.totalHeight + 'px',
-                      transform: object.rotationDegrees !== 0 ? `rotate(${object.rotationDegrees}deg)` : undefined,
-                      transformOrigin: object.rotationDegrees !== 0 ? `${object.totalWidth / 2}px ${object.totalHeight / 2}px` : undefined,
-                      opacity: effectiveOpacityString,
-                      pointerEvents: object.markedForRemoval ? 'none' : 'auto',
-                      backgroundColor: UpmadeColorHelper.resolveThemeColor(object.backgroundColor, currentTheme),
-                      borderColor: UpmadeColorHelper.resolveThemeColor(object.borderColor, currentTheme),
-                      borderWidth: object.borderWidth + 'px',
-                      borderStyle: 'solid',
-                      padding: object.padding + 'px',
-                      overflow: 'visible',
-                      userSelect: 'none',
+                    style={(() => {
+                      const style = withRotation(
+                        {
+                          position: 'absolute',
+                          left: '0',
+                          top: '0',
+                          width: totalWidthPx,
+                          height: totalHeightPx,
+                          opacity: effectiveOpacityString,
+                          pointerEvents: contentPointerEvents,
+                          borderWidth: object.borderWidth + 'px',
+                          borderStyle: 'solid',
+                          padding: object.padding + 'px',
+                          overflow: 'visible',
+                          userSelect: 'none',
+                          imageRendering: this.core.store.state.isScaling || this.core.store.state.isPanning ? 'pixelated' : 'auto',
+                        },
+                        object,
+                      );
+                      setStyle(style, 'backgroundColor', UpmadeColorHelper.resolveThemeColor(object.backgroundColor, currentTheme));
+                      setStyle(style, 'borderColor', UpmadeColorHelper.resolveThemeColor(object.borderColor, currentTheme));
                       // Overrides the theme's drop shadow (`.upmade-image-object`).
-                      filter: object.dropShadow,
-                      imageRendering: this.core.store.state.isScaling || this.core.store.state.isPanning ? 'pixelated' : 'auto',
-                    }}
+                      setStyle(style, 'filter', object.dropShadow);
+                      return style;
+                    })()}
                     draggable={false}
                     decoding="async"
                     loading="eager"
-                    onDragStart={e => e.preventDefault()}
+                    onDragStart={preventDefaultHandler}
                   />
                 )}
 
                 {object instanceof UpmadeImage && object.loadState !== 'ready' && (
                   <div
-                    ref={() => object.ensureLoaded()}
+                    ref={entry.placeholderRef}
                     class="upmade-image-placeholder"
-                    style={{
-                      position: 'absolute',
-                      left: '0',
-                      top: '0',
-                      width: object.totalWidth + 'px',
-                      height: object.totalHeight + 'px',
-                      transform: object.rotationDegrees !== 0 ? `rotate(${object.rotationDegrees}deg)` : undefined,
-                      transformOrigin: object.rotationDegrees !== 0 ? `${object.totalWidth / 2}px ${object.totalHeight / 2}px` : undefined,
-                      opacity: effectiveOpacityString,
-                      pointerEvents: object.markedForRemoval ? 'none' : 'auto',
-                      backgroundColor: UpmadeColorHelper.resolveThemeColor({ light: '#e5e7eb', dark: '#2a2a2a' }, currentTheme),
-                      borderColor:
+                    style={(() => {
+                      const style = withRotation(
+                        {
+                          position: 'absolute',
+                          left: '0',
+                          top: '0',
+                          width: totalWidthPx,
+                          height: totalHeightPx,
+                          opacity: effectiveOpacityString,
+                          pointerEvents: contentPointerEvents,
+                          borderWidth: object.loadState === 'error' ? '1px' : object.borderWidth + 'px',
+                          borderStyle: 'solid',
+                          padding: object.padding + 'px',
+                          overflow: 'hidden',
+                          userSelect: 'none',
+                          display: 'flex',
+                          alignItems: 'center',
+                          justifyContent: 'center',
+                        },
+                        object,
+                      );
+                      setStyle(style, 'backgroundColor', UpmadeColorHelper.resolveThemeColor({ light: '#e5e7eb', dark: '#2a2a2a' }, currentTheme));
+                      setStyle(
+                        style,
+                        'borderColor',
                         object.loadState === 'error'
                           ? UpmadeColorHelper.resolveThemeColor({ light: '#9ca3af', dark: '#6b7280' }, currentTheme)
                           : UpmadeColorHelper.resolveThemeColor(object.borderColor, currentTheme),
-                      borderWidth: object.loadState === 'error' ? '1px' : object.borderWidth + 'px',
-                      borderStyle: 'solid',
-                      padding: object.padding + 'px',
-                      overflow: 'hidden',
-                      userSelect: 'none',
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                    }}
+                      );
+                      return style;
+                    })()}
                   >
                     <upmade-icon
                       name={object.loadState === 'error' ? 'imageOff' : 'image'}
@@ -4065,29 +4442,35 @@ export class UpmadeEngine implements UpmadeEngineHost {
 
                 {object instanceof UpmadeDynamicObject && (
                   <div
-                    ref={el => el && object.mount(el)}
+                    ref={entry.mainRef}
                     class="upmade-dynamic-object"
-                    style={{
-                      position: 'absolute',
-                      left: '0',
-                      top: '0',
-                      width: object.totalWidth + 'px',
-                      height: object.totalHeight + 'px',
-                      transform: object.rotationDegrees !== 0 ? `rotate(${object.rotationDegrees}deg)` : undefined,
-                      transformOrigin: object.rotationDegrees !== 0 ? `${object.totalWidth / 2}px ${object.totalHeight / 2}px` : undefined,
-                      opacity: effectiveOpacityString,
-                      pointerEvents: object.markedForRemoval ? 'none' : 'auto',
-                      backgroundColor: UpmadeColorHelper.resolveThemeColor(object.backgroundColor, currentTheme),
-                      borderColor: UpmadeColorHelper.resolveThemeColor(object.borderColor, currentTheme),
-                      borderWidth: object.borderWidth + 'px',
-                      borderStyle: 'solid',
-                      padding: object.padding + 'px',
+                    style={(() => {
+                      const style = withRotation(
+                        {
+                          position: 'absolute',
+                          left: '0',
+                          top: '0',
+                          width: totalWidthPx,
+                          height: totalHeightPx,
+                          opacity: effectiveOpacityString,
+                          pointerEvents: contentPointerEvents,
+                          borderWidth: object.borderWidth + 'px',
+                          borderStyle: 'solid',
+                          padding: object.padding + 'px',
+                          display: 'block',
+                        },
+                        object,
+                      );
+                      setStyle(style, 'backgroundColor', UpmadeColorHelper.resolveThemeColor(object.backgroundColor, currentTheme));
+                      setStyle(style, 'borderColor', UpmadeColorHelper.resolveThemeColor(object.borderColor, currentTheme));
                       // Overrides the theme's shadow (`.upmade-dynamic-object`).
-                      boxShadow: object.boxShadow,
+                      setStyle(style, 'boxShadow', object.boxShadow);
                       // Content is clipped to the rounded box unless the object lets it overflow.
-                      overflow: object.clipContent === false ? 'visible' : undefined,
-                      display: 'block',
-                    }}
+                      if (object.clipContent === false) {
+                        style.overflow = 'visible';
+                      }
+                      return style;
+                    })()}
                   ></div>
                 )}
 
@@ -4096,28 +4479,32 @@ export class UpmadeEngine implements UpmadeEngineHost {
                     // Invisible until the iframe has loaded its first document, then it fades in with its content
                     // instead of showing an empty frame first.
                     class={object.isDocumentLoaded ? 'upmade-iframe-object upmade-iframe-object--revealed' : 'upmade-iframe-object'}
-                    style={{
-                      position: 'absolute',
-                      left: '0',
-                      top: '0',
-                      width: object.totalWidth + 'px',
-                      height: object.totalHeight + 'px',
-                      transform: object.rotationDegrees !== 0 ? `rotate(${object.rotationDegrees}deg)` : undefined,
-                      transformOrigin: object.rotationDegrees !== 0 ? `${object.totalWidth / 2}px ${object.totalHeight / 2}px` : undefined,
-                      opacity: object.isDocumentLoaded ? effectiveOpacityString : '0',
-                      backgroundColor: UpmadeColorHelper.resolveThemeColor(object.backgroundColor, currentTheme),
-                      borderColor: UpmadeColorHelper.resolveThemeColor(object.borderColor, currentTheme),
-                      borderWidth: object.borderWidth + 'px',
-                      borderStyle: 'solid',
+                    style={(() => {
+                      const style = withRotation(
+                        {
+                          position: 'absolute',
+                          left: '0',
+                          top: '0',
+                          width: totalWidthPx,
+                          height: totalHeightPx,
+                          opacity: object.isDocumentLoaded ? effectiveOpacityString : '0',
+                          borderWidth: object.borderWidth + 'px',
+                          borderStyle: 'solid',
+                          overflow: 'hidden',
+                          display: 'block',
+                          pointerEvents: contentPointerEvents,
+                        },
+                        object,
+                      );
+                      setStyle(style, 'backgroundColor', UpmadeColorHelper.resolveThemeColor(object.backgroundColor, currentTheme));
+                      setStyle(style, 'borderColor', UpmadeColorHelper.resolveThemeColor(object.borderColor, currentTheme));
                       // Overrides the theme's shadow (`.upmade-iframe-object`).
-                      boxShadow: object.boxShadow,
-                      overflow: 'hidden',
-                      display: 'block',
-                      pointerEvents: object.markedForRemoval ? 'none' : 'auto',
-                    }}
+                      setStyle(style, 'boxShadow', object.boxShadow);
+                      return style;
+                    })()}
                   >
                     <iframe
-                      ref={element => element && object.mount(element)}
+                      ref={entry.mainRef}
                       title={object.title}
                       sandbox={object.sandboxAttribute}
                       style={{
@@ -4138,160 +4525,67 @@ export class UpmadeEngine implements UpmadeEngineHost {
                   </div>
                 )}
 
-                {object instanceof UpmadeSelectionGroup && !this.core.displaySelectionLineUI(object) && (
+                {object instanceof UpmadeSelectionGroup && !displaysSelectionLineUI && (
                   <div
-                    ref={el => el && object.mount(el)}
-                    style={{
-                      position: 'absolute',
-                      left: '0',
-                      top: '0',
-                      width: object.totalWidth + 'px',
-                      height: object.totalHeight + 'px',
-                      transform: object.rotationDegrees !== 0 ? `rotate(${object.rotationDegrees}deg)` : undefined,
-                      transformOrigin: object.rotationDegrees !== 0 ? `${object.totalWidth / 2}px ${object.totalHeight / 2}px` : undefined,
-                      opacity: object.markedForRemoval ? '0.5' : object.opacity.toString(),
-                      pointerEvents: getSelectionGroupOverlayPointerEvents(object),
-                    }}
+                    ref={entry.mainRef}
+                    style={withRotation(
+                      {
+                        position: 'absolute',
+                        left: '0',
+                        top: '0',
+                        width: totalWidthPx,
+                        height: totalHeightPx,
+                        opacity: object.markedForRemoval ? '0.5' : object.opacity.toString(),
+                        pointerEvents: getSelectionGroupOverlayPointerEvents(object),
+                      },
+                      object,
+                    )}
                   ></div>
                 )}
 
                 {object instanceof UpmadeSelectionBox && (
                   <div
-                    ref={el => el && object.mount(el)}
-                    style={{
-                      position: 'absolute',
-                      left: '0',
-                      top: '0',
-                      width: object.totalWidth + 'px',
-                      height: object.totalHeight + 'px',
-                      transform: object.rotationDegrees !== 0 ? `rotate(${object.rotationDegrees}deg)` : undefined,
-                      transformOrigin: object.rotationDegrees !== 0 ? `${object.totalWidth / 2}px ${object.totalHeight / 2}px` : undefined,
-                      opacity: object.markedForRemoval ? '0.5' : object.opacity.toString(),
-                      pointerEvents: object.markedForRemoval ? 'none' : 'auto',
-                      backgroundColor: UpmadeColorHelper.resolveThemeColor(object.backgroundColor, currentTheme),
-                      borderColor: UpmadeColorHelper.resolveThemeColor(object.borderColor, currentTheme),
-                      borderWidth: object.borderWidth + 'px',
-                      borderStyle: 'solid',
-                    }}
-                  ></div>
-                )}
-
-                {object instanceof UpmadeText && (
-                  <div
-                    style={{
-                      position: 'absolute',
-                      left: '0',
-                      top: '0',
-                      width: object.totalWidth + 'px',
-                      height: object.totalHeight + 'px',
-                      transform: object.rotationDegrees !== 0 ? `rotate(${object.rotationDegrees}deg)` : undefined,
-                      transformOrigin: object.rotationDegrees !== 0 ? `${object.totalWidth / 2}px ${object.totalHeight / 2}px` : undefined,
-                      opacity: effectiveOpacityString,
-                      pointerEvents: object.markedForRemoval ? 'none' : 'auto',
-                    }}
-                  >
-                    <div
-                      id="text-object"
-                      ref={el => el && object.mount(el)}
-                      onPointerDown={e => object.handlePointerDown(e)}
-                      onPointerMove={e => object.handlePointerMove(e)}
-                      onPointerUp={e => object.handlePointerUp(e)}
-                      style={{
-                        minWidth: object.initialWidth + 'px',
-                        minHeight: object.initialHeight + 'px',
-                        maxWidth: '500px',
-                        height: 'auto',
-                        width: 'max-content',
-                        transformOrigin: 'top left',
-                        transform: `scale(${object.scaleFactor})`,
-                        backgroundColor: UpmadeColorHelper.resolveThemeColor(object.backgroundColor, currentTheme),
-                        overflow: 'visible',
-                      }}
-                    ></div>
-                    <div class="upmade-caret-layer" ref={el => this.core.textCaretManager.mountLayer(object, el)}></div>
-                  </div>
-                )}
-
-                {object instanceof UpmadeShape &&
-                  (() => {
-                    const fillResolved = UpmadeColorHelper.resolveThemeColor(object.fillColor, currentTheme);
-                    const strokeResolved = UpmadeColorHelper.resolveThemeColor(object.strokeColor, currentTheme);
-                    const isFilled = !!fillResolved && fillResolved !== 'transparent';
-                    const strokeMatchesFill = isFilled && strokeResolved === fillResolved;
-
-                    return (
-                      <div
-                        ref={el => el && object.mount(el)}
-                        onPointerDown={e => object.handlePointerDown(e)}
-                        onPointerMove={e => object.handlePointerMove(e)}
-                        onPointerUp={e => object.handlePointerUp(e)}
-                        style={{
+                    ref={entry.mainRef}
+                    style={(() => {
+                      const style = withRotation(
+                        {
                           position: 'absolute',
                           left: '0',
                           top: '0',
-                          width: object.totalWidth + 'px',
-                          height: object.totalHeight + 'px',
-                          transform: object.rotationDegrees !== 0 ? `rotate(${object.rotationDegrees}deg)` : undefined,
-                          transformOrigin: object.rotationDegrees !== 0 ? `${object.totalWidth / 2}px ${object.totalHeight / 2}px` : undefined,
-                          pointerEvents: object.markedForRemoval ? 'none' : 'auto',
-                          overflow: 'visible',
-                        }}
-                      >
-                        <svg
-                          xmlns="http://www.w3.org/2000/svg"
-                          style={{
-                            position: 'absolute',
-                            top: '0',
-                            left: '0',
-                            width: '100%',
-                            height: '100%',
-                            overflow: 'visible',
-                            pointerEvents: 'none',
-                          }}
-                          viewBox={object.viewBox}
-                          preserveAspectRatio="none"
-                        >
-                          <path
-                            d={object.getSvgPath()}
-                            fill={UpmadeColorHelper.applyOpacity(object.fillColor, effectiveOpacity, currentTheme)}
-                            stroke={strokeMatchesFill ? 'none' : UpmadeColorHelper.applyOpacity(object.strokeColor, effectiveOpacity, currentTheme)}
-                            stroke-width={strokeMatchesFill ? 0 : object.strokeWidth}
-                          />
-                        </svg>
-                        <div
-                          ref={el => el && object.mountTextEditor(el)}
-                          style={{
-                            position: 'absolute',
-                            top: '0',
-                            left: '0',
-                            width: '100%',
-                            height: '100%',
-                            display: 'flex',
-                            alignItems: 'center',
-                            justifyContent: 'center',
-                            textAlign: 'center',
-                            overflow: 'hidden',
-                            pointerEvents: object.isEditing ? 'auto' : 'none',
-                          }}
-                        ></div>
-                        <div class="upmade-caret-layer" ref={el => this.core.textCaretManager.mountLayer(object, el)}></div>
-                      </div>
-                    );
-                  })()}
+                          width: totalWidthPx,
+                          height: totalHeightPx,
+                          opacity: object.markedForRemoval ? '0.5' : object.opacity.toString(),
+                          pointerEvents: contentPointerEvents,
+                          borderWidth: object.borderWidth + 'px',
+                          borderStyle: 'solid',
+                        },
+                        object,
+                      );
+                      setStyle(style, 'backgroundColor', UpmadeColorHelper.resolveThemeColor(object.backgroundColor, currentTheme));
+                      setStyle(style, 'borderColor', UpmadeColorHelper.resolveThemeColor(object.borderColor, currentTheme));
+                      return style;
+                    })()}
+                  ></div>
+                )}
+
+                {object instanceof UpmadeText && this.renderTextContent(entry, object, contentPointerEvents, effectiveOpacityString, currentTheme)}
+
+                {object instanceof UpmadeShape && this.renderShapeContent(entry, object, contentPointerEvents, effectiveOpacity, currentTheme)}
 
                 {object.isLoading && !(object instanceof UpmadeSelectionGroup) && !(object instanceof UpmadeSelectionBox) && (
                   <div
                     // Drawn over the object's content, which stays mounted underneath so it can keep loading.
                     class="upmade-loading-placeholder"
                     data-testid="upmade-loading-placeholder"
-                    style={{
-                      width: object.totalWidth + 'px',
-                      height: object.totalHeight + 'px',
-                      transform: object.rotationDegrees !== 0 ? `rotate(${object.rotationDegrees}deg)` : undefined,
-                      transformOrigin: object.rotationDegrees !== 0 ? `${object.totalWidth / 2}px ${object.totalHeight / 2}px` : undefined,
-                      opacity: effectiveOpacityString,
-                      pointerEvents: object.markedForRemoval ? 'none' : 'auto',
-                    }}
+                    style={withRotation(
+                      {
+                        width: totalWidthPx,
+                        height: totalHeightPx,
+                        opacity: effectiveOpacityString,
+                        pointerEvents: contentPointerEvents,
+                      },
+                      object,
+                    )}
                   ></div>
                 )}
 

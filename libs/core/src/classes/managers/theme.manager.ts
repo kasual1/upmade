@@ -27,6 +27,9 @@ export class UpmadeThemeManager {
   private _targetElement: HTMLElement | null = null;
   private readonly _storageKey: string;
   private _themeRegistry = new Map<string, UpmadeTheme>();
+  /** The stored settings `getStoredTheme` parsed last, and the theme it found in them. */
+  private _storedSettings: string | null = null;
+  private _storedSettingsTheme: ThemeName = DEFAULT_THEME;
 
   /**
    * Creates a new UpmadeThemeManager instance.
@@ -143,15 +146,22 @@ export class UpmadeThemeManager {
     if (!stored) {
       return DEFAULT_THEME;
     }
+    // The engine reads it on every render: parsed again only when the stored settings changed.
+    if (stored === this._storedSettings) {
+      return this._storedSettingsTheme;
+    }
+    let theme: ThemeName = DEFAULT_THEME;
     try {
       const parsed = JSON.parse(stored);
       if (typeof parsed?.theme === 'string') {
-        return parsed.theme;
+        theme = parsed.theme;
       }
     } catch {
       // Invalid JSON, use default
     }
-    return DEFAULT_THEME;
+    this._storedSettings = stored;
+    this._storedSettingsTheme = theme;
+    return theme;
   }
 
   /**
