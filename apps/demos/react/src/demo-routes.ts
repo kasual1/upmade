@@ -14,6 +14,7 @@ import { AgentsShowcasePage } from "./pages/advanced/agents/AgentsShowcasePage";
 import { ChatSessionsModesPage } from "./pages/advanced/chat-sessions/ChatSessionsModesPage";
 import { AiIntegrationChatPage } from "./pages/advanced/ai-integration/AiIntegrationChatPage";
 import { AiIntegrationAgentsPage } from "./pages/advanced/ai-integration/AiIntegrationAgentsPage";
+import { AiIntegrationCustomAgentsPage } from "./pages/advanced/ai-integration/AiIntegrationCustomAgentsPage";
 import { UserManagementLoginPage } from "./pages/advanced/user-management/UserManagementLoginPage";
 import { UserManagementLogoutPage } from "./pages/advanced/user-management/UserManagementLogoutPage";
 import { UserManagementProvidersPage } from "./pages/advanced/user-management/UserManagementProvidersPage";
@@ -154,6 +155,7 @@ export const demoRoutes: readonly DemoRoute[] = [
   { path: "/advanced/chat-sessions/modes", title: "Chat Session Modes", category: "Advanced", context: "Chat Sessions", component: ChatSessionsModesPage },
   { path: "/advanced/ai-integration/chat", title: "Connect an LLM", category: "Advanced", context: "AI Integration", component: AiIntegrationChatPage },
   { path: "/advanced/ai-integration/agents", title: "Connect an LLM to Agents", category: "Advanced", context: "AI Integration", component: AiIntegrationAgentsPage },
+  { path: "/advanced/ai-integration/custom-agents", title: "Connect an LLM to Custom Agents", category: "Advanced", context: "AI Integration", component: AiIntegrationCustomAgentsPage },
 
   { path: "/customization/theming/apply", title: "Apply Themes", category: "Customization", context: "Theming", component: ThemingApplyPage },
   { path: "/customization/theming/custom", title: "Custom Themes", category: "Customization", context: "Theming", component: ThemingCustomPage },

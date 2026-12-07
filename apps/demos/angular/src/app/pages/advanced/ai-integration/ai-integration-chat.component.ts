@@ -14,6 +14,7 @@ import { createDemoTransport, SUGGESTED_PROMPT } from './chat-script';
         editorId="ai-integration-chat"
         [theme]="'light'"
         [themes]="themes"
+        [user]="user"
         [isChatBoxVisible]="true"
         [chatSession]="session"
         [chatBoxValue]="suggestedPrompt"
@@ -37,6 +38,8 @@ import { createDemoTransport, SUGGESTED_PROMPT } from './chat-script';
 })
 export class AiIntegrationChatComponent {
   readonly suggestedPrompt = SUGGESTED_PROMPT;
+
+  readonly user = { id: 'demo-user', name: 'Demo User' };
 
   readonly themes = [angularThemeLight, angularThemeDark];
 

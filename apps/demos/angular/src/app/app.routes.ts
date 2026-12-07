@@ -58,6 +58,7 @@ import { AgentsActionsComponent } from './pages/advanced/agents/agents-actions.c
 import { ChatSessionsModesComponent } from './pages/advanced/chat-sessions/chat-sessions-modes.component';
 import { AiIntegrationChatComponent } from './pages/advanced/ai-integration/ai-integration-chat.component';
 import { AiIntegrationAgentsComponent } from './pages/advanced/ai-integration/ai-integration-agents.component';
+import { AiIntegrationCustomAgentsComponent } from './pages/advanced/ai-integration/ai-integration-custom-agents.component';
 import { ThemingApplyComponent } from './pages/customization/theming/theming-apply.component';
 import { ThemingCustomComponent } from './pages/customization/theming/theming-custom.component';
 import { ThemingListenComponent } from './pages/customization/theming/theming-listen.component';
@@ -220,6 +221,7 @@ export const routes: Routes = [
         children: [
           { path: 'chat', component: AiIntegrationChatComponent },
           { path: 'agents', component: AiIntegrationAgentsComponent },
+          { path: 'custom-agents', component: AiIntegrationCustomAgentsComponent },
         ],
       },
     ],

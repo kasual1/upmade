@@ -446,6 +446,13 @@ export const demoRoutes = [
     component: () => import('./pages/advanced/ai-integration/AiIntegrationAgentsPage.vue'),
   },
   {
+    path: '/advanced/ai-integration/custom-agents',
+    title: 'Connect an LLM to Custom Agents',
+    category: 'advanced',
+    context: 'AI Integration',
+    component: () => import('./pages/advanced/ai-integration/AiIntegrationCustomAgentsPage.vue'),
+  },
+  {
     path: '/customization/theming/apply',
     title: 'Apply',
     category: 'customization',

@@ -12,8 +12,13 @@ Working notes for restructuring the AI integration docs (Angular, React, Vue). B
 - **New editor props** (all documented in `api-reference/editor.md`):
   - `chatBoxValue`: text to put in the chat box, e.g. a suggested prompt.
   - `isChatBoxAddAgentVisible` (default `false`): shows "Add agent" above the chat box. The chat box's own prop is `isAddAgentVisible`.
-  - `chatBoxAgentId`: the agent the chat box's prompts start addressed to (`'pink'`, `'green'`, `'yellow'`, or the ID
-    of an agent on the board). It is applied once per value.
+  - `chatBoxAgentItems` (`UpmadeChatBoxAgentItem[]`): the agents "Add agent" and the `@` menu offer (`id`, `label`,
+    `color`, `shape`). Defaults to pink, green and yellow (`UPMADE_DEFAULT_CHAT_BOX_AGENT_ITEMS`). `[]` offers none.
+  - `agents` (`UpmadeAgent[]`): agents to put on the board. Additive: a new array removes only the agents this prop
+    added; agents added with `addAgent()` or by the user stay. Pass a new array to change it.
+  - `chatBoxAgentId`: the agent the chat box's prompts start addressed to: the `id` of an item of `chatBoxAgentItems`
+    (`'pink'` by default), or the ID of a local agent on the board, e.g. one of `agents`. An ID that matches neither yet
+    waits until it does. It is applied once per value.
 - **Demos** (in the Angular, React and Vue demo apps, with an e2e test in `apps/demos/_e2e/tests/advanced-ai-integration.spec.ts`):
   - `/advanced/ai-integration/chat`: one `UpmadeChatSession` with a mocked transport (`chat-script.ts`). The chat box
     starts with "Please add a rectangle at the center of the viewport". The mock model calls `observe_canvas`, then

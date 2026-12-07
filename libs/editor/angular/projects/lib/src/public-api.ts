@@ -67,6 +67,7 @@ export type { HTMLUpmadeEditorElement } from '@upmade/editor';
 export {
     UPMADE_DEFAULT_CHAT_BOX_MENU_ITEMS,
     UPMADE_CHAT_BOX_MENU_SELECTION_ITEM,
+    UPMADE_DEFAULT_CHAT_BOX_AGENT_ITEMS,
     UPMADE_CHAT_BOX_MENU_AGENT_ITEMS,
     UPMADE_CHAT_BOX_MENU_FILE_ITEM,
     UPMADE_CHAT_BOX_MENU_MENTION_ITEM,
@@ -78,6 +79,7 @@ export type {
     UpmadeChatContextConfig,
     UpmadeChatChipsChangeEvent,
     UpmadeChatBoxAgent,
+    UpmadeChatBoxAgentItem,
     UpmadeChatBoxAgentMentionItem,
     UpmadeChatBoxAgentMentionSelectEvent,
     UpmadeAgentShape,

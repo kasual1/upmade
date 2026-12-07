@@ -7,7 +7,7 @@
 import { HTMLStencilElement, JSXBase } from "@stencil/core/internal";
 import { ActiveWorkspaceChangeEvent, ConfigurableTool, ContextMenuItem, EditorIsReadyEvent, IUpmadeDialogCloseEvent, IUpmadeIsPublicChangeEvent, IUpmadeMasterDetailItem, IUpmadeMasterDetailSelectEvent, IUpmadeMenuItem, IUpmadeMenuItemSelectEvent, IUpmadeMenuItemToggleChildMenuEvent, IUpmadeUser, LineArrowConfig, LocaleCode, LoginEvent, ObjectsAddedEvent, ObjectsRemovedEvent, ObjectsUpdatedEvent, ThemeAwareColor, ThemeName, ToolDisplayValues, UpmadeAgent, UpmadeAgentsChangeEvent, UpmadeAlignment, UpmadeAssetStorageConfig, UpmadeBaseObject, UpmadeBaseTool, UpmadeBrushToolConfig, UpmadeChatBoxChip, UpmadeChatSession, UpmadeCursorLabelAction, UpmadeCursorLabelActionEvent, UpmadeCursorLabelClickEvent, UpmadeDebugInfo, UpmadeDialogCloseReason, UpmadeFontMap, UpmadeGroup, UpmadeLineToolConfig, UpmadeLocale, UpmadeLoginConfig, UpmadeLoginProvider, UpmadeNotification, UpmadeObjectConfig, UpmadeObjectElementClickEvent, UpmadeObjectElementHighlight, UpmadeObjectElementHoverEvent, UpmadeObjectElementInfo, UpmadeObjectElementPickEvent, UpmadeObjectElementPickingOptions, UpmadeObjectExportFormat, UpmadeObjectTitlebarActionEvent, UpmadeObjectTitlebarConfig, UpmadeRemoteAgentPresence, UpmadeSettingsConfig, UpmadeShapeToolConfig, UpmadeShortcut, UpmadeSvgIconMap, UpmadeSyncConfig, UpmadeTermKey, UpmadeTermVars, UpmadeTextToolConfig, UpmadeTheme, UpmadeTitlebarMenuItem, UpmadeToolbarItem, UpmadeUndoState, UpmadeViewportState, UpmadeWorkspace } from "@upmade/core";
 import { BrushStyleOption } from "./components/upmade-brush-style/upmade-brush-style";
-import { UpmadeChatBoxAgent, UpmadeChatBoxAgentMentionItem, UpmadeChatBoxAgentMentionSelectEvent, UpmadeChatChipsChangeEvent, UpmadeChatContextConfig } from "./utils/chat/chat-box.interface";
+import { UpmadeChatBoxAgent, UpmadeChatBoxAgentItem, UpmadeChatBoxAgentMentionItem, UpmadeChatBoxAgentMentionSelectEvent, UpmadeChatChipsChangeEvent, UpmadeChatContextConfig } from "./utils/chat/chat-box.interface";
 import { UpmadeChatBoxMode } from "./components/upmade-chat-box/upmade-chat-box";
 import { DropdownOption } from "./components/upmade-dropdown/upmade-dropdown";
 import { UpmadeChatBoxMode as UpmadeChatBoxMode1 } from "./components/upmade-chat-box/upmade-chat-box";
@@ -18,7 +18,7 @@ import { UpmadePillTab } from "./components/upmade-pill-tabs/upmade-pill-tabs";
 import { ShapeFillType } from "./components/upmade-shape-fill/upmade-shape-fill";
 export { ActiveWorkspaceChangeEvent, ConfigurableTool, ContextMenuItem, EditorIsReadyEvent, IUpmadeDialogCloseEvent, IUpmadeIsPublicChangeEvent, IUpmadeMasterDetailItem, IUpmadeMasterDetailSelectEvent, IUpmadeMenuItem, IUpmadeMenuItemSelectEvent, IUpmadeMenuItemToggleChildMenuEvent, IUpmadeUser, LineArrowConfig, LocaleCode, LoginEvent, ObjectsAddedEvent, ObjectsRemovedEvent, ObjectsUpdatedEvent, ThemeAwareColor, ThemeName, ToolDisplayValues, UpmadeAgent, UpmadeAgentsChangeEvent, UpmadeAlignment, UpmadeAssetStorageConfig, UpmadeBaseObject, UpmadeBaseTool, UpmadeBrushToolConfig, UpmadeChatBoxChip, UpmadeChatSession, UpmadeCursorLabelAction, UpmadeCursorLabelActionEvent, UpmadeCursorLabelClickEvent, UpmadeDebugInfo, UpmadeDialogCloseReason, UpmadeFontMap, UpmadeGroup, UpmadeLineToolConfig, UpmadeLocale, UpmadeLoginConfig, UpmadeLoginProvider, UpmadeNotification, UpmadeObjectConfig, UpmadeObjectElementClickEvent, UpmadeObjectElementHighlight, UpmadeObjectElementHoverEvent, UpmadeObjectElementInfo, UpmadeObjectElementPickEvent, UpmadeObjectElementPickingOptions, UpmadeObjectExportFormat, UpmadeObjectTitlebarActionEvent, UpmadeObjectTitlebarConfig, UpmadeRemoteAgentPresence, UpmadeSettingsConfig, UpmadeShapeToolConfig, UpmadeShortcut, UpmadeSvgIconMap, UpmadeSyncConfig, UpmadeTermKey, UpmadeTermVars, UpmadeTextToolConfig, UpmadeTheme, UpmadeTitlebarMenuItem, UpmadeToolbarItem, UpmadeUndoState, UpmadeViewportState, UpmadeWorkspace } from "@upmade/core";
 export { BrushStyleOption } from "./components/upmade-brush-style/upmade-brush-style";
-export { UpmadeChatBoxAgent, UpmadeChatBoxAgentMentionItem, UpmadeChatBoxAgentMentionSelectEvent, UpmadeChatChipsChangeEvent, UpmadeChatContextConfig } from "./utils/chat/chat-box.interface";
+export { UpmadeChatBoxAgent, UpmadeChatBoxAgentItem, UpmadeChatBoxAgentMentionItem, UpmadeChatBoxAgentMentionSelectEvent, UpmadeChatChipsChangeEvent, UpmadeChatContextConfig } from "./utils/chat/chat-box.interface";
 export { UpmadeChatBoxMode } from "./components/upmade-chat-box/upmade-chat-box";
 export { DropdownOption } from "./components/upmade-dropdown/upmade-dropdown";
 export { UpmadeChatBoxMode as UpmadeChatBoxMode1 } from "./components/upmade-chat-box/upmade-chat-box";
@@ -406,6 +406,10 @@ export namespace Components {
         "addChatChips": (items: (string | UpmadeChatBoxChip)[]) => Promise<void>;
         "addObject": <T extends UpmadeBaseObject>(object: T) => Promise<T | null>;
         "addObjects": <T extends UpmadeBaseObject>(objects: T[]) => Promise<T[]>;
+        /**
+          * Agents to put on the board, e.g. `[new UpmadeAgent({ id: 'helper', name: 'Helper' })]`. Each one that is not on the board is added once the editor is ready, as with `addAgent()`. When a new array leaves out an agent this property added, that agent is removed, as with `removeAgent()`. Agents added otherwise, with `addAgent()` or by the user in the chat box, are never removed by it. Set a new array to change it: changes inside the array are not seen.
+         */
+        "agents"?: UpmadeAgent[];
         "alignObjects": (alignment: UpmadeAlignment) => Promise<void>;
         /**
           * @default DEFAULT_ASSET_STORAGE_CONFIG
@@ -420,9 +424,14 @@ export namespace Components {
         "centerObjectInViewport": (object: UpmadeBaseObject) => Promise<UpmadeBaseObject<HTMLElement | SVGElement>>;
         "centerObjects": (objects: UpmadeBaseObject[], animate?: boolean) => Promise<boolean>;
         /**
-          * The agent the chat box's prompts start addressed to, selected above the chat box: the ID of a default agent (`'pink'`, `'green'` or `'yellow'`, see `UPMADE_CHAT_BOX_MENU_AGENT_ITEMS`), which joins the board as when it is picked with "Add agent" (or is selected, when it is there already), or the ID of a local agent on the board. Applied once the editor is ready and the chat box shows, and whenever this prop changes; the user can pick another agent or let go of it.
+          * The agent the chat box's prompts start addressed to, selected above the chat box. Either the `id` of an item of `chatBoxAgentItems` (e.g. `'pink'`): a new agent of that item joins the board as when it is picked with "Add agent", or the one there already is selected. Or the ID of a local agent on the board, e.g. one of `agents`: it is selected. An ID that matches neither yet waits until it does, e.g. until an agent of `agents` is on the board. Applied once the editor is ready and the chat box shows, and whenever this prop changes; the user can pick another agent or let go of it.
          */
         "chatBoxAgentId"?: string;
+        /**
+          * The agents the chat box offers to add, with "Add agent" above it (see `isChatBoxAddAgentVisible`) and in its `@` menu. Each pick adds a new agent of the item to the board, named after its `label` (a term key or plain text), in its `color` and with its `shape` as its face. Its ID is `upmade-chat-box-agent-<id>`, with `-2`, `-3` and so on while that is taken. Defaults to pink, green and yellow (`UPMADE_DEFAULT_CHAT_BOX_AGENT_ITEMS`). `[]` offers none; agents on the board can still be addressed. Of items with the same `id`, only the first is used. Set a new array to change it: changes inside the array are not seen. Agents on the board keep their name, colour and face.
+          * @default [...UPMADE_DEFAULT_CHAT_BOX_AGENT_ITEMS]
+         */
+        "chatBoxAgentItems": UpmadeChatBoxAgentItem[];
         /**
           * Items of the chat box's "+" menu, left of the input. An item with `children` drills down: the menu stays open and slides in its children (any depth) with a back button. Defaults to "Objects" and "File" (`UPMADE_DEFAULT_CHAT_BOX_MENU_ITEMS`): "Objects" (`UPMADE_CHAT_BOX_MENU_SELECTION_ITEM`) turns chips for the selected objects on or off and shows a check mark while they are on; `chatContext.fromSelection` sets whether they start on. "File" (`UPMADE_CHAT_BOX_MENU_FILE_ITEM`) does nothing of its own: handle it in `chatBoxMenuItemSelect`. "Mention" (`UPMADE_CHAT_BOX_MENU_MENTION_ITEM`) types `@` into the chat box, which opens its `@` menu; it shows only while `@` mentions are on (`chatContext.agentMentions`). Agents are not in this menu: they are added with "Add agent" above the chat box and its `@` menu. An item's `action` runs with its parent when it is picked. `[]` hides the "+".
           * @default [...UPMADE_DEFAULT_CHAT_BOX_MENU_ITEMS]
@@ -2754,13 +2763,22 @@ declare namespace LocalJSX {
          */
         "activeWorkspaceId"?: string;
         /**
+          * Agents to put on the board, e.g. `[new UpmadeAgent({ id: 'helper', name: 'Helper' })]`. Each one that is not on the board is added once the editor is ready, as with `addAgent()`. When a new array leaves out an agent this property added, that agent is removed, as with `removeAgent()`. Agents added otherwise, with `addAgent()` or by the user in the chat box, are never removed by it. Set a new array to change it: changes inside the array are not seen.
+         */
+        "agents"?: UpmadeAgent[];
+        /**
           * @default DEFAULT_ASSET_STORAGE_CONFIG
          */
         "assetStorageConfig"?: UpmadeAssetStorageConfig;
         /**
-          * The agent the chat box's prompts start addressed to, selected above the chat box: the ID of a default agent (`'pink'`, `'green'` or `'yellow'`, see `UPMADE_CHAT_BOX_MENU_AGENT_ITEMS`), which joins the board as when it is picked with "Add agent" (or is selected, when it is there already), or the ID of a local agent on the board. Applied once the editor is ready and the chat box shows, and whenever this prop changes; the user can pick another agent or let go of it.
+          * The agent the chat box's prompts start addressed to, selected above the chat box. Either the `id` of an item of `chatBoxAgentItems` (e.g. `'pink'`): a new agent of that item joins the board as when it is picked with "Add agent", or the one there already is selected. Or the ID of a local agent on the board, e.g. one of `agents`: it is selected. An ID that matches neither yet waits until it does, e.g. until an agent of `agents` is on the board. Applied once the editor is ready and the chat box shows, and whenever this prop changes; the user can pick another agent or let go of it.
          */
         "chatBoxAgentId"?: string;
+        /**
+          * The agents the chat box offers to add, with "Add agent" above it (see `isChatBoxAddAgentVisible`) and in its `@` menu. Each pick adds a new agent of the item to the board, named after its `label` (a term key or plain text), in its `color` and with its `shape` as its face. Its ID is `upmade-chat-box-agent-<id>`, with `-2`, `-3` and so on while that is taken. Defaults to pink, green and yellow (`UPMADE_DEFAULT_CHAT_BOX_AGENT_ITEMS`). `[]` offers none; agents on the board can still be addressed. Of items with the same `id`, only the first is used. Set a new array to change it: changes inside the array are not seen. Agents on the board keep their name, colour and face.
+          * @default [...UPMADE_DEFAULT_CHAT_BOX_AGENT_ITEMS]
+         */
+        "chatBoxAgentItems"?: UpmadeChatBoxAgentItem[];
         /**
           * Items of the chat box's "+" menu, left of the input. An item with `children` drills down: the menu stays open and slides in its children (any depth) with a back button. Defaults to "Objects" and "File" (`UPMADE_DEFAULT_CHAT_BOX_MENU_ITEMS`): "Objects" (`UPMADE_CHAT_BOX_MENU_SELECTION_ITEM`) turns chips for the selected objects on or off and shows a check mark while they are on; `chatContext.fromSelection` sets whether they start on. "File" (`UPMADE_CHAT_BOX_MENU_FILE_ITEM`) does nothing of its own: handle it in `chatBoxMenuItemSelect`. "Mention" (`UPMADE_CHAT_BOX_MENU_MENTION_ITEM`) types `@` into the chat box, which opens its `@` menu; it shows only while `@` mentions are on (`chatContext.agentMentions`). Agents are not in this menu: they are added with "Add agent" above the chat box and its `@` menu. An item's `action` runs with its parent when it is picked. `[]` hides the "+".
           * @default [...UPMADE_DEFAULT_CHAT_BOX_MENU_ITEMS]
