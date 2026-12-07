@@ -558,6 +558,61 @@ describe('UpmadeQuadtree', () => {
       expect(unbounded.size).toBe(2);
     });
 
+    it('should keep queries fast whatever object comes first', () => {
+      const strays = [
+        createObject('far', 2e15, 0, 10, 10),
+        createObject('wide', 0, 0, 1e10, 1e10),
+        createObject('limit', 1, 1, 2 ** 50, 10),
+      ];
+      for (const stray of strays) {
+        let reads = 0;
+        const tree = new UpmadeQuadtree<any>(UNBOUNDED, 8);
+        tree.insert(stray);
+        for (let i = 0; i < 20000; i++) {
+          const box = { x: (i % 200) * 500, y: Math.floor(i / 200) * 500, z: 0, width: 50, height: 50 };
+          tree.insert({
+            id: `o${i}`,
+            get rotatedBoundingBox() {
+              reads++;
+              return box;
+            },
+          });
+        }
+        tree.remove(o => o.id === stray.id);
+
+        reads = 0;
+        const results = tree.query({ x: 10010, y: 10010, z: 0, width: 600, height: 600 });
+
+        expect(results.map((o: any) => o.id).sort()).toEqual(['o4020', 'o4021', 'o4220', 'o4221']);
+        expect(reads).toBeLessThan(200);
+      }
+    });
+
+    it('should not accumulate nodes while objects are dragged around', () => {
+      const countNodes = (node: any): number => 1 + (node.children ?? []).reduce((sum: number, child: any) => sum + countNodes(child), 0);
+      for (let i = 0; i < 300; i++) {
+        unbounded.insert(createObject(`o${i}`, (i % 20) * 300, Math.floor(i / 20) * 300, 40, 40));
+      }
+      // A selection of 12 objects close together, more than a node holds
+      const dragged = Array.from({ length: 12 }, (_, i) => createObject(`d${i}`, (i % 4) * 12, Math.floor(i / 4) * 12, 10, 10));
+      dragged.forEach(o => unbounded.insert(o));
+      const initialNodes = countNodes((unbounded as any).root);
+
+      for (let drag = 0; drag < 200; drag++) {
+        const dx = (((drag * 7919) % 5000) - 2500) / 30;
+        const dy = (((drag * 104729) % 5000) - 2500) / 30;
+        for (let frame = 0; frame < 30; frame++) {
+          for (const o of dragged) {
+            o.rotatedBoundingBox = { ...o.rotatedBoundingBox, x: o.rotatedBoundingBox.x + dx, y: o.rotatedBoundingBox.y + dy };
+            unbounded.update(o);
+          }
+        }
+      }
+
+      expect(countNodes((unbounded as any).root)).toBeLessThan(initialNodes * 2);
+      expect(unbounded.size).toBe(312);
+    });
+
     it('should start over after reset', () => {
       unbounded.insert(createObject('a', 1e6, 1e6, 10, 10));
       unbounded.reset();

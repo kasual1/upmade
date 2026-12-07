@@ -8,16 +8,16 @@ import { UpmadeBaseObject } from '../objects/base-object.class';
 const MAX_DEPTH = 16;
 
 /**
- * Side length of the first root node of an unbounded tree. A power of two: an unbounded root is
- * aligned to a multiple of its size, so that growing and subdividing it is exact in floating point.
+ * Side length of the first root node of an unbounded tree, whatever the size of the first object. A power of two:
+ * the root is aligned to a multiple of it, so that growing and subdividing the tree is exact in floating point.
  */
 const UNBOUNDED_ROOT_SIZE = 1024;
 
 /**
- * Largest side length an unbounded root grows to. Objects that would need a larger root are kept
- * in a list of their own that every query checks.
+ * How far from the origin an object of an unbounded tree may extend and still be stored in a node.
+ * Objects further out are kept in a list of their own that every query checks, and never move the root.
  */
-const UNBOUNDED_MAX_ROOT_SIZE = 2 ** 50;
+const UNBOUNDED_LIMIT = 2 ** 50;
 
 /** An object stored in the tree, with its place in the order results are returned in. */
 interface QuadtreeEntry<T> {
@@ -67,8 +67,8 @@ export class UpmadeQuadtree<T extends UpmadeBaseObject<any>> {
   /** Every stored entry, in insertion order. */
   private readonly stored = new Set<QuadtreeEntry<T>>();
   /**
-   * Entries of an unbounded tree that no node can hold: their bounding box is not finite, or lies further out
-   * than the root can grow. Every query checks them.
+   * Entries of an unbounded tree that no node can hold: their bounding box is not finite, or extends beyond
+   * `UNBOUNDED_LIMIT`. Every query checks them.
    */
   private unplaced: QuadtreeEntry<T>[] = [];
   private nextOrder = 0;
@@ -144,11 +144,7 @@ export class UpmadeQuadtree<T extends UpmadeBaseObject<any>> {
         entry.object = object;
 
         if (!this.fits(path, box)) {
-          holder.entries[index] = holder.entries[holder.entries.length - 1];
-          holder.entries.pop();
-          for (const node of path) {
-            node.size--;
-          }
+          this.detach(path, index);
           this.place(entry, box);
         }
         return true;
@@ -358,27 +354,22 @@ export class UpmadeQuadtree<T extends UpmadeBaseObject<any>> {
    * and doubles it toward the box (the old root becomes one of the new root's quadrants) until it contains it.
    *
    * @param box - A bounding box with finite values
-   * @returns `true` if the root contains the box, `false` if it would have to grow beyond its maximum size
+   * @returns `true` if the root contains the box, `false` if the box extends beyond `UNBOUNDED_LIMIT`
+   *          (or, in theory, its coordinates are too large to compute exactly)
    */
   private growToContain(box: UpmadeBoundingBox): boolean {
+    if (!isWithinLimit(box)) {
+      return false;
+    }
     if (this.root === null) {
-      let size = UNBOUNDED_ROOT_SIZE;
-      while (size < box.width || size < box.height) {
-        size *= 2;
-      }
-      if (size > UNBOUNDED_MAX_ROOT_SIZE) {
-        return false;
-      }
-      const x = Math.floor(box.x / size) * size;
-      const y = Math.floor(box.y / size) * size;
-      this.root = createNode<T>({ x, y, z: this.bounds.z, width: size, height: size }, 0);
+      const x = Math.floor(box.x / UNBOUNDED_ROOT_SIZE) * UNBOUNDED_ROOT_SIZE;
+      const y = Math.floor(box.y / UNBOUNDED_ROOT_SIZE) * UNBOUNDED_ROOT_SIZE;
+      this.root = createNode<T>({ x, y, z: this.bounds.z, width: UNBOUNDED_ROOT_SIZE, height: UNBOUNDED_ROOT_SIZE }, 0);
     }
 
+    // Terminates: the box lies within the limit, and the root doubles toward it.
     while (!contains(this.root.bounds, box)) {
       const { x, y, z, width: size } = this.root.bounds;
-      if (size * 2 > UNBOUNDED_MAX_ROOT_SIZE) {
-        return false;
-      }
       const growsLeft = box.x < x;
       const growsUp = box.y < y;
       const bounds = { x: growsLeft ? x - size : x, y: growsUp ? y - size : y, z, width: size * 2, height: size * 2 };
@@ -473,8 +464,7 @@ export class UpmadeQuadtree<T extends UpmadeBaseObject<any>> {
   }
 
   /**
-   * Removes a stored entry. Collapses the highest node on its path that then holds
-   * no more than half the capacity.
+   * Removes a stored entry.
    *
    * @param entry - The entry to remove
    */
@@ -488,9 +478,19 @@ export class UpmadeQuadtree<T extends UpmadeBaseObject<any>> {
 
     const path: QuadtreeNode<T>[] = [];
     const index = this.find(entry, entry.object.rotatedBoundingBox, path);
-    if (index === -1) {
-      return;
+    if (index !== -1) {
+      this.detach(path, index);
     }
+  }
+
+  /**
+   * Takes an entry out of the node that stores it. Collapses the highest node on its path that then
+   * holds no more than half the capacity.
+   *
+   * @param path - The nodes from the root down to the node that stores the entry
+   * @param index - The entry's index in the last node of `path`
+   */
+  private detach(path: QuadtreeNode<T>[], index: number): void {
     const holder = path[path.length - 1];
     holder.entries[index] = holder.entries[holder.entries.length - 1];
     holder.entries.pop();
@@ -500,7 +500,7 @@ export class UpmadeQuadtree<T extends UpmadeBaseObject<any>> {
     for (const node of path) {
       if (node.children !== null && node.size <= this.capacity / 2) {
         this.collapse(node);
-        break;
+        return;
       }
     }
   }
@@ -630,6 +630,22 @@ function indexOfId<T extends { id: string }>(entries: QuadtreeEntry<T>[], id: st
     }
   }
   return -1;
+}
+
+/**
+ * Whether a bounding box lies within `UNBOUNDED_LIMIT` of the origin.
+ *
+ * @param box - A bounding box with finite values
+ */
+function isWithinLimit(box: UpmadeBoundingBox): boolean {
+  const right = box.x + box.width;
+  const bottom = box.y + box.height;
+  return (
+    Math.min(box.x, right) >= -UNBOUNDED_LIMIT &&
+    Math.max(box.x, right) <= UNBOUNDED_LIMIT &&
+    Math.min(box.y, bottom) >= -UNBOUNDED_LIMIT &&
+    Math.max(box.y, bottom) <= UNBOUNDED_LIMIT
+  );
 }
 
 /**
