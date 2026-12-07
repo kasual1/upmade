@@ -24,6 +24,8 @@ interface QuadtreeEntry<T> {
   object: T;
   /** Increases with every insertion. */
   order: number;
+  /** The last query that matched the entry, while that query orders its results. */
+  mark: number;
 }
 
 /** A rectangular region of the tree. */
@@ -67,11 +69,12 @@ export class UpmadeQuadtree<T extends UpmadeBaseObject<any>> {
   /** Every stored entry, in insertion order. */
   private readonly stored = new Set<QuadtreeEntry<T>>();
   /**
-   * Entries of an unbounded tree that no node can hold: their bounding box is not finite, or extends beyond
-   * `UNBOUNDED_LIMIT`. Every query checks them.
+   * Entries of an unbounded tree that no node can hold: their bounding box is not finite, has a negative size,
+   * or extends beyond `UNBOUNDED_LIMIT`. Every query checks them.
    */
   private unplaced: QuadtreeEntry<T>[] = [];
   private nextOrder = 0;
+  private queryMark = 0;
 
   /**
    * Total number of objects in the quadtree (O(1) access).
@@ -118,7 +121,7 @@ export class UpmadeQuadtree<T extends UpmadeBaseObject<any>> {
       return false;
     }
 
-    const entry: QuadtreeEntry<T> = { object, order: this.nextOrder++ };
+    const entry: QuadtreeEntry<T> = { object, order: this.nextOrder++, mark: 0 };
     this.stored.add(entry);
     this.place(entry, box);
     return true;
@@ -158,7 +161,7 @@ export class UpmadeQuadtree<T extends UpmadeBaseObject<any>> {
     const entry = this.unplaced[unplacedIndex];
     entry.object = object;
     const box = object.rotatedBoundingBox;
-    if (isFiniteBox(box) && this.growToContain(box)) {
+    if (isPlaceable(box) && this.growToContain(box)) {
       this.unplaced.splice(unplacedIndex, 1);
       this.insertInto(this.root!, entry, box);
     }
@@ -204,6 +207,8 @@ export class UpmadeQuadtree<T extends UpmadeBaseObject<any>> {
   /**
    * Finds all objects whose bounding boxes intersect with the given range.
    * This is the primary spatial query method for efficient object retrieval.
+   * Like the skipping of nodes, the result relies on each object's place in the tree being current:
+   * call `update` or `reindex` after an object's bounding box changes.
    *
    * @param range - The bounding box to query against
    * @returns An array of all objects that intersect with the given range, in insertion order
@@ -220,9 +225,25 @@ export class UpmadeQuadtree<T extends UpmadeBaseObject<any>> {
       this.queryInto(this.root, range, found);
     }
 
+    const count = found.length;
+    const results: T[] = new Array(count);
+    if (count > 64 && count * Math.log2(count) > this.stored.size) {
+      // Picking many matches out of the entries, which are in insertion order, is cheaper than sorting them.
+      const mark = ++this.queryMark;
+      for (const entry of found) {
+        entry.mark = mark;
+      }
+      let i = 0;
+      for (const entry of this.stored) {
+        if (entry.mark === mark) {
+          results[i++] = entry.object;
+        }
+      }
+      return results;
+    }
+
     found.sort(byOrder);
-    const results: T[] = new Array(found.length);
-    for (let i = 0; i < found.length; i++) {
+    for (let i = 0; i < count; i++) {
       results[i] = found[i].object;
     }
     return results;
@@ -270,7 +291,7 @@ export class UpmadeQuadtree<T extends UpmadeBaseObject<any>> {
     if (this.isBounded) {
       // What fits in no child stays in the root, including bounding boxes that extend beyond the bounds.
       this.insertInto(this.root!, entry, box);
-    } else if (isFiniteBox(box) && this.growToContain(box)) {
+    } else if (isPlaceable(box) && this.growToContain(box)) {
       this.insertInto(this.root!, entry, box);
     } else {
       this.unplaced.push(entry);
@@ -353,12 +374,12 @@ export class UpmadeQuadtree<T extends UpmadeBaseObject<any>> {
    * Makes the root of an unbounded tree large enough to contain the bounding box: creates it if there is none,
    * and doubles it toward the box (the old root becomes one of the new root's quadrants) until it contains it.
    *
-   * @param box - A bounding box with finite values
+   * @param box - A bounding box with finite values and no negative size
    * @returns `true` if the root contains the box, `false` if the box extends beyond `UNBOUNDED_LIMIT`
    *          (or, in theory, its coordinates are too large to compute exactly)
    */
   private growToContain(box: UpmadeBoundingBox): boolean {
-    if (!isWithinLimit(box)) {
+    if (!isPlaceable(box) || !isWithinLimit(box)) {
       return false;
     }
     if (this.root === null) {
@@ -514,6 +535,12 @@ export class UpmadeQuadtree<T extends UpmadeBaseObject<any>> {
    * @param found - The array to collect matching entries into
    */
   private queryInto(node: QuadtreeNode<T>, range: UpmadeBoundingBox, found: QuadtreeEntry<T>[]): void {
+    if (node !== this.root && coversInterior(range, node.bounds)) {
+      // Below the root, every entry lies inside its node's bounds, so every one of them intersects the range.
+      collectSubtree(node, found);
+      return;
+    }
+
     for (const entry of node.entries) {
       if (intersects(entry.object.rotatedBoundingBox, range)) {
         found.push(entry);
@@ -591,20 +618,58 @@ function intersects(a: UpmadeBoundingBox, b: UpmadeBoundingBox): boolean {
 }
 
 /**
- * Checks whether `outer` contains `inner`, edges included.
- * If it does, every range that intersects `inner` also intersects `outer`, so a query
- * may skip a node whose bounds do not intersect the range.
+ * Checks whether `outer` contains `inner`, edges included. A box with a negative size is contained in nothing.
+ * If it is contained, every range that intersects `inner` also intersects `outer`, so a query may skip a node
+ * whose bounds do not intersect the range; and every range that covers the interior of `outer` intersects
+ * `inner`, so a query may take every entry of such a node without checking it.
  *
  * @param outer - The containing bounding box
  * @param inner - The contained bounding box
  */
 function contains(outer: UpmadeBoundingBox, inner: UpmadeBoundingBox): boolean {
   return (
+    inner.width >= 0 &&
+    inner.height >= 0 &&
     inner.x >= outer.x &&
     inner.x + inner.width <= outer.x + outer.width &&
     inner.y >= outer.y &&
     inner.y + inner.height <= outer.y + outer.height
   );
+}
+
+/**
+ * Checks whether a range reaches beyond every edge of a box. Edges that are NaN (e.g. `-Infinity + Infinity`)
+ * count as unbounded, as they do in `intersects`.
+ *
+ * @param range - The queried range
+ * @param box - A node's bounds
+ */
+function coversInterior(range: UpmadeBoundingBox, box: UpmadeBoundingBox): boolean {
+  return (
+    !(range.x >= box.x) &&
+    !(range.x + range.width <= box.x + box.width) &&
+    !(range.y >= box.y) &&
+    !(range.y + range.height <= box.y + box.height)
+  );
+}
+
+/**
+ * Adds every entry stored at a node and below it.
+ *
+ * @param node - The node to collect from
+ * @param found - The array to collect the entries into
+ */
+function collectSubtree<T>(node: QuadtreeNode<T>, found: QuadtreeEntry<T>[]): void {
+  for (const entry of node.entries) {
+    found.push(entry);
+  }
+  if (node.children !== null) {
+    for (const child of node.children) {
+      if (child.size > 0) {
+        collectSubtree(child, found);
+      }
+    }
+  }
 }
 
 /**
@@ -646,6 +711,15 @@ function isWithinLimit(box: UpmadeBoundingBox): boolean {
     Math.min(box.y, bottom) >= -UNBOUNDED_LIMIT &&
     Math.max(box.y, bottom) <= UNBOUNDED_LIMIT
   );
+}
+
+/**
+ * Whether a bounding box can be stored in a node of an unbounded tree: finite, with no negative size.
+ *
+ * @param box - The bounding box to check
+ */
+function isPlaceable(box: UpmadeBoundingBox): boolean {
+  return isFiniteBox(box) && box.width >= 0 && box.height >= 0;
 }
 
 /**

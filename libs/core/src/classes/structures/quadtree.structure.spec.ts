@@ -474,6 +474,31 @@ describe('UpmadeQuadtree', () => {
     });
   });
 
+  describe('large results', () => {
+    it('should return a query that matches most objects in insertion order', () => {
+      const big = new UpmadeQuadtree<any>({ x: -Infinity, y: -Infinity, z: 0, width: Infinity, height: Infinity }, 8);
+      const objects = Array.from({ length: 2000 }, (_, i) => createObject(`o${i}`, ((i * 7919) % 2000) * 10, ((i * 104729) % 2000) * 10, 8, 8));
+      objects.forEach(o => big.insert(o));
+      for (let i = 0; i < 2000; i += 7) {
+        objects[i].rotatedBoundingBox = { ...objects[i].rotatedBoundingBox, x: objects[i].rotatedBoundingBox.x + 3000 };
+        big.reindex(objects[i]);
+      }
+      for (let i = 3; i < 2000; i += 11) {
+        objects[i].rotatedBoundingBox = { ...objects[i].rotatedBoundingBox, y: objects[i].rotatedBoundingBox.y - 2000 };
+        big.update(objects[i]);
+      }
+      const ids = (list: any[]) => list.map(o => o.id);
+      const overlaps = (a: UpmadeBoundingBox, b: UpmadeBoundingBox) =>
+        !(a.x >= b.x + b.width || a.x + a.width <= b.x || a.y >= b.y + b.height || a.y + a.height <= b.y);
+
+      const everything = { x: -Infinity, y: -Infinity, z: 0, width: Infinity, height: Infinity };
+      const most = { x: -5000, y: -5000, z: 0, width: 25000, height: 18000 };
+
+      expect(ids(big.query(everything))).toEqual(ids(big.allObjects()));
+      expect(ids(big.query(most))).toEqual(ids(big.allObjects().filter((o: any) => overlaps(o.rotatedBoundingBox, most))));
+    });
+  });
+
   describe('unbounded (infinite bounds, as used by the object map)', () => {
     const UNBOUNDED: UpmadeBoundingBox = { x: -Infinity, y: -Infinity, z: 0, width: Infinity, height: Infinity };
     let unbounded: UpmadeQuadtree<any>;
@@ -653,6 +678,9 @@ describe('UpmadeQuadtree', () => {
           if (roll < 0.01) {
             return { x: NaN, y: 0, z: 0, width: 10, height: 10 };
           }
+          if (roll < 0.015) {
+            return { x: centerX + (random() - 0.5) * spread, y: centerY, z: 0, width: -random() * spread * 0.1, height: 10 };
+          }
           if (roll < 0.03 && !isBounded) {
             return { x: (random() - 0.5) * 1e9, y: (random() - 0.5) * 1e9, z: 0, width: 10, height: 10 };
           }
@@ -719,9 +747,13 @@ describe('UpmadeQuadtree', () => {
           expect(tree.size).toBe(model.length);
           if (step % 10 === 0) {
             for (let q = 0; q < 5; q++) {
-              const range = randomBox();
+              let range = randomBox();
               if (q === 0) {
                 range.width = 0;
+              } else if (q === 1) {
+                range = { x: centerX - spread * 2, y: centerY - spread * 2, z: 0, width: spread * 4, height: spread * 4 };
+              } else if (q === 2) {
+                range = { x: -Infinity, y: -Infinity, z: 0, width: Infinity, height: Infinity };
               }
               const expected = model.filter(o => overlaps(o.rotatedBoundingBox, range));
               expect(ids(tree.query(range))).toEqual(ids(expected));
