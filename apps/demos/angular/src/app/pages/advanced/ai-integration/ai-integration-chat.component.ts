@@ -1,8 +1,8 @@
 import { ChangeDetectionStrategy, Component } from '@angular/core';
-import { UpmadeChatSession, UpmadeEditor } from '@upmade/angular-editor';
+import { createScriptedTransport, UpmadeChatSession, UpmadeEditor } from '@upmade/angular-editor';
 import { angularThemeLight } from '../../../const/angular-theme-light';
 import { angularThemeDark } from '../../../const/angular-theme-dark';
-import { createDemoTransport, SUGGESTED_PROMPT } from './chat-script';
+import { answerDemoPrompt, SUGGESTED_PROMPT } from './chat-script';
 
 @Component({
   selector: 'app-ai-integration-chat',
@@ -14,7 +14,6 @@ import { createDemoTransport, SUGGESTED_PROMPT } from './chat-script';
         editorId="ai-integration-chat"
         [theme]="'light'"
         [themes]="themes"
-        [user]="user"
         [isChatBoxVisible]="true"
         [chatSession]="session"
         [chatBoxValue]="suggestedPrompt"
@@ -39,9 +38,9 @@ import { createDemoTransport, SUGGESTED_PROMPT } from './chat-script';
 export class AiIntegrationChatComponent {
   readonly suggestedPrompt = SUGGESTED_PROMPT;
 
-  readonly user = { id: 'demo-user', name: 'Demo User' };
-
   readonly themes = [angularThemeLight, angularThemeDark];
 
-  readonly session = new UpmadeChatSession({ transport: createDemoTransport() });
+  readonly session = new UpmadeChatSession({
+    transport: createScriptedTransport(answerDemoPrompt, { delayMs: 400, stream: { chunkSize: 40, chunkDelayMs: 12 } }),
+  });
 }

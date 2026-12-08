@@ -1,8 +1,8 @@
 import { ChangeDetectionStrategy, Component } from '@angular/core';
-import { UpmadeChatSession, UpmadeEditor } from '@upmade/angular-editor';
+import { createScriptedTransport, UpmadeChatSession, UpmadeEditor } from '@upmade/angular-editor';
 import { angularThemeLight } from '../../../const/angular-theme-light';
 import { angularThemeDark } from '../../../const/angular-theme-dark';
-import { createDemoTransport, SUGGESTED_PROMPT } from './chat-script';
+import { answerDemoPrompt, SUGGESTED_PROMPT } from './chat-script';
 
 @Component({
   selector: 'app-ai-integration-agents',
@@ -42,5 +42,7 @@ export class AiIntegrationAgentsComponent {
 
   readonly themes = [angularThemeLight, angularThemeDark];
 
-  readonly session = new UpmadeChatSession({ transport: createDemoTransport() });
+  readonly session = new UpmadeChatSession({
+    transport: createScriptedTransport(answerDemoPrompt, { delayMs: 400, stream: { chunkSize: 40, chunkDelayMs: 12 } }),
+  });
 }

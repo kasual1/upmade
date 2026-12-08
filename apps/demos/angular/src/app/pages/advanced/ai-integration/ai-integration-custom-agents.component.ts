@@ -1,8 +1,13 @@
 import { ChangeDetectionStrategy, Component } from '@angular/core';
-import { UpmadeChatBoxAgentItem, UpmadeChatSession, UpmadeEditor } from '@upmade/angular-editor';
+import {
+  createScriptedTransport,
+  UpmadeChatBoxAgentItem,
+  UpmadeChatSession,
+  UpmadeEditor,
+} from '@upmade/angular-editor';
 import { angularThemeLight } from '../../../const/angular-theme-light';
 import { angularThemeDark } from '../../../const/angular-theme-dark';
-import { createDemoTransport, SUGGESTED_PROMPT } from './chat-script';
+import { answerDemoPrompt, SUGGESTED_PROMPT } from './chat-script';
 
 /** The agents "Add agent" and the "@" menu offer, in place of Pink, Green and Yellow. */
 const AGENT_ITEMS: UpmadeChatBoxAgentItem[] = [
@@ -51,5 +56,7 @@ export class AiIntegrationCustomAgentsComponent {
 
   readonly agentItems = AGENT_ITEMS;
 
-  readonly session = new UpmadeChatSession({ transport: createDemoTransport() });
+  readonly session = new UpmadeChatSession({
+    transport: createScriptedTransport(answerDemoPrompt, { delayMs: 400, stream: { chunkSize: 40, chunkDelayMs: 12 } }),
+  });
 }

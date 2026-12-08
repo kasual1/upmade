@@ -1,8 +1,8 @@
 import { useState } from "react";
-import { UpmadeChatSession, UpmadeEditor, UpmadeWorkspace } from "@upmade/react-editor";
+import { createScriptedTransport, UpmadeChatSession, UpmadeEditor, UpmadeWorkspace } from "@upmade/react-editor";
 import { reactThemeLight } from "../../../const/react-theme-light";
 import { reactThemeDark } from "../../../const/react-theme-dark";
-import { createDemoTransport, SUGGESTED_PROMPT } from "./chat-script";
+import { answerDemoPrompt, SUGGESTED_PROMPT } from "./chat-script";
 
 const USER = { id: "demo-user", name: "Demo User" };
 
@@ -10,7 +10,15 @@ export function AiIntegrationAgentsPage() {
   const [workspaces] = useState(() => [new UpmadeWorkspace()]);
   // One session for the whole chat box: a prompt addressed to an agent runs in that agent's own session
   // (`session.forAgent(agent)`), so several agents can work at once.
-  const [session] = useState(() => new UpmadeChatSession({ transport: createDemoTransport() }));
+  const [session] = useState(
+    () =>
+      new UpmadeChatSession({
+        transport: createScriptedTransport(answerDemoPrompt, {
+          delayMs: 400,
+          stream: { chunkSize: 40, chunkDelayMs: 12 },
+        }),
+      }),
+  );
 
   return (
     <div style={{ display: "flex", flexDirection: "column", height: "100%", fontFamily: "sans-serif" }}>

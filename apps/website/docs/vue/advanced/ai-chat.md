@@ -6,6 +6,7 @@ description: "Connect the editor's chat box to an LLM with a chat session, and c
 ---
 
 import LiveDemo from '@site/src/components/LiveDemo';
+import MockedLlmNotice from '@site/src/components/MockedLlmNotice';
 
 # Chat
 
@@ -27,7 +28,7 @@ On top of a chat session, you can give the model [your own tools](#adding-your-o
 
 ## Creating a Chat Session
 
-The demo below sends its prompt to a session and a mocked model, so it works without an API key. Send the prompt in the chat box: the model looks at the canvas, adds a rectangle at the center of the view, and says it is done. Press Ctrl+Z to take the rectangle back.
+Send the prompt in the chat box of the demo below: the model looks at the canvas, adds a rectangle at the center of the view, and says it is done. Press Ctrl+Z to take the rectangle back.
 
 <LiveDemo
   repoUrl="https://github.com/kasual1/upmade/tree/main/apps/demos/vue"
@@ -35,11 +36,30 @@ The demo below sends its prompt to a session and a mocked model, so it works wit
   repoFiles={['src/pages/advanced/ai-integration/AiIntegrationChatPage.vue', 'src/pages/advanced/ai-integration/chat-script.ts']}
 />
 
+<MockedLlmNotice serverHref="#connecting-your-server" />
+
 Create the session once, as a plain constant in `<script setup>`, and pass it to the editor with the `chatSession` prop, as the demo's code does. Sessions opt out of Vue's reactivity, so they never need `ref()`. The demo sets three props of the editor:
 
 - `chatSession` binds the session: the chat box sends its prompts to it, shows its progress, and stops it with its stop button.
 - `isChatBoxVisible` shows the chat box in place of the toolbar.
 - `chatBoxValue` puts text in the chat box, for example a suggested prompt. The user can change it before sending.
+
+## Configuring a Session
+
+Besides `transport`, the session takes options for every prompt: `system` instructions, `context` with your app's data, such as a board ID (your server reads it as `request.context`), the optional `canvasTools` and your own `tools` the model may use, and `maxSteps` (default `25`).
+
+To continue a conversation after a reload, save `session.messages`, which is plain JSON, and pass it back as `messages`:
+
+```ts
+const session = new UpmadeChatSession({
+  transport: createHttpTransport('/api/chat'),
+  messages: JSON.parse(localStorage.getItem('chat') ?? '[]'),
+});
+
+session.on('change', () => localStorage.setItem('chat', JSON.stringify(session.messages)));
+```
+
+With "Objects" checked in the chat box's "+" menu, selected objects show as chips above the chat box, and the prompt carries their labels and IDs. The `chatContext` prop changes this; see [Chat box chips](../api-reference/editor.md#chat-box-chips). For all options, see [Chat Session](../api-reference/chat-session.md).
 
 ## Connecting Your Server
 
@@ -116,7 +136,7 @@ The adapters' options include `apiKey`, `fallbackModels` (tried in turn while a 
 
 ### Authentication and Limits
 
-The second argument of the handler is its context: what you know about the caller, for example the user ID from your session cookie. Every hook gets it, and you can trust it. `request.context`, set by the session's [`context` option](#session-options), comes from the browser, and anyone can change it.
+The second argument of the handler is its context: what you know about the caller, for example the user ID from your session cookie. Every hook gets it, and you can trust it. `request.context`, set by the session's [`context` option](#configuring-a-session), comes from the browser, and anyone can change it.
 
 Use `onRequest` for rate limits and budgets. It runs after the request is validated, so invalid requests don't use up a step. The user sees the message of an `UpmadeChatError`, and `retryAfter` is sent as the `Retry-After` header:
 
@@ -156,35 +176,6 @@ The chat box doesn't need `@upmade/server`: any server that speaks the protocol 
 - Send the tools without strict mode.
 
 The [adapters of `@upmade/server`](https://github.com/kasual1/upmade/tree/main/libs/server/src/providers) show the full mapping for Claude, OpenAI, and Gemini, streaming included.
-
-## Session Options
-
-Besides `transport`, the session takes options that shape every request:
-
-| Option | Description |
-|--------|-------------|
-| system | Instructions sent with every request. Your server adds its own after them. |
-| context | App data sent with every request, for example a document ID, or a function that returns it. Your server reads it as `request.context`. |
-| messages | A conversation to continue. |
-| canvasTools | Which optional canvas tools the model gets: `images`, `iframes`, and `viewport`. |
-| tools | [Your own tools](#adding-your-own-tools), next to the canvas tools. |
-| maxSteps | Most model steps per prompt. Default `25`. |
-
-`session.messages` holds the conversation as plain JSON. Save it when it changes, and pass it back in `messages` to continue the conversation later, for example after a reload:
-
-```ts
-const session = new UpmadeChatSession({
-  transport: createHttpTransport('/api/chat'),
-  context: () => ({ boardId }),
-  messages: JSON.parse(localStorage.getItem('chat') ?? '[]'),
-});
-
-session.on('change', () => localStorage.setItem('chat', JSON.stringify(session.messages)));
-```
-
-The chips above the chat box tell the model which objects a prompt is about. With "Objects" checked in the chat box's "+" menu, every selected object gets a chip, and the session sends their labels and IDs with the prompt. The `chatContext` prop changes this, for example `{ fromSelection: true }` to start with "Objects" checked, or `clearOnSubmit` to remove the chips after each prompt. See [Chat box chips](../api-reference/editor.md#chat-box-chips).
-
-See [Chat Session](../api-reference/chat-session.md) for all options, properties, and events.
 
 ## Default Tools
 
