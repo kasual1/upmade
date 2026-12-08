@@ -3766,6 +3766,9 @@ export class UpmadeEngine implements UpmadeEngineHost {
     const titlebarMetrics = titlebarManager.getMetrics(computedStyle);
     // Titlebars hang above their objects, so the render query is widened while titlebars are configured.
     const visibleObjects = this.core.store.getObjectsInViewport(titlebarManager.getCullingPadding(titlebarMetrics));
+    // Plus the strokes collaborators are drawing. They are not workspace objects: no titlebars, appear animation or input.
+    const renderedObjects = this.core.store.withRemotePendingObjects(visibleObjects);
+    const isRemotePending = (object: UpmadeBaseObject<any>) => renderedObjects !== visibleObjects && this.core.store.objects.isRemotePending(object.id);
     // Objects that app code or agents just inserted, with their stagger index.
     const appear = this.core.objectAppearManager.resolve(
       visibleObjects,
@@ -3784,7 +3787,7 @@ export class UpmadeEngine implements UpmadeEngineHost {
       : UPMADE_ROTATION_HANDLE_DISTANCE;
 
     const getObjectWrapperPointerEvents = (object: UpmadeBaseObject<any>): 'none' | 'auto' => {
-      if (this.core.store.state.isScaling) {
+      if (this.core.store.state.isScaling || isRemotePending(object)) {
         return 'none';
       }
 
@@ -3899,7 +3902,7 @@ export class UpmadeEngine implements UpmadeEngineHost {
             willChange: this._sceneBootstrapTransitionEnabled ? 'opacity' : undefined,
           }}
         >
-          {visibleObjects?.map(object => {
+          {renderedObjects?.map(object => {
             const { multiplied: effectiveOpacity, overridden: effectiveOpacityString } = this.getObjectEffectiveOpacity(object);
 
             return (
@@ -3939,7 +3942,7 @@ export class UpmadeEngine implements UpmadeEngineHost {
                       position: 'absolute',
                       transform: object.rotationDegrees !== 0 ? `rotate(${object.rotationDegrees}deg)` : undefined,
                       transformOrigin: object.rotationDegrees !== 0 ? `${object.totalWidth / 2}px ${object.totalHeight / 2}px` : undefined,
-                      pointerEvents: object.markedForRemoval ? 'none' : 'auto',
+                      pointerEvents: object.markedForRemoval || isRemotePending(object) ? 'none' : 'auto',
                       overflow: 'visible',
                     }}
                     viewBox={object?.viewBox}

@@ -67,6 +67,8 @@ describe('UpmadeAwarenessCursors', () => {
           onAwarenessChange: jest.fn(),
           onObjectsChange: jest.fn(),
           findById: jest.fn(),
+          findRemotePendingById: jest.fn(),
+          isRemotePendingTruncated: jest.fn().mockReturnValue(false),
         },
       },
     } as unknown as UpmadeCore;
@@ -478,6 +480,174 @@ describe('UpmadeAwarenessCursors', () => {
       const result = (component as any).getActiveObjectTip('unknown');
 
       expect(result).toBeNull();
+    });
+
+    describe('for a stroke a collaborator is drawing, which only awareness shares', () => {
+      const createDrawingPath = (lastPoint: [number, number]) => {
+        const mockPath = Object.create(MockUpmadePath.prototype);
+        Object.assign(mockPath, {
+          points: [[10, 20], lastPoint],
+          x: 5,
+          y: 10,
+          translateX: 100,
+          translateY: 200,
+          scale: 2,
+          isCompleted: false,
+        });
+        return mockPath;
+      };
+
+      /** Renders collaborator 2 drawing `path-1` with their shared pointer at (400, 300), and returns their cursor. */
+      const renderDrawingCollaborator = () => {
+        (mockCore.store.objects as any).filter = jest.fn(() => []);
+        component.componentDidLoad();
+        const callback = (mockCore.store.objects.onAwarenessChange as jest.Mock).mock.calls[0][0];
+        callback(createAwarenessStates([
+          { clientId: 2, user: { id: 'other', name: 'Other', color: '#00ff00' }, cursor: { x: 400, y: 300 }, activeObjectId: 'path-1' },
+        ]));
+
+        const host = component.render() as any;
+        const cursor = (host.$children$ ?? []).flat(Infinity).find((node: any) => node?.$key$ === 'cursor-2');
+        const classes = cursor.$attrs$.class;
+        return {
+          transform: cursor.$attrs$.style.transform as string,
+          tracksObject: typeof classes === 'string' ? classes.split(/\s+/).includes('tracking-object') : !!classes['tracking-object'],
+        };
+      };
+
+      it('should return world coords for its last point', () => {
+        (mockCore.store.objects.findById as jest.Mock).mockReturnValue(undefined);
+        (mockCore.store.objects.findRemotePendingById as jest.Mock).mockReturnValue(createDrawingPath([30, 40]));
+
+        const result = (component as any).getActiveObjectTip('path-1');
+
+        expect(mockCore.store.objects.findRemotePendingById).toHaveBeenCalledWith('path-1');
+        expect(result).toEqual({
+          x: (30 - 5) / 2 + 100,
+          y: (40 - 10) / 2 + 200,
+        });
+      });
+
+      it('should return world coords for its last point while all its points are shared', () => {
+        (mockCore.store.objects.findById as jest.Mock).mockReturnValue(undefined);
+        (mockCore.store.objects.findRemotePendingById as jest.Mock).mockReturnValue(createDrawingPath([30, 40]));
+        (mockCore.store.objects.isRemotePendingTruncated as jest.Mock).mockReturnValue(false);
+
+        const result = (component as any).getActiveObjectTip('path-1');
+
+        expect(mockCore.store.objects.isRemotePendingTruncated).toHaveBeenCalledWith('path-1');
+        expect(result).toEqual({
+          x: (30 - 5) / 2 + 100,
+          y: (40 - 10) / 2 + 200,
+        });
+      });
+
+      it('should prefer the workspace object once the stroke is committed', () => {
+        (mockCore.store.objects.findById as jest.Mock).mockReturnValue(createDrawingPath([30, 40]));
+        (mockCore.store.objects.findRemotePendingById as jest.Mock).mockReturnValue(createDrawingPath([90, 90]));
+
+        const result = (component as any).getActiveObjectTip('path-1');
+
+        expect(result).toEqual({
+          x: (30 - 5) / 2 + 100,
+          y: (40 - 10) / 2 + 200,
+        });
+        expect(mockCore.store.objects.findRemotePendingById).not.toHaveBeenCalled();
+      });
+
+      it('should return null when neither has the object', () => {
+        (mockCore.store.objects.findById as jest.Mock).mockReturnValue(undefined);
+        (mockCore.store.objects.findRemotePendingById as jest.Mock).mockReturnValue(undefined);
+
+        expect((component as any).getActiveObjectTip('path-1')).toBeNull();
+      });
+
+      it('should draw the collaborator\'s cursor at the tip of the stroke', () => {
+        (mockCore.store.objects.findById as jest.Mock).mockReturnValue(undefined);
+        (mockCore.store.objects.findRemotePendingById as jest.Mock).mockImplementation((id: string) => (id === 'path-1' ? createDrawingPath([30, 40]) : undefined));
+
+        const cursor = renderDrawingCollaborator();
+
+        expect(cursor.transform).toBe(`translate(${(30 - 5) / 2 + 100}px, ${(40 - 10) / 2 + 200}px)`);
+        expect(cursor.tracksObject).toBe(true);
+      });
+
+      describe('when only its first points are shared', () => {
+        beforeEach(() => {
+          (mockCore.store.objects.findById as jest.Mock).mockReturnValue(undefined);
+          (mockCore.store.objects.findRemotePendingById as jest.Mock).mockImplementation((id: string) => (id === 'path-1' ? createDrawingPath([30, 40]) : undefined));
+          (mockCore.store.objects.isRemotePendingTruncated as jest.Mock).mockImplementation((id: string) => id === 'path-1');
+        });
+
+        it('should return null, as the end of the shared points is not where the collaborator\'s pointer is', () => {
+          const result = (component as any).getActiveObjectTip('path-1');
+
+          expect(mockCore.store.objects.isRemotePendingTruncated).toHaveBeenCalledWith('path-1');
+          expect(result).toBeNull();
+        });
+
+        it('should draw the collaborator\'s cursor at their shared pointer', () => {
+          const cursor = renderDrawingCollaborator();
+
+          expect(cursor.transform).toBe('translate(400px, 300px)');
+          expect(cursor.tracksObject).toBe(false);
+        });
+
+        it('should still prefer the workspace object once the stroke is committed', () => {
+          (mockCore.store.objects.findById as jest.Mock).mockReturnValue(createDrawingPath([50, 60]));
+
+          const result = (component as any).getActiveObjectTip('path-1');
+
+          expect(result).toEqual({
+            x: (50 - 5) / 2 + 100,
+            y: (60 - 10) / 2 + 200,
+          });
+          expect(mockCore.store.objects.isRemotePendingTruncated).not.toHaveBeenCalled();
+          expect(mockCore.store.objects.findRemotePendingById).not.toHaveBeenCalled();
+        });
+      });
+
+      describe('with an object map that cannot tell whether a stroke is shared only in part', () => {
+        beforeEach(() => {
+          delete (mockCore.store.objects as any).isRemotePendingTruncated;
+          (mockCore.store.objects.findById as jest.Mock).mockReturnValue(undefined);
+        });
+
+        it('should return world coords for its last point', () => {
+          (mockCore.store.objects.findRemotePendingById as jest.Mock).mockReturnValue(createDrawingPath([30, 40]));
+
+          const result = (component as any).getActiveObjectTip('path-1');
+
+          expect(result).toEqual({
+            x: (30 - 5) / 2 + 100,
+            y: (40 - 10) / 2 + 200,
+          });
+        });
+
+        it('should draw the collaborator\'s cursor at the tip of the stroke', () => {
+          (mockCore.store.objects.findRemotePendingById as jest.Mock).mockImplementation((id: string) => (id === 'path-1' ? createDrawingPath([30, 40]) : undefined));
+
+          const cursor = renderDrawingCollaborator();
+
+          expect(cursor.transform).toBe(`translate(${(30 - 5) / 2 + 100}px, ${(40 - 10) / 2 + 200}px)`);
+          expect(cursor.tracksObject).toBe(true);
+        });
+
+        it('should look up only the workspace objects when it has no registry of collaborators\' strokes either', () => {
+          delete (mockCore.store.objects as any).findRemotePendingById;
+
+          expect((component as any).getActiveObjectTip('path-1')).toBeNull();
+
+          (mockCore.store.objects.findById as jest.Mock).mockReturnValue(createDrawingPath([30, 40]));
+          expect((component as any).getActiveObjectTip('path-1')).toEqual({
+            x: (30 - 5) / 2 + 100,
+            y: (40 - 10) / 2 + 200,
+          });
+
+          const cursor = renderDrawingCollaborator();
+          expect(cursor.transform).toBe(`translate(${(30 - 5) / 2 + 100}px, ${(40 - 10) / 2 + 200}px)`);
+        });
+      });
     });
   });
 

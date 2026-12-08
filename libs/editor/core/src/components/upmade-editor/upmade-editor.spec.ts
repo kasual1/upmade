@@ -1,5 +1,5 @@
 ﻿import { UpmadeEditor } from './upmade-editor';
-import { UpmadeBaseObject } from '@upmade/core';
+import { UpmadeBaseObject, UpmadeSelectionBox, UpmadeSelectionGroup } from '@upmade/core';
 import { UpmadeWorkspace } from '@upmade/core';
 import { UpmadeFontRegistry } from '@upmade/core';
 import { UpmadeIconRegistry } from '@upmade/core';
@@ -88,6 +88,7 @@ describe('UpmadeEditor', () => {
       loadObjectsFromJson: jest.fn().mockResolvedValue(0),
       getObjectsTotalCount: jest.fn().mockResolvedValue(0),
       getAllObjects: jest.fn().mockResolvedValue([]),
+      hasObjects: jest.fn().mockResolvedValue(false),
       findObjects: jest.fn().mockResolvedValue([]),
       getObjectsInViewport: jest.fn().mockResolvedValue([]),
       hideContextMenu: jest.fn().mockResolvedValue(undefined),
@@ -1699,6 +1700,86 @@ describe('UpmadeEditor', () => {
 
       expect(action).toHaveBeenCalledWith({ x: 80, y: 120 }, objects);
       expect(hideSpy).toHaveBeenCalledTimes(1);
+    });
+  });
+
+  describe('Back to content button', () => {
+    const viewportEvent = (objects: UpmadeBaseObject<Element>[]) =>
+      ({ stopPropagation: jest.fn(), detail: objects }) as unknown as CustomEvent<UpmadeBaseObject<Element>[]>;
+
+    const deferred = <T,>() => {
+      let resolve!: (value: T) => void;
+      const promise = new Promise<T>(r => (resolve = r));
+      return { promise, resolve };
+    };
+
+    it('shows the button when nothing is in the viewport but the board has objects', async () => {
+      mockEngine.hasObjects.mockResolvedValue(true);
+      const event = viewportEvent([]);
+
+      await component.handleObjectsInViewportChange(event);
+
+      expect(event.stopPropagation).toHaveBeenCalled();
+      expect(mockEngine.hasObjects).toHaveBeenCalledTimes(1);
+      expect(mockEngine.getAllObjects).not.toHaveBeenCalled();
+      expect(component.isBackToContentButtonVisible).toBe(true);
+    });
+
+    it('hides the button on an empty board', async () => {
+      component.isBackToContentButtonVisible = true;
+      mockEngine.hasObjects.mockResolvedValue(false);
+
+      await component.handleObjectsInViewportChange(viewportEvent([]));
+
+      expect(component.isBackToContentButtonVisible).toBe(false);
+    });
+
+    it('hides the button while objects are in the viewport, without asking the engine', async () => {
+      component.isBackToContentButtonVisible = true;
+
+      await component.handleObjectsInViewportChange(viewportEvent([new UpmadeBaseObject()]));
+
+      expect(component.isBackToContentButtonVisible).toBe(false);
+      expect(mockEngine.hasObjects).not.toHaveBeenCalled();
+      expect(mockEngine.getAllObjects).not.toHaveBeenCalled();
+    });
+
+    it('does not count the selection UI as objects in the viewport', async () => {
+      mockEngine.hasObjects.mockResolvedValue(true);
+      const selectionGroup = Object.create(UpmadeSelectionGroup.prototype);
+      const selectionBox = Object.create(UpmadeSelectionBox.prototype);
+
+      await component.handleObjectsInViewportChange(viewportEvent([selectionGroup, selectionBox]));
+
+      expect(component.isBackToContentButtonVisible).toBe(true);
+    });
+
+    it('ignores the answer to an older event that arrives after a newer one', async () => {
+      const older = deferred<boolean>();
+      const newer = deferred<boolean>();
+      mockEngine.hasObjects.mockReturnValueOnce(older.promise).mockReturnValueOnce(newer.promise);
+
+      const olderHandled = component.handleObjectsInViewportChange(viewportEvent([]));
+      const newerHandled = component.handleObjectsInViewportChange(viewportEvent([]));
+      newer.resolve(false);
+      await newerHandled;
+      expect(component.isBackToContentButtonVisible).toBe(false);
+
+      older.resolve(true);
+      await olderHandled;
+      expect(component.isBackToContentButtonVisible).toBe(false);
+    });
+
+    it('keeps the button hidden when objects came into the viewport before the engine answered', async () => {
+      const older = deferred<boolean>();
+      mockEngine.hasObjects.mockReturnValueOnce(older.promise);
+
+      const olderHandled = component.handleObjectsInViewportChange(viewportEvent([]));
+      await component.handleObjectsInViewportChange(viewportEvent([new UpmadeBaseObject()]));
+      older.resolve(true);
+      await olderHandled;
+
+      expect(component.isBackToContentButtonVisible).toBe(false);
     });
   });
 
