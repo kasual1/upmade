@@ -1695,7 +1695,7 @@ export class UpmadeEditor {
 
   /**
    * Describes the elements inside an object's content that match a CSS selector, in document order.
-   * The object must be mounted, which it is while it is in or near the viewport.
+   * The object must be mounted, which an iframe object is until it is removed, also outside the viewport.
    * @param objectId - The object ID.
    * @param selector - A CSS selector, e.g. `'button'` or `'[data-upmade-id]'`.
    * @param limit - Maximum number of elements, 1 to 500. Defaults to 100.

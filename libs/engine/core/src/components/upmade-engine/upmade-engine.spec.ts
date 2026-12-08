@@ -225,6 +225,8 @@ describe('UpmadeEngine', () => {
       activeText: null as any,
       activeShape: null as any,
       objects: {
+        revision: 0,
+        filter: jest.fn().mockReturnValue([]),
         remove: jest.fn(),
         clearLocalSelectionBox: jest.fn(),
         clearCursorPosition: jest.fn(),
@@ -3983,6 +3985,131 @@ describe('UpmadeEngine', () => {
       const [container] = findVNodes(engine.render() as VNode, node => node.$attrs$?.id === plain.id);
       expect(classes(container)).toEqual(['object']);
       expect(container.$attrs$?.style).not.toHaveProperty('--upmade-content-border-radius');
+    });
+
+    describe('iframe objects', () => {
+      const createIframe = (id: string) => {
+        const iframe = new UpmadeIframeObject({ width: 200, height: 120 });
+        iframe.id = id;
+        return iframe;
+      };
+
+      /** Renders with `allObjects` in the workspace and `visible` in the viewport. */
+      const render = (allObjects: UpmadeBaseObject<any>[], visible: UpmadeBaseObject<any>[]) => {
+        if (allObjects !== core.store.allObjects) {
+          core.store.allObjects = allObjects;
+          core.store.objects.filter = jest.fn((predicate: (object: UpmadeBaseObject<any>) => boolean) => allObjects.filter(predicate));
+          core.store.objects.revision++;
+        }
+        core.store.getObjectsInViewport = jest.fn().mockReturnValue(visible);
+        return engine.render() as VNode;
+      };
+
+      /** The id of the object in each slot of the iframe layer (`null` in a free slot), and whether the slot is inert. */
+      const slots = (tree: VNode) => {
+        const [layer] = findVNodes(tree, node => classes(node).includes('upmade-iframe-layer'));
+        return (layer.$children$ ?? []).map(slot => ({ id: slot.$children$?.[0]?.$attrs$?.id ?? null, inert: slot.$attrs$?.inert }));
+      };
+
+      it('renders iframe objects outside the viewport too, inert, in a layer before the other objects', () => {
+        const inView = createIframe('iframe-in-view');
+        const away = createIframe('iframe-away');
+        const plain = new UpmadeBaseObject();
+        plain.id = 'plain-1';
+
+        const tree = render([inView, away, plain], [plain, inView]);
+
+        expect(slots(tree)).toEqual([
+          { id: 'iframe-in-view', inert: false },
+          { id: 'iframe-away', inert: true },
+        ]);
+        // First in the origin, so the layer never moves and iframes paint below the objects they tie with.
+        const [origin] = findVNodes(tree, node => node.$attrs$?.id === 'origin');
+        expect(classes(origin.$children$![0])).toEqual(['upmade-iframe-layer']);
+        expect(origin.$children$![1].$attrs$?.id).toBe('plain-1');
+        expect(findVNodes(tree, node => node.$attrs$?.id === 'iframe-in-view')).toHaveLength(1);
+      });
+
+      it('renders an iframe object in the viewport that the workspace list leaves out', () => {
+        const iframe = createIframe('iframe-unlisted');
+        expect(slots(render([], [iframe]))).toEqual([{ id: 'iframe-unlisted', inert: false }]);
+      });
+
+      it('searches the workspace for iframe objects only after its objects changed, not while the viewport moves', () => {
+        const iframe = createIframe('iframe-cached');
+        const workspace = [iframe];
+        render(workspace, [iframe]);
+        render(workspace, []);
+        render(workspace, [iframe]);
+        expect(core.store.objects.filter).toHaveBeenCalledTimes(1);
+
+        core.store.objects.revision++;
+        render(workspace, []);
+        expect(core.store.objects.filter).toHaveBeenCalledTimes(2);
+      });
+
+      it('takes the focus from an iframe that left the viewport', () => {
+        const slot = document.createElement('div');
+        slot.className = 'upmade-iframe-slot';
+        const iframe = document.createElement('iframe');
+        slot.appendChild(iframe);
+        const blur = jest.fn();
+        iframe.blur = blur;
+        engine.host = { shadowRoot: { activeElement: iframe } } as any;
+
+        engine.componentDidRender();
+        expect(blur).not.toHaveBeenCalled();
+
+        slot.setAttribute('inert', '');
+        engine.componentDidRender();
+        expect(blur).toHaveBeenCalledTimes(1);
+      });
+
+      it('keeps each iframe object in its slot while others are added and removed', () => {
+        const [a, b, c, d] = ['a', 'b', 'c', 'd'].map(createIframe);
+        const ids = (tree: VNode) => slots(tree).map(slot => slot.id);
+
+        expect(ids(render([a, b, c], []))).toEqual(['a', 'b', 'c']);
+        // `a` is removed and `d` added in one render: `d` takes the free slot, the others stay in theirs.
+        expect(ids(render([b, c, d], []))).toEqual(['d', 'b', 'c']);
+        // A free slot between others is kept, so the iframes after it stay; free slots at the end are dropped.
+        expect(ids(render([d, c], []))).toEqual(['d', null, 'c']);
+        expect(ids(render([d], []))).toEqual(['d']);
+      });
+
+      it('unmounts an iframe object once it is removed, not when it leaves the viewport', () => {
+        const iframe = createIframe('iframe-removed');
+        const unmount = jest.spyOn(iframe, 'unmount');
+
+        render([iframe], [iframe]);
+        render([iframe], []);
+        expect(unmount).not.toHaveBeenCalled();
+
+        render([], []);
+        expect(unmount).toHaveBeenCalledTimes(1);
+      });
+
+      it('still unmounts a dynamic object that leaves the viewport', () => {
+        const dynamic = new UpmadeDynamicObject({ width: 200, height: 120 });
+        dynamic.id = 'dynamic-culled';
+        const unmount = jest.spyOn(dynamic, 'unmount');
+
+        render([dynamic], [dynamic]);
+        render([dynamic], []);
+
+        expect(unmount).toHaveBeenCalledTimes(1);
+      });
+
+      it('unmounts the iframe objects it rendered on disconnect', () => {
+        const iframe = createIframe('iframe-disconnect');
+        const unmount = jest.spyOn(iframe, 'unmount');
+        render([iframe], []);
+
+        core.store.allObjects = [];
+        engine.disconnectedCallback();
+
+        expect(unmount).toHaveBeenCalledTimes(1);
+      });
     });
   });
 });
