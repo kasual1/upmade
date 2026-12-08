@@ -54,7 +54,7 @@ Dynamic object content follows Upmade's wheel handoff rules: scrollable embedded
 
 ## Rendering iFrames
 
-For user-authored or LLM-authored content, `UpmadeIframeObject` provides a sandboxed space for HTML, CSS, and JavaScript. The iframe keeps its own content and interaction state while Upmade manages it as a canvas object.
+For user-authored or LLM-authored content, `UpmadeIframeObject` provides a sandboxed space for HTML, CSS, and JavaScript. The iframe keeps its own content and interaction state while Upmade manages it as a canvas object. It stays mounted while it is outside the viewport, so its page keeps running and keeps its state when the canvas moves away from it and back.
 
 This example uses predefined prompts rather than a live LLM. Each prompt replaces the calculator shown in the iframe, with the [loading placeholder](../api-reference/theming.md#loading-placeholder) drawn over it during the change.
 
@@ -178,7 +178,7 @@ const buttons = await editor.value?.queryObjectElements(iframeObject.id, 'button
 const named = await editor.value?.queryObjectElements(iframeObject.id, '[data-upmade-id]', 200);
 ```
 
-`limit` defaults to 100 and can be at most 500. The object must be mounted, which it is while it is in or near the viewport. The promise rejects for an invalid selector, and when the page does not answer in time: within 3 seconds, or within 15 seconds while it is still loading.
+`limit` defaults to 100 and can be at most 500. The object must be mounted, which an iframe object is from when the engine renders it until it is removed, also while it is outside the viewport. The promise rejects for an invalid selector, and when the page does not answer in time: within 3 seconds, or within 15 seconds while it is still loading.
 
 To point the cursor of an agent at an element with `agent.moveTo({ objectId, selector })`, see [Agents: Driving Agents from Code](./ai-integration.md#driving-agents-from-code).
 

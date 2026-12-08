@@ -1740,7 +1740,7 @@ export class UpmadeEngine implements UpmadeEngineHost {
 
   /**
    * Describes the elements inside an object's content that match a CSS selector, in document order.
-   * The object must be mounted, which it is while it is in or near the viewport.
+   * The object must be mounted, which an iframe object is from when the engine renders it until it is removed, also while it is outside the viewport.
    * @param objectId - The object ID.
    * @param selector - A CSS selector, e.g. `'button'` or `'[data-upmade-id]'`.
    * @param limit - Maximum number of elements, 1 to 500. Defaults to 100.
@@ -2691,7 +2691,9 @@ export class UpmadeEngine implements UpmadeEngineHost {
   private _assetStorageConfigRevision: number = 0;
   private _workspacesRevision: number = 0;
   /** Embedded objects rendered by the previous render, by id, so they can be unmounted even after they were deleted. */
-  private _previousVisibleDynamicObjects: Map<string, { unmount(): void }> = new Map();
+  private _previousRenderedEmbeddedObjects: Map<string, { unmount(): void }> = new Map();
+  /** The id of the iframe object in each slot of the iframe layer, `null` for a free slot, see `renderObjects`. */
+  private _iframeSlots: (string | null)[] = [];
   private _revealedImageKeys: Set<string> = new Set();
   /** Owners whose titlebar plays the appear animation with them, see `resolveAppearingTitlebarOwners`. */
   private _appearingTitlebarOwners: Set<string> = new Set();
@@ -2927,7 +2929,7 @@ export class UpmadeEngine implements UpmadeEngineHost {
       this._sceneBootstrapTransitionTimer = null;
     }
 
-    // Unmount all remaining dynamic objects
+    // Unmount all remaining dynamic objects, and the embedded objects the last render mounted, e.g. every iframe object
     if (this.core.store.allObjects) {
       this.core.store.allObjects.forEach(object => {
         if (object instanceof UpmadeDynamicObject) {
@@ -2935,6 +2937,9 @@ export class UpmadeEngine implements UpmadeEngineHost {
         }
       });
     }
+    this._previousRenderedEmbeddedObjects.forEach(object => object.unmount());
+    this._previousRenderedEmbeddedObjects.clear();
+    this._iframeSlots = [];
 
     // Clear cursor position and agents in awareness before destroying
     this.core.store.objects?.clearCursorPosition();
@@ -3504,6 +3509,79 @@ export class UpmadeEngine implements UpmadeEngineHost {
     return 'object';
   }
 
+  /**
+   * Every iframe object of the workspace, in store order: those of `allObjects` (limited to the viewport boundaries
+   * when they are set) and those in the viewport.
+   */
+  private getIframeObjects(visibleObjects: UpmadeBaseObject<any>[]): UpmadeIframeObject[] {
+    const iframeObjects = new Map<string, UpmadeIframeObject>();
+    [...this.core.store.allObjects, ...visibleObjects].forEach(object => {
+      if (object instanceof UpmadeIframeObject && !iframeObjects.has(object.id)) {
+        iframeObjects.set(object.id, object);
+      }
+    });
+    return [...iframeObjects.values()];
+  }
+
+  /**
+   * Renders the objects: every iframe object, in the viewport or not, in a layer of its own, then the other objects in
+   * the viewport.
+   *
+   * A browser discards the document of an iframe that leaves the DOM or moves within it, and loads it from scratch when
+   * it is back: its scripts run again and the state of its page is lost. So iframes are not culled, and each one is
+   * rendered in a slot of its own that never moves: a keyed list moves its nodes when items come and go at both of its
+   * ends, as the culled objects do while the viewport moves. The layer is the first child of the origin, so it never
+   * moves either. The layer and its slots have no box (`display: contents`), so iframes are positioned like the other
+   * objects and stacked with them by their `z-index`. On equal `z-index` they paint below the others, as a group must
+   * paint above its tied top member (see `UpmadeZOrderHelper.compareStackOrder`).
+   *
+   * Iframes outside the viewport are inert, so they can't take focus or be found in the page: either would scroll the
+   * canvas to them.
+   */
+  private renderObjects(
+    visibleObjects: UpmadeBaseObject<any>[],
+    iframeObjects: UpmadeIframeObject[],
+    renderObject: (object: UpmadeBaseObject<any>) => unknown,
+  ) {
+    const visibleIds = new Set(visibleObjects.map(object => object.id));
+    return [
+      <div key="upmade-iframe-layer" class="upmade-iframe-layer">
+        {this.assignIframeSlots(iframeObjects).map((object, index) => (
+          <div key={`upmade-iframe-slot-${index}`} class="upmade-iframe-slot" inert={!!object && !visibleIds.has(object.id)}>
+            {object && renderObject(object)}
+          </div>
+        ))}
+      </div>,
+      ...visibleObjects.filter(object => !(object instanceof UpmadeIframeObject)).map(renderObject),
+    ];
+  }
+
+  /**
+   * The iframe object in each slot of the iframe layer, `null` in a free slot (see `renderObjects`). An iframe object
+   * keeps its slot until it is removed; a new one takes the first free slot.
+   */
+  private assignIframeSlots(iframeObjects: UpmadeIframeObject[]): (UpmadeIframeObject | null)[] {
+    const objectsById = new Map(iframeObjects.map(object => [object.id, object]));
+    const slots = this._iframeSlots.map(id => (id !== null && objectsById.has(id) ? id : null));
+    const slotted = new Set(slots);
+    let freeSlot = 0;
+    iframeObjects.forEach(object => {
+      if (slotted.has(object.id)) {
+        return;
+      }
+      while (freeSlot < slots.length && slots[freeSlot] !== null) {
+        freeSlot++;
+      }
+      slots[freeSlot] = object.id;
+    });
+    // Only free slots at the end are dropped: dropping one in between would move the iframes after it to other slots.
+    while (slots.length > 0 && slots[slots.length - 1] === null) {
+      slots.pop();
+    }
+    this._iframeSlots = slots;
+    return slots.map(id => (id === null ? null : objectsById.get(id)!));
+  }
+
   /** Jumps the running appear animations to their end. */
   private finishAppearAnimations(): void {
     this.host.shadowRoot?.querySelectorAll('.object--appearing').forEach(element => {
@@ -3735,18 +3813,21 @@ export class UpmadeEngine implements UpmadeEngineHost {
       return 'auto';
     };
 
-    // Track visible dynamic objects and unmount culled ones
-    const currentVisibleDynamicObjects = new Map<string, { unmount(): void }>();
-    visibleObjects.forEach(object => {
+    // Iframe objects are rendered wherever they are, so they stay mounted until they are removed (see `renderObjects`).
+    // Other embedded objects are rendered, and mounted, while they are in the viewport.
+    const iframeObjects = this.getIframeObjects(visibleObjects);
+    const renderedEmbeddedObjects = new Map<string, { unmount(): void }>();
+    [...iframeObjects, ...visibleObjects].forEach(object => {
       if (ObjectHelper.isUpmadeEmbeddedObject(object)) {
-        currentVisibleDynamicObjects.set(object.id, object);
+        renderedEmbeddedObjects.set(object.id, object);
       }
     });
 
-    // Unmount dynamic objects that left the viewport. Objects that were deleted without being unmounted, e.g. by
-    // undo or a collaborator, are no longer in the store, so the instance from the previous render is unmounted.
-    this._previousVisibleDynamicObjects.forEach((previous, id) => {
-      if (!currentVisibleDynamicObjects.has(id)) {
+    // Unmount embedded objects that are no longer rendered: those that left the viewport and those that were removed.
+    // Objects that were deleted without being unmounted, e.g. by undo or a collaborator, are no longer in the store,
+    // so the instance from the previous render is unmounted.
+    this._previousRenderedEmbeddedObjects.forEach((previous, id) => {
+      if (!renderedEmbeddedObjects.has(id)) {
         const object = this.core.store.objects.findById(id) ?? previous;
         if (object && ObjectHelper.isUpmadeEmbeddedObject(object)) {
           object.unmount();
@@ -3755,7 +3836,7 @@ export class UpmadeEngine implements UpmadeEngineHost {
     });
 
     // Update tracking set for next render
-    this._previousVisibleDynamicObjects = currentVisibleDynamicObjects;
+    this._previousRenderedEmbeddedObjects = renderedEmbeddedObjects;
 
     this.core.cursorManager.applyCursor();
 
@@ -3817,7 +3898,7 @@ export class UpmadeEngine implements UpmadeEngineHost {
             willChange: this._sceneBootstrapTransitionEnabled ? 'opacity' : undefined,
           }}
         >
-          {visibleObjects?.map(object => {
+          {this.renderObjects(visibleObjects, iframeObjects, object => {
             const { multiplied: effectiveOpacity, overridden: effectiveOpacityString } = this.getObjectEffectiveOpacity(object);
 
             return (

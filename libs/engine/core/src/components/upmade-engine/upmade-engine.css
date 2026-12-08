@@ -162,6 +162,16 @@ p, h1, h2, h3, h4, h5, h6, blockquote, pre {
 }
 
 /*
+ * Iframe objects are rendered in slots that never move, so their pages keep running while they are outside the
+ * viewport (see `renderObjects`). The layer and its slots have no box: the objects in them are positioned and stacked
+ * by their `z-index` together with the other objects.
+ */
+.upmade-iframe-layer,
+.upmade-iframe-slot {
+  display: contents;
+}
+
+/*
  * Appear animation of objects that app code or agents insert, from the theme (`objectAppear`): they fade in while
  * they rise into place, objects of one batch one after another (`--upmade-object-appear-index`, set inline). Their
  * titlebars (rendered in their own layer) appear with them. The engine adds the classes for one play only, so objects

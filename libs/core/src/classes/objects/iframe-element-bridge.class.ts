@@ -382,7 +382,7 @@ export class UpmadeIframeElementBridge {
       return Promise.reject(new Error(`Invalid element selector "${selector}".`));
     }
     if (!this._owner.isMounted || !this._owner.getIframe()) {
-      return Promise.reject(new Error(`Object "${this._owner.id}" is not mounted. Its content can only be queried while it is in or near the viewport.`));
+      return Promise.reject(new Error(`Object "${this._owner.id}" is not mounted. Its content can only be queried once the engine has rendered it.`));
     }
     const options: UpmadeObjectElementQueryOptions = isRecord(limitOrOptions) ? limitOrOptions : { limit: limitOrOptions as number };
     const normalizedLimit = Math.max(1, Math.min(IFRAME_ELEMENT_MAX_QUERY_LIMIT, Math.floor(Number(options.limit)) || IFRAME_ELEMENT_DEFAULT_QUERY_LIMIT));
@@ -422,7 +422,7 @@ export class UpmadeIframeElementBridge {
       return Promise.reject(error);
     }
     if (!this._owner.isMounted || !this._owner.getIframe()) {
-      return Promise.resolve(unavailable(`Object "${this._owner.id}" is not mounted. Its content can only be reached while it is in or near the viewport.`));
+      return Promise.resolve(unavailable(`Object "${this._owner.id}" is not mounted. Its content can only be reached once the engine has rendered it.`));
     }
 
     return new Promise<UpmadeObjectElementInteractionResult>(resolve => {
