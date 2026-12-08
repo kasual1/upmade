@@ -283,6 +283,45 @@ describe('UpmadeIframeObject', () => {
     expect(previous.isMounted).toBe(false);
   });
 
+  it('sends a state that a synced update changed to the page instead of reloading it', () => {
+    const previous = new UpmadeIframeObject({ html: '<p>Mounted</p>', state: { count: 1 } });
+    const iframe = document.createElement('iframe');
+    const postMessage = jest.fn();
+    Object.defineProperty(iframe, 'contentWindow', { configurable: true, value: { postMessage } });
+    previous.mount(iframe);
+    const source = iframe.srcdoc;
+
+    const unchanged = new UpmadeIframeObject({ html: '<p>Mounted</p>', state: { count: 1 } });
+    unchanged.adoptTransientStateFrom(previous);
+    expect(postMessage).not.toHaveBeenCalled();
+
+    const revived = new UpmadeIframeObject({ html: '<p>Mounted</p>', state: { count: 2 } });
+    revived.adoptTransientStateFrom(unchanged);
+
+    expect(postMessage).toHaveBeenCalledWith({ type: 'upmade-iframe-parent-state', state: { count: 2 } }, '*');
+    expect(iframe.srcdoc).toBe(source);
+    revived.unmount();
+  });
+
+  it('loads the page again when a synced update changes its content, sandbox or policy', () => {
+    const previous = new UpmadeIframeObject({ html: '<p>Before</p>' });
+    const iframe = document.createElement('iframe');
+    previous.mount(iframe);
+
+    const changedContent = new UpmadeIframeObject({ html: '<p>After</p>' });
+    changedContent.adoptTransientStateFrom(previous);
+    expect(iframe.srcdoc).toContain('<p>After</p>');
+
+    const changedSandbox = new UpmadeIframeObject({ html: '<p>After</p>', sandbox: ['allow-scripts', 'allow-forms'] });
+    changedSandbox.adoptTransientStateFrom(changedContent);
+    expect(iframe.getAttribute('sandbox')).toBe('allow-scripts allow-forms');
+
+    const changedPolicy = new UpmadeIframeObject({ html: '<p>After</p>', sandbox: ['allow-scripts', 'allow-forms'], contentSecurityPolicy: "default-src 'none'" });
+    changedPolicy.adoptTransientStateFrom(changedSandbox);
+    expect(iframe.srcdoc).toContain('Content-Security-Policy');
+    expect(changedPolicy.elementRef).toBe(iframe);
+  });
+
   it('reports its document as loaded once the iframe has loaded its first document', () => {
     const object = new UpmadeIframeObject({ html: '<p>Loaded</p>' });
     const iframe = document.createElement('iframe');

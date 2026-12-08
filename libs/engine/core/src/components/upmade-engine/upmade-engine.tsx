@@ -1740,7 +1740,7 @@ export class UpmadeEngine implements UpmadeEngineHost {
 
   /**
    * Describes the elements inside an object's content that match a CSS selector, in document order.
-   * The object must be mounted, which an iframe object is from when the engine renders it until it is removed, also while it is outside the viewport.
+   * The object must be mounted, which an iframe object is until it is removed, also outside the viewport.
    * @param objectId - The object ID.
    * @param selector - A CSS selector, e.g. `'button'` or `'[data-upmade-id]'`.
    * @param limit - Maximum number of elements, 1 to 500. Defaults to 100.
@@ -2694,6 +2694,8 @@ export class UpmadeEngine implements UpmadeEngineHost {
   private _previousRenderedEmbeddedObjects: Map<string, { unmount(): void }> = new Map();
   /** The id of the iframe object in each slot of the iframe layer, `null` for a free slot, see `renderObjects`. */
   private _iframeSlots: (string | null)[] = [];
+  /** The iframe objects of the workspace, kept until an object is added, removed or replaced, see `getIframeObjects`. */
+  private _iframeObjectsCache: { objects: unknown; revision: number; iframeObjects: UpmadeIframeObject[] } | null = null;
   private _revealedImageKeys: Set<string> = new Set();
   /** Owners whose titlebar plays the appear animation with them, see `resolveAppearingTitlebarOwners`. */
   private _appearingTitlebarOwners: Set<string> = new Set();
@@ -2940,6 +2942,7 @@ export class UpmadeEngine implements UpmadeEngineHost {
     this._previousRenderedEmbeddedObjects.forEach(object => object.unmount());
     this._previousRenderedEmbeddedObjects.clear();
     this._iframeSlots = [];
+    this._iframeObjectsCache = null;
 
     // Clear cursor position and agents in awareness before destroying
     this.core.store.objects?.clearCursorPosition();
@@ -3510,17 +3513,22 @@ export class UpmadeEngine implements UpmadeEngineHost {
   }
 
   /**
-   * Every iframe object of the workspace, in store order: those of `allObjects` (limited to the viewport boundaries
-   * when they are set) and those in the viewport.
+   * Every iframe object of the workspace, in store order, and any other in the viewport. The workspace is only searched
+   * when an object was added, removed or replaced since the last search (see `UpmadeObjectMap.revision`), not while
+   * the viewport moves.
    */
   private getIframeObjects(visibleObjects: UpmadeBaseObject<any>[]): UpmadeIframeObject[] {
-    const iframeObjects = new Map<string, UpmadeIframeObject>();
-    [...this.core.store.allObjects, ...visibleObjects].forEach(object => {
-      if (object instanceof UpmadeIframeObject && !iframeObjects.has(object.id)) {
-        iframeObjects.set(object.id, object);
-      }
-    });
-    return [...iframeObjects.values()];
+    const objects = this.core.store.objects;
+    const cache = this._iframeObjectsCache;
+    const iframeObjects =
+      cache && cache.objects === objects && cache.revision === objects.revision
+        ? cache.iframeObjects
+        : (objects.filter(object => object instanceof UpmadeIframeObject) as UpmadeIframeObject[]);
+    this._iframeObjectsCache = { objects, revision: objects.revision, iframeObjects };
+
+    const ids = new Set(iframeObjects.map(object => object.id));
+    const others = visibleObjects.filter((object): object is UpmadeIframeObject => object instanceof UpmadeIframeObject && !ids.has(object.id));
+    return others.length > 0 ? [...iframeObjects, ...others] : iframeObjects;
   }
 
   /**
@@ -3535,14 +3543,10 @@ export class UpmadeEngine implements UpmadeEngineHost {
    * objects and stacked with them by their `z-index`. On equal `z-index` they paint below the others, as a group must
    * paint above its tied top member (see `UpmadeZOrderHelper.compareStackOrder`).
    *
-   * Iframes outside the viewport are inert, so they can't take focus or be found in the page: either would scroll the
-   * canvas to them.
+   * Iframes outside the viewport are inert, so they can't take focus or be found in the page, which would scroll the
+   * canvas to them. Inert doesn't take focus from an iframe that has it; `componentDidRender` does.
    */
-  private renderObjects(
-    visibleObjects: UpmadeBaseObject<any>[],
-    iframeObjects: UpmadeIframeObject[],
-    renderObject: (object: UpmadeBaseObject<any>) => unknown,
-  ) {
+  private renderObjects(visibleObjects: UpmadeBaseObject<any>[], iframeObjects: UpmadeIframeObject[], renderObject: (object: UpmadeBaseObject<any>) => unknown) {
     const visibleIds = new Set(visibleObjects.map(object => object.id));
     return [
       <div key="upmade-iframe-layer" class="upmade-iframe-layer">
@@ -3741,6 +3745,15 @@ export class UpmadeEngine implements UpmadeEngineHost {
 
     this._revealedImageKeys.add(revealKey);
     return true;
+  }
+
+  componentDidRender() {
+    // An iframe that leaves the viewport keeps focus it has, although its slot is now inert (see `renderObjects`): the
+    // keys would go to its hidden page instead of the canvas. So it gives the focus back.
+    const focused = this.host.shadowRoot?.activeElement as HTMLElement | null | undefined;
+    if (focused?.tagName === 'IFRAME' && focused.closest('.upmade-iframe-slot[inert]')) {
+      focused.blur();
+    }
   }
 
   render() {

@@ -178,7 +178,7 @@ const buttons = await editor.value?.queryObjectElements(iframeObject.id, 'button
 const named = await editor.value?.queryObjectElements(iframeObject.id, '[data-upmade-id]', 200);
 ```
 
-`limit` defaults to 100 and can be at most 500. The object must be mounted, which an iframe object is from when the engine renders it until it is removed, also while it is outside the viewport. The promise rejects for an invalid selector, and when the page does not answer in time: within 3 seconds, or within 15 seconds while it is still loading.
+`limit` defaults to 100 and can be at most 500. The object must be mounted, which an iframe object is until it is removed, also outside the viewport. The promise rejects for an invalid selector, and when the page does not answer in time: within 3 seconds, or within 15 seconds while it is still loading.
 
 To point the cursor of an agent at an element with `agent.moveTo({ objectId, selector })`, see [Agents: Driving Agents from Code](./ai-integration.md#driving-agents-from-code).
 

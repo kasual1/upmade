@@ -223,6 +223,8 @@ describe('UpmadeEngine', () => {
       activeText: null as any,
       activeShape: null as any,
       objects: {
+        revision: 0,
+        filter: jest.fn().mockReturnValue([]),
         remove: jest.fn(),
         clearLocalSelectionBox: jest.fn(),
         clearCursorPosition: jest.fn(),
@@ -3759,7 +3761,11 @@ describe('UpmadeEngine', () => {
 
       /** Renders with `allObjects` in the workspace and `visible` in the viewport. */
       const render = (allObjects: UpmadeBaseObject<any>[], visible: UpmadeBaseObject<any>[]) => {
-        core.store.allObjects = allObjects;
+        if (allObjects !== core.store.allObjects) {
+          core.store.allObjects = allObjects;
+          core.store.objects.filter = jest.fn((predicate: (object: UpmadeBaseObject<any>) => boolean) => allObjects.filter(predicate));
+          core.store.objects.revision++;
+        }
         core.store.getObjectsInViewport = jest.fn().mockReturnValue(visible);
         return engine.render() as VNode;
       };
@@ -3790,8 +3796,38 @@ describe('UpmadeEngine', () => {
       });
 
       it('renders an iframe object in the viewport that the workspace list leaves out', () => {
-        const iframe = createIframe('iframe-beyond-boundaries');
-        expect(slots(render([], [iframe]))).toEqual([{ id: 'iframe-beyond-boundaries', inert: false }]);
+        const iframe = createIframe('iframe-unlisted');
+        expect(slots(render([], [iframe]))).toEqual([{ id: 'iframe-unlisted', inert: false }]);
+      });
+
+      it('searches the workspace for iframe objects only after its objects changed, not while the viewport moves', () => {
+        const iframe = createIframe('iframe-cached');
+        const workspace = [iframe];
+        render(workspace, [iframe]);
+        render(workspace, []);
+        render(workspace, [iframe]);
+        expect(core.store.objects.filter).toHaveBeenCalledTimes(1);
+
+        core.store.objects.revision++;
+        render(workspace, []);
+        expect(core.store.objects.filter).toHaveBeenCalledTimes(2);
+      });
+
+      it('takes the focus from an iframe that left the viewport', () => {
+        const slot = document.createElement('div');
+        slot.className = 'upmade-iframe-slot';
+        const iframe = document.createElement('iframe');
+        slot.appendChild(iframe);
+        const blur = jest.fn();
+        iframe.blur = blur;
+        engine.host = { shadowRoot: { activeElement: iframe } } as any;
+
+        engine.componentDidRender();
+        expect(blur).not.toHaveBeenCalled();
+
+        slot.setAttribute('inert', '');
+        engine.componentDidRender();
+        expect(blur).toHaveBeenCalledTimes(1);
       });
 
       it('keeps each iframe object in its slot while others are added and removed', () => {

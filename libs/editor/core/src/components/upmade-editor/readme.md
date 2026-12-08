@@ -1018,7 +1018,7 @@ Type: `Promise<void>`
 ### `queryObjectElements(objectId: string, selector: string, limit?: number) => Promise<UpmadeObjectElementInfo[]>`
 
 Describes the elements inside an object's content that match a CSS selector, in document order.
-The object must be mounted, which an iframe object is from when the engine renders it until it is removed, also while it is outside the viewport.
+The object must be mounted, which an iframe object is until it is removed, also outside the viewport.
 
 #### Parameters
 

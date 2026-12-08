@@ -47,6 +47,36 @@ export interface UpmadeAgentHistoryResult {
 }
 
 /**
+ * The objects of an `UpmadeObjectMap` by ID, counting the changes to its entries (see `UpmadeObjectMap.revision`).
+ * Setting an ID to the instance it already holds is no change.
+ */
+class UpmadeObjectIdMap<T> extends Map<string, T> {
+  revision = 0;
+
+  override set(id: string, object: T): this {
+    if (super.get(id) !== object) {
+      this.revision++;
+    }
+    return super.set(id, object);
+  }
+
+  override delete(id: string): boolean {
+    const deleted = super.delete(id);
+    if (deleted) {
+      this.revision++;
+    }
+    return deleted;
+  }
+
+  override clear(): void {
+    if (this.size > 0) {
+      this.revision++;
+    }
+    super.clear();
+  }
+}
+
+/**
  * A synchronized object map that stores and manages drawable objects on the canvas.
  * This structure integrates with Yjs for real-time collaboration and persistence,
  * uses a quadtree for efficient spatial queries, and provides undo/redo functionality.
@@ -65,7 +95,7 @@ export class UpmadeObjectMap<T extends UpmadeBaseObject<any>> {
   private _workspaceId: string | null = null;
   private _isReady: boolean = false;
   private _temporaryItemsCount: number = 0;
-  private _idMap: Map<string, T> = new Map();
+  private _idMap = new UpmadeObjectIdMap<T>();
   private _awareness: Awareness | null = null;
   private _networkSyncPromise: Promise<void> | null = null;
   /** When true this map is a background worker: it never renders, emits, or wires awareness. */
@@ -483,6 +513,14 @@ export class UpmadeObjectMap<T extends UpmadeBaseObject<any>> {
    */
   get totalCount(): number {
     return this.quadtree.size;
+  }
+
+  /**
+   * Changes whenever an object is added or removed, or replaced by another instance (e.g. by a synced update), so data
+   * derived from which objects there are can be kept until it changes. Updating an object in place does not change it.
+   */
+  get revision(): number {
+    return this._idMap.revision;
   }
 
   /**

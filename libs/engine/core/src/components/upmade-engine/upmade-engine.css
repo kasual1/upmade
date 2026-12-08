@@ -4,6 +4,12 @@
   height: 100%;
   width: 100%;
   overflow: hidden;
+  /*
+   * Unlike `hidden`, `clip` can't be scrolled: a page in an iframe object that reveals an element (e.g. with
+   * `scrollIntoView()`, or the caret while typing) would otherwise scroll the canvas, also while it is outside the
+   * viewport, where iframe objects stay mounted.
+   */
+  overflow: clip;
   isolation: isolate;
   background-color: var(--upmade-engine-background-color, #ffffff);
 }
