@@ -9,8 +9,10 @@
 //   ?fallback=a,b        models tried when it is overloaded (default: GEMINI_FALLBACK_MODELS from .env, else a lite chain)
 //   ?instant             agents skip the cursor animation
 //   ?log=0               no request/answer logging in the console
+//   ?widget=0            no calculator widget placed on the workspace at startup (see dev-calculator.ts)
 import { Env } from '@stencil/core';
 import { UPMADE_DEFAULT_OBJECT_TITLEBAR, UpmadeChatSession, UpmadeIframeObject } from '@upmade/core';
+import { addDevCalculator } from './dev-calculator';
 import { createGeminiTransport } from './gemini-transport';
 
 const SYSTEM = `You draw on a whiteboard. Look at the canvas before you change it. Build anything interactive or \
@@ -63,12 +65,15 @@ export default function setupDevChat() {
   const attach = () => {
     document.querySelectorAll('upmade-editor').forEach(el => {
       el.chatSession = session;
-      el.isChatBoxVisible = true;
+      el.isChatBoxVisible = false;
       el.objectConfig ??= {
         hasTitlebar: (object: unknown) => object instanceof UpmadeIframeObject,
         isRotatable: (object: unknown) => !(object instanceof UpmadeIframeObject),
       };
       el.objectTitlebar ??= UPMADE_DEFAULT_OBJECT_TITLEBAR;
+      if (params.get('widget') !== '0') {
+        addDevCalculator(el);
+      }
     });
   };
   if (document.readyState === 'loading') {
