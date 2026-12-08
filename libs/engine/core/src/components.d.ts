@@ -364,6 +364,10 @@ export namespace Components {
          */
         "group": (objects: UpmadeBaseObject<any>[]) => Promise<UpmadeGroup | null>;
         /**
+          * Returns whether the canvas holds any objects, not counting the selection UI (selection groups and boxes). Cheaper than `getAllObjects()` when only that matters: it stops at the first object.
+         */
+        "hasObjects": () => Promise<boolean>;
+        /**
           * Hides the context menu and resets any associated selection state.
          */
         "hideContextMenu": () => Promise<void>;
@@ -1114,7 +1118,7 @@ declare namespace LocalJSX {
          */
         "onObjectsChange"?: (event: UpmadeEngineCustomEvent<UpmadeBaseObject[]>) => void;
         /**
-          * Emitted when the set of objects visible in the current viewport changes (e.g., after pan or zoom).
+          * Emitted when the set of objects visible in the current viewport changes (e.g., after pan or zoom), or the canvas gets its first or loses its last object. Reported shortly after a change, not on every frame.
          */
         "onObjectsInViewportChange"?: (event: UpmadeEngineCustomEvent<ObjectsInViewportChangeEvent>) => void;
         /**
@@ -1134,7 +1138,7 @@ declare namespace LocalJSX {
          */
         "onUndoStateChange"?: (event: UpmadeEngineCustomEvent<UpmadeUndoState>) => void;
         /**
-          * Emitted when the viewport position, scale, or dimensions change (e.g., after pan, zoom, or resize).
+          * Emitted when the viewport position, scale, or dimensions change (e.g., after pan, zoom, or resize). Not emitted for the initial viewport.
          */
         "onViewportChange"?: (event: UpmadeEngineCustomEvent<UpmadeViewportState>) => void;
         /**

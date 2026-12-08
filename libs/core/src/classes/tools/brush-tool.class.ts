@@ -31,10 +31,10 @@ export class UpmadeBrushTool extends UpmadeBaseTool {
   /**
    * Minimum distance in screen pixels between two consecutive stored points.
    * Pointer-move samples closer than this to the previously stored point are
-   * dropped. This shrinks the path's `points` array (which is fully
-   * re-serialized on every Yjs update during a stroke), reducing per-stroke
-   * websocket traffic without visible quality loss — `perfect-freehand`
-   * already smooths the rendered stroke.
+   * dropped. This shrinks the path's `points` array (which is rebuilt into a
+   * new path on every stored point and serialized when the stroke is
+   * committed) without visible quality loss — `perfect-freehand` already
+   * smooths the rendered stroke.
    */
   static readonly MIN_POINT_DISTANCE_PX = 3;
 
@@ -83,6 +83,7 @@ export class UpmadeBrushTool extends UpmadeBaseTool {
 
     if (event.pointerType === 'mouse') {
       if (UpmadeEventHelper.isLeftClick(event)) {
+        this.finishStroke();
         this._core.store.state.isDrawing = true;
         const viewportScale = this._core.store.state.scale;
         const lockScale = this._core.store.state.lockDrawingScale;
@@ -90,20 +91,7 @@ export class UpmadeBrushTool extends UpmadeBaseTool {
         const x = (event.clientX - this._core.store.offsetX) / divider;
         const y = (event.clientY - this._core.store.offsetY) / divider;
 
-        const path = UpmadePath.create(this._core, {
-          points: [[x, y]],
-          translateX: -this._core.store.state.translateX / divider,
-          translateY: -this._core.store.state.translateY / divider,
-          scale: lockScale ? 1 : viewportScale,
-          fill: this.color,
-          strokeWidth: this.size,
-          opacity: this.opacity,
-        });
-        path.isCompleted = false;
-
-        this._currentPathId = path.id;
-        this._core.store.objects.insert(path);
-        this._core.store.objects?.setActiveDrawingObject(path.id);
+        this.startStroke(x, y, divider, lockScale, viewportScale);
       }
     }
 
@@ -111,6 +99,7 @@ export class UpmadeBrushTool extends UpmadeBaseTool {
       const activePointers = Array.from(this._core.store.state.pointers.values());
 
       if (activePointers.length === 1) {
+        this.finishStroke();
         const viewportScale = this._core.store.state.scale;
         const lockScale = this._core.store.state.lockDrawingScale;
         const divider = lockScale ? viewportScale : 1;
@@ -119,20 +108,7 @@ export class UpmadeBrushTool extends UpmadeBaseTool {
 
         this._core.store.state.isDrawing = true;
 
-        const path = UpmadePath.create(this._core, {
-          points: [[x, y]],
-          translateX: -this._core.store.state.translateX / divider,
-          translateY: -this._core.store.state.translateY / divider,
-          scale: lockScale ? 1 : viewportScale,
-          fill: this.color,
-          strokeWidth: this.size,
-          opacity: this.opacity,
-        });
-        path.isCompleted = false;
-
-        this._currentPathId = path.id;
-        this._core.store.objects.insert(path);
-        this._core.store.objects?.setActiveDrawingObject(path.id);
+        this.startStroke(x, y, divider, lockScale, viewportScale);
       }
     }
   }
@@ -163,21 +139,7 @@ export class UpmadeBrushTool extends UpmadeBaseTool {
             return;
           }
 
-          const updatedPath = UpmadePath.create(this._core, {
-            points: [...currentPath.points, [x, y]],
-            translateX: -this._core.store.state.translateX / divider,
-            translateY: -this._core.store.state.translateY / divider,
-            scale: lockScale ? 1 : viewportScale,
-            fill: this.color,
-            strokeWidth: this.size,
-            opacity: this.opacity,
-          });
-          updatedPath.id = currentPath.id;
-          updatedPath.workspaceId = currentPath.workspaceId;
-          updatedPath.zIndex = currentPath.zIndex;
-          updatedPath.isCompleted = false;
-
-          this._core.store.objects.update(updatedPath);
+          this._core.store.objects.update(this.extendPath(currentPath, x, y, divider, lockScale, viewportScale));
         }
       }
     }
@@ -200,21 +162,7 @@ export class UpmadeBrushTool extends UpmadeBaseTool {
               return;
             }
 
-            const updatedPath = UpmadePath.create(this._core, {
-              points: [...currentPath.points, [x, y]],
-              translateX: -this._core.store.state.translateX / divider,
-              translateY: -this._core.store.state.translateY / divider,
-              scale: lockScale ? 1 : viewportScale,
-              fill: this.color,
-              strokeWidth: this.size,
-              opacity: this.opacity,
-            });
-            updatedPath.id = currentPath.id;
-            updatedPath.workspaceId = currentPath.workspaceId;
-            updatedPath.zIndex = currentPath.zIndex;
-            updatedPath.isCompleted = false;
-
-            this._core.store.objects.update(updatedPath);
+            this._core.store.objects.update(this.extendPath(currentPath, x, y, divider, lockScale, viewportScale));
           }
         }
       }
@@ -236,19 +184,7 @@ export class UpmadeBrushTool extends UpmadeBaseTool {
       if (this._core.store.state.isDrawing) {
         this._core.store.state.isDrawing = false;
 
-        if (this._currentPathId) {
-          const currentPath = this._core.store.objects.findById(this._currentPathId) as UpmadePath | undefined;
-
-          if (currentPath) {
-            currentPath.isCompleted = true;
-            this._core.store.objects.update(currentPath);
-            this._core.engine.emitObjectsChange();
-            this._core.engine.emitObjectsAdded([currentPath]);
-          }
-          this._core.store.objects?.setActiveDrawingObject(null);
-          this._currentPathId = null;
-          this._core.store.objects?.stopUndoCapturing();
-        }
+        this.finishStroke();
       }
     }
 
@@ -256,20 +192,90 @@ export class UpmadeBrushTool extends UpmadeBaseTool {
       if (this._core.store.state.isDrawing) {
         this._core.store.state.isDrawing = false;
 
-        if (this._currentPathId) {
-          const currentPath = this._core.store.objects.findById(this._currentPathId) as UpmadePath | undefined;
-
-          if (currentPath) {
-            currentPath.isCompleted = true;
-            this._core.store.objects.update(currentPath);
-            this._core.engine.emitObjectsChange();
-            this._core.engine.emitObjectsAdded([currentPath]);
-          }
-          this._core.store.objects?.setActiveDrawingObject(null);
-          this._currentPathId = null;
-          this._core.store.objects?.stopUndoCapturing();
-        }
+        this.finishStroke();
       }
     }
+  }
+
+  /**
+   * Finishes the stroke when another tool becomes active mid-stroke, so it is saved like on pointer up.
+   */
+  override onDeactivate(): void {
+    super.onDeactivate();
+    if (this._currentPathId) {
+      this._core.store.state.isDrawing = false;
+      this.finishStroke();
+    }
+  }
+
+  /**
+   * Starts a stroke at (x, y). The path stays local while it is drawn (see `UpmadeObjectMap.insert` with
+   * `pending`), so the moves of a stroke are neither written to Yjs nor recorded for undo one by one.
+   */
+  private startStroke(x: number, y: number, divider: number, lockScale: boolean, viewportScale: number): void {
+    const path = UpmadePath.create(this._core, {
+      points: [[x, y]],
+      translateX: -this._core.store.state.translateX / divider,
+      translateY: -this._core.store.state.translateY / divider,
+      scale: lockScale ? 1 : viewportScale,
+      fill: this.color,
+      strokeWidth: this.size,
+      opacity: this.opacity,
+    });
+    path.isCompleted = false;
+
+    this._currentPathId = path.id;
+    this._core.store.objects.insert(path, { pending: true });
+    this._core.store.objects?.setActiveDrawingObject(path.id);
+  }
+
+  /**
+   * Builds the next state of the stroke: `currentPath` with (x, y) appended, as a new path with the same
+   * identity (id, workspace, user, zIndex). Unlike `UpmadePath.create()`, it does not compute a new zIndex,
+   * which scans every object of the workspace, on each move.
+   */
+  private extendPath(currentPath: UpmadePath, x: number, y: number, divider: number, lockScale: boolean, viewportScale: number): UpmadePath {
+    const path = new UpmadePath({
+      points: [...currentPath.points, [x, y]],
+      translateX: -this._core.store.state.translateX / divider,
+      translateY: -this._core.store.state.translateY / divider,
+      scale: lockScale ? 1 : viewportScale,
+      fill: this.color,
+      strokeWidth: this.size,
+      opacity: this.opacity,
+    });
+    path._core = this._core;
+    path.id = currentPath.id;
+    path.workspaceId = currentPath.workspaceId;
+    path.userId = currentPath.userId;
+    path.zIndex = currentPath.zIndex;
+    // The constructor does not take the opacity from the config.
+    path.opacity = this.opacity;
+    path.isCompleted = false;
+    return path;
+  }
+
+  /**
+   * Completes the current stroke: writes the finished path to Yjs as one undo step and reports it as added.
+   * A stroke that was discarded meanwhile (e.g. its finger turned out to start a pinch) is only forgotten.
+   */
+  private finishStroke(): void {
+    const pathId = this._currentPathId;
+    if (!pathId) {
+      return;
+    }
+    this._currentPathId = null;
+
+    const objects = this._core.store.objects;
+    const currentPath = objects.findById(pathId) as UpmadePath | undefined;
+    if (currentPath) {
+      currentPath.isCompleted = true;
+      objects.update(currentPath);
+      objects.commit(currentPath.id);
+      this._core.engine.emitObjectsChange();
+      this._core.engine.emitObjectsAdded([currentPath]);
+    }
+    objects?.setActiveDrawingObject(null);
+    objects?.stopUndoCapturing();
   }
 }

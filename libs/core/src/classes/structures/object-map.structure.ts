@@ -104,6 +104,11 @@ export class UpmadeObjectMap<T extends UpmadeBaseObject<any>> {
   private _historyClearedCallbacks: (() => void)[] = [];
   /** Object the local user is drawing; also tracked without awareness. */
   private _localActiveDrawingObjectId: string | null = null;
+  /**
+   * Objects the local user is still making, e.g. a brush stroke while it is drawn. They are kept in the
+   * quadtree and idMap only, and written to Yjs once, by `commit()`. See `insert(object, { pending: true })`.
+   */
+  private _pendingIds = new Set<string>();
   /** Stack item meta key holding the object IDs an agent step touched. */
   private static readonly AGENT_IDS_META = 'upmade:objectIds';
   /** Stack item meta key holding the group (e.g. a chat prompt) of steps moved to the user's history. */
@@ -1100,8 +1105,12 @@ export class UpmadeObjectMap<T extends UpmadeBaseObject<any>> {
       return;
     }
 
+    // Pending objects are not in Yjs yet: keep them, e.g. a stroke the user is drawing while a provider syncs.
+    const pendingObjects = Array.from(this._pendingIds, id => this._idMap.get(id)).filter((object): object is T => !!object);
+
     this.quadtree.reset();
     this._idMap.clear();
+    this._pendingIds.clear();
 
     const localUserId = this._core?.user?.id;
     const staleSelectionGroupIds: string[] = [];
@@ -1124,6 +1133,14 @@ export class UpmadeObjectMap<T extends UpmadeBaseObject<any>> {
       this._idMap.set(object.id, object);
     });
 
+    for (const object of pendingObjects) {
+      if (!this._idMap.has(object.id)) {
+        this.quadtree.insert(object);
+        this._idMap.set(object.id, object);
+        this._pendingIds.add(object.id);
+      }
+    }
+
     // Clean up stale remote selection groups from Yjs
     if (staleSelectionGroupIds.length > 0) {
       this._ydoc!.transact(() => {
@@ -1142,6 +1159,7 @@ export class UpmadeObjectMap<T extends UpmadeBaseObject<any>> {
   reset(): void {
     this.quadtree.reset();
     this._idMap.clear();
+    this._pendingIds.clear();
     this.markUndoBoundary();
     this._ydoc?.transact(() => {
       this._objectsMap?.clear();
@@ -1153,15 +1171,28 @@ export class UpmadeObjectMap<T extends UpmadeBaseObject<any>> {
    * The object must have a valid ID. Non-persistable objects (like SelectionBox)
    * are only added to the quadtree, not to Yjs.
    *
+   * With `pending`, the object is only added locally, as one the local user is still making (e.g. a brush
+   * stroke while it is drawn): `update()` changes it locally too, and it reaches Yjs, collaborators and the
+   * undo history only when `commit()` writes it. This keeps the many intermediate states of a gesture out
+   * of the document and its persisted updates. `discard()` and `remove()` drop it without a Yjs write.
+   *
    * @param object - The object to insert; must have a valid `id` property
+   * @param options - Optional settings for the insertion
+   * @param options.pending - If `true`, keeps the object local until `commit()` is called
    * @returns `true` if the object was successfully inserted, `false` if the object has no ID
    */
-  insert(object: T): boolean {
+  insert(object: T, options: { pending?: boolean } = {}): boolean {
     if (!object.id) {
       return false;
     }
     this.quadtree.insert(object);
     this._idMap.set(object.id, object);
+
+    if (options.pending) {
+      this._pendingIds.add(object.id);
+      this.requestRerender();
+      return true;
+    }
 
     if (this._objectsMap && this.isPersistable(object)) {
       const serialized = object.serialize();
@@ -1175,6 +1206,44 @@ export class UpmadeObjectMap<T extends UpmadeBaseObject<any>> {
   }
 
   /**
+   * Writes an object inserted with `insert(object, { pending: true })` to Yjs in its current state. Like a
+   * regular `insert()`, the write starts a new undo step; close it with `stopUndoCapturing()` once the gesture
+   * is done.
+   *
+   * @param objectId - The ID of the pending object
+   * @returns `true` if the object was pending and has been written, `false` if it is not pending (never was,
+   *          already committed, or discarded or removed in the meantime)
+   */
+  commit(objectId: string): boolean {
+    if (!this._pendingIds.delete(objectId)) {
+      return false;
+    }
+    const object = this._idMap.get(objectId);
+    if (!object) {
+      return false;
+    }
+
+    if (this._objectsMap && this.isPersistable(object)) {
+      const serialized = object.serialize();
+      this.markUndoBoundary();
+      this._ydoc?.transact(() => {
+        this._objectsMap?.set(object.id, serialized);
+      }, this.writeOrigin);
+    }
+
+    return true;
+  }
+
+  /**
+   * Whether an object was inserted with `insert(object, { pending: true })` and has not been committed yet.
+   *
+   * @param objectId - The ID of the object
+   */
+  isPending(objectId: string): boolean {
+    return this._pendingIds.has(objectId);
+  }
+
+  /**
    * Updates an existing object in both the local quadtree and the Yjs objects map.
    * The object must already exist in the map. Supports temporary updates that can
    * be consolidated later (e.g., for incremental text input).
@@ -1184,6 +1253,8 @@ export class UpmadeObjectMap<T extends UpmadeBaseObject<any>> {
    * @param options.temporary - If `true`, marks this as a temporary change that can be consolidated
    *                            with other temporary changes into a single undo step
    * @returns `true` if the object was successfully updated, `false` if the object doesn't exist or has no ID
+   *
+   * A pending object (see `insert()`) is only updated locally; `commit()` writes its latest state.
    */
   update(object: T, options: { temporary?: boolean; skipReindex?: boolean } = {}): boolean {
     if (!object.id) {
@@ -1194,12 +1265,19 @@ export class UpmadeObjectMap<T extends UpmadeBaseObject<any>> {
       return false;
     }
     const localOnly = this._localOnlyDepth > 0;
-    if (localOnly || options.skipReindex) {
+    const pending = this._pendingIds.has(object.id);
+    if (localOnly || pending || options.skipReindex) {
       this.quadtree.update(object);
     } else {
       this.quadtree.reindex(object);
     }
     this._idMap.set(object.id, object);
+
+    if (pending) {
+      // Written by commit(). Without a Yjs write there is no observer to rerender.
+      this.requestRerender();
+      return true;
+    }
 
     if (localOnly) {
       // Remember agent changes that still have to be written when the action commits.
@@ -1239,10 +1317,12 @@ export class UpmadeObjectMap<T extends UpmadeBaseObject<any>> {
     }
     this.markUndoBoundary();
     for (const object of objectsToRemove) {
+      const persistable = this.isPersistable(object);
       this.quadtree.remove(o => o.id === object.id);
       this._idMap.delete(object.id);
+      this._pendingIds.delete(object.id);
 
-      if (this._objectsMap && this.isPersistable(object)) {
+      if (this._objectsMap && persistable) {
         const routed = this.routedOrigin(object.id);
         if (routed && this._transactionDepth > 0) {
           this._deferredRoutedWrites.set(object.id, routed);
@@ -1263,6 +1343,7 @@ export class UpmadeObjectMap<T extends UpmadeBaseObject<any>> {
    * the half-made object back), the deletion joins the still open undo step that recorded the
    * object's insertion. Yjs never restores what was created and deleted in the same step. If that
    * step holds nothing else, it is dropped, so the next undo reverts the user's previous action.
+   * A pending object (see `insert()`) was never written, so it is only removed locally.
    *
    * @param objectId - The ID of the object to discard
    */
@@ -1272,6 +1353,7 @@ export class UpmadeObjectMap<T extends UpmadeBaseObject<any>> {
     }
     this.quadtree.remove(o => o.id === objectId);
     this._idMap.delete(objectId);
+    this._pendingIds.delete(objectId);
     if (this._localActiveDrawingObjectId === objectId) {
       this._localActiveDrawingObjectId = null;
     }
@@ -1315,6 +1397,17 @@ export class UpmadeObjectMap<T extends UpmadeBaseObject<any>> {
   }
 
   /**
+   * Checks whether any object in the map satisfies a predicate, stopping at the first match.
+   * Cheaper than `filter()` or `allObjects()` when only the existence of an object matters.
+   *
+   * @param predicate - A function that returns `true` for a matching object
+   * @returns `true` if at least one object matches, `false` otherwise
+   */
+  some(predicate: (object: T) => boolean): boolean {
+    return this.quadtree.some(predicate);
+  }
+
+  /**
    * Returns all objects stored in the quadtree.
    *
    * @returns An array containing all objects in the map
@@ -1342,13 +1435,19 @@ export class UpmadeObjectMap<T extends UpmadeBaseObject<any>> {
 
   /**
    * Determines whether an object should be persisted to the Yjs document.
-   * Certain objects like SelectionBox are transient and should not be synced.
+   * Certain objects like SelectionBox are transient and should not be synced, and pending
+   * objects are not written until they are committed.
    *
    * @param object - The object to check for persistability
    * @returns `true` if the object should be persisted, `false` otherwise
    */
   private isPersistable(object: T): boolean {
     if (object instanceof UpmadeSelectionBox) {
+      return false;
+    }
+
+    // Written by commit() once the local user has finished making it.
+    if (this._pendingIds.has(object.id)) {
       return false;
     }
 
@@ -1803,6 +1902,7 @@ export class UpmadeObjectMap<T extends UpmadeBaseObject<any>> {
     this._originStack = [];
     this._localOnlyDepth = 0;
     this._localActiveDrawingObjectId = null;
+    this._pendingIds.clear();
 
     // Unobserve the objects map
     if (this._objectsMap && this._objectsObserver) {

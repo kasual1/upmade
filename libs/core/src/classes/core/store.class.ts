@@ -74,7 +74,20 @@ export class UpmadeStore {
    * @returns The next z-index value to use for new objects
    */
   get currentZIndex() {
-    return Math.max(0, ...this.objects.filter(o => !(o instanceof UpmadeSelectionGroup) && !(o instanceof UpmadeSelectionBox)).map(o => o.zIndex)) + 1;
+    return UpmadeZOrderHelper.nextZIndex(this.objects.allObjects());
+  }
+
+  /**
+   * Whether the workspace holds any object besides selection UI (selection groups and boxes).
+   * When viewport boundaries are set, only objects within them count, like in `allObjects`.
+   * Stops at the first such object instead of collecting all objects.
+   */
+  get hasContentObjects(): boolean {
+    const isContent = (object: UpmadeBaseObject<Element>) => !(object instanceof UpmadeSelectionGroup) && !(object instanceof UpmadeSelectionBox);
+    if (this.hasViewportBoundaries) {
+      return this.objects.query(this.viewportBoundaryBounds).some(isContent);
+    }
+    return this.objects.some(isContent);
   }
 
   /**

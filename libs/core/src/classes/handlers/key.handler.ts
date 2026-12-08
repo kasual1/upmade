@@ -124,6 +124,11 @@ export class UpmadeKeyHandler extends UpmadeBaseHandler {
   private switchToolByIndex(index: number): void {
     const toolInstance = this._core.toolRegistry.getToolByIndex(index);
     if (toolInstance) {
+      // Like the engine's tool switch: lets the previous tool finish, e.g. save a stroke drawn while the key is pressed.
+      const previousTool = this._core.store.state.activeTool;
+      if (previousTool && previousTool !== toolInstance) {
+        previousTool.onDeactivate();
+      }
       this._core.store.setState('activeTool', toolInstance);
       this._core.deselectAllObjects();
       toolInstance.onActivate();

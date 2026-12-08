@@ -700,6 +700,8 @@ export class UpmadeEditor {
   @State() isVirtualKeyboardOpen: boolean = false;
   @State() undoState: UpmadeUndoState | null = null;
   @State() isBackToContentButtonVisible: boolean = false;
+  /** Counts `objectsInViewportChange` events, so an older one answered late cannot overwrite a newer one. */
+  private objectsInViewportChangeRequest = 0;
   /** Localized strings for editor-owned UI (e.g. the more menu), resolved from the active locale. */
   @State() resolvedTerms: Partial<Record<UpmadeTermKey, string>> = {};
   @Watch("resolvedTerms")
@@ -2189,9 +2191,14 @@ export class UpmadeEditor {
     event: CustomEvent<UpmadeBaseObject<Element>[]>,
   ) {
     event.stopPropagation();
+    // A later event may be answered first: only the latest one sets the button.
+    const request = ++this.objectsInViewportChangeRequest;
     const hasVisibleObjects = this.getContentObjects(event.detail).length > 0;
     const hasAnyObjectsAtAll =
-      this.getContentObjects(await this.engineRef.getAllObjects()).length > 0;
+      hasVisibleObjects || (await this.engineRef.hasObjects());
+    if (request !== this.objectsInViewportChangeRequest) {
+      return;
+    }
     this.isBackToContentButtonVisible =
       !hasVisibleObjects && hasAnyObjectsAtAll;
   }

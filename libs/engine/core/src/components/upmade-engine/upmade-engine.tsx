@@ -125,6 +125,13 @@ const TITLEBAR_CONTROL_KEYS = new Set(['Enter', ' ', 'Spacebar', 'Tab', 'ArrowLe
  */
 const IMAGE_SHADOW_MAX_SCALE = 1;
 
+/**
+ * After a render, the objects in the viewport are checked for changes once this many milliseconds have passed, so
+ * renders in quick succession (a pinch, a drag, a stroke) share one check. The check queries and sorts the objects in
+ * the viewport again, which is too much work for every frame on a board with many objects.
+ */
+const OBJECTS_IN_VIEWPORT_CHECK_DELAY_MS = 100;
+
 @Component({
   tag: 'upmade-engine',
   styleUrl: 'upmade-engine.css',
@@ -534,10 +541,10 @@ export class UpmadeEngine implements UpmadeEngineHost {
   /** Emitted when the undo/redo state changes, providing current undo availability. */
   @Event() undoStateChange!: EventEmitter<UpmadeUndoState>;
 
-  /** Emitted when the set of objects visible in the current viewport changes (e.g., after pan or zoom). */
+  /** Emitted when the set of objects visible in the current viewport changes (e.g., after pan or zoom), or the canvas gets its first or loses its last object. Reported shortly after a change, not on every frame. */
   @Event() objectsInViewportChange!: EventEmitter<ObjectsInViewportChangeEvent>;
 
-  /** Emitted when the viewport position, scale, or dimensions change (e.g., after pan, zoom, or resize). */
+  /** Emitted when the viewport position, scale, or dimensions change (e.g., after pan, zoom, or resize). Not emitted for the initial viewport. */
   @Event() viewportChange!: EventEmitter<UpmadeViewportState>;
 
   /** Emitted when the awareness state changes (remote user cursors, presence). */
@@ -1303,6 +1310,15 @@ export class UpmadeEngine implements UpmadeEngineHost {
   @Method()
   async getObjectsTotalCount(): Promise<number> {
     return this.core.store.totalObjectCount;
+  }
+
+  /**
+   * Returns whether the canvas holds any objects, not counting the selection UI (selection groups and boxes).
+   * Cheaper than `getAllObjects()` when only that matters: it stops at the first object.
+   */
+  @Method()
+  async hasObjects(): Promise<boolean> {
+    return this.core.store.hasContentObjects;
   }
 
   /**
@@ -2698,6 +2714,14 @@ export class UpmadeEngine implements UpmadeEngineHost {
   private _sceneBootstrapOpacity: number = 1;
   private _sceneBootstrapTransitionEnabled: boolean = false;
   private _sceneBootstrapTransitionTimer: ReturnType<typeof setTimeout> | null = null;
+  /** The viewport `viewportChange` reported last, or the initial one; `null` before the first render. */
+  private _reportedViewport: UpmadeViewportState | null = null;
+  /** Ids of the objects `objectsInViewportChange` reported last, in order. */
+  private _reportedObjectsInViewportIds: string[] = [];
+  /** Whether there were objects besides the selection UI when `objectsInViewportChange` reported last. */
+  private _reportedHasObjects: boolean = false;
+  /** The pending check of the objects in the viewport, see `scheduleObjectsInViewportCheck()`. */
+  private _objectsInViewportCheckTimer: ReturnType<typeof setTimeout> | null = null;
   private readonly _defaultUndoState: UpmadeUndoState = {
     canUndo: false,
     canRedo: false,
@@ -2917,6 +2941,7 @@ export class UpmadeEngine implements UpmadeEngineHost {
     // Stop agentic actions first, while their objects and workspace still exist.
     this.core.agenticActionManager.cleanup();
     this.throttledPointerMoveMulti.cancel();
+    this.cancelObjectsInViewportCheck();
     window.visualViewport?.removeEventListener('resize', this.handleVisualViewportResize);
     this._revealedImageKeys.clear();
     this.core.objectAppearManager.clear();
@@ -3452,9 +3477,69 @@ export class UpmadeEngine implements UpmadeEngineHost {
     });
   }
 
+  /**
+   * Emits `objectsInViewportChange` if the objects in the viewport, or whether there are any objects at all, differ
+   * from what it reported last. Renders run this check shortly afterwards; call it to report a change right away.
+   */
   emitObjectsInViewportChange() {
+    this.cancelObjectsInViewportCheck();
     const visibleObjects = this.core.store.objectsInViewport;
+    const hasObjects = this.core.store.hasContentObjects;
+    const reportedIds = this._reportedObjectsInViewportIds;
+    const isUnchanged =
+      hasObjects === this._reportedHasObjects &&
+      visibleObjects.length === reportedIds.length &&
+      visibleObjects.every((object, index) => object.id === reportedIds[index]);
+    if (isUnchanged) {
+      return;
+    }
+    this._reportedObjectsInViewportIds = visibleObjects.map(object => object.id);
+    this._reportedHasObjects = hasObjects;
     this.objectsInViewportChange.emit(visibleObjects);
+  }
+
+  /** Runs `emitObjectsInViewportChange()` shortly, unless a run is already due. */
+  private scheduleObjectsInViewportCheck(): void {
+    if (this._objectsInViewportCheckTimer !== null) {
+      return;
+    }
+    this._objectsInViewportCheckTimer = setTimeout(() => {
+      this._objectsInViewportCheckTimer = null;
+      this.emitObjectsInViewportChange();
+    }, OBJECTS_IN_VIEWPORT_CHECK_DELAY_MS);
+  }
+
+  private cancelObjectsInViewportCheck(): void {
+    if (this._objectsInViewportCheckTimer !== null) {
+      clearTimeout(this._objectsInViewportCheckTimer);
+      this._objectsInViewportCheckTimer = null;
+    }
+  }
+
+  /**
+   * Emits `viewportChange` if the viewport differs from what it reported last. The first call only records the
+   * initial viewport.
+   * @returns Whether the viewport changed since the previous call
+   */
+  private reportViewportChange(): boolean {
+    this.core.store.state.hasViewportChanged = false;
+    const viewport = this.viewport.getViewport();
+    const reported = this._reportedViewport;
+    if (
+      reported !== null &&
+      viewport.translateX === reported.translateX &&
+      viewport.translateY === reported.translateY &&
+      viewport.scale === reported.scale &&
+      viewport.width === reported.width &&
+      viewport.height === reported.height
+    ) {
+      return false;
+    }
+    this._reportedViewport = viewport;
+    if (reported !== null) {
+      this.viewportChange.emit(viewport);
+    }
+    return true;
   }
 
   private _registerStateChangeListeners() {
@@ -3759,12 +3844,9 @@ export class UpmadeEngine implements UpmadeEngineHost {
 
     this.core.cursorManager.applyCursor();
 
-    if (this.core.store.state.hasViewportChanged) {
-      this.viewportChange.emit(this.viewport.getViewport());
-      if (this.core.store.totalObjectCount > 0) {
-        this.emitObjectsInViewportChange();
-      }
-    }
+    // Every render can change what is visible: the viewport, or objects that were added, removed, moved or resized.
+    const hasViewportChanged = this.reportViewportChange();
+    this.scheduleObjectsInViewportCheck();
 
     return (
       <Host>
@@ -3784,7 +3866,7 @@ export class UpmadeEngine implements UpmadeEngineHost {
             <div>PointerCount: {this.core.store.state.pointers.size}</div>
             <div>Scale: {this.core.store.state?.scale}</div>
             <div>ActiveTool: {this.core.store.state?.activeTool?.name}</div>
-            <div>HasViewportChanged: {this.core.store.state?.hasViewportChanged ? 'true' : 'false'}</div>
+            <div>HasViewportChanged: {hasViewportChanged ? 'true' : 'false'}</div>
             <div>IsEnabled: {this.core.store.state?.isEnabled ? 'true' : 'false'}</div>
             <div>IsScaling: {this.core.store.state?.isScaling ? 'true' : 'false'}</div>
             <div>IsPanning: {this.core.store.state?.isPanning ? 'true' : 'false'}</div>
