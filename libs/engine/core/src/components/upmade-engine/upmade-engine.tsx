@@ -104,6 +104,7 @@ import {
 } from '@upmade/core';
 import throttle from 'lodash/throttle';
 import { toPng, toSvg } from 'html-to-image';
+import { UpmadeSceneTransformHold, UpmadeViewportMotion } from './viewport-motion';
 
 type WorkspaceExportMode = 'lightweight' | 'portable';
 
@@ -2698,6 +2699,12 @@ export class UpmadeEngine implements UpmadeEngineHost {
   private _sceneBootstrapOpacity: number = 1;
   private _sceneBootstrapTransitionEnabled: boolean = false;
   private _sceneBootstrapTransitionTimer: ReturnType<typeof setTimeout> | null = null;
+  /** Whether the viewport is moving: while it moves, the scene is on its own compositor layer, see `syncSceneLayer()`. */
+  private readonly _viewportMotion = new UpmadeViewportMotion(() => this.core.rerender());
+  private readonly _sceneTransformHold = new UpmadeSceneTransformHold();
+  /** The scene element (`.origin`) and the transform the last render gave it. */
+  private _sceneElement: HTMLElement | null = null;
+  private _sceneTransform: string | null = null;
   private readonly _defaultUndoState: UpmadeUndoState = {
     canUndo: false,
     canRedo: false,
@@ -2926,6 +2933,9 @@ export class UpmadeEngine implements UpmadeEngineHost {
       clearTimeout(this._sceneBootstrapTransitionTimer);
       this._sceneBootstrapTransitionTimer = null;
     }
+
+    this._viewportMotion.dispose();
+    this._sceneTransformHold.release();
 
     // Unmount all remaining dynamic objects
     if (this.core.store.allObjects) {
@@ -3647,6 +3657,23 @@ export class UpmadeEngine implements UpmadeEngineHost {
     return transforms.length > 0 ? transforms.join(' ') : undefined;
   }
 
+  componentDidRender() {
+    this.syncSceneLayer();
+  }
+
+  /**
+   * Puts the scene (`.origin`) on its own compositor layer while the viewport moves, and takes it off once the motion
+   * settles: on its layer, the browser moves and scales the scene's pixels instead of drawing every object again on
+   * every frame of a pan or zoom (see `UpmadeSceneTransformHold`).
+   */
+  private syncSceneLayer(): void {
+    if (this._viewportMotion.isMoving && this._sceneElement && this._sceneTransform) {
+      this._sceneTransformHold.hold(this._sceneElement, this._sceneTransform);
+    } else {
+      this._sceneTransformHold.release();
+    }
+  }
+
   private shouldAnimateImageFirstReveal(image: UpmadeImage): boolean {
     if (image.loadState !== 'ready') {
       return false;
@@ -3759,6 +3786,10 @@ export class UpmadeEngine implements UpmadeEngineHost {
 
     this.core.cursorManager.applyCursor();
 
+    this._viewportMotion.track(this.core.store.state);
+    const sceneTransform = `matrix(${this.core.store.state?.scale}, 0, 0, ${this.core.store.state?.scale}, ${this.core.store.state?.translateX}, ${this.core.store.state?.translateY})`;
+    this._sceneTransform = sceneTransform;
+
     if (this.core.store.state.hasViewportChanged) {
       this.viewportChange.emit(this.viewport.getViewport());
       if (this.core.store.totalObjectCount > 0) {
@@ -3810,8 +3841,9 @@ export class UpmadeEngine implements UpmadeEngineHost {
         <div
           id="origin"
           class="origin"
+          ref={el => (this._sceneElement = el ?? null)}
           style={{
-            transform: `matrix(${this.core.store.state?.scale}, 0, 0, ${this.core.store.state?.scale}, ${this.core.store.state?.translateX}, ${this.core.store.state?.translateY})`,
+            transform: sceneTransform,
             opacity: this._sceneBootstrapOpacity.toString(),
             transition: this._sceneBootstrapTransitionEnabled ? 'opacity 220ms ease-out' : 'none',
             willChange: this._sceneBootstrapTransitionEnabled ? 'opacity' : undefined,

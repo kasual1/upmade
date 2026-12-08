@@ -1472,6 +1472,93 @@ describe('UpmadeEngine', () => {
     });
   });
 
+  describe('scene layer while the viewport moves', () => {
+    const createSceneElement = () => {
+      const animations: any[] = [];
+      const element: any = {
+        animate: jest.fn((keyframes: Keyframe[], options: KeyframeAnimationOptions) => {
+          const animation = { keyframes, options, currentTime: 0, cancel: jest.fn() };
+          animations.push(animation);
+          return animation;
+        }),
+      };
+      return { element, animations };
+    };
+
+    const renderViewport = (translateX: number) => {
+      (engine as any)._viewportMotion.track({ translateX, translateY: 0, scale: 1 });
+      (engine as any)._sceneTransform = `matrix(1, 0, 0, 1, ${translateX}, 0)`;
+      engine.componentDidRender();
+    };
+
+    beforeEach(() => {
+      jest.useFakeTimers();
+    });
+
+    afterEach(() => {
+      (engine as any)._viewportMotion.dispose();
+      jest.useRealTimers();
+    });
+
+    it('holds the scene transform in an animation from the second change of the viewport on', () => {
+      const { element, animations } = createSceneElement();
+      (engine as any)._sceneElement = element;
+
+      renderViewport(0);
+      renderViewport(10);
+      expect(element.animate).not.toHaveBeenCalled();
+
+      renderViewport(20);
+      expect(animations).toHaveLength(1);
+      expect(animations[0].keyframes.map((keyframe: Keyframe) => keyframe.transform)).toEqual([
+        'matrix(1, 0, 0, 1, 20, 0)',
+        'matrix(1, 0, 0, 1, 20, 0)',
+        'matrix(1, 0, 0, 1, 20, 0)',
+      ]);
+
+      renderViewport(30);
+      expect(animations).toHaveLength(2);
+      expect(animations[0].cancel).toHaveBeenCalled();
+      expect(animations[1].keyframes.map((keyframe: Keyframe) => keyframe.transform)).toEqual([
+        'matrix(1, 0, 0, 1, 20, 0)',
+        'matrix(1, 0, 0, 1, 30, 0)',
+        'matrix(1, 0, 0, 1, 30, 0)',
+      ]);
+    });
+
+    it('releases the hold once the motion settles', () => {
+      const { element, animations } = createSceneElement();
+      (engine as any)._sceneElement = element;
+      core.rerender.mockImplementation(() => engine.componentDidRender());
+
+      renderViewport(0);
+      renderViewport(10);
+      renderViewport(20);
+      expect((engine as any)._sceneTransformHold.isHolding).toBe(true);
+
+      jest.advanceTimersByTime(1000);
+
+      expect(core.rerender).toHaveBeenCalledTimes(1);
+      expect(animations[0].cancel).toHaveBeenCalled();
+      expect((engine as any)._sceneTransformHold.isHolding).toBe(false);
+    });
+
+    it('releases the hold when disconnected', () => {
+      const { element, animations } = createSceneElement();
+      (engine as any)._sceneElement = element;
+
+      renderViewport(0);
+      renderViewport(10);
+      renderViewport(20);
+      engine.disconnectedCallback();
+
+      expect(animations[0].cancel).toHaveBeenCalled();
+      expect((engine as any)._sceneTransformHold.isHolding).toBe(false);
+      jest.advanceTimersByTime(1000);
+      expect(core.rerender).not.toHaveBeenCalled();
+    });
+  });
+
   describe('wheel interaction gating', () => {
     const createEmbeddedObject = (roots: HTMLElement[]) => ({
       isInteractive: true,
