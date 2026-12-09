@@ -267,6 +267,21 @@ export class UpmadeQuadtree<T extends UpmadeBaseObject<any>> {
   }
 
   /**
+   * Checks whether any object in the quadtree satisfies a predicate. Stops at the first match.
+   *
+   * @param predicate - A function that returns `true` for a matching object
+   * @returns `true` if at least one object matches, `false` otherwise
+   */
+  some(predicate: (object: T) => boolean): boolean {
+    for (const entry of this.stored) {
+      if (predicate(entry.object)) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  /**
    * Retrieves all objects stored in the quadtree.
    *
    * @returns An array containing all objects in the quadtree, in insertion order

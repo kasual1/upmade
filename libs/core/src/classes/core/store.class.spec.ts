@@ -107,6 +107,194 @@ describe('UpmadeStore', () => {
 
       expect(store.currentZIndex).toBe(4);
     });
+
+    describe('with strokes collaborators are drawing', () => {
+      const createRemoteStroke = (zIndex: number): UpmadePath => {
+        const path = new UpmadePath();
+        path.zIndex = zIndex;
+        return path;
+      };
+
+      const insertObject = (zIndex: number) => {
+        const obj = new UpmadeBaseObject<Element>();
+        obj.zIndex = zIndex;
+        mockState.objects.insert(obj);
+      };
+
+      const setRemoteStrokes = (...zIndexes: number[]) => {
+        jest.spyOn(mockState.objects, 'remotePendingObjects', 'get').mockReturnValue(zIndexes.map(createRemoteStroke));
+      };
+
+      it('should go above a stroke at the next zIndex', () => {
+        insertObject(5);
+        setRemoteStrokes(6);
+
+        expect(store.currentZIndex).toBe(7);
+      });
+
+      it('should go at most one above the objects for a stroke with a far higher zIndex', () => {
+        insertObject(5);
+        setRemoteStrokes(1e6);
+
+        expect(store.currentZIndex).toBe(7);
+      });
+
+      it('should go above two strokes stacked on the objects', () => {
+        insertObject(5);
+        setRemoteStrokes(7, 6);
+
+        expect(store.currentZIndex).toBe(8);
+      });
+
+      it('should go at most two above the objects for two strokes with far higher zIndexes', () => {
+        insertObject(5);
+        setRemoteStrokes(1e6, 2147483647);
+
+        expect(store.currentZIndex).toBe(8);
+      });
+
+      it('should go only one above the objects for two strokes tied at the next zIndex', () => {
+        insertObject(5);
+        setRemoteStrokes(6, 6);
+
+        expect(store.currentZIndex).toBe(7);
+      });
+
+      it('should keep the next zIndex of the objects when the strokes are below it', () => {
+        insertObject(30);
+        setRemoteStrokes(4, 30, -12);
+
+        expect(store.currentZIndex).toBe(31);
+      });
+
+      it('should go above a stroke on an empty board', () => {
+        setRemoteStrokes(1);
+
+        expect(store.currentZIndex).toBe(2);
+      });
+
+      it('should go at most one above an empty board for a stroke with a far higher zIndex', () => {
+        setRemoteStrokes(1e6);
+
+        expect(store.currentZIndex).toBe(2);
+      });
+
+      it('should ignore the selection objects for the window', () => {
+        insertObject(5);
+        const selGroup = new UpmadeSelectionGroup();
+        selGroup.zIndex = 99999;
+        mockState.objects.insert(selGroup);
+        setRemoteStrokes(1e6);
+
+        expect(store.currentZIndex).toBe(7);
+      });
+    });
+
+    it('should not include the strokes collaborators are drawing in the objects', () => {
+      const remoteStroke = new UpmadePath();
+      remoteStroke.zIndex = 8;
+      jest.spyOn(mockState.objects, 'remotePendingObjects', 'get').mockReturnValue([remoteStroke]);
+
+      void store.currentZIndex;
+
+      expect(store.allObjects).toEqual([]);
+      expect(store.totalObjectCount).toBe(0);
+    });
+  });
+
+  describe('hasContentObjects', () => {
+    const createPlacedObject = <T extends UpmadeBaseObject<Element>>(object: T, x: number, y: number): T => {
+      object.translateX = x;
+      object.translateY = y;
+      object.width = 50;
+      object.height = 50;
+      object.scale = 1;
+      return object;
+    };
+
+    const setBoundaries = (left: number, top: number, right: number, bottom: number) => {
+      mockState.viewportBoundaryLeft = left;
+      mockState.viewportBoundaryTop = top;
+      mockState.viewportBoundaryRight = right;
+      mockState.viewportBoundaryBottom = bottom;
+    };
+
+    it('should be false without objects', () => {
+      expect(store.hasContentObjects).toBe(false);
+    });
+
+    it('should be false when only a selection group and a selection box exist', () => {
+      mockState.objects.insert(createPlacedObject(new UpmadeSelectionGroup(), 10, 10));
+      mockState.objects.insert(createPlacedObject(new UpmadeSelectionBox(), 10, 10));
+
+      expect(store.hasContentObjects).toBe(false);
+    });
+
+    it('should be true when a content object exists', () => {
+      mockState.objects.insert(createPlacedObject(new UpmadeSelectionGroup(), 10, 10));
+      mockState.objects.insert(createPlacedObject(new UpmadeBaseObject<Element>(), 10, 10));
+
+      expect(store.hasContentObjects).toBe(true);
+    });
+
+    it('should be false again once the content object is removed', () => {
+      const obj = createPlacedObject(new UpmadeBaseObject<Element>(), 10, 10);
+      mockState.objects.insert(obj);
+      mockState.objects.remove(o => o.id === obj.id);
+
+      expect(store.hasContentObjects).toBe(false);
+    });
+
+    it('should not collect all objects', () => {
+      mockState.objects.insert(createPlacedObject(new UpmadeBaseObject<Element>(), 10, 10));
+      const allObjects = jest.spyOn(mockState.objects, 'allObjects');
+      const filter = jest.spyOn(mockState.objects, 'filter');
+
+      expect(store.hasContentObjects).toBe(true);
+      expect(allObjects).not.toHaveBeenCalled();
+      expect(filter).not.toHaveBeenCalled();
+    });
+
+    it('should not count the strokes collaborators are drawing', () => {
+      jest.spyOn(mockState.objects, 'remotePendingObjects', 'get').mockReturnValue([new UpmadePath()]);
+
+      expect(store.hasContentObjects).toBe(false);
+    });
+
+    describe('with viewport boundaries', () => {
+      it('should only count objects within the boundaries', () => {
+        setBoundaries(0, 0, 500, 500);
+        mockState.objects.insert(createPlacedObject(new UpmadeBaseObject<Element>(), 2000, 2000));
+
+        expect(store.hasContentObjects).toBe(false);
+
+        mockState.objects.insert(createPlacedObject(new UpmadeBaseObject<Element>(), 100, 100));
+
+        expect(store.hasContentObjects).toBe(true);
+      });
+
+      it('should ignore selection objects within the boundaries', () => {
+        setBoundaries(0, 0, 500, 500);
+        mockState.objects.insert(createPlacedObject(new UpmadeSelectionGroup(), 100, 100));
+        mockState.objects.insert(createPlacedObject(new UpmadeSelectionBox(), 100, 100));
+        mockState.objects.insert(createPlacedObject(new UpmadeBaseObject<Element>(), -2000, 100));
+
+        expect(store.hasContentObjects).toBe(false);
+      });
+
+      it('should agree with allNonSelectionObjects when only some boundaries are set', () => {
+        mockState.viewportBoundaryLeft = 1000;
+        mockState.objects.insert(createPlacedObject(new UpmadeBaseObject<Element>(), 0, 0));
+
+        expect(store.hasContentObjects).toBe(false);
+        expect(store.allNonSelectionObjects).toEqual([]);
+
+        mockState.objects.insert(createPlacedObject(new UpmadeBaseObject<Element>(), 5000, -5000));
+
+        expect(store.hasContentObjects).toBe(true);
+        expect(store.allNonSelectionObjects).toHaveLength(1);
+      });
+    });
   });
 
   describe('totalObjectCount', () => {
@@ -256,6 +444,70 @@ describe('UpmadeStore', () => {
           expect(result[i].zIndex).toBeGreaterThanOrEqual(result[i - 1].zIndex);
         }
       });
+    });
+  });
+
+  describe('withRemotePendingObjects', () => {
+    const createObject = (zIndex: number): UpmadeBaseObject<Element> => {
+      const object = new UpmadeBaseObject<Element>();
+      object.zIndex = zIndex;
+      return object;
+    };
+
+    const createRemoteStroke = (zIndex: number): UpmadePath => {
+      const path = new UpmadePath();
+      path.zIndex = zIndex;
+      return path;
+    };
+
+    it('should return the same array when no collaborator is drawing', () => {
+      const objects = [createObject(1), createObject(2)];
+
+      expect(store.withRemotePendingObjects(objects)).toBe(objects);
+    });
+
+    it('should merge the strokes collaborators are drawing, sorted by zIndex', () => {
+      const bottom = createObject(1);
+      const top = createObject(10);
+      const strokeA = createRemoteStroke(5);
+      const strokeB = createRemoteStroke(11);
+      jest.spyOn(mockState.objects, 'remotePendingObjects', 'get').mockReturnValue([strokeB, strokeA]);
+
+      expect(store.withRemotePendingObjects([bottom, top])).toEqual([bottom, strokeA, top, strokeB]);
+    });
+
+    it('should not change the given array', () => {
+      const objects = [createObject(1), createObject(10)];
+      jest.spyOn(mockState.objects, 'remotePendingObjects', 'get').mockReturnValue([createRemoteStroke(5)]);
+
+      const result = store.withRemotePendingObjects(objects);
+
+      expect(result).not.toBe(objects);
+      expect(objects).toHaveLength(2);
+    });
+
+    it('should place a group after a stroke tied with its top member', () => {
+      const member = createObject(3);
+      const group = new UpmadeGroup();
+      group.childIds = [member.id];
+      group.zIndex = 3;
+      const stroke = createRemoteStroke(3);
+      jest.spyOn(mockState.objects, 'remotePendingObjects', 'get').mockReturnValue([stroke]);
+
+      expect(store.withRemotePendingObjects([member, group])).toEqual([member, stroke, group]);
+    });
+
+    it('should return the strokes alone for an empty viewport', () => {
+      const stroke = createRemoteStroke(2);
+      jest.spyOn(mockState.objects, 'remotePendingObjects', 'get').mockReturnValue([stroke]);
+
+      expect(store.withRemotePendingObjects([])).toEqual([stroke]);
+    });
+
+    it('should not add the strokes collaborators are drawing to objectsInViewport', () => {
+      jest.spyOn(mockState.objects, 'remotePendingObjects', 'get').mockReturnValue([createRemoteStroke(2)]);
+
+      expect(store.objectsInViewport).toEqual([]);
     });
   });
 
@@ -822,6 +1074,72 @@ describe('UpmadeStore', () => {
       store.setState('scale', 2);
       expect(scaleListener).toHaveBeenCalled();
       expect(translateXListener).not.toHaveBeenCalled();
+    });
+
+    it('should return a function that removes the listener', () => {
+      const listener = jest.fn();
+      const unsubscribe = store.onStateChange('scale', listener);
+
+      store.setState('scale', 2);
+      unsubscribe();
+      store.setState('scale', 3);
+
+      expect(listener).toHaveBeenCalledTimes(1);
+      expect(listener).toHaveBeenCalledWith(2, 1, 'scale');
+    });
+
+    it('should keep the other listeners of the property when one is removed', () => {
+      const removed = jest.fn();
+      const kept = jest.fn();
+      const unsubscribe = store.onStateChange('scale', removed);
+      store.onStateChange('scale', kept);
+
+      unsubscribe();
+      store.setState('scale', 2);
+
+      expect(removed).not.toHaveBeenCalled();
+      expect(kept).toHaveBeenCalledWith(2, 1, 'scale');
+    });
+
+    it('should keep the same listener registered for another property', () => {
+      const listener = jest.fn();
+      const unsubscribeScale = store.onStateChange('scale', listener);
+      store.onStateChange('translateX', listener);
+
+      unsubscribeScale();
+      store.setState('scale', 2);
+      store.setState('translateX', 5);
+
+      expect(listener).toHaveBeenCalledTimes(1);
+      expect(listener).toHaveBeenCalledWith(5, 0, 'translateX');
+    });
+
+    it('should do nothing when unsubscribed twice', () => {
+      const listener = jest.fn();
+      const other = jest.fn();
+      const unsubscribe = store.onStateChange('scale', listener);
+      store.onStateChange('scale', other);
+
+      unsubscribe();
+      expect(() => unsubscribe()).not.toThrow();
+      store.setState('scale', 2);
+
+      expect(listener).not.toHaveBeenCalled();
+      expect(other).toHaveBeenCalledTimes(1);
+    });
+
+    it('should let a listener remove itself while listeners are called', () => {
+      const calls: string[] = [];
+      const unsubscribe = store.onStateChange('scale', () => {
+        calls.push('self-removing');
+        unsubscribe();
+      });
+      store.onStateChange('scale', () => calls.push('other'));
+
+      store.setState('scale', 2);
+      store.setState('scale', 3);
+
+      expect(calls).toEqual(['self-removing', 'other', 'other']);
     });
   });
 

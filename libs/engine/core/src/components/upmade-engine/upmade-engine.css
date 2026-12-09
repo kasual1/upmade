@@ -4,6 +4,12 @@
   height: 100%;
   width: 100%;
   overflow: hidden;
+  /*
+   * Unlike `hidden`, `clip` can't be scrolled: a page in an iframe object that reveals an element (e.g. with
+   * `scrollIntoView()`, or the caret while typing) would otherwise scroll the canvas, also while it is outside the
+   * viewport, where iframe objects stay mounted.
+   */
+  overflow: clip;
   isolation: isolate;
   background-color: var(--upmade-engine-background-color, #ffffff);
 }
@@ -159,6 +165,16 @@ p, h1, h2, h3, h4, h5, h6, blockquote, pre {
 
 .object {
   overflow: visible;
+}
+
+/*
+ * Iframe objects are rendered in slots that never move, so their pages keep running while they are outside the
+ * viewport (see `renderObjects`). The layer and its slots have no box: the objects in them are positioned and stacked
+ * by their `z-index` together with the other objects.
+ */
+.upmade-iframe-layer,
+.upmade-iframe-slot {
+  display: contents;
 }
 
 /*

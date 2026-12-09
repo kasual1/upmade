@@ -1,6 +1,8 @@
 import { UpmadeZOrderHelper, UpmadeZOrderItem, UpmadeZOrderOperation } from './z-order.helper';
 import type { UpmadeBaseObject } from '../classes/objects/base-object.class';
 import { UpmadeGroup } from '../classes/objects/group.class';
+import { UpmadeSelectionBox } from '../classes/objects/selection-box.class';
+import { UpmadeSelectionGroup } from '../classes/objects/selection-group.class';
 
 /** Builds a fake carrying the UpmadeGroup prototype, so it counts as a group for instanceof checks. */
 const asGroupInstance = <T extends object>(fields: T): T => Object.assign(Object.create(UpmadeGroup.prototype), fields);
@@ -528,6 +530,80 @@ describe('UpmadeZOrderHelper', () => {
       it('uses empty childIds for a non-group', () => {
         expect(UpmadeZOrderHelper.toItem(asObject(fakeObject('o', 3)))).toEqual({ id: 'o', zIndex: 3, isGroup: false, childIds: [] });
       });
+    });
+  });
+
+  describe('nextZIndex', () => {
+    const object = (zIndex: number) => ({ id: `o${zIndex}`, zIndex, __class__: 'UpmadeShape' }) as unknown as UpmadeBaseObject;
+    const selectionGroup = (zIndex: number) => Object.assign(Object.create(UpmadeSelectionGroup.prototype), { id: 'sg', zIndex }) as UpmadeBaseObject;
+    const selectionBox = (zIndex: number) => Object.assign(Object.create(UpmadeSelectionBox.prototype), { id: 'sb', zIndex }) as UpmadeBaseObject;
+
+    it('returns 1 without objects', () => {
+      expect(UpmadeZOrderHelper.nextZIndex([])).toBe(1);
+    });
+
+    it('returns one above the highest zIndex', () => {
+      expect(UpmadeZOrderHelper.nextZIndex([object(3), object(12), object(7)])).toBe(13);
+    });
+
+    it('ignores selection groups and selection boxes', () => {
+      expect(UpmadeZOrderHelper.nextZIndex([object(4), selectionGroup(99999), selectionBox(99998)])).toBe(5);
+    });
+
+    it('returns 1 when only selections are given', () => {
+      expect(UpmadeZOrderHelper.nextZIndex([selectionGroup(99999), selectionBox(99998)])).toBe(1);
+    });
+
+    it('returns at least 1 when every zIndex is negative or zero', () => {
+      expect(UpmadeZOrderHelper.nextZIndex([object(-5), object(-1)])).toBe(1);
+      expect(UpmadeZOrderHelper.nextZIndex([object(0)])).toBe(1);
+    });
+
+    it('ignores negative zIndexes next to positive ones', () => {
+      expect(UpmadeZOrderHelper.nextZIndex([object(-50), object(2), object(-3)])).toBe(3);
+    });
+
+    it('keeps fractional zIndexes', () => {
+      expect(UpmadeZOrderHelper.nextZIndex([object(1), object(2.5)])).toBe(3.5);
+    });
+
+    it('skips objects without a numeric zIndex', () => {
+      const withoutZIndex = { id: 'x', zIndex: undefined } as unknown as UpmadeBaseObject;
+
+      expect(UpmadeZOrderHelper.nextZIndex([object(2), withoutZIndex])).toBe(3);
+      expect(UpmadeZOrderHelper.nextZIndex([withoutZIndex])).toBe(1);
+    });
+
+    it('accepts a Set', () => {
+      expect(UpmadeZOrderHelper.nextZIndex(new Set([object(8), object(2)]))).toBe(9);
+    });
+
+    it('accepts the values of a Map', () => {
+      const byId = new Map([
+        ['a', object(6)],
+        ['b', selectionGroup(50)],
+      ]);
+
+      expect(UpmadeZOrderHelper.nextZIndex(byId.values())).toBe(7);
+    });
+
+    it('accepts a generator and reads it once', () => {
+      const read: number[] = [];
+      function* objects() {
+        for (const zIndex of [5, 9, 1]) {
+          read.push(zIndex);
+          yield object(zIndex);
+        }
+      }
+
+      expect(UpmadeZOrderHelper.nextZIndex(objects())).toBe(10);
+      expect(read).toEqual([5, 9, 1]);
+    });
+
+    it('does not overflow the call stack on a large workspace', () => {
+      const objects = Array.from({ length: 300_000 }, (_, i) => object(i));
+
+      expect(UpmadeZOrderHelper.nextZIndex(objects)).toBe(300_000);
     });
   });
 

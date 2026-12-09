@@ -284,6 +284,96 @@ describe('UpmadeQuadtree', () => {
     });
   });
 
+  describe('some', () => {
+    it('should return false for an empty tree without calling the predicate', () => {
+      const predicate = jest.fn(() => true);
+
+      expect(tree.some(predicate)).toBe(false);
+      expect(predicate).not.toHaveBeenCalled();
+    });
+
+    it('should return true when an object matches', () => {
+      tree.insert(createObject('a', 10, 10, 5, 5));
+      tree.insert(createObject('b', 60, 60, 5, 5));
+
+      expect(tree.some(o => o.id === 'b')).toBe(true);
+    });
+
+    it('should return false when nothing matches, after checking every object', () => {
+      tree.insert(createObject('a', 10, 10, 5, 5));
+      tree.insert(createObject('b', 60, 60, 5, 5));
+      tree.insert(createObject('c', 10, 60, 5, 5));
+      const predicate = jest.fn(() => false);
+
+      expect(tree.some(predicate)).toBe(false);
+      expect(predicate).toHaveBeenCalledTimes(3);
+    });
+
+    it('should stop at the first match', () => {
+      for (let i = 0; i < 10; i++) {
+        tree.insert(createObject(`o${i}`, i * 5, i * 5, 2, 2));
+      }
+      const predicate = jest.fn(() => true);
+
+      expect(tree.some(predicate)).toBe(true);
+      expect(predicate).toHaveBeenCalledTimes(1);
+    });
+
+    it('should not call the predicate after the matching object', () => {
+      const objects = Array.from({ length: 10 }, (_, i) => createObject(`o${i}`, i * 5, i * 5, 2, 2));
+      objects.forEach(o => tree.insert(o));
+      const seen: string[] = [];
+
+      const result = tree.some(o => {
+        seen.push(o.id);
+        return o.id === 'o4';
+      });
+
+      expect(result).toBe(true);
+      expect(seen[seen.length - 1]).toBe('o4');
+      expect(new Set(seen).size).toBe(seen.length);
+      expect(seen.length).toBeLessThanOrEqual(objects.length);
+    });
+
+    it('should find objects in child nodes after subdivision', () => {
+      const smallTree = new UpmadeQuadtree<any>(WORLD_BOUNDS, 2);
+      smallTree.insert(createObject('a', 10, 10, 5, 5));
+      smallTree.insert(createObject('b', 60, 10, 5, 5));
+      smallTree.insert(createObject('c', 10, 60, 5, 5));
+      smallTree.insert(createObject('d', 60, 60, 5, 5));
+
+      expect(smallTree.some(o => o.id === 'd')).toBe(true);
+      expect(smallTree.some(o => o.id === 'e')).toBe(false);
+    });
+
+    it('should not see removed objects', () => {
+      tree.insert(createObject('a', 10, 10, 5, 5));
+      tree.insert(createObject('b', 60, 60, 5, 5));
+      tree.remove(o => o.id === 'a');
+
+      expect(tree.some(o => o.id === 'a')).toBe(false);
+      expect(tree.some(o => o.id === 'b')).toBe(true);
+    });
+
+    it('should not see objects after reset', () => {
+      tree.insert(createObject('a', 10, 10, 5, 5));
+      tree.reset();
+
+      expect(tree.some(() => true)).toBe(false);
+    });
+
+    it('should agree with filter on an unbounded tree', () => {
+      const unbounded = new UpmadeQuadtree<any>({ x: -Infinity, y: -Infinity, z: 0, width: Infinity, height: Infinity });
+      for (let i = 0; i < 50; i++) {
+        unbounded.insert(createObject(`o${i}`, i * 1000 - 25000, -i * 700, 10, 10));
+      }
+
+      for (const id of ['o0', 'o25', 'o49', 'missing']) {
+        expect(unbounded.some(o => o.id === id)).toBe(unbounded.filter(o => o.id === id).length > 0);
+      }
+    });
+  });
+
   describe('allObjects', () => {
     it('should return empty array for empty tree', () => {
       expect(tree.allObjects()).toEqual([]);

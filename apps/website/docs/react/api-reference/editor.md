@@ -1109,7 +1109,7 @@ clearObjectElementHighlights(objectId?: string): Promise<void>
 
 #### queryObjectElements
 
-Describes the elements inside an object's content that match a CSS selector, in document order. Each result has a `selector` that can be used to highlight the element or point an agent's cursor at it (`agent.moveTo({ objectId, selector })`, see [UpmadeAgenticTarget](./agent.md#upmadeagentictarget)). `limit` defaults to 100 and can be at most 500. The object must be mounted, which it is while it is in or near the viewport. Rejects when the content does not answer within 3 seconds, or within 15 seconds while it is still loading.
+Describes the elements inside an object's content that match a CSS selector, in document order. Each result has a `selector` that can be used to highlight the element or point an agent's cursor at it (`agent.moveTo({ objectId, selector })`, see [UpmadeAgenticTarget](./agent.md#upmadeagentictarget)). `limit` defaults to 100 and can be at most 500. The object must be mounted, which an iframe object is until it is removed, also outside the viewport. Rejects when the content does not answer within 3 seconds, or within 15 seconds while it is still loading.
 
 ```ts
 queryObjectElements(objectId: string, selector: string, limit?: number): Promise<UpmadeObjectElementInfo[]>

@@ -111,7 +111,7 @@ Generated from Stencil docs JSON. For framework bindings, use the matching setup
 | panTo | panTo(x: number, y: number) => Promise<void> | Pans the viewport to center on the given world coordinates without changing the scale. |
 | panToObject | panToObject(object: UpmadeBaseObject) => Promise<void> | Pans the viewport to center on the given object without changing the zoom level. Unlike \`centerObjectInViewport\`, this moves the camera — not the object. |
 | paste | paste(x: number, y: number) => Promise<void> | Pastes previously copied objects at the specified world coordinates. |
-| queryObjectElements | queryObjectElements(objectId: string, selector: string, limit?: number) => Promise<UpmadeObjectElementInfo[]> | Describes the elements inside an object's content that match a CSS selector, in document order. The object must be mounted, which it is while it is in or near the viewport. |
+| queryObjectElements | queryObjectElements(objectId: string, selector: string, limit?: number) => Promise<UpmadeObjectElementInfo[]> | Describes the elements inside an object's content that match a CSS selector, in document order. The object must be mounted, which an iframe object is until it is removed, also outside the viewport. |
 | redo | redo() => Promise<void> | Redoes the last undone action. |
 | registerLocales | registerLocales(locales: UpmadeLocale[]) => Promise<void> | Registers additional locale definitions (with optional partial term overrides). |
 | registerTool | registerTool(toolName: string, toolClass: any, toolConfig?: UpmadeTextToolConfig \| UpmadeBrushToolConfig \| UpmadeLineToolConfig \| UpmadeShapeToolConfig) => Promise<UpmadeBaseTool \| null> | Registers a new drawing tool with the engine. |
@@ -303,7 +303,7 @@ Generated from Stencil docs JSON. For framework bindings, use the matching setup
 | panTo | panTo(x: number, y: number) => Promise<void> |  |
 | panToObject | panToObject(object: UpmadeBaseObject) => Promise<void> |  |
 | paste | paste(x: number, y: number) => Promise<void> |  |
-| queryObjectElements | queryObjectElements(objectId: string, selector: string, limit?: number) => Promise<UpmadeObjectElementInfo[]> | Describes the elements inside an object's content that match a CSS selector, in document order. The object must be mounted, which it is while it is in or near the viewport. |
+| queryObjectElements | queryObjectElements(objectId: string, selector: string, limit?: number) => Promise<UpmadeObjectElementInfo[]> | Describes the elements inside an object's content that match a CSS selector, in document order. The object must be mounted, which an iframe object is until it is removed, also outside the viewport. |
 | redo | redo() => Promise<void> |  |
 | registerFonts | registerFonts(fonts: UpmadeFontMap) => Promise<void> | Registers custom fonts for the editor runtime. |
 | registerLocales | registerLocales(locales: UpmadeLocale[]) => Promise<void> | Registers additional locale definitions (with optional partial term overrides). |

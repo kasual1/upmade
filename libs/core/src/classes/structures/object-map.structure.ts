@@ -24,6 +24,8 @@ import type { UpmadeObjectChangeSource } from '../../interfaces/object-change-ev
 import type { UpmadeAwarenessAgent } from '../../interfaces/agent.interface';
 import type { UpmadeRemoteTextCaret } from '../../interfaces/remote-cursor.interface';
 import { UpmadeEventHelper } from '../../helpers/event.helper';
+import { UpmadePath } from '../objects/path.class';
+import { UPMADE_LIVE_STROKE_FIELD, UpmadeLiveStroke, UpmadeLiveStrokeHelper } from '../../helpers/live-stroke.helper';
 
 /** Per-agent history of an agentic cursor. */
 interface UpmadeAgentHistory {
@@ -39,11 +41,70 @@ interface UpmadeAgentHistory {
 
 /** Longest status a user shares with collaborators (like an agent's status). */
 const USER_STATUS_MAX_LENGTH = 200;
+/** Shortest and longest time between two shares of the stroke the local user is drawing; longer strokes are shared less often. */
+const LIVE_STROKE_MIN_INTERVAL_MS = 50;
+const LIVE_STROKE_MAX_INTERVAL_MS = 250;
+/** Points of a stroke that add 1 ms between two shares, so a long stroke sends fewer bytes per second. */
+const LIVE_STROKE_POINTS_PER_MS = 4;
+/**
+ * How long a collaborator's stroke stays shown after they stop sharing it without it being in the document,
+ * in case the finished stroke is still on its way. A stroke they gave up (e.g. a pinch) disappears after it.
+ */
+const REMOTE_PENDING_GRACE_MS = 1000;
+/** Most collaborators' strokes shown at once; more are ignored, as awareness states can come from any client. */
+const MAX_REMOTE_PENDING_STROKES = 32;
+/** Most strokes of one collaborator kept for the grace period at once (e.g. quick strokes while document updates lag). */
+const MAX_REMOTE_PENDING_GRACE_PER_CLIENT = 3;
+/**
+ * Time the receiver spends building collaborators' strokes: at most this much at once, refilled at the same rate per
+ * second, so about a tenth of the main thread. A long stroke costs a few ms to build on desktop, several times more on
+ * a phone, and awareness messages arrive as often as their senders (or a misbehaving client) send them. Beyond the
+ * budget, a stroke is built from the collaborator's latest state once there is time again.
+ */
+const REMOTE_PENDING_BUILD_BUDGET_MS = 100;
+/**
+ * Most build time owed at once. A pause of the page while a stroke is built (a debugger, a frozen or sleeping device)
+ * is counted as build time; it delays the next build by at most a few seconds.
+ */
+const REMOTE_PENDING_BUILD_MAX_DEBT_MS = 5 * REMOTE_PENDING_BUILD_BUDGET_MS;
+
+/** A monotonic clock in ms for the build budget. */
+const remotePendingClock = (): number => (typeof performance !== 'undefined' && typeof performance.now === 'function' ? performance.now() : Date.now());
 export interface UpmadeAgentHistoryResult {
   /** `'empty'`: nothing to undo/redo. `'conflict'`: the step was fully superseded by other changes and dropped. */
   status: 'done' | 'empty' | 'conflict';
   /** IDs of the objects the step touched. */
   objectIds: string[];
+}
+
+/**
+ * The objects of an `UpmadeObjectMap` by ID, counting the changes to its entries (see `UpmadeObjectMap.revision`).
+ * Setting an ID to the instance it already holds is no change.
+ */
+class UpmadeObjectIdMap<T> extends Map<string, T> {
+  revision = 0;
+
+  override set(id: string, object: T): this {
+    if (super.get(id) !== object) {
+      this.revision++;
+    }
+    return super.set(id, object);
+  }
+
+  override delete(id: string): boolean {
+    const deleted = super.delete(id);
+    if (deleted) {
+      this.revision++;
+    }
+    return deleted;
+  }
+
+  override clear(): void {
+    if (this.size > 0) {
+      this.revision++;
+    }
+    super.clear();
+  }
 }
 
 /**
@@ -65,7 +126,7 @@ export class UpmadeObjectMap<T extends UpmadeBaseObject<any>> {
   private _workspaceId: string | null = null;
   private _isReady: boolean = false;
   private _temporaryItemsCount: number = 0;
-  private _idMap: Map<string, T> = new Map();
+  private _idMap = new UpmadeObjectIdMap<T>();
   private _awareness: Awareness | null = null;
   private _networkSyncPromise: Promise<void> | null = null;
   /** When true this map is a background worker: it never renders, emits, or wires awareness. */
@@ -104,6 +165,46 @@ export class UpmadeObjectMap<T extends UpmadeBaseObject<any>> {
   private _historyClearedCallbacks: (() => void)[] = [];
   /** Object the local user is drawing; also tracked without awareness. */
   private _localActiveDrawingObjectId: string | null = null;
+  /**
+   * Objects the local user is still making, e.g. a brush stroke while it is drawn. They are kept in the
+   * quadtree and idMap only, and written to Yjs once, by `commit()`. See `insert(object, { pending: true })`.
+   */
+  private _pendingIds = new Set<string>();
+  /**
+   * The pending stroke the local user is drawing, shared with collaborators through awareness (field `pendingStroke`)
+   * until it is committed, so they see it grow. Shares are throttled. Every awareness message carries the whole local
+   * state, so other fields set meanwhile (cursor, agents, ...) are stashed and go out with the next share.
+   */
+  private _liveStrokeId: string | null = null;
+  private _liveStrokeVersion = 0;
+  /** The payload of the live stroke's latest state. */
+  private _liveStrokePayload: UpmadeLiveStroke | null = null;
+  /** The payload in the local awareness state, `null` when the field holds no stroke. */
+  private _liveStrokeSharedPayload: UpmadeLiveStroke | null = null;
+  private _liveStrokeLastShareTime = 0;
+  private _liveStrokeShareTimeout: ReturnType<typeof setTimeout> | null = null;
+  private _liveStrokeStash = new Map<string, unknown>();
+  /**
+   * Strokes collaborators are drawing, built from their awareness state. They are kept apart from the quadtree
+   * and idMap, so queries, selection, tools, events and writes never see them; only rendering, new zIndexes and
+   * the cursor tip do. The finished stroke replaces one when it arrives through Yjs.
+   */
+  private _remotePending = new Map<string, { object: T; clientId: number; version: number; truncated: boolean }>();
+  /** The stroke each collaborator is drawing, by awareness client ID. */
+  private _remotePendingIdByClient = new Map<number, string>();
+  /** Strokes a collaborator stopped sharing that are not in the document (yet), with the timer that drops them. */
+  private _remotePendingGraceTimeouts = new Map<string, ReturnType<typeof setTimeout>>();
+  /** Build time left, in ms, see `REMOTE_PENDING_BUILD_BUDGET_MS`, and when it was last refilled. */
+  private _remotePendingBuildBudget = REMOTE_PENDING_BUILD_BUDGET_MS;
+  private _remotePendingBuildBudgetTime: number | null = null;
+  /**
+   * Collaborators whose shared stroke changed while the build budget was spent, longest waiting first, with the ID of
+   * the stroke they wait for: as when it is shown, the first collaborator to share an ID owns it.
+   */
+  private _remotePendingDeferredClients = new Map<number, string>();
+  private _remotePendingDeferredTimeout: ReturnType<typeof setTimeout> | null = null;
+  /** Set while deferred strokes are built, which then do not queue behind each other. */
+  private _isApplyingDeferredRemoteLiveStrokes = false;
   /** Stack item meta key holding the object IDs an agent step touched. */
   private static readonly AGENT_IDS_META = 'upmade:objectIds';
   /** Stack item meta key holding the group (e.g. a chat prompt) of steps moved to the user's history. */
@@ -261,7 +362,7 @@ export class UpmadeObjectMap<T extends UpmadeBaseObject<any>> {
       return;
     }
     const displayName = user.displayName || user.firstName || 'Anonymous';
-    this._awareness.setLocalStateField('user', {
+    this.setLocalAwarenessField('user', {
       id: user.id,
       displayName,
       color: user.color || UpmadeUserColorHelper.generateColorFromName(displayName),
@@ -277,7 +378,7 @@ export class UpmadeObjectMap<T extends UpmadeBaseObject<any>> {
     if (!this._awareness || this._headless) {
       return;
     }
-    this._awareness.setLocalStateField('status', status ? status.slice(0, USER_STATUS_MAX_LENGTH) : null);
+    this.setLocalAwarenessField('status', status ? status.slice(0, USER_STATUS_MAX_LENGTH) : null);
   }
 
   /**
@@ -288,7 +389,7 @@ export class UpmadeObjectMap<T extends UpmadeBaseObject<any>> {
     if (!this._awareness || this._headless) {
       return;
     }
-    this._awareness.setLocalStateField('agents', agents && agents.length > 0 ? agents : null);
+    this.setLocalAwarenessField('agents', agents && agents.length > 0 ? agents : null);
   }
 
   /**
@@ -299,7 +400,7 @@ export class UpmadeObjectMap<T extends UpmadeBaseObject<any>> {
     if (!this._awareness || this._headless) {
       return;
     }
-    this._awareness.setLocalStateField('textCaret', caret ? { objectId: caret.objectId, head: caret.head } : null);
+    this.setLocalAwarenessField('textCaret', caret ? { objectId: caret.objectId, head: caret.head } : null);
   }
 
   /**
@@ -310,7 +411,7 @@ export class UpmadeObjectMap<T extends UpmadeBaseObject<any>> {
     if (!this._awareness) {
       return;
     }
-    this._awareness.setLocalStateField('cursor', { x, y });
+    this.setLocalAwarenessField('cursor', { x, y });
   }
 
   /**
@@ -320,7 +421,7 @@ export class UpmadeObjectMap<T extends UpmadeBaseObject<any>> {
     if (!this._awareness) {
       return;
     }
-    this._awareness.setLocalStateField('cursor', null);
+    this.setLocalAwarenessField('cursor', null);
   }
 
   /**
@@ -334,7 +435,7 @@ export class UpmadeObjectMap<T extends UpmadeBaseObject<any>> {
     if (!this._awareness) {
       return;
     }
-    this._awareness.setLocalStateField('activeObjectId', objectId);
+    this.setLocalAwarenessField('activeObjectId', objectId);
   }
 
   /**
@@ -345,7 +446,7 @@ export class UpmadeObjectMap<T extends UpmadeBaseObject<any>> {
     if (!this._awareness) {
       return;
     }
-    this._awareness.setLocalStateField('selectionBox', box);
+    this.setLocalAwarenessField('selectionBox', box);
   }
 
   /**
@@ -355,7 +456,7 @@ export class UpmadeObjectMap<T extends UpmadeBaseObject<any>> {
     if (!this._awareness) {
       return;
     }
-    this._awareness.setLocalStateField('selectionBox', null);
+    this.setLocalAwarenessField('selectionBox', null);
   }
 
   /**
@@ -409,6 +510,468 @@ export class UpmadeObjectMap<T extends UpmadeBaseObject<any>> {
       return;
     }
     this._core?.rerender();
+  }
+
+  /**
+   * Strokes collaborators are drawing right now, as they last shared them, until the finished stroke reaches this
+   * client. They are not part of the workspace: `allObjects()`, `findById()`, queries and writes never include them.
+   */
+  get remotePendingObjects(): T[] {
+    if (this._remotePending.size === 0) {
+      return [];
+    }
+    return Array.from(this._remotePending.values(), entry => entry.object);
+  }
+
+  /** Whether `objectId` is a stroke a collaborator is drawing, see `remotePendingObjects`. */
+  isRemotePending(objectId: string): boolean {
+    return this._remotePending.has(objectId);
+  }
+
+  /** The stroke a collaborator is drawing with this ID, see `remotePendingObjects`. */
+  findRemotePendingById(objectId: string): T | undefined {
+    return this._remotePending.get(objectId)?.object;
+  }
+
+  /**
+   * Whether the collaborator's stroke `objectId` has more points than are shared, so it ends short of their pointer
+   * (see `UPMADE_LIVE_STROKE_MAX_POINTS`).
+   */
+  isRemotePendingTruncated(objectId: string): boolean {
+    return !!this._remotePending.get(objectId)?.truncated;
+  }
+
+  /**
+   * Sets a field of the local awareness state. While a stroke is shared it goes out with the stroke's next share:
+   * every awareness message carries the whole local state, so a message of its own would send the stroke again.
+   */
+  private setLocalAwarenessField(field: string, value: unknown): void {
+    if (!this._awareness) {
+      return;
+    }
+    if (this._liveStrokeId) {
+      this._liveStrokeStash.set(field, value);
+      this.scheduleLiveStrokeShare();
+      return;
+    }
+    // A stroke that ended inside a Yjs transaction sends its stash afterwards: it must not bring back an older value.
+    this._liveStrokeStash.delete(field);
+    this._awareness.setLocalStateField(field, value);
+  }
+
+  /**
+   * Starts sharing a pending path the local user draws with collaborators. Its first share waits one interval, like
+   * the next ones, so a stroke given up right away (the first finger of a pinch) is never sent.
+   */
+  private startLiveStroke(object: T): void {
+    if (!this._awareness || this._headless || !(object instanceof UpmadePath)) {
+      return;
+    }
+    this._liveStrokeId = object.id;
+    this._liveStrokeVersion = 0;
+    this._liveStrokePayload = null;
+    this._liveStrokeLastShareTime = Date.now();
+    this.scheduleLiveStrokeShare();
+  }
+
+  /** Shares the next state of the live stroke `objectId`, see `scheduleLiveStrokeShare()`. */
+  private liveStrokeChanged(objectId: string): void {
+    if (this._liveStrokeId !== objectId) {
+      return;
+    }
+    this._liveStrokeVersion++;
+    this.scheduleLiveStrokeShare();
+  }
+
+  /**
+   * Shares the live stroke once the last share is one interval ago, between 50 ms and 250 ms: every awareness message
+   * carries the whole stroke, so a long one is shared less often. Never synchronously, so the changes a gesture makes
+   * at once go out together, and the last ones before `commit()` not at all.
+   */
+  private scheduleLiveStrokeShare(): void {
+    if (this._liveStrokeShareTimeout !== null) {
+      return;
+    }
+    const points = this._liveStrokePayload ? this._liveStrokePayload.points.length / 2 : 0;
+    const interval = Math.min(LIVE_STROKE_MAX_INTERVAL_MS, Math.max(LIVE_STROKE_MIN_INTERVAL_MS, points / LIVE_STROKE_POINTS_PER_MS));
+    const elapsed = Date.now() - this._liveStrokeLastShareTime;
+    this._liveStrokeShareTimeout = setTimeout(() => {
+      this._liveStrokeShareTimeout = null;
+      this.shareLiveStroke();
+    }, Math.max(0, interval - elapsed));
+    if (typeof this._liveStrokeShareTimeout.unref === 'function') {
+      this._liveStrokeShareTimeout.unref();
+    }
+  }
+
+  /** Writes the live stroke and the stashed fields to the local awareness state, as one message. */
+  private shareLiveStroke(): void {
+    if (this._liveStrokeShareTimeout !== null) {
+      clearTimeout(this._liveStrokeShareTimeout);
+      this._liveStrokeShareTimeout = null;
+    }
+    const awareness = this._awareness;
+    const state = awareness?.getLocalState();
+    const object = this._liveStrokeId ? this._idMap.get(this._liveStrokeId) : undefined;
+    if (!awareness || !state || !(object instanceof UpmadePath)) {
+      return;
+    }
+    const previous = this._liveStrokePayload;
+    if (!previous || previous.v !== this._liveStrokeVersion) {
+      const payload = UpmadeLiveStrokeHelper.toPayload(object, this._liveStrokeVersion);
+      // Past the points that are shared, new points change nothing: keep the previous version, which receivers skip.
+      this._liveStrokePayload = previous?.truncated && UpmadeLiveStrokeHelper.isSameStroke(previous, payload) ? previous : payload;
+    }
+    if (this._liveStrokeSharedPayload === this._liveStrokePayload && this._liveStrokeStash.size === 0) {
+      return;
+    }
+    const next: Record<string, unknown> = { ...state, [UPMADE_LIVE_STROKE_FIELD]: this._liveStrokePayload };
+    this._liveStrokeStash.forEach((value, field) => (next[field] = value));
+    this._liveStrokeStash.clear();
+    this._liveStrokeSharedPayload = this._liveStrokePayload;
+    this._liveStrokeLastShareTime = Date.now();
+    awareness.setLocalState(next);
+  }
+
+  /**
+   * Stops sharing the live stroke `objectId`: removes it from the local awareness state, with the stashed fields.
+   * After `commit()` this follows its Yjs write, so collaborators get the finished stroke before the shared one goes.
+   * Inside a Yjs transaction or its observers that write is sent once they are done, so the removal waits too.
+   *
+   * @param options.discarded - The stroke was given up rather than committed: it is replaced with a marker, so
+   *                            collaborators drop it at once instead of waiting for the finished stroke
+   */
+  private endLiveStroke(objectId: string, options: { discarded?: boolean } = {}): void {
+    if (this._liveStrokeId !== objectId) {
+      return;
+    }
+    this._liveStrokeId = null;
+    this._liveStrokePayload = null;
+    if (this._liveStrokeShareTimeout !== null) {
+      clearTimeout(this._liveStrokeShareTimeout);
+      this._liveStrokeShareTimeout = null;
+    }
+
+    const removeFromAwareness = () => {
+      const awareness = this._awareness;
+      const state = awareness?.getLocalState();
+      // A stroke started meanwhile shares the stash and replaces the field.
+      if (this._liveStrokeId) {
+        return;
+      }
+      if (!awareness || !state) {
+        this._liveStrokeStash.clear();
+        return;
+      }
+      if (!this._liveStrokeSharedPayload && this._liveStrokeStash.size === 0) {
+        return;
+      }
+      const next: Record<string, unknown> = { ...state };
+      this._liveStrokeStash.forEach((value, field) => (next[field] = value));
+      this._liveStrokeStash.clear();
+      if (this._liveStrokeSharedPayload) {
+        next[UPMADE_LIVE_STROKE_FIELD] = options.discarded ? UpmadeLiveStrokeHelper.toDiscarded(objectId) : null;
+        this._liveStrokeSharedPayload = null;
+      }
+      awareness.setLocalState(next);
+    };
+
+    if (this._ydoc && this.isInsideYjsCallback) {
+      this._ydoc.once('afterAllTransactions', removeFromAwareness);
+    } else {
+      removeFromAwareness();
+    }
+  }
+
+  /**
+   * Shows the strokes collaborators are drawing, from the awareness states of the clients in `change`. Runs on every
+   * awareness change, before the throttled callbacks, so a stroke and the cursor at its tip follow each message.
+   */
+  private applyRemoteLiveStrokes(change: { added: number[]; updated: number[]; removed: number[] }): void {
+    const awareness = this._awareness;
+    if (!awareness) {
+      return;
+    }
+    let changed = false;
+    for (const clientId of change.removed) {
+      changed = this.dropRemotePendingOfClient(clientId) || changed;
+    }
+    const states = awareness.getStates();
+    for (const clientIds of [change.added, change.updated]) {
+      for (const clientId of clientIds) {
+        if (clientId !== awareness.clientID) {
+          // One stroke failing to build does not keep the others in the message from being shown.
+          UpmadeEventHelper.callListener(() => {
+            changed = this.applyRemoteLiveStroke(clientId, states.get(clientId)) || changed;
+          }, 'Showing a collaborator\'s stroke');
+        }
+      }
+    }
+    if (changed) {
+      this.remotePendingChanged();
+    }
+  }
+
+  /**
+   * Shows the stroke a collaborator shares in their awareness state, or lets go of the one they stopped sharing.
+   * @returns Whether the shown strokes changed
+   */
+  private applyRemoteLiveStroke(clientId: number, state: Record<string, any> | undefined): boolean {
+    const deferred = this._remotePendingDeferredClients;
+    const wasWaiting = deferred.has(clientId);
+    let isDeferred = false;
+    try {
+      const result = this.applyRemoteLiveStrokeState(clientId, state, wasWaiting);
+      isDeferred = result.isDeferred;
+      return result.changed;
+    } finally {
+      // A collaborator waiting for a build keeps their place in line, as the build reads their latest state. Any other
+      // outcome (built, given up, ended, outdated, ignored) means nothing waits for them any more.
+      if (!isDeferred) {
+        deferred.delete(clientId);
+      }
+    }
+  }
+
+  private applyRemoteLiveStrokeState(clientId: number, state: Record<string, any> | undefined, wasWaiting: boolean): { changed: boolean; isDeferred: boolean } {
+    const done = (changed: boolean) => ({ changed, isDeferred: false });
+    const value = state?.[UPMADE_LIVE_STROKE_FIELD];
+    const currentId = this._remotePendingIdByClient.get(clientId);
+
+    // Most messages only move the cursor: skip a stroke already shown in this version without checking its points.
+    if (currentId !== undefined && value && typeof value === 'object' && value.id === currentId && value.v === this._remotePending.get(currentId)?.version) {
+      return done(false);
+    }
+
+    // A stroke the collaborator gave up goes at once.
+    const discardedId = UpmadeLiveStrokeHelper.parseDiscarded(value);
+    if (discardedId !== null) {
+      let changed = false;
+      if (currentId !== undefined) {
+        this._remotePendingIdByClient.delete(clientId);
+        changed = currentId !== discardedId && this.releaseRemotePending(currentId);
+      }
+      if (this._remotePending.get(discardedId)?.clientId === clientId) {
+        this.forgetRemotePending(discardedId);
+        changed = true;
+      }
+      return done(changed);
+    }
+
+    const payload = UpmadeLiveStrokeHelper.parse(value);
+    let changed = false;
+    if (currentId !== undefined && currentId !== payload?.id) {
+      this._remotePendingIdByClient.delete(clientId);
+      changed = this.releaseRemotePending(currentId);
+    }
+    if (!payload || !this._core) {
+      return done(changed);
+    }
+    // The finished stroke is in the document already (or the ID is taken): what was shared is outdated.
+    if (this._objectsMap?.has(payload.id) || this._idMap.has(payload.id)) {
+      return done(changed);
+    }
+    // The first collaborator to share an ID owns it, whether their stroke is shown or still waits to be built.
+    const shownOwner = this._remotePending.get(payload.id)?.clientId;
+    const owner = shownOwner ?? this.deferredClaimantOf(payload.id);
+    if (owner !== undefined && owner !== clientId) {
+      return done(changed);
+    }
+    // A new stroke counts against the cap with those shown and those waiting to be shown, which keeps the line short too.
+    if (shownOwner === undefined && this._remotePending.size + this.countWaitingNewStrokes(clientId) >= MAX_REMOTE_PENDING_STROKES) {
+      return done(changed);
+    }
+
+    // Building is what costs time; everything above is cheap or proportional to the bytes received. While others
+    // wait for the budget, a new state waits behind them, so one collaborator sending often can not take it all.
+    const othersWaiting = this._remotePendingDeferredClients.size - (wasWaiting ? 1 : 0);
+    const isQueued = !this._isApplyingDeferredRemoteLiveStrokes && othersWaiting > 0;
+    if (isQueued || !this.hasRemotePendingBuildBudget()) {
+      this.deferRemoteLiveStroke(clientId, payload.id);
+      return { changed, isDeferred: true };
+    }
+
+    this.cancelRemotePendingGrace(payload.id);
+    const userId = typeof state?.['user']?.id === 'string' ? state['user'].id : undefined;
+    const started = remotePendingClock();
+    const object = UpmadeLiveStrokeHelper.toPath(this._core, payload, { workspaceId: this._workspaceId, userId }) as unknown as T;
+    const cost = Math.max(0, remotePendingClock() - started);
+    this._remotePendingBuildBudget = Math.max(-REMOTE_PENDING_BUILD_MAX_DEBT_MS, this._remotePendingBuildBudget - cost);
+    this._remotePending.set(payload.id, { object, clientId, version: payload.v, truncated: !!payload.truncated });
+    this._remotePendingIdByClient.set(clientId, payload.id);
+    return done(true);
+  }
+
+  /** Strokes not shown yet that other collaborators wait to have built. */
+  private countWaitingNewStrokes(exceptClientId: number): number {
+    let count = 0;
+    for (const [clientId, strokeId] of this._remotePendingDeferredClients) {
+      if (clientId !== exceptClientId && !this._remotePending.has(strokeId)) {
+        count++;
+      }
+    }
+    return count;
+  }
+
+  /** The collaborator waiting to have a stroke with this ID built, if any. */
+  private deferredClaimantOf(strokeId: string): number | undefined {
+    for (const [clientId, waitingId] of this._remotePendingDeferredClients) {
+      if (waitingId === strokeId) {
+        return clientId;
+      }
+    }
+    return undefined;
+  }
+
+  /** Refills the build budget for the time passed, and tells whether any of it is left. */
+  private hasRemotePendingBuildBudget(): boolean {
+    const now = remotePendingClock();
+    if (this._remotePendingBuildBudgetTime !== null && now > this._remotePendingBuildBudgetTime) {
+      const refill = ((now - this._remotePendingBuildBudgetTime) * REMOTE_PENDING_BUILD_BUDGET_MS) / 1000;
+      this._remotePendingBuildBudget = Math.min(REMOTE_PENDING_BUILD_BUDGET_MS, this._remotePendingBuildBudget + refill);
+    }
+    this._remotePendingBuildBudgetTime = now;
+    return this._remotePendingBuildBudget > 0;
+  }
+
+  /**
+   * Builds a collaborator's stroke later, from their state at that time, once the build budget allows it. A collaborator
+   * already waiting keeps their place.
+   */
+  private deferRemoteLiveStroke(clientId: number, strokeId: string): void {
+    this._remotePendingDeferredClients.set(clientId, strokeId);
+    this.scheduleDeferredRemoteLiveStrokes();
+  }
+
+  private scheduleDeferredRemoteLiveStrokes(): void {
+    if (this._remotePendingDeferredTimeout !== null) {
+      return;
+    }
+    // Until the budget is positive again, and no sooner than the senders' own shortest interval.
+    const wait = Math.max(LIVE_STROKE_MIN_INTERVAL_MS, Math.ceil((-this._remotePendingBuildBudget * 1000) / REMOTE_PENDING_BUILD_BUDGET_MS) + 1);
+    this._remotePendingDeferredTimeout = setTimeout(() => {
+      this._remotePendingDeferredTimeout = null;
+      UpmadeEventHelper.callListener(() => this.applyDeferredRemoteLiveStrokes(), 'Building collaborators\' strokes');
+    }, wait);
+    if (typeof this._remotePendingDeferredTimeout.unref === 'function') {
+      this._remotePendingDeferredTimeout.unref();
+    }
+  }
+
+  /** Builds the deferred strokes, longest waiting first, as far as the budget goes; the others wait for the next turn. */
+  private applyDeferredRemoteLiveStrokes(): void {
+    const awareness = this._awareness;
+    if (!awareness) {
+      this._remotePendingDeferredClients.clear();
+      return;
+    }
+    const states = awareness.getStates();
+    let changed = false;
+    this._isApplyingDeferredRemoteLiveStrokes = true;
+    try {
+      for (const clientId of Array.from(this._remotePendingDeferredClients.keys())) {
+        if (!this._remotePendingDeferredClients.has(clientId)) {
+          continue;
+        }
+        if (!this.hasRemotePendingBuildBudget()) {
+          break;
+        }
+        // One stroke failing to build does not keep the others waiting.
+        UpmadeEventHelper.callListener(() => {
+          changed = this.applyRemoteLiveStroke(clientId, states.get(clientId)) || changed;
+        }, 'Building a collaborator\'s stroke');
+      }
+    } finally {
+      this._isApplyingDeferredRemoteLiveStrokes = false;
+      if (this._remotePendingDeferredClients.size > 0) {
+        this.scheduleDeferredRemoteLiveStrokes();
+      }
+      if (changed) {
+        this.remotePendingChanged();
+      }
+    }
+  }
+
+  private clearDeferredRemoteLiveStrokes(): void {
+    this._remotePendingDeferredClients.clear();
+    if (this._remotePendingDeferredTimeout !== null) {
+      clearTimeout(this._remotePendingDeferredTimeout);
+      this._remotePendingDeferredTimeout = null;
+    }
+  }
+
+  /**
+   * Lets go of a stroke a collaborator stopped sharing. Its finished version normally arrived through Yjs just before
+   * and replaced it already. If not, it is kept for a moment in case that is still on its way, then dropped. Only the
+   * last few of each collaborator are kept that way.
+   * @returns Whether the shown strokes changed: only if an earlier one of the collaborator was dropped for it
+   */
+  private releaseRemotePending(objectId: string): boolean {
+    const entry = this._remotePending.get(objectId);
+    if (!entry || this._remotePendingGraceTimeouts.has(objectId)) {
+      return false;
+    }
+    let changed = false;
+    // Oldest first: timeouts are kept in the order they were added.
+    const waiting = Array.from(this._remotePendingGraceTimeouts.keys()).filter(otherId => this._remotePending.get(otherId)?.clientId === entry.clientId);
+    for (let i = 0; i <= waiting.length - MAX_REMOTE_PENDING_GRACE_PER_CLIENT; i++) {
+      this.forgetRemotePending(waiting[i]);
+      changed = true;
+    }
+    const timeout = setTimeout(() => {
+      this._remotePendingGraceTimeouts.delete(objectId);
+      if (this._remotePending.delete(objectId)) {
+        this.remotePendingChanged();
+      }
+    }, REMOTE_PENDING_GRACE_MS);
+    if (typeof timeout.unref === 'function') {
+      timeout.unref();
+    }
+    this._remotePendingGraceTimeouts.set(objectId, timeout);
+    return changed;
+  }
+
+  private cancelRemotePendingGrace(objectId: string): void {
+    const timeout = this._remotePendingGraceTimeouts.get(objectId);
+    if (timeout !== undefined) {
+      clearTimeout(timeout);
+      this._remotePendingGraceTimeouts.delete(objectId);
+    }
+  }
+
+  /** Forgets a collaborator's stroke, e.g. because the finished stroke arrived. */
+  private forgetRemotePending(objectId: string): void {
+    const entry = this._remotePending.get(objectId);
+    if (!entry) {
+      return;
+    }
+    this._remotePending.delete(objectId);
+    this.cancelRemotePendingGrace(objectId);
+    if (this._remotePendingIdByClient.get(entry.clientId) === objectId) {
+      this._remotePendingIdByClient.delete(entry.clientId);
+    }
+  }
+
+  /** Drops the strokes of a collaborator who left: what they did not finish will not come. */
+  private dropRemotePendingOfClient(clientId: number): boolean {
+    this._remotePendingIdByClient.delete(clientId);
+    this._remotePendingDeferredClients.delete(clientId);
+    let changed = false;
+    for (const [objectId, entry] of this._remotePending) {
+      if (entry.clientId === clientId) {
+        this.forgetRemotePending(objectId);
+        changed = true;
+      }
+    }
+    return changed;
+  }
+
+  /** Rerenders and tells the subscribers of remote object changes (e.g. awareness cursors, which follow stroke tips). */
+  private remotePendingChanged(): void {
+    this.requestRerender();
+    for (const callback of this._objectsChangeCallbacks) {
+      UpmadeEventHelper.callListener(callback, 'Objects change callback');
+    }
   }
 
   /**
@@ -483,6 +1046,14 @@ export class UpmadeObjectMap<T extends UpmadeBaseObject<any>> {
    */
   get totalCount(): number {
     return this.quadtree.size;
+  }
+
+  /**
+   * Changes whenever an object is added or removed, or replaced by another instance (e.g. by a synced update), so data
+   * derived from which objects there are can be kept until it changes. Updating an object in place does not change it.
+   */
+  get revision(): number {
+    return this._idMap.revision;
   }
 
   /**
@@ -653,6 +1224,8 @@ export class UpmadeObjectMap<T extends UpmadeBaseObject<any>> {
           this.removeOrphanedSelectionGroups();
         }
 
+        UpmadeEventHelper.callListener(() => this.applyRemoteLiveStrokes(change), 'Applying collaborators\' strokes');
+
         const now = Date.now();
         const timeSinceLastEmit = now - this._lastAwarenessEmitTime;
 
@@ -698,6 +1271,15 @@ export class UpmadeObjectMap<T extends UpmadeBaseObject<any>> {
 
     // Load objects from Yjs
     this.loadFromYjs();
+
+    // Collaborators who were drawing before this map subscribed: their states never fire 'change'.
+    if (this._awareness && !this._headless) {
+      const awareness = this._awareness;
+      UpmadeEventHelper.callListener(
+        () => this.applyRemoteLiveStrokes({ added: Array.from(awareness.getStates().keys()), updated: [], removed: [] }),
+        'Applying collaborators\' strokes',
+      );
+    }
   }
 
   /**
@@ -739,6 +1321,10 @@ export class UpmadeObjectMap<T extends UpmadeBaseObject<any>> {
     }
 
     const changedKeys = Array.from(event.keysChanged);
+    // A collaborator's finished stroke replaces what they shared while drawing it, and is reported as added.
+    if (this._remotePending.size > 0) {
+      changedKeys.forEach(key => this.forgetRemotePending(key));
+    }
     const objectsToUpdate: any[] = [];
     const selectionGroupsToUpdate: UpmadeSelectionGroup[] = [];
     const objectsToDelete: any[] = [];
@@ -1100,8 +1686,12 @@ export class UpmadeObjectMap<T extends UpmadeBaseObject<any>> {
       return;
     }
 
+    // Pending objects are not in Yjs yet: keep them, e.g. a stroke the user is drawing while a provider syncs.
+    const pendingObjects = Array.from(this._pendingIds, id => this._idMap.get(id)).filter((object): object is T => !!object);
+
     this.quadtree.reset();
     this._idMap.clear();
+    this._pendingIds.clear();
 
     const localUserId = this._core?.user?.id;
     const staleSelectionGroupIds: string[] = [];
@@ -1124,6 +1714,23 @@ export class UpmadeObjectMap<T extends UpmadeBaseObject<any>> {
       this._idMap.set(object.id, object);
     });
 
+    for (const object of pendingObjects) {
+      if (!this._idMap.has(object.id)) {
+        this.quadtree.insert(object);
+        this._idMap.set(object.id, object);
+        this._pendingIds.add(object.id);
+      }
+    }
+    if (this._liveStrokeId && !this._pendingIds.has(this._liveStrokeId)) {
+      this.endLiveStroke(this._liveStrokeId);
+    }
+    // Collaborators' strokes that are in the document now have been finished.
+    for (const objectId of Array.from(this._remotePending.keys())) {
+      if (this._objectsMap.has(objectId)) {
+        this.forgetRemotePending(objectId);
+      }
+    }
+
     // Clean up stale remote selection groups from Yjs
     if (staleSelectionGroupIds.length > 0) {
       this._ydoc!.transact(() => {
@@ -1142,6 +1749,10 @@ export class UpmadeObjectMap<T extends UpmadeBaseObject<any>> {
   reset(): void {
     this.quadtree.reset();
     this._idMap.clear();
+    this._pendingIds.clear();
+    if (this._liveStrokeId) {
+      this.endLiveStroke(this._liveStrokeId, { discarded: true });
+    }
     this.markUndoBoundary();
     this._ydoc?.transact(() => {
       this._objectsMap?.clear();
@@ -1153,15 +1764,29 @@ export class UpmadeObjectMap<T extends UpmadeBaseObject<any>> {
    * The object must have a valid ID. Non-persistable objects (like SelectionBox)
    * are only added to the quadtree, not to Yjs.
    *
+   * With `pending`, the object is only added locally, as one the local user is still making (e.g. a brush
+   * stroke while it is drawn): `update()` changes it locally too, and it reaches Yjs, collaborators and the
+   * undo history only when `commit()` writes it. This keeps the many intermediate states of a gesture out
+   * of the document and its persisted updates. `discard()` and `remove()` drop it without a Yjs write.
+   *
    * @param object - The object to insert; must have a valid `id` property
+   * @param options - Optional settings for the insertion
+   * @param options.pending - If `true`, keeps the object local until `commit()` is called
    * @returns `true` if the object was successfully inserted, `false` if the object has no ID
    */
-  insert(object: T): boolean {
+  insert(object: T, options: { pending?: boolean } = {}): boolean {
     if (!object.id) {
       return false;
     }
     this.quadtree.insert(object);
     this._idMap.set(object.id, object);
+
+    if (options.pending) {
+      this._pendingIds.add(object.id);
+      this.startLiveStroke(object);
+      this.requestRerender();
+      return true;
+    }
 
     if (this._objectsMap && this.isPersistable(object)) {
       const serialized = object.serialize();
@@ -1175,6 +1800,47 @@ export class UpmadeObjectMap<T extends UpmadeBaseObject<any>> {
   }
 
   /**
+   * Writes an object inserted with `insert(object, { pending: true })` to Yjs in its current state. Like a
+   * regular `insert()`, the write starts a new undo step; close it with `stopUndoCapturing()` once the gesture
+   * is done.
+   *
+   * @param objectId - The ID of the pending object
+   * @returns `true` if the object was pending and has been written, `false` if it is not pending (never was,
+   *          already committed, or discarded or removed in the meantime)
+   */
+  commit(objectId: string): boolean {
+    if (!this._pendingIds.delete(objectId)) {
+      return false;
+    }
+    const object = this._idMap.get(objectId);
+    if (!object) {
+      this.endLiveStroke(objectId);
+      return false;
+    }
+
+    if (this._objectsMap && this.isPersistable(object)) {
+      const serialized = object.serialize();
+      this.markUndoBoundary();
+      this._ydoc?.transact(() => {
+        this._objectsMap?.set(object.id, serialized);
+      }, this.writeOrigin);
+    }
+    // After the write, so collaborators get the finished object before the shared one goes.
+    this.endLiveStroke(objectId);
+
+    return true;
+  }
+
+  /**
+   * Whether an object was inserted with `insert(object, { pending: true })` and has not been committed yet.
+   *
+   * @param objectId - The ID of the object
+   */
+  isPending(objectId: string): boolean {
+    return this._pendingIds.has(objectId);
+  }
+
+  /**
    * Updates an existing object in both the local quadtree and the Yjs objects map.
    * The object must already exist in the map. Supports temporary updates that can
    * be consolidated later (e.g., for incremental text input).
@@ -1184,6 +1850,8 @@ export class UpmadeObjectMap<T extends UpmadeBaseObject<any>> {
    * @param options.temporary - If `true`, marks this as a temporary change that can be consolidated
    *                            with other temporary changes into a single undo step
    * @returns `true` if the object was successfully updated, `false` if the object doesn't exist or has no ID
+   *
+   * A pending object (see `insert()`) is only updated locally; `commit()` writes its latest state.
    */
   update(object: T, options: { temporary?: boolean; skipReindex?: boolean } = {}): boolean {
     if (!object.id) {
@@ -1194,12 +1862,20 @@ export class UpmadeObjectMap<T extends UpmadeBaseObject<any>> {
       return false;
     }
     const localOnly = this._localOnlyDepth > 0;
-    if (localOnly || options.skipReindex) {
+    const pending = this._pendingIds.has(object.id);
+    if (localOnly || pending || options.skipReindex) {
       this.quadtree.update(object);
     } else {
       this.quadtree.reindex(object);
     }
     this._idMap.set(object.id, object);
+
+    if (pending) {
+      // Written by commit(). Without a Yjs write there is no observer to rerender.
+      this.liveStrokeChanged(object.id);
+      this.requestRerender();
+      return true;
+    }
 
     if (localOnly) {
       // Remember agent changes that still have to be written when the action commits.
@@ -1239,10 +1915,13 @@ export class UpmadeObjectMap<T extends UpmadeBaseObject<any>> {
     }
     this.markUndoBoundary();
     for (const object of objectsToRemove) {
+      const persistable = this.isPersistable(object);
       this.quadtree.remove(o => o.id === object.id);
       this._idMap.delete(object.id);
+      this._pendingIds.delete(object.id);
+      this.endLiveStroke(object.id, { discarded: true });
 
-      if (this._objectsMap && this.isPersistable(object)) {
+      if (this._objectsMap && persistable) {
         const routed = this.routedOrigin(object.id);
         if (routed && this._transactionDepth > 0) {
           this._deferredRoutedWrites.set(object.id, routed);
@@ -1263,6 +1942,7 @@ export class UpmadeObjectMap<T extends UpmadeBaseObject<any>> {
    * the half-made object back), the deletion joins the still open undo step that recorded the
    * object's insertion. Yjs never restores what was created and deleted in the same step. If that
    * step holds nothing else, it is dropped, so the next undo reverts the user's previous action.
+   * A pending object (see `insert()`) was never written, so it is only removed locally.
    *
    * @param objectId - The ID of the object to discard
    */
@@ -1272,9 +1952,12 @@ export class UpmadeObjectMap<T extends UpmadeBaseObject<any>> {
     }
     this.quadtree.remove(o => o.id === objectId);
     this._idMap.delete(objectId);
+    this._pendingIds.delete(objectId);
     if (this._localActiveDrawingObjectId === objectId) {
-      this._localActiveDrawingObjectId = null;
+      // Before the stroke ends, so both changes go out in one awareness message.
+      this.setActiveDrawingObject(null);
     }
+    this.endLiveStroke(objectId, { discarded: true });
 
     if (this._objectsMap?.has(objectId)) {
       const undoManager = this._undoManager;
@@ -1315,6 +1998,17 @@ export class UpmadeObjectMap<T extends UpmadeBaseObject<any>> {
   }
 
   /**
+   * Checks whether any object in the map satisfies a predicate, stopping at the first match.
+   * Cheaper than `filter()` or `allObjects()` when only the existence of an object matters.
+   *
+   * @param predicate - A function that returns `true` for a matching object
+   * @returns `true` if at least one object matches, `false` otherwise
+   */
+  some(predicate: (object: T) => boolean): boolean {
+    return this.quadtree.some(predicate);
+  }
+
+  /**
    * Returns all objects stored in the quadtree.
    *
    * @returns An array containing all objects in the map
@@ -1342,13 +2036,19 @@ export class UpmadeObjectMap<T extends UpmadeBaseObject<any>> {
 
   /**
    * Determines whether an object should be persisted to the Yjs document.
-   * Certain objects like SelectionBox are transient and should not be synced.
+   * Certain objects like SelectionBox are transient and should not be synced, and pending
+   * objects are not written until they are committed.
    *
    * @param object - The object to check for persistability
    * @returns `true` if the object should be persisted, `false` otherwise
    */
   private isPersistable(object: T): boolean {
     if (object instanceof UpmadeSelectionBox) {
+      return false;
+    }
+
+    // Written by commit() once the local user has finished making it.
+    if (this._pendingIds.has(object.id)) {
       return false;
     }
 
@@ -1788,14 +2488,18 @@ export class UpmadeObjectMap<T extends UpmadeBaseObject<any>> {
    * objects, undo manager, or quadtree. Tears down old awareness subscriptions,
   /**
    * Destroys the object map and releases all resources.
-   * This removes all observers, destroys the undo manager, disconnects all providers,
-   * and destroys the Yjs document. After calling this, the object map cannot be used.
+   * Callbacks registered with `onBeforeDestroy()` run first, then pending objects that are left are committed. Then
+   * this removes all observers, destroys the undo manager,
+   * disconnects all providers, and destroys the Yjs document. After calling this, the object map cannot be used.
    */
   destroy(): void {
-    // Let owners (e.g. running agentic actions) clean up while the map is still usable
+    // Let owners (e.g. running agentic actions, a brush stroke being drawn) finish while the map is still usable
     const beforeDestroyCallbacks = this._beforeDestroyCallbacks;
     this._beforeDestroyCallbacks = [];
     beforeDestroyCallbacks.forEach(callback => UpmadeEventHelper.callListener(callback, 'onBeforeDestroy callback'));
+
+    // Keep what the local user was still making and no owner finished, as it was so far.
+    Array.from(this._pendingIds).forEach(id => this.commit(id));
 
     // Destroy agent histories
     this._agents.forEach(agent => agent.undoManager.destroy());
@@ -1803,6 +2507,20 @@ export class UpmadeObjectMap<T extends UpmadeBaseObject<any>> {
     this._originStack = [];
     this._localOnlyDepth = 0;
     this._localActiveDrawingObjectId = null;
+    this._pendingIds.clear();
+    this._liveStrokeId = null;
+    this._liveStrokePayload = null;
+    this._liveStrokeSharedPayload = null;
+    this._liveStrokeStash.clear();
+    if (this._liveStrokeShareTimeout !== null) {
+      clearTimeout(this._liveStrokeShareTimeout);
+      this._liveStrokeShareTimeout = null;
+    }
+    this._remotePendingGraceTimeouts.forEach(timeout => clearTimeout(timeout));
+    this._remotePendingGraceTimeouts.clear();
+    this.clearDeferredRemoteLiveStrokes();
+    this._remotePending.clear();
+    this._remotePendingIdByClient.clear();
 
     // Unobserve the objects map
     if (this._objectsMap && this._objectsObserver) {

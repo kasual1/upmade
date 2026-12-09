@@ -125,6 +125,13 @@ const TITLEBAR_CONTROL_KEYS = new Set(['Enter', ' ', 'Spacebar', 'Tab', 'ArrowLe
  */
 const IMAGE_SHADOW_MAX_SCALE = 1;
 
+/**
+ * After a render, the objects in the viewport are checked for changes once this many milliseconds have passed, so
+ * renders in quick succession (a pinch, a drag, a stroke) share one check. The check queries and sorts the objects in
+ * the viewport again, which is too much work for every frame on a board with many objects.
+ */
+const OBJECTS_IN_VIEWPORT_CHECK_DELAY_MS = 100;
+
 @Component({
   tag: 'upmade-engine',
   styleUrl: 'upmade-engine.css',
@@ -534,10 +541,10 @@ export class UpmadeEngine implements UpmadeEngineHost {
   /** Emitted when the undo/redo state changes, providing current undo availability. */
   @Event() undoStateChange!: EventEmitter<UpmadeUndoState>;
 
-  /** Emitted when the set of objects visible in the current viewport changes (e.g., after pan or zoom). */
+  /** Emitted when the set of objects visible in the current viewport changes (e.g., after pan or zoom), or the canvas gets its first or loses its last object. Reported shortly after a change, not on every frame. */
   @Event() objectsInViewportChange!: EventEmitter<ObjectsInViewportChangeEvent>;
 
-  /** Emitted when the viewport position, scale, or dimensions change (e.g., after pan, zoom, or resize). */
+  /** Emitted when the viewport position, scale, or dimensions change (e.g., after pan, zoom, or resize). Not emitted for the initial viewport. */
   @Event() viewportChange!: EventEmitter<UpmadeViewportState>;
 
   /** Emitted when the awareness state changes (remote user cursors, presence). */
@@ -1306,6 +1313,15 @@ export class UpmadeEngine implements UpmadeEngineHost {
   }
 
   /**
+   * Returns whether the canvas holds any objects, not counting the selection UI (selection groups and boxes).
+   * Cheaper than `getAllObjects()` when only that matters: it stops at the first object.
+   */
+  @Method()
+  async hasObjects(): Promise<boolean> {
+    return this.core.store.hasContentObjects;
+  }
+
+  /**
    * Adds a new object to the canvas. The object will be assigned an ID, core reference, and z-index automatically.
    * @param object - The object instance to add.
    * @returns The added object.
@@ -1740,7 +1756,7 @@ export class UpmadeEngine implements UpmadeEngineHost {
 
   /**
    * Describes the elements inside an object's content that match a CSS selector, in document order.
-   * The object must be mounted, which it is while it is in or near the viewport.
+   * The object must be mounted, which an iframe object is until it is removed, also outside the viewport.
    * @param objectId - The object ID.
    * @param selector - A CSS selector, e.g. `'button'` or `'[data-upmade-id]'`.
    * @param limit - Maximum number of elements, 1 to 500. Defaults to 100.
@@ -2691,13 +2707,25 @@ export class UpmadeEngine implements UpmadeEngineHost {
   private _assetStorageConfigRevision: number = 0;
   private _workspacesRevision: number = 0;
   /** Embedded objects rendered by the previous render, by id, so they can be unmounted even after they were deleted. */
-  private _previousVisibleDynamicObjects: Map<string, { unmount(): void }> = new Map();
+  private _previousRenderedEmbeddedObjects: Map<string, { unmount(): void }> = new Map();
+  /** The id of the iframe object in each slot of the iframe layer, `null` for a free slot, see `renderObjects`. */
+  private _iframeSlots: (string | null)[] = [];
+  /** The iframe objects of the workspace, kept until an object is added, removed or replaced, see `getIframeObjects`. */
+  private _iframeObjectsCache: { objects: unknown; revision: number; iframeObjects: UpmadeIframeObject[] } | null = null;
   private _revealedImageKeys: Set<string> = new Set();
   /** Owners whose titlebar plays the appear animation with them, see `resolveAppearingTitlebarOwners`. */
   private _appearingTitlebarOwners: Set<string> = new Set();
   private _sceneBootstrapOpacity: number = 1;
   private _sceneBootstrapTransitionEnabled: boolean = false;
   private _sceneBootstrapTransitionTimer: ReturnType<typeof setTimeout> | null = null;
+  /** The viewport `viewportChange` reported last, or the initial one; `null` before the first render. */
+  private _reportedViewport: UpmadeViewportState | null = null;
+  /** Ids of the objects `objectsInViewportChange` reported last, in order. */
+  private _reportedObjectsInViewportIds: string[] = [];
+  /** Whether there were objects besides the selection UI when `objectsInViewportChange` reported last. */
+  private _reportedHasObjects: boolean = false;
+  /** The pending check of the objects in the viewport, see `scheduleObjectsInViewportCheck()`. */
+  private _objectsInViewportCheckTimer: ReturnType<typeof setTimeout> | null = null;
   private readonly _defaultUndoState: UpmadeUndoState = {
     canUndo: false,
     canRedo: false,
@@ -2917,6 +2945,7 @@ export class UpmadeEngine implements UpmadeEngineHost {
     // Stop agentic actions first, while their objects and workspace still exist.
     this.core.agenticActionManager.cleanup();
     this.throttledPointerMoveMulti.cancel();
+    this.cancelObjectsInViewportCheck();
     window.visualViewport?.removeEventListener('resize', this.handleVisualViewportResize);
     this._revealedImageKeys.clear();
     this.core.objectAppearManager.clear();
@@ -2927,7 +2956,7 @@ export class UpmadeEngine implements UpmadeEngineHost {
       this._sceneBootstrapTransitionTimer = null;
     }
 
-    // Unmount all remaining dynamic objects
+    // Unmount all remaining dynamic objects, and the embedded objects the last render mounted, e.g. every iframe object
     if (this.core.store.allObjects) {
       this.core.store.allObjects.forEach(object => {
         if (object instanceof UpmadeDynamicObject) {
@@ -2935,6 +2964,10 @@ export class UpmadeEngine implements UpmadeEngineHost {
         }
       });
     }
+    this._previousRenderedEmbeddedObjects.forEach(object => object.unmount());
+    this._previousRenderedEmbeddedObjects.clear();
+    this._iframeSlots = [];
+    this._iframeObjectsCache = null;
 
     // Clear cursor position and agents in awareness before destroying
     this.core.store.objects?.clearCursorPosition();
@@ -3452,9 +3485,69 @@ export class UpmadeEngine implements UpmadeEngineHost {
     });
   }
 
+  /**
+   * Emits `objectsInViewportChange` if the objects in the viewport, or whether there are any objects at all, differ
+   * from what it reported last. Renders run this check shortly afterwards; call it to report a change right away.
+   */
   emitObjectsInViewportChange() {
+    this.cancelObjectsInViewportCheck();
     const visibleObjects = this.core.store.objectsInViewport;
+    const hasObjects = this.core.store.hasContentObjects;
+    const reportedIds = this._reportedObjectsInViewportIds;
+    const isUnchanged =
+      hasObjects === this._reportedHasObjects &&
+      visibleObjects.length === reportedIds.length &&
+      visibleObjects.every((object, index) => object.id === reportedIds[index]);
+    if (isUnchanged) {
+      return;
+    }
+    this._reportedObjectsInViewportIds = visibleObjects.map(object => object.id);
+    this._reportedHasObjects = hasObjects;
     this.objectsInViewportChange.emit(visibleObjects);
+  }
+
+  /** Runs `emitObjectsInViewportChange()` shortly, unless a run is already due. */
+  private scheduleObjectsInViewportCheck(): void {
+    if (this._objectsInViewportCheckTimer !== null) {
+      return;
+    }
+    this._objectsInViewportCheckTimer = setTimeout(() => {
+      this._objectsInViewportCheckTimer = null;
+      this.emitObjectsInViewportChange();
+    }, OBJECTS_IN_VIEWPORT_CHECK_DELAY_MS);
+  }
+
+  private cancelObjectsInViewportCheck(): void {
+    if (this._objectsInViewportCheckTimer !== null) {
+      clearTimeout(this._objectsInViewportCheckTimer);
+      this._objectsInViewportCheckTimer = null;
+    }
+  }
+
+  /**
+   * Emits `viewportChange` if the viewport differs from what it reported last. The first call only records the
+   * initial viewport.
+   * @returns Whether the viewport changed since the previous call
+   */
+  private reportViewportChange(): boolean {
+    this.core.store.state.hasViewportChanged = false;
+    const viewport = this.viewport.getViewport();
+    const reported = this._reportedViewport;
+    if (
+      reported !== null &&
+      viewport.translateX === reported.translateX &&
+      viewport.translateY === reported.translateY &&
+      viewport.scale === reported.scale &&
+      viewport.width === reported.width &&
+      viewport.height === reported.height
+    ) {
+      return false;
+    }
+    this._reportedViewport = viewport;
+    if (reported !== null) {
+      this.viewportChange.emit(viewport);
+    }
+    return true;
   }
 
   private _registerStateChangeListeners() {
@@ -3502,6 +3595,80 @@ export class UpmadeEngine implements UpmadeEngineHost {
       return 'object object--image';
     }
     return 'object';
+  }
+
+  /**
+   * Every iframe object of the workspace, in store order, and any other in the viewport. The workspace is only searched
+   * when an object was added, removed or replaced since the last search (see `UpmadeObjectMap.revision`), not while
+   * the viewport moves.
+   */
+  private getIframeObjects(visibleObjects: UpmadeBaseObject<any>[]): UpmadeIframeObject[] {
+    const objects = this.core.store.objects;
+    const cache = this._iframeObjectsCache;
+    const iframeObjects =
+      cache && cache.objects === objects && cache.revision === objects.revision
+        ? cache.iframeObjects
+        : (objects.filter(object => object instanceof UpmadeIframeObject) as UpmadeIframeObject[]);
+    this._iframeObjectsCache = { objects, revision: objects.revision, iframeObjects };
+
+    const ids = new Set(iframeObjects.map(object => object.id));
+    const others = visibleObjects.filter((object): object is UpmadeIframeObject => object instanceof UpmadeIframeObject && !ids.has(object.id));
+    return others.length > 0 ? [...iframeObjects, ...others] : iframeObjects;
+  }
+
+  /**
+   * Renders the objects: every iframe object, in the viewport or not, in a layer of its own, then the other objects in
+   * the viewport.
+   *
+   * A browser discards the document of an iframe that leaves the DOM or moves within it, and loads it from scratch when
+   * it is back: its scripts run again and the state of its page is lost. So iframes are not culled, and each one is
+   * rendered in a slot of its own that never moves: a keyed list moves its nodes when items come and go at both of its
+   * ends, as the culled objects do while the viewport moves. The layer is the first child of the origin, so it never
+   * moves either. The layer and its slots have no box (`display: contents`), so iframes are positioned like the other
+   * objects and stacked with them by their `z-index`. On equal `z-index` they paint below the others, as a group must
+   * paint above its tied top member (see `UpmadeZOrderHelper.compareStackOrder`).
+   *
+   * Iframes outside the viewport are inert, so they can't take focus or be found in the page, which would scroll the
+   * canvas to them. Inert doesn't take focus from an iframe that has it; `componentDidRender` does.
+   */
+  private renderObjects(visibleObjects: UpmadeBaseObject<any>[], iframeObjects: UpmadeIframeObject[], renderObject: (object: UpmadeBaseObject<any>) => unknown) {
+    const visibleIds = new Set(visibleObjects.map(object => object.id));
+    return [
+      <div key="upmade-iframe-layer" class="upmade-iframe-layer">
+        {this.assignIframeSlots(iframeObjects).map((object, index) => (
+          <div key={`upmade-iframe-slot-${index}`} class="upmade-iframe-slot" inert={!!object && !visibleIds.has(object.id)}>
+            {object && renderObject(object)}
+          </div>
+        ))}
+      </div>,
+      ...visibleObjects.filter(object => !(object instanceof UpmadeIframeObject)).map(renderObject),
+    ];
+  }
+
+  /**
+   * The iframe object in each slot of the iframe layer, `null` in a free slot (see `renderObjects`). An iframe object
+   * keeps its slot until it is removed; a new one takes the first free slot.
+   */
+  private assignIframeSlots(iframeObjects: UpmadeIframeObject[]): (UpmadeIframeObject | null)[] {
+    const objectsById = new Map(iframeObjects.map(object => [object.id, object]));
+    const slots = this._iframeSlots.map(id => (id !== null && objectsById.has(id) ? id : null));
+    const slotted = new Set(slots);
+    let freeSlot = 0;
+    iframeObjects.forEach(object => {
+      if (slotted.has(object.id)) {
+        return;
+      }
+      while (freeSlot < slots.length && slots[freeSlot] !== null) {
+        freeSlot++;
+      }
+      slots[freeSlot] = object.id;
+    });
+    // Only free slots at the end are dropped: dropping one in between would move the iframes after it to other slots.
+    while (slots.length > 0 && slots[slots.length - 1] === null) {
+      slots.pop();
+    }
+    this._iframeSlots = slots;
+    return slots.map(id => (id === null ? null : objectsById.get(id)!));
   }
 
   /** Jumps the running appear animations to their end. */
@@ -3665,6 +3832,15 @@ export class UpmadeEngine implements UpmadeEngineHost {
     return true;
   }
 
+  componentDidRender() {
+    // An iframe that leaves the viewport keeps focus it has, although its slot is now inert (see `renderObjects`): the
+    // keys would go to its hidden page instead of the canvas. So it gives the focus back.
+    const focused = this.host.shadowRoot?.activeElement as HTMLElement | null | undefined;
+    if (focused?.tagName === 'IFRAME' && focused.closest('.upmade-iframe-slot[inert]')) {
+      focused.blur();
+    }
+  }
+
   render() {
     if (!this.viewport) {
       return <Host></Host>;
@@ -3681,6 +3857,9 @@ export class UpmadeEngine implements UpmadeEngineHost {
     const titlebarMetrics = titlebarManager.getMetrics(computedStyle);
     // Titlebars hang above their objects, so the render query is widened while titlebars are configured.
     const visibleObjects = this.core.store.getObjectsInViewport(titlebarManager.getCullingPadding(titlebarMetrics));
+    // Plus the strokes collaborators are drawing. They are not workspace objects: no titlebars, appear animation or input.
+    const renderedObjects = this.core.store.withRemotePendingObjects(visibleObjects);
+    const isRemotePending = (object: UpmadeBaseObject<any>) => renderedObjects !== visibleObjects && this.core.store.objects.isRemotePending(object.id);
     // Objects that app code or agents just inserted, with their stagger index.
     const appear = this.core.objectAppearManager.resolve(
       visibleObjects,
@@ -3699,7 +3878,7 @@ export class UpmadeEngine implements UpmadeEngineHost {
       : UPMADE_ROTATION_HANDLE_DISTANCE;
 
     const getObjectWrapperPointerEvents = (object: UpmadeBaseObject<any>): 'none' | 'auto' => {
-      if (this.core.store.state.isScaling) {
+      if (this.core.store.state.isScaling || isRemotePending(object)) {
         return 'none';
       }
 
@@ -3735,18 +3914,21 @@ export class UpmadeEngine implements UpmadeEngineHost {
       return 'auto';
     };
 
-    // Track visible dynamic objects and unmount culled ones
-    const currentVisibleDynamicObjects = new Map<string, { unmount(): void }>();
-    visibleObjects.forEach(object => {
+    // Iframe objects are rendered wherever they are, so they stay mounted until they are removed (see `renderObjects`).
+    // Other embedded objects are rendered, and mounted, while they are in the viewport.
+    const iframeObjects = this.getIframeObjects(visibleObjects);
+    const renderedEmbeddedObjects = new Map<string, { unmount(): void }>();
+    [...iframeObjects, ...visibleObjects].forEach(object => {
       if (ObjectHelper.isUpmadeEmbeddedObject(object)) {
-        currentVisibleDynamicObjects.set(object.id, object);
+        renderedEmbeddedObjects.set(object.id, object);
       }
     });
 
-    // Unmount dynamic objects that left the viewport. Objects that were deleted without being unmounted, e.g. by
-    // undo or a collaborator, are no longer in the store, so the instance from the previous render is unmounted.
-    this._previousVisibleDynamicObjects.forEach((previous, id) => {
-      if (!currentVisibleDynamicObjects.has(id)) {
+    // Unmount embedded objects that are no longer rendered: those that left the viewport and those that were removed.
+    // Objects that were deleted without being unmounted, e.g. by undo or a collaborator, are no longer in the store,
+    // so the instance from the previous render is unmounted.
+    this._previousRenderedEmbeddedObjects.forEach((previous, id) => {
+      if (!renderedEmbeddedObjects.has(id)) {
         const object = this.core.store.objects.findById(id) ?? previous;
         if (object && ObjectHelper.isUpmadeEmbeddedObject(object)) {
           object.unmount();
@@ -3755,16 +3937,13 @@ export class UpmadeEngine implements UpmadeEngineHost {
     });
 
     // Update tracking set for next render
-    this._previousVisibleDynamicObjects = currentVisibleDynamicObjects;
+    this._previousRenderedEmbeddedObjects = renderedEmbeddedObjects;
 
     this.core.cursorManager.applyCursor();
 
-    if (this.core.store.state.hasViewportChanged) {
-      this.viewportChange.emit(this.viewport.getViewport());
-      if (this.core.store.totalObjectCount > 0) {
-        this.emitObjectsInViewportChange();
-      }
-    }
+    // Every render can change what is visible: the viewport, or objects that were added, removed, moved or resized.
+    const hasViewportChanged = this.reportViewportChange();
+    this.scheduleObjectsInViewportCheck();
 
     return (
       <Host>
@@ -3784,7 +3963,7 @@ export class UpmadeEngine implements UpmadeEngineHost {
             <div>PointerCount: {this.core.store.state.pointers.size}</div>
             <div>Scale: {this.core.store.state?.scale}</div>
             <div>ActiveTool: {this.core.store.state?.activeTool?.name}</div>
-            <div>HasViewportChanged: {this.core.store.state?.hasViewportChanged ? 'true' : 'false'}</div>
+            <div>HasViewportChanged: {hasViewportChanged ? 'true' : 'false'}</div>
             <div>IsEnabled: {this.core.store.state?.isEnabled ? 'true' : 'false'}</div>
             <div>IsScaling: {this.core.store.state?.isScaling ? 'true' : 'false'}</div>
             <div>IsPanning: {this.core.store.state?.isPanning ? 'true' : 'false'}</div>
@@ -3817,7 +3996,7 @@ export class UpmadeEngine implements UpmadeEngineHost {
             willChange: this._sceneBootstrapTransitionEnabled ? 'opacity' : undefined,
           }}
         >
-          {visibleObjects?.map(object => {
+          {this.renderObjects(renderedObjects, iframeObjects, object => {
             const { multiplied: effectiveOpacity, overridden: effectiveOpacityString } = this.getObjectEffectiveOpacity(object);
 
             return (
@@ -3857,7 +4036,7 @@ export class UpmadeEngine implements UpmadeEngineHost {
                       position: 'absolute',
                       transform: object.rotationDegrees !== 0 ? `rotate(${object.rotationDegrees}deg)` : undefined,
                       transformOrigin: object.rotationDegrees !== 0 ? `${object.totalWidth / 2}px ${object.totalHeight / 2}px` : undefined,
-                      pointerEvents: object.markedForRemoval ? 'none' : 'auto',
+                      pointerEvents: object.markedForRemoval || isRemotePending(object) ? 'none' : 'auto',
                       overflow: 'visible',
                     }}
                     viewBox={object?.viewBox}
