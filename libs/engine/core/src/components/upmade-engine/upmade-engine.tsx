@@ -2109,7 +2109,9 @@ export class UpmadeEngine implements UpmadeEngineHost {
   }
 
   private getWorkspaceExportMode(): WorkspaceExportMode {
-    return this.core.assetResolver.hasRemoteProvider ? 'lightweight' : 'portable';
+    // Lightweight exports reference assets by id only, which works when they were uploaded. With no
+    // remote that receives uploads (none, or only read-only ones), embed the bytes instead.
+    return this.core.assetResolver.hasRemoteUploadProvider ? 'lightweight' : 'portable';
   }
 
   private async collectPortableAssets(serializedObjects?: unknown[]): Promise<Record<string, string>> {

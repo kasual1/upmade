@@ -5,6 +5,9 @@ import { UpmadeBaseObject } from './base-object.class';
 import { UpmadeMathHelper } from '../../helpers/math.helper';
 import { UpmadeObjectExportContext, UpmadeObjectExportFormat } from '../../interfaces/object-export.interface';
 
+/** Longest wait between two transient resolve retries of an image. */
+const MAX_TRANSIENT_RETRY_DELAY_MS = 8_000;
+
 /**
  * Configuration options for creating an UpmadeImage instance.
  */
@@ -146,6 +149,15 @@ export class UpmadeImage extends UpmadeBaseObject<HTMLImageElement> {
   transientRetryStartedAt: number | null = null;
 
   /**
+   * Number of transient failures in the current retry chain. Drives the
+   * exponential backoff between transient retries (250ms, 500ms, 1s, ...
+   * up to 8s), so an unreachable remote is not polled every 250ms. Reset
+   * on success and on definitive miss. Not serialized into the Yjs
+   * document.
+   */
+  transientRetryAttempts: number = 0;
+
+  /**
    * Creates a new UpmadeImage instance.
    * @param config - Optional configuration object to initialize image properties
    *                 including assetId, src, position (x, y), translation, and scale.
@@ -232,6 +244,7 @@ export class UpmadeImage extends UpmadeBaseObject<HTMLImageElement> {
     delete plain.loadState;
     delete plain.loadAttempts;
     delete plain.transientRetryStartedAt;
+    delete plain.transientRetryAttempts;
     return plain;
   }
 
@@ -252,6 +265,7 @@ export class UpmadeImage extends UpmadeBaseObject<HTMLImageElement> {
       this.loadState = previous.loadState;
       this.loadAttempts = previous.loadAttempts;
       this.transientRetryStartedAt = previous.transientRetryStartedAt;
+      this.transientRetryAttempts = previous.transientRetryAttempts;
     }
   }
 
@@ -266,11 +280,11 @@ export class UpmadeImage extends UpmadeBaseObject<HTMLImageElement> {
    *    image is marked permanently `'error'` for the remainder of the
    *    page load to avoid hammering an unavailable backend; a full
    *    reload (which constructs a fresh instance) grants a new budget.
-   *  - Transient failure (network blip, resolver init in flight, ...):
-   *    does NOT consume the attempt budget. Retries continue with the
-   *    same exponential backoff up to
-   *    {@link maxTransientRetryDurationMs} of wall-clock time, after
-   *    which the image is marked `'error'`.
+   *  - Transient failure (network blip, asset not uploaded yet by a
+   *    peer, resolver init in flight, ...): does NOT consume the attempt
+   *    budget. Retries back off exponentially (250ms doubling up to 8s)
+   *    for up to {@link maxTransientRetryDurationMs} of wall-clock time,
+   *    after which the image is marked `'error'`.
    */
   ensureResolved(): void {
     if (this.loadState === 'loading' || this.loadState === 'ready') return;
@@ -283,7 +297,6 @@ export class UpmadeImage extends UpmadeBaseObject<HTMLImageElement> {
     }
 
     this.loadState = 'loading';
-    const attemptIndex = this.loadAttempts; // backoff base only; bumped on real misses
     this._core.assetResolver
       .resolve(this.assetId)
       .then(url => {
@@ -291,6 +304,7 @@ export class UpmadeImage extends UpmadeBaseObject<HTMLImageElement> {
         this.loadState = 'ready';
         // Reset transient retry tracking on success.
         this.transientRetryStartedAt = null;
+        this.transientRetryAttempts = 0;
         this._core?.rerender();
       })
       .catch(err => {
@@ -300,6 +314,7 @@ export class UpmadeImage extends UpmadeBaseObject<HTMLImageElement> {
           // Definitive miss resets the transient deadline so a later
           // transient retry chain (post-recovery) starts fresh.
           this.transientRetryStartedAt = null;
+          this.transientRetryAttempts = 0;
           const attemptsExhausted = this.loadAttempts >= this.maxLoadAttempts;
           console.warn(
             `[UpmadeImage] Asset ${this.assetId} not found ` +
@@ -311,7 +326,7 @@ export class UpmadeImage extends UpmadeBaseObject<HTMLImageElement> {
             this._core?.rerender();
             return;
           }
-          this.scheduleRetry(this.loadAttempts);
+          this.scheduleRetry(Math.min(2000, 250 * Math.pow(2, this.loadAttempts - 1)));
           return;
         }
 
@@ -334,23 +349,20 @@ export class UpmadeImage extends UpmadeBaseObject<HTMLImageElement> {
           this._core?.rerender();
           return;
         }
-        // Use the existing attempt count as the backoff base. Transient
-        // retries do not increment loadAttempts, so the backoff remains
-        // bounded at the first step (250ms) until a real miss happens.
-        this.scheduleRetry(attemptIndex + 1);
+        this.transientRetryAttempts += 1;
+        this.scheduleRetry(
+          Math.min(MAX_TRANSIENT_RETRY_DELAY_MS, 250 * Math.pow(2, this.transientRetryAttempts - 1)),
+        );
       });
   }
 
   /**
-   * Schedules a retry of {@link ensureResolved} with a small exponential
-   * backoff. The backoff base is the current attempt index so successive
-   * definitive misses ramp up gradually.
+   * Schedules a retry of {@link ensureResolved} after `backoffMs`.
    */
-  private scheduleRetry(attemptBase: number): void {
+  private scheduleRetry(backoffMs: number): void {
     // Reset to 'idle' so the next call (or scheduled tick) is allowed to
     // proceed past the early-return guard in ensureResolved().
     this.loadState = 'idle';
-    const backoffMs = Math.min(2000, 250 * Math.pow(2, Math.max(0, attemptBase - 1)));
     setTimeout(() => {
       if (this.loadState === 'idle') {
         this.ensureResolved();

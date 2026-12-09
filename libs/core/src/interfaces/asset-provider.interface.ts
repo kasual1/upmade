@@ -41,6 +41,15 @@ export interface IAssetStorageProvider {
   readonly name: string;
 
   /**
+   * Whether the resolver uploads assets to this provider. A remote
+   * provider with `canUpload: false` is read-only: assets are resolved
+   * from it, but new assets are never queued for it (e.g. a guest who
+   * can view shared assets but has no session to upload with).
+   * Defaults to `true`.
+   */
+  readonly canUpload?: boolean;
+
+  /**
    * Initializes the provider. Called once by the resolver before first use.
    * Local providers typically open an IDB connection here; remote providers
    * may perform a health check or no-op.
@@ -63,6 +72,11 @@ export interface IAssetStorageProvider {
   /**
    * Persists the given bytes and returns the resulting asset descriptor.
    * If `metadata.id` is provided, the provider MUST use that id.
+   *
+   * Remote providers should reject with an `AssetRequestError` (or any
+   * error with a numeric `status`) when the remote answers with an HTTP
+   * error, so the resolver can tell failures worth retrying from ones
+   * that are not (see `getAssetRequestRetryPolicy`).
    */
   put(blob: Blob, metadata: UpmadeAssetPutMetadata): Promise<UpmadeAsset>;
 

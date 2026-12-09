@@ -3,16 +3,18 @@ import {
   Body,
   Controller,
   Delete,
+  Get,
   HttpCode,
   Param,
   Post,
   Req,
+  Res,
   UploadedFile,
   UseGuards,
   UseInterceptors,
 } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
-import type { Request } from 'express';
+import type { Request, Response } from 'express';
 import 'multer';
 import { JwtAuthGuard } from '../auth/jwt.guard';
 import { AssetService } from './asset.service';
@@ -23,11 +25,25 @@ interface JwtPayload {
 }
 
 @Controller('assets')
-@UseGuards(JwtAuthGuard)
 export class AssetController {
   constructor(private readonly assetService: AssetService) {}
 
+  /**
+   * Redirects to the asset's file in R2, whoever uploaded it. Public, like the files themselves:
+   * guests see the images of workspaces shared with them too.
+   */
+  @Get(':id')
+  async redirect(@Param('id') id: string, @Res() res: Response): Promise<void> {
+    // A missing asset may still be on its way (a collaborator's upload in flight): never cache the 404.
+    res.setHeader('Cache-Control', 'no-store');
+    const url = await this.assetService.getPublicUrl(id);
+    // An id keeps pointing to the same file: uploads never replace an existing asset.
+    res.setHeader('Cache-Control', 'public, max-age=86400');
+    res.redirect(302, url);
+  }
+
   @Post()
+  @UseGuards(JwtAuthGuard)
   @UseInterceptors(
     FileInterceptor('file', {
       limits: { fileSize: 10 * 1024 * 1024 },
@@ -45,6 +61,7 @@ export class AssetController {
   }
 
   @Delete(':id')
+  @UseGuards(JwtAuthGuard)
   @HttpCode(204)
   async remove(
     @Req() req: Request & { user: JwtPayload },

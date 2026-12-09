@@ -4,8 +4,6 @@ import {
   ActiveWorkspaceChangeEvent,
   EditorIsReadyEvent,
   HocuspocusSyncProvider,
-  HttpAssetProvider,
-  IndexedDBAssetProvider,
   IndexedDBSyncProvider,
   UpmadeAssetStorageConfig,
   UpmadeDynamicObject,
@@ -23,6 +21,7 @@ import { AuthService } from '../services/auth.service';
 import { ConfigService } from '../services/config.service';
 import { UsersService } from '../services/users.service';
 import { IUser } from '../models/user.model';
+import { createAssetStorageConfig } from './asset-storage';
 import { animateWelcomeObject, createWelcomeObject, getWelcomeBoundsUpdate, getWelcomeStyleUpdate } from './welcome-object';
 
 const CHAT_SYSTEM = `You draw on a whiteboard. Look at the canvas before you change it. Build anything interactive or \
@@ -129,19 +128,9 @@ export class Editor {
         : [IndexedDBSyncProvider],
     };
 
-    const assetBaseUrl = await this.configService.getAssetBaseUrl();
     const apiOrigin = window.location.origin;
 
-    this.assetStorageConfig = {
-      providers: [
-        IndexedDBAssetProvider,
-        HttpAssetProvider.with({
-          uploadUrl: () => `${apiOrigin}/api/assets`,
-          resolveUrl: (id: any) => `${assetBaseUrl}/users/${this.user!.id}/${id}`,
-          deleteUrl: (id: any) => `${apiOrigin}/api/assets/${id}`,
-        }),
-      ],
-    };
+    this.assetStorageConfig = createAssetStorageConfig(!!this.user.isGuest, apiOrigin);
 
     if (this.isAgentic && await this.configService.isChatEnabled()) {
       this.chatSession = new UpmadeChatSession({
