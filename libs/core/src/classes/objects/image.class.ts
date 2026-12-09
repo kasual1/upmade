@@ -9,6 +9,12 @@ import { UpmadeObjectExportContext, UpmadeObjectExportFormat } from '../../inter
 const MAX_TRANSIENT_RETRY_DELAY_MS = 8_000;
 
 /**
+ * Longest wait between two retries once an image shows its error placeholder
+ * (see {@link UpmadeImage.maxTransientRetryDurationMs}).
+ */
+const MAX_BACKGROUND_RETRY_DELAY_MS = 60_000;
+
+/**
  * Configuration options for creating an UpmadeImage instance.
  */
 export interface UpmadeImageConfig {
@@ -130,13 +136,16 @@ export class UpmadeImage extends UpmadeBaseObject<HTMLImageElement> {
   loadAttempts: number = 0;
 
   /**
-   * Maximum wall-clock duration (in milliseconds) the image will keep
-   * retrying transient resolution failures before giving up and
-   * surfacing the error placeholder. Defaults to 30 seconds.
+   * How long (in milliseconds) transient resolution failures may go on
+   * before the image shows its error placeholder. Defaults to 30 seconds.
    *
    * This bound exists so that a permanently-broken backend eventually
    * surfaces UX feedback even when failures look "transient" (and
-   * therefore do not consume {@link maxLoadAttempts}).
+   * therefore do not consume {@link maxLoadAttempts}). The image keeps
+   * retrying in the background after that, less and less often (up to
+   * once a minute), and appears as soon as it can be loaded: a
+   * collaborator's upload may only complete once their connection is
+   * back.
    */
   maxTransientRetryDurationMs: number = 30_000;
 
@@ -156,6 +165,25 @@ export class UpmadeImage extends UpmadeBaseObject<HTMLImageElement> {
    * document.
    */
   transientRetryAttempts: number = 0;
+
+  /**
+   * Earliest time (ms since epoch) of the next resolve attempt while a
+   * retry is waiting out its backoff, otherwise `null`. Renders call
+   * {@link ensureLoaded} on every frame; this keeps them from starting a
+   * request before the backoff is over. Not serialized into the Yjs
+   * document.
+   */
+  nextRetryAt: number | null = null;
+
+  /** Whether a resolve of the asset is in flight. Not serialized. */
+  private _resolving = false;
+
+  /**
+   * Set once a remote Yjs update has replaced this instance (see
+   * {@link adoptTransientStateFrom}): its pending resolve and retry
+   * timer must leave the detached instance alone. Not serialized.
+   */
+  private _replaced = false;
 
   /**
    * Creates a new UpmadeImage instance.
@@ -245,7 +273,25 @@ export class UpmadeImage extends UpmadeBaseObject<HTMLImageElement> {
     delete plain.loadAttempts;
     delete plain.transientRetryStartedAt;
     delete plain.transientRetryAttempts;
+    delete plain.nextRetryAt;
+    delete plain._resolving;
+    delete plain._replaced;
     return plain;
+  }
+
+  /**
+   * A copy shows the same image. When it isn't loaded yet, the copy loads it
+   * itself: the original's pending resolve and retry timer only update the
+   * original.
+   */
+  override copy(): UpmadeImage {
+    const copiedObject = super.copy() as UpmadeImage;
+    copiedObject._replaced = false;
+    copiedObject._resolving = false;
+    if (copiedObject.loadState !== 'ready') {
+      copiedObject.resetLoadState();
+    }
+    return copiedObject;
   }
 
   /**
@@ -257,22 +303,33 @@ export class UpmadeImage extends UpmadeBaseObject<HTMLImageElement> {
    * skeleton to flicker between renders.
    */
   override adoptTransientStateFrom(previous: UpmadeBaseObject<any>): void {
-    if (!(previous instanceof UpmadeImage)) return;
+    if (!(previous instanceof UpmadeImage) || previous === this) return;
+    // The previous instance is detached from now on: a resolve or retry
+    // it still has pending must not update it (nobody renders it).
+    previous._replaced = true;
     // Only carry over the resolved URL when the asset reference itself
     // hasn't changed; otherwise the new asset must be re-resolved.
-    if (previous.assetId === this.assetId) {
-      this.resolvedSrc = previous.resolvedSrc;
-      this.loadState = previous.loadState;
-      this.loadAttempts = previous.loadAttempts;
-      this.transientRetryStartedAt = previous.transientRetryStartedAt;
-      this.transientRetryAttempts = previous.transientRetryAttempts;
-    }
+    if (previous.assetId !== this.assetId) return;
+    this.resolvedSrc = previous.resolvedSrc;
+    // A resolve in flight only updates the previous instance, so this one
+    // starts its own (the resolver shares the request for the same id).
+    // Without this, the image would stay a placeholder until a reload.
+    this.loadState = previous.loadState === 'loading' ? 'idle' : previous.loadState;
+    this.loadAttempts = previous.loadAttempts;
+    this.transientRetryStartedAt = previous.transientRetryStartedAt;
+    this.transientRetryAttempts = previous.transientRetryAttempts;
+    // The previous instance's retry timer no longer fires for this one.
+    this.nextRetryAt = previous.nextRetryAt;
+    this.armRetryTimer();
   }
 
   /**
    * Triggers (idempotent) resolution of the referenced asset. Updates
    * `resolvedSrc` and `loadState` as the resolution progresses and
    * schedules a re-render when the URL is available.
+   *
+   * Safe to call on every render: it does nothing while a resolve is in
+   * flight or a retry is waiting out its backoff (see {@link nextRetryAt}).
    *
    * Failure handling distinguishes two cases:
    *  - Definitive miss ({@link AssetNotFoundError}): consumes one slot
@@ -282,24 +339,33 @@ export class UpmadeImage extends UpmadeBaseObject<HTMLImageElement> {
    *    reload (which constructs a fresh instance) grants a new budget.
    *  - Transient failure (network blip, asset not uploaded yet by a
    *    peer, resolver init in flight, ...): does NOT consume the attempt
-   *    budget. Retries back off exponentially (250ms doubling up to 8s)
-   *    for up to {@link maxTransientRetryDurationMs} of wall-clock time,
-   *    after which the image is marked `'error'`.
+   *    budget. Retries back off exponentially (250ms doubling up to 8s).
+   *    After {@link maxTransientRetryDurationMs} the image is marked
+   *    `'error'` but keeps retrying in the background (doubling up to once
+   *    a minute), and appears once the asset can be loaded.
    */
   ensureResolved(): void {
-    if (this.loadState === 'loading' || this.loadState === 'ready') return;
-    if (this.loadState === 'error') return;
+    if (this._replaced || this._resolving) return;
+    if (this.loadState === 'ready') return;
     if (!this.assetId) return;
     if (!this._core?.assetResolver) return;
     if (this.loadAttempts >= this.maxLoadAttempts) {
       this.loadState = 'error';
       return;
     }
+    if (this.nextRetryAt !== null && Date.now() < this.nextRetryAt) return;
 
-    this.loadState = 'loading';
+    this.nextRetryAt = null;
+    this._resolving = true;
+    // A background retry keeps the error placeholder until it succeeds.
+    if (this.loadState !== 'error') {
+      this.loadState = 'loading';
+    }
     this._core.assetResolver
       .resolve(this.assetId)
       .then(url => {
+        this._resolving = false;
+        if (this._replaced) return;
         this.resolvedSrc = url;
         this.loadState = 'ready';
         // Reset transient retry tracking on success.
@@ -308,6 +374,8 @@ export class UpmadeImage extends UpmadeBaseObject<HTMLImageElement> {
         this._core?.rerender();
       })
       .catch(err => {
+        this._resolving = false;
+        if (this._replaced) return;
         const isDefinitiveMiss = err instanceof AssetNotFoundError;
         if (isDefinitiveMiss) {
           this.loadAttempts += 1;
@@ -330,44 +398,74 @@ export class UpmadeImage extends UpmadeBaseObject<HTMLImageElement> {
           return;
         }
 
-        // Transient failure: do not burn the per-page-load budget, but
-        // bound retries by a wall-clock deadline so a permanently broken
-        // backend still surfaces feedback eventually.
+        // Transient failure: do not burn the per-page-load budget. After
+        // the deadline, show the error placeholder so a permanently broken
+        // backend still surfaces feedback, but keep retrying slowly.
         const now = Date.now();
         if (this.transientRetryStartedAt === null) {
           this.transientRetryStartedAt = now;
         }
         const elapsed = now - this.transientRetryStartedAt;
         const deadlineExceeded = elapsed >= this.maxTransientRetryDurationMs;
-        console.warn(
-          `[UpmadeImage] Transient resolve failure for asset ${this.assetId} ` +
-            `(elapsed ${Math.round(elapsed / 1000)}s/${Math.round(this.maxTransientRetryDurationMs / 1000)}s):`,
-          err,
-        );
-        if (deadlineExceeded) {
-          this.loadState = 'error';
-          this._core?.rerender();
+        this.transientRetryAttempts += 1;
+        const backoffMs = 250 * Math.pow(2, this.transientRetryAttempts - 1);
+        if (!deadlineExceeded) {
+          console.warn(
+            `[UpmadeImage] Transient resolve failure for asset ${this.assetId} ` +
+              `(elapsed ${Math.round(elapsed / 1000)}s/${Math.round(this.maxTransientRetryDurationMs / 1000)}s):`,
+            err,
+          );
+          this.scheduleRetry(Math.min(MAX_TRANSIENT_RETRY_DELAY_MS, backoffMs));
           return;
         }
-        this.transientRetryAttempts += 1;
-        this.scheduleRetry(
-          Math.min(MAX_TRANSIENT_RETRY_DELAY_MS, 250 * Math.pow(2, this.transientRetryAttempts - 1)),
-        );
+        if (this.loadState !== 'error') {
+          console.warn(
+            `[UpmadeImage] Asset ${this.assetId} could not be loaded for ` +
+              `${Math.round(elapsed / 1000)}s; retrying in the background:`,
+            err,
+          );
+          this.loadState = 'error';
+          this._core?.rerender();
+        }
+        this.scheduleRetry(Math.min(MAX_BACKGROUND_RETRY_DELAY_MS, backoffMs));
       });
   }
 
   /**
-   * Schedules a retry of {@link ensureResolved} after `backoffMs`.
+   * Schedules a retry of {@link ensureResolved} after `backoffMs`. Renders
+   * calling it earlier are ignored until then.
    */
   private scheduleRetry(backoffMs: number): void {
-    // Reset to 'idle' so the next call (or scheduled tick) is allowed to
-    // proceed past the early-return guard in ensureResolved().
-    this.loadState = 'idle';
+    // An image showing its error placeholder keeps it while retrying.
+    if (this.loadState !== 'error') {
+      this.loadState = 'idle';
+    }
+    this.nextRetryAt = Date.now() + backoffMs;
+    this.armRetryTimer();
+  }
+
+  /** Runs {@link ensureResolved} once {@link nextRetryAt} has passed. */
+  private armRetryTimer(): void {
+    if (this.nextRetryAt === null) return;
     setTimeout(() => {
-      if (this.loadState === 'idle') {
-        this.ensureResolved();
+      if (this._replaced || this.nextRetryAt === null) return;
+      if (Date.now() < this.nextRetryAt) {
+        // Timers may fire a little early.
+        this.armRetryTimer();
+        return;
       }
-    }, backoffMs);
+      this.ensureResolved();
+    }, Math.max(0, this.nextRetryAt - Date.now()));
+  }
+
+  /** Forgets any load progress, so the next {@link ensureResolved} starts over. */
+  private resetLoadState(): void {
+    this.resolvedSrc = undefined;
+    this.loadState = 'idle';
+    this.loadAttempts = 0;
+    this.transientRetryStartedAt = null;
+    this.transientRetryAttempts = 0;
+    this.nextRetryAt = null;
   }
 
   /**

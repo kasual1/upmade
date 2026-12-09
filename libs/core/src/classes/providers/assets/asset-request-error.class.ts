@@ -35,13 +35,14 @@ const RETRY_STATUSES = new Set([408, 425, 429]);
 /**
  * Classifies a failed remote request by the HTTP status it carries (an
  * {@link AssetRequestError} or any error with a numeric `status`). Errors
- * without a status (network failures, CORS rejections) are retried.
+ * without a status (network failures, CORS rejections), or with status 0
+ * (how XHR and opaque responses report those), are retried.
  */
 export function getAssetRequestRetryPolicy(error: unknown): AssetRequestRetryPolicy {
   // Duck-typed rather than `instanceof`, which fails when the host app
   // bundles its own copy of the library.
   const status = (error as { status?: unknown } | null)?.status;
-  if (typeof status !== 'number') return 'retry';
+  if (typeof status !== 'number' || !(status >= 100)) return 'retry';
   if (status >= 500 || RETRY_STATUSES.has(status)) return 'retry';
   if (NEVER_STATUSES.has(status)) return 'never';
   return 'later';

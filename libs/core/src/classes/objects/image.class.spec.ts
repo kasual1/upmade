@@ -464,6 +464,105 @@ describe('UpmadeImage', () => {
       expect(resolve).toHaveBeenCalledTimes(9);
     });
 
+    it('keeps retrying in the background and shows the asset once it arrives', async () => {
+      resolve.mockRejectedValue(new Error('not uploaded yet'));
+
+      imageObject.ensureResolved();
+      await jest.advanceTimersByTimeAsync(60_000);
+      expect(imageObject.loadState).toBe('error');
+
+      // The uploader's connection is back; the next background retry finds it.
+      resolve.mockResolvedValue('blob:asset-1');
+      await jest.advanceTimersByTimeAsync(31_750 - 1);
+      expect(resolve).toHaveBeenCalledTimes(9);
+      expect(imageObject.loadState).toBe('error');
+      await jest.advanceTimersByTimeAsync(1);
+
+      expect(resolve).toHaveBeenCalledTimes(10);
+      expect(imageObject.loadState).toBe('ready');
+      expect(imageObject.resolvedSrc).toBe('blob:asset-1');
+    });
+
+    it('waits out the backoff although every frame asks it to load', async () => {
+      resolve.mockRejectedValue(new Error('not uploaded yet'));
+
+      // The renderer's placeholder calls ensureLoaded() on every render.
+      for (let elapsed = 0; elapsed < 2_000; elapsed += 16) {
+        imageObject.ensureLoaded();
+        await jest.advanceTimersByTimeAsync(16);
+      }
+
+      // 0, 0.25, 0.75 and 1.75 seconds.
+      expect(resolve).toHaveBeenCalledTimes(4);
+    });
+
+    it('loads by itself after a remote update replaced it mid-load', async () => {
+      let finishFirst!: (url: string) => void;
+      resolve
+        .mockReturnValueOnce(new Promise<string>(done => (finishFirst = done)))
+        .mockResolvedValue('blob:asset-1');
+      imageObject.ensureResolved();
+      expect(imageObject.loadState).toBe('loading');
+
+      // A collaborator moved the image: Yjs revives a new instance.
+      const replacement = new UpmadeImage({ assetId: 'asset-1' });
+      (replacement as any)._core = mockCore;
+      replacement.adoptTransientStateFrom(imageObject);
+      replacement.ensureLoaded();
+      await jest.advanceTimersByTimeAsync(0);
+
+      expect(replacement.loadState).toBe('ready');
+      expect(replacement.resolvedSrc).toBe('blob:asset-1');
+
+      // The detached instance's late answer changes nothing.
+      finishFirst('blob:asset-1');
+      await jest.advanceTimersByTimeAsync(0);
+      expect(resolve).toHaveBeenCalledTimes(2);
+    });
+
+    it('keeps the backoff, and retries on time, after a remote update replaced it', async () => {
+      resolve.mockRejectedValue(new Error('not uploaded yet'));
+      imageObject.ensureResolved();
+      await jest.advanceTimersByTimeAsync(100);
+      expect(resolve).toHaveBeenCalledTimes(1);
+
+      const replacement = new UpmadeImage({ assetId: 'asset-1' });
+      (replacement as any)._core = mockCore;
+      replacement.adoptTransientStateFrom(imageObject);
+      replacement.ensureLoaded();
+      expect(resolve).toHaveBeenCalledTimes(1);
+
+      await jest.advanceTimersByTimeAsync(150);
+      expect(resolve).toHaveBeenCalledTimes(2);
+      expect(replacement.transientRetryAttempts).toBe(2);
+      expect(imageObject.transientRetryAttempts).toBe(1);
+    });
+
+    it('lets a copy of a loading image load itself', async () => {
+      resolve.mockReturnValueOnce(new Promise<string>(() => {})).mockResolvedValue('blob:asset-1');
+      imageObject.ensureResolved();
+
+      const copy = imageObject.copy();
+      expect(copy.loadState).toBe('idle');
+      copy.ensureLoaded();
+      await jest.advanceTimersByTimeAsync(0);
+
+      expect(copy.loadState).toBe('ready');
+      expect(imageObject.loadState).toBe('loading');
+    });
+
+    it('does not serialize its retry state', async () => {
+      resolve.mockRejectedValue(new Error('not uploaded yet'));
+      imageObject.ensureResolved();
+      await jest.advanceTimersByTimeAsync(0);
+      expect(imageObject.nextRetryAt).not.toBeNull();
+
+      const plain = imageObject.serialize();
+      expect(plain).not.toHaveProperty('nextRetryAt');
+      expect(plain).not.toHaveProperty('_resolving');
+      expect(plain).not.toHaveProperty('_replaced');
+    });
+
     it('renders the asset once a retry succeeds and resets the backoff', async () => {
       resolve
         .mockRejectedValueOnce(new Error('not uploaded yet'))

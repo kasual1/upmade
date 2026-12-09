@@ -1,3 +1,4 @@
+import { createHash } from 'crypto';
 import { UpmadeAsset } from '../../../interfaces/asset.interface';
 import { IAssetStorageProvider, UpmadeAssetPutMetadata } from '../../../interfaces/asset-provider.interface';
 import { AssetRequestError } from './asset-request-error.class';
@@ -211,6 +212,50 @@ describe('UpmadeAssetResolver', () => {
 
     const uploadedIds = remote.put.mock.calls.map(([, metadata]) => metadata.id);
     expect(uploadedIds).toEqual(['a1', 'a2']);
+  });
+
+  it('names a new asset after the SHA-256 of its bytes', async () => {
+    const resolver = await resolverFor();
+
+    const asset = await resolver.put(png(), { mimeType: 'image/png' });
+
+    expect(asset.id).toBe(createHash('sha256').update('png-bytes').digest('hex'));
+  });
+
+  it('keeps sending the queue when clearing a pending flag fails', async () => {
+    const resolver = await resolverFor();
+    const setPendingRemotes = local.setPendingRemotes.bind(local);
+    jest.spyOn(local, 'setPendingRemotes').mockImplementation(async (id, names) => {
+      if (id === 'a1' && names.length === 0) throw new Error('IndexedDB failed');
+      return setPendingRemotes(id, names);
+    });
+
+    await resolver.put(png(), { id: 'a1', mimeType: 'image/png' });
+    await resolver.put(png(), { id: 'a2', mimeType: 'image/png' });
+    await jest.advanceTimersByTimeAsync(0);
+
+    expect(remote.put.mock.calls.map(([, metadata]) => metadata.id)).toEqual(['a1', 'a2']);
+    expect(local.meta.get('a2')?.pendingRemotes).toBeUndefined();
+    // The next page load sends a1 again, which the server accepts as a no-op.
+    expect(local.meta.get('a1')?.pendingRemotes).toEqual(['HttpAssetProvider']);
+  });
+
+  it('sends waiting uploads as soon as the browser is back online', async () => {
+    remote.put
+      .mockRejectedValueOnce(new TypeError('Failed to fetch'))
+      .mockRejectedValueOnce(new TypeError('Failed to fetch'));
+    const resolver = await resolverFor();
+
+    await resolver.put(png(), { id: 'a1', mimeType: 'image/png' });
+    await jest.advanceTimersByTimeAsync(2_000);
+    expect(remote.put).toHaveBeenCalledTimes(2);
+
+    // The next retry would be in 4 seconds.
+    window.dispatchEvent(new Event('online'));
+    await jest.advanceTimersByTimeAsync(0);
+
+    expect(remote.put).toHaveBeenCalledTimes(3);
+    expect(local.meta.get('a1')?.pendingRemotes).toBeUndefined();
   });
 
   it('keeps uploading after being destroyed and initialized again', async () => {

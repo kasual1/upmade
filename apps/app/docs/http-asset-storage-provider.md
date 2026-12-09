@@ -26,6 +26,7 @@ Expected HTTP service behavior:
 - The request body contains a `file` field with the uploaded blob and a `metadata` field containing JSON metadata such as the asset id, mime type, width, height, and original filename.
 - The endpoint may return JSON with an optional `id` and `url`. If no `id` is returned, Upmade uses the generated metadata id.
 - The same id can be uploaded more than once: after a lost response, or when someone imports an exported workspace (its assets keep their ids). Answer with success and keep the stored asset; don't let a second upload replace it.
+- New assets get the SHA-256 of their bytes as id (64 lowercase hex characters). Check that the uploaded bytes match such an id and reject a mismatch with `422`: every collaborator sees an asset's id before its upload completes, so without the check one of them could store other bytes under it first. Ids of assets created before Upmade used hashes, and ids created outside secure contexts (no Web Crypto), are random UUIDs.
 - `resolveUrl` must return a stable URL that Upmade can `fetch` for any viewer of the asset, not only its uploader. A cross-origin URL needs CORS for the app's origin.
 - `headers` is optional and should be used to attach fresh auth headers for each request.
 - `deleteUrl` is optional. If provided, Upmade sends `DELETE` requests when an asset should be removed.
@@ -36,7 +37,7 @@ Failed uploads are retried by HTTP status:
 
 | Status | What Upmade does |
 |--------|------------------|
-| Network error, 408, 425, 429, 5xx | Retries with exponential backoff (2 seconds up to 5 minutes) |
+| Network error (no status, or status 0), 408, 425, 429, 5xx | Retries with exponential backoff (2 seconds up to 5 minutes), and right away when the browser comes back online |
 | 401, 403, 404, 409 and other 4xx | Stops until the next page load, then tries once more |
 | 400, 410, 413, 415, 422 | Gives up: the asset stays local-only |
 

@@ -1,5 +1,9 @@
-import { NotFoundException } from '@nestjs/common';
+import {
+  NotFoundException,
+  UnprocessableEntityException,
+} from '@nestjs/common';
 import type { ConfigService } from '@nestjs/config';
+import { createHash } from 'crypto';
 import type { Repository } from 'typeorm';
 import { Asset } from './asset.entity';
 import { AssetService } from './asset.service';
@@ -11,6 +15,8 @@ const file = {
   mimetype: 'image/png',
   originalname: 'photo.png',
 } as Express.Multer.File;
+
+const fileHash = createHash('sha256').update(file.buffer).digest('hex');
 
 describe('AssetService', () => {
   let repository: {
@@ -108,6 +114,33 @@ describe('AssetService', () => {
 
       expect(r2.deleteObject).toHaveBeenCalledWith('users/user-b/asset-1');
       expect(result.url).toBe('https://assets.example/users/user-a/asset-1');
+    });
+
+    it('stores an asset whose content-hash id matches its bytes', async () => {
+      const result = await service.create('user-a', file, {
+        id: fileHash,
+        mimeType: 'image/png',
+      });
+
+      expect(r2.putObject).toHaveBeenCalledWith(
+        `users/user-a/${fileHash}`,
+        file.buffer,
+        'image/png',
+      );
+      expect(result.id).toBe(fileHash);
+    });
+
+    it('rejects a content-hash id that does not match the bytes', async () => {
+      const otherHash = createHash('sha256').update('other').digest('hex');
+
+      await expect(
+        service.create('user-b', file, {
+          id: otherHash,
+          mimeType: 'image/png',
+        }),
+      ).rejects.toBeInstanceOf(UnprocessableEntityException);
+      expect(repository.findOneBy).not.toHaveBeenCalled();
+      expect(r2.putObject).not.toHaveBeenCalled();
     });
 
     it('rethrows other database errors', async () => {

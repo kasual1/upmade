@@ -4,11 +4,12 @@ import {
   Injectable,
   NotFoundException,
   PayloadTooLargeException,
+  UnprocessableEntityException,
   UnsupportedMediaTypeException,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { InjectRepository } from '@nestjs/typeorm';
-import { randomUUID } from 'crypto';
+import { createHash, randomUUID } from 'crypto';
 import { Repository } from 'typeorm';
 import 'multer';
 import { Asset } from './asset.entity';
@@ -23,6 +24,9 @@ const ALLOWED_MIME_TYPES = new Set([
 ]);
 
 const DEFAULT_MAX_SIZE = 10 * 1024 * 1024; // 10 MB
+
+/** Ids of assets created by current clients: the hex SHA-256 of their bytes. */
+const CONTENT_HASH_ID = /^[0-9a-f]{64}$/;
 
 /** Whether a failed insert broke a unique constraint (Postgres error 23505). */
 function isUniqueViolation(err: unknown): boolean {
@@ -100,10 +104,22 @@ export class AssetService {
 
     const id = this.sanitizeId(metadata.id) ?? randomUUID();
 
+    // Collaborators see an asset's id before its upload completes. A content-hash id only accepts
+    // its own bytes, so none of them can upload other bytes under it first.
+    if (
+      CONTENT_HASH_ID.test(id) &&
+      createHash('sha256').update(file.buffer).digest('hex') !== id
+    ) {
+      throw new UnprocessableEntityException(
+        'Asset id does not match the SHA-256 of the file',
+      );
+    }
+
     // Asset ids are global and the first upload of an id owns it. Uploading the id again (a retry
-    // after a lost response, or the re-import of a portable export, possibly by another user)
-    // returns the stored asset unchanged, so nobody can replace someone else's image by reusing
-    // its id: GET /assets/:id serves whatever this record points to.
+    // after a lost response, the re-import of a portable export, or the same image added again,
+    // possibly by another user) returns the stored asset unchanged, so nobody can replace someone
+    // else's image by reusing its id: GET /assets/:id serves whatever this record points to.
+    // Random (UUID) ids of older assets can still be claimed by whoever uploads them first.
     const existing = await this.assetRepository.findOneBy({ id });
     if (existing) {
       return { id, url: this.r2.publicUrl(existing.storageKey) };

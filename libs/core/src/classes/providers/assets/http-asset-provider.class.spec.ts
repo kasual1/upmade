@@ -91,6 +91,10 @@ describe('getAssetRequestRetryPolicy', () => {
     [new AssetRequestError('x', 503), 'retry'],
     [new AssetRequestError('x', 408), 'retry'],
     [new AssetRequestError('x', 429), 'retry'],
+    // XHR and opaque responses report network failures as status 0.
+    [new AssetRequestError('x', 0), 'retry'],
+    [Object.assign(new Error('xhr failed'), { status: 0 }), 'retry'],
+    [new AssetRequestError('x', 422), 'never'],
     [new AssetRequestError('x', 401), 'later'],
     [new AssetRequestError('x', 403), 'later'],
     [new AssetRequestError('x', 404), 'later'],

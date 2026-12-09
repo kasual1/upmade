@@ -100,6 +100,8 @@ export class UpmadeAssetResolver {
   private _generation = 0;
   private _destroyed = false;
   private _quiet = true;
+  /** Retries waiting uploads once the browser is back online. */
+  private _onlineListener: (() => void) | null = null;
   /** Dedupes concurrent resolves of the same id. */
   private _resolvePromises = new Map<string, Promise<string>>();
 
@@ -207,6 +209,14 @@ export class UpmadeAssetResolver {
       this.logProviderConfiguration();
     }
 
+    // Uploads that failed while offline back off up to minutes; send them as
+    // soon as the connection is back, so collaborators see the assets.
+    const canListen = typeof window !== 'undefined' && typeof window.addEventListener === 'function';
+    if (this._uploadProviders.length > 0 && canListen) {
+      this._onlineListener = () => this.retryPendingUploadsNow();
+      window.addEventListener('online', this._onlineListener);
+    }
+
     if (this._pending.size > 0) {
       this.scheduleFlush(0);
     }
@@ -223,6 +233,10 @@ export class UpmadeAssetResolver {
     if (this._flushTimer) {
       clearTimeout(this._flushTimer);
       this._flushTimer = null;
+    }
+    if (this._onlineListener) {
+      window.removeEventListener('online', this._onlineListener);
+      this._onlineListener = null;
     }
     for (const provider of this._providers) {
       try {
@@ -256,11 +270,18 @@ export class UpmadeAssetResolver {
    *
    * Callers receive the asset descriptor synchronously after the local
    * write completes; remote replication happens in the background.
+   *
+   * Without `metadata.id`, the id is the SHA-256 of the bytes (64 lowercase
+   * hex characters; a random UUID where Web Crypto is unavailable, i.e.
+   * outside secure contexts). A server can check that the bytes match the
+   * id, so whoever learns the id of an asset (every collaborator does,
+   * before its upload completes) can't upload other bytes under it. The
+   * same bytes always get the same id.
    */
   async put(blob: Blob, metadata: UpmadeAssetPutMetadata): Promise<UpmadeAsset> {
     await this.ensureReady();
 
-    const id = metadata.id ?? this.generateUuid();
+    const id = metadata.id ?? (await this.generateAssetId(blob));
     const fullMetadata: UpmadeAssetPutMetadata = { ...metadata, id };
 
     // Always write to the local provider first so the UI can render
@@ -324,8 +345,8 @@ export class UpmadeAssetResolver {
         if (provider === this._local) continue;
         remoteAttempts++;
         try {
-          // Prefer `fetch` so we can cache the bytes locally; fall back
-          // to `resolve` if fetch is unavailable or rejects.
+          // Fetch the bytes so they can be cached locally; on failure, try
+          // the next remote provider.
           const blob = await provider.fetch(id);
           if (this._local) {
             try {
@@ -511,6 +532,16 @@ export class UpmadeAssetResolver {
     }, Math.max(0, delayMs));
   }
 
+  /** Sends every waiting upload now instead of after its backoff. */
+  private retryPendingUploadsNow(): void {
+    if (this._destroyed || this._pending.size === 0) return;
+    const now = Date.now();
+    for (const job of this._pending.values()) {
+      job.nextAttemptAt = now;
+    }
+    this.scheduleFlush(0);
+  }
+
   private async flushQueue(): Promise<void> {
     if (this._destroyed) return;
     // Never run two flushes at once: a second one would upload the jobs
@@ -521,16 +552,26 @@ export class UpmadeAssetResolver {
     }
     const generation = this._generation;
     this._flushingGeneration = generation;
+    let failed = false;
     try {
       await this.runFlush(generation);
+    } catch (err) {
+      // E.g. IndexedDB failed. Jobs that didn't finish are still pending.
+      failed = true;
+      if (this.canLogInfo()) {
+        console.warn('[Upmade] Asset resolver upload queue failed; retrying.', err);
+      }
     } finally {
       if (this._flushingGeneration === generation) {
         this._flushingGeneration = null;
       }
     }
-    if (generation === this._generation && this._flushRequested && !this._destroyed) {
+    if (generation !== this._generation || this._destroyed) return;
+    if (this._flushRequested) {
       this._flushRequested = false;
       this.scheduleFlush(0);
+    } else if (failed && this._pending.size > 0) {
+      this.scheduleFlush(BASE_RETRY_DELAY_MS);
     }
   }
 
@@ -581,7 +622,7 @@ export class UpmadeAssetResolver {
         });
         if (!isCurrent()) return;
         this._pending.delete(key);
-        await this.clearPendingRemote(job.id, job.providerName);
+        await this.clearPendingRemoteSafely(job.id, job.providerName);
         if (this.canLogInfo()) {
           console.info(`[Upmade] Asset resolver uploaded ${job.id} to ${provider.name}`);
         }
@@ -594,7 +635,7 @@ export class UpmadeAssetResolver {
           // after signing in again); 'never' drops it for good.
           this._pending.delete(key);
           if (policy === 'never') {
-            await this.clearPendingRemote(job.id, job.providerName);
+            await this.clearPendingRemoteSafely(job.id, job.providerName);
           }
           if (this.canLogInfo()) {
             console.warn(
@@ -643,6 +684,21 @@ export class UpmadeAssetResolver {
   }
 
   /**
+   * {@link clearPendingRemote} for a job the queue is done with. A failure
+   * only means the next page load sends the asset again (uploads of an
+   * existing id are no-ops), so it must not stop the rest of the queue.
+   */
+  private async clearPendingRemoteSafely(id: string, providerName: string): Promise<void> {
+    try {
+      await this.clearPendingRemote(id, providerName);
+    } catch (err) {
+      if (this.canLogInfo()) {
+        console.warn(`[Upmade] Asset resolver could not clear the pending upload flag of ${id}.`, err);
+      }
+    }
+  }
+
+  /**
    * Returns a promise that resolves once {@link init} has completed.
    *
    * Callers issuing requests before initialization are queued via this
@@ -665,6 +721,23 @@ export class UpmadeAssetResolver {
       });
     }
     return this._readyPromise;
+  }
+
+  /**
+   * The id of a new asset: the hex SHA-256 of its bytes, or a random UUID
+   * where Web Crypto's digest is unavailable (outside secure contexts).
+   */
+  private async generateAssetId(blob: Blob): Promise<string> {
+    const subtle = typeof crypto !== 'undefined' ? crypto.subtle : undefined;
+    if (subtle && typeof subtle.digest === 'function') {
+      try {
+        const digest = await subtle.digest('SHA-256', await blob.arrayBuffer());
+        return Array.from(new Uint8Array(digest), b => b.toString(16).padStart(2, '0')).join('');
+      } catch {
+        /* fall back to a random id */
+      }
+    }
+    return this.generateUuid();
   }
 
   private generateUuid(): string {

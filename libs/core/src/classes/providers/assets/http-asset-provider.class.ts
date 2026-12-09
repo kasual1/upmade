@@ -31,8 +31,11 @@ export interface HttpAssetProviderOptions {
   uploadUrl?: (metadata: UpmadeAssetPutMetadata) => string | Promise<string>;
 
   /**
-   * Returns the URL from which a given asset id can be loaded.
-   * This URL is used directly as the `<img src>`.
+   * Returns the URL from which a given asset id can be loaded, by any
+   * viewer of the asset. Upmade loads it with `fetch()` (following
+   * redirects), caches the bytes in IndexedDB and shows them through a
+   * `blob:` URL, so a cross-origin URL (and the target of any redirect)
+   * needs CORS for the app's origin.
    */
   resolveUrl: (id: string) => string | Promise<string>;
 
