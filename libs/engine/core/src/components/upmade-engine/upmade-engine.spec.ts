@@ -281,6 +281,7 @@ describe('UpmadeEngine', () => {
     },
     assetResolver: {
       hasRemoteProvider: false,
+      hasRemoteUploadProvider: false,
       fetchBlob: jest.fn(),
       put: jest.fn().mockResolvedValue({ id: 'asset-1' }),
     },
@@ -2774,9 +2775,10 @@ describe('UpmadeEngine', () => {
       expect((core.store.state.activeWorkspace as any).serialize).toHaveBeenCalledWith({ includeObjects: true });
     });
 
-    it('uses lightweight export mode when a remote asset provider exists', async () => {
+    it('uses lightweight export mode when a remote asset provider receives uploads', async () => {
       const serialized = { __class__: 'UpmadeWorkspace', id: 'w1', objects: [] };
       core.assetResolver.hasRemoteProvider = true;
+      core.assetResolver.hasRemoteUploadProvider = true;
       core.store.state.activeWorkspace = {
         serialize: jest.fn().mockReturnValue(serialized),
       } as unknown as UpmadeWorkspace;
@@ -2788,6 +2790,22 @@ describe('UpmadeEngine', () => {
         exportMode: 'lightweight',
       });
       expect(core.assetResolver.fetchBlob).not.toHaveBeenCalled();
+    });
+
+    it('uses portable export mode when the only remote asset provider is read-only', async () => {
+      const serialized = { __class__: 'UpmadeWorkspace', id: 'w1', objects: [] };
+      core.assetResolver.hasRemoteProvider = true;
+      core.assetResolver.hasRemoteUploadProvider = false;
+      core.store.state.activeWorkspace = {
+        serialize: jest.fn().mockReturnValue(serialized),
+      } as unknown as UpmadeWorkspace;
+
+      const json = await engine.exportAsJson();
+
+      expect(JSON.parse(json)).toEqual({
+        ...serialized,
+        exportMode: 'portable',
+      });
     });
 
     it('embeds image assets for portable exports when no remote provider exists', async () => {

@@ -115,10 +115,10 @@ curl -sI https://upmade.io/ | head -n 1        # 200
 
 ### Cloudflare R2
 
-R2 holds the images users upload: the api stores each one in `R2_BUCKET` under `users/<userId>/<assetId>`, and the client loads it with `fetch` from `<R2_PUBLIC_BASE_URL>/users/<userId>/<assetId>`, taking the base URL from `/api/config`. Documents store the asset id, not its URL.
+R2 holds the images users upload: the api stores each one in `R2_BUCKET` under `users/<userId>/<assetId>`, and the client loads it with `fetch` from `/api/assets/<assetId>`, which redirects to `<R2_PUBLIC_BASE_URL>/users/<userId>/<assetId>`. Documents store the asset id, not its URL.
 
 - Add `https://app.upmade.io` to the bucket's CORS allowed origins. Keep the current app's origin until the cutover is verified.
-- Keep `R2_BUCKET` and `R2_PUBLIC_BASE_URL` as they are, even if they name an old brand: the objects stay where they are, and every client builds its asset URLs from `R2_PUBLIC_BASE_URL`. If that host is on the kritzel.io or updraw.io zone, it must keep working: leave it out of the redirects in step 5, and keep the domain. Moving the bucket or the public host is a separate change (copy the objects, then update both values) that this runbook does not cover.
+- Keep `R2_BUCKET` and `R2_PUBLIC_BASE_URL` as they are, even if they name an old brand: the objects stay where they are, and the api builds every asset URL from `R2_PUBLIC_BASE_URL`. If that host is on the kritzel.io or updraw.io zone, it must keep working: leave it out of the redirects in step 5, and keep the domain. Moving the bucket or the public host is a separate change (copy the objects, then update both values) that this runbook does not cover.
 
 ## 2. After merging: publish the libraries
 
@@ -358,6 +358,7 @@ Finally, revert the redirect rules and the `ngsw.json` Workers from step 5 (back
 These only apply to the domain move (phase 2, or a single-step move), because browser storage belongs to the old origin:
 
 - **Guest work on the current app origin.** Guest documents are never stored on the server, only in the browser's IndexedDB. Signed-in users' documents are on the server and come back once they sign in on app.upmade.io; changes they made offline and never synced stay behind.
+- **Images whose upload had not finished.** Each browser keeps the images it adds in IndexedDB and uploads them in the background; one still waiting to upload stays in the old origin's IndexedDB. Uploaded images load from R2 on the new origin as before.
 - **Old-origin `localStorage` and cookies:** the client's `upmade_*` keys (and their `updraw_*` and `kritzel_*` predecessors), the libraries' settings and the session cookie. Everyone signs in again.
 - **Installed PWAs from the old app origin.** Once their service worker unregisters they only lead to the redirect; users reinstall from app.upmade.io.
 - On the website and demos: what they keep in the old origin's `localStorage`, such as the stored framework preference and the demo user.
