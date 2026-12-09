@@ -88,7 +88,6 @@ import {
   DEFAULT_TEXT_TOOL_AVAILABLE_FONTS,
   LEGACY_CONTENT_CSS_VARIABLES,
   UpmadeReviver,
-  UpmadeFontRegistry,
 } from '@upmade/core';
 
 /** Builds a fake object whose prototype makes `instanceof` checks in the engine pass. */
@@ -152,7 +151,6 @@ describe('UpmadeEngine', () => {
     resetActiveText: jest.fn(),
     resetActiveShape: jest.fn(),
     rerender: jest.fn(),
-    invalidateTextLayout: jest.fn(),
     getObjectFromPointerEvent: jest.fn().mockReturnValue(null),
     beforeWorkspaceChange: jest.fn(),
     initializeWorkspace: jest.fn().mockResolvedValue(undefined),
@@ -1669,8 +1667,8 @@ describe('UpmadeEngine', () => {
       objectElement.appendChild(scrollHost);
 
       const hoveredDynamicObject = {
+        ...createEmbeddedObject([objectElement]),
         __class__: 'UpmadeDynamicObject',
-        isSelected: true,
         elementRef: objectElement,
       } as any;
 
@@ -1734,8 +1732,8 @@ describe('UpmadeEngine', () => {
       objectElement.appendChild(scrollHost);
 
       const hoveredDynamicObject = {
+        ...createEmbeddedObject([objectElement]),
         __class__: 'UpmadeDynamicObject',
-        isSelected: true,
         elementRef: objectElement,
       } as any;
 
@@ -1893,8 +1891,8 @@ describe('UpmadeEngine', () => {
       objectElement.appendChild(scrollHost);
 
       const hoveredDynamicObject = {
+        ...createEmbeddedObject([objectElement]),
         __class__: 'UpmadeDynamicObject',
-        isSelected: true,
         elementRef: objectElement,
       } as any;
 
@@ -1957,6 +1955,17 @@ describe('UpmadeEngine', () => {
 
         expect(core.getObjectFromPointerEvent).toHaveBeenCalledTimes(1);
         expect(engine.viewport.handleWheel).not.toHaveBeenCalled();
+      });
+
+      it('lets the viewport handle a wheel over a selected object that is not an embedded object', () => {
+        // An embedded object is selected too, so the object under the pointer is looked up.
+        hoverObject(createScrollableEmbeddedObject().object);
+        (core.getObjectFromPointerEvent as jest.Mock).mockReturnValue({ id: 'text-1', __class__: 'UpmadeText', isSelected: true });
+
+        engine.handleWheel(createWheelEvent({ deltaY: 10 }));
+
+        expect(core.getObjectFromPointerEvent).toHaveBeenCalledTimes(1);
+        expect(engine.viewport.handleWheel).toHaveBeenCalledTimes(1);
       });
 
       it('looks it up while an embedded object is selected, and lets the viewport handle a wheel over anything else', () => {
@@ -2024,49 +2033,6 @@ describe('UpmadeEngine', () => {
 
         expect(filter).toHaveBeenCalledTimes(2);
       });
-    });
-  });
-
-  describe('text layout invalidation', () => {
-    it('measures the texts again when the window resizes, e.g. on browser zoom', () => {
-      engine.handleResize();
-
-      expect(engine.viewport.handleResize).toHaveBeenCalledTimes(1);
-      expect(core.invalidateTextLayout).toHaveBeenCalledTimes(1);
-    });
-
-    it('measures the texts again when a web font finished loading or the font registry changed, while connected', () => {
-      // Stands in for the `FontFaceSet`: the events of the test environment only dispatch on its own nodes.
-      const fonts = document.createElement('div');
-      const descriptor = Object.getOwnPropertyDescriptor(document, 'fonts');
-      Object.defineProperty(document, 'fonts', { value: fonts, configurable: true });
-
-      try {
-        engine.connectedCallback();
-        fonts.dispatchEvent(new Event('loadingdone'));
-        window.dispatchEvent(new CustomEvent(UpmadeFontRegistry.changeEventName));
-        expect(core.invalidateTextLayout).toHaveBeenCalledTimes(2);
-
-        engine.disconnectedCallback();
-        fonts.dispatchEvent(new Event('loadingdone'));
-        window.dispatchEvent(new CustomEvent(UpmadeFontRegistry.changeEventName));
-        expect(core.invalidateTextLayout).toHaveBeenCalledTimes(2);
-      } finally {
-        if (descriptor) {
-          Object.defineProperty(document, 'fonts', descriptor);
-        } else {
-          delete (document as any).fonts;
-        }
-      }
-    });
-
-    it('connects without the font loading API', () => {
-      expect(document.fonts).toBeUndefined();
-
-      expect(() => {
-        engine.connectedCallback();
-        engine.disconnectedCallback();
-      }).not.toThrow();
     });
   });
 
