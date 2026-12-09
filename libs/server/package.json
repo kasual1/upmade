@@ -1,6 +1,6 @@
 {
   "name": "@upmade/server",
-  "version": "0.7.0-preview.5",
+  "version": "0.7.0-preview.6",
   "homepage": "https://upmade.io/",
   "description": "Serve Upmade's chat box from your backend: one handler that turns Upmade chat requests into Anthropic, OpenAI or Gemini calls and streams the answer back. No dependencies; runs on Node, Bun, Deno and edge runtimes.",
   "keywords": [
