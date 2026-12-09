@@ -764,23 +764,6 @@ export class UpmadeCore {
   }
 
   /**
-   * Counts the changes that can make text lay out differently although no object changed, e.g. a web font that
-   * finished loading. A text measures its size again once this differs from its last measurement, see
-   * `UpmadeText.mount()`.
-   */
-  textLayoutEpoch = 0;
-
-  /**
-   * Makes every text measure its size again when it is rendered next, and renders. For changes that can make text lay
-   * out differently without changing any object: a web font finished loading, the font registry changed, the window
-   * was resized (which includes browser zoom).
-   */
-  invalidateTextLayout(): void {
-    this.textLayoutEpoch++;
-    this.rerender();
-  }
-
-  /**
    * Finds an object in the store by its unique identifier.
    * @param id - The unique ID of the object to find
    * @returns The found object or null if not found

@@ -54,7 +54,6 @@ interface UpmadeTextMeasurement {
   scaleFactor: number;
   width: number;
   height: number;
-  textLayoutEpoch: number;
 }
 
 interface UpmadeTextMeasureState {
@@ -73,17 +72,47 @@ interface UpmadeTextMeasureState {
 const textMeasureStates = new WeakMap<UpmadeText, UpmadeTextMeasureState>();
 
 /**
- * The text last mounted in each element, see `handleTextContentLoad()`. Kept on every mount, as another instance of
+ * The text last mounted in each element, see `handleTextElementResize()`. Kept on every mount, as another instance of
  * the text can take its element over (e.g. the clone an undo restores).
  */
 const textsByElement = new WeakMap<HTMLElement, UpmadeText>();
 
+/** The elements `textResizeObserver` observes. */
+const observedTextElements = new WeakSet<HTMLElement>();
+
+/** Observes the elements of the mounted texts, see `observeTextElement()`. Created with the first one. */
+let textResizeObserver: ResizeObserver | undefined;
+
 /**
- * Measures a text again once an image in its content loaded, which changes its size although the text did not
- * change. A single function, so mounting into the same element again does not add another listener.
+ * Measures a text again when its element changed size although nothing `UpmadeText.needsMeasure()` compares changed:
+ * a web font or an image in its content loaded or failed to load, the browser's text zoom changed, the element became
+ * visible. The element's box follows its content (`width: max-content`, `height: auto`) and no transform changes it,
+ * so a pan or zoom reports nothing; measuring sizes the text's wrapper, not this element, so it reports nothing either.
  */
-function handleTextContentLoad(event: Event): void {
-  textsByElement.get(event.currentTarget as HTMLElement)?.invalidateMeasurement();
+function handleTextElementResize(entries: ResizeObserverEntry[]): void {
+  for (const { target } of entries) {
+    const element = target as HTMLElement;
+    const text = textsByElement.get(element);
+    if (!text || !element.isConnected || text.elementRef !== element) {
+      // Removed (its text left the viewport or was deleted) or left behind: observed again if mounted again.
+      textResizeObserver?.unobserve(element);
+      observedTextElements.delete(element);
+      continue;
+    }
+    text.invalidateMeasurement();
+  }
+}
+
+/** Observes a text's element for `handleTextElementResize()`, where the platform supports it. */
+function observeTextElement(element: HTMLElement): void {
+  if (observedTextElements.has(element) || typeof ResizeObserver === 'undefined') {
+    return;
+  }
+  if (!textResizeObserver) {
+    textResizeObserver = new ResizeObserver(handleTextElementResize);
+  }
+  textResizeObserver.observe(element);
+  observedTextElements.add(element);
 }
 
 /**
@@ -258,11 +287,12 @@ export class UpmadeText extends UpmadeBaseObject<HTMLDivElement> {
     // after it patched the elements.
     this.recordAppliedStyles(fontFamily);
     textsByElement.set(element, this);
+    observeTextElement(element);
 
     if (this.isMounted && this.elementRef === element && this.editor!.dom.parentElement === element) {
       // The engine calls this on every render (it is an inline ref), also on every frame of a pan or zoom, which does
       // not change the size. Measuring reads the layout, so the text is only measured again once something its size
-      // depends on changed since the last measurement.
+      // depends on changed since the last measurement, or its element changed size (see `handleTextElementResize()`).
       if (this.needsMeasure()) {
         this.scheduleMeasure();
       }
@@ -277,15 +307,12 @@ export class UpmadeText extends UpmadeBaseObject<HTMLDivElement> {
 
     this.isMounted = true;
 
-    // `load` does not bubble, so it is caught on the way down.
-    element.addEventListener('load', handleTextContentLoad, true);
-
     this.scheduleMeasure();
   }
 
   /**
-   * Measures the text again in the next frame, although none of its inputs changed: e.g. an image in its content
-   * finished loading.
+   * Measures the text again in the next frame, although nothing `mount()` compares changed: e.g. a web font or an
+   * image in its content loaded, see `handleTextElementResize()`.
    */
   invalidateMeasurement(): void {
     this.measureState.measurement = null;
@@ -300,11 +327,6 @@ export class UpmadeText extends UpmadeBaseObject<HTMLDivElement> {
       textMeasureStates.set(this, state);
     }
     return state;
-  }
-
-  /** The core's `textLayoutEpoch`, 0 without a core. */
-  private get textLayoutEpoch(): number {
-    return this._core?.textLayoutEpoch ?? 0;
   }
 
   /** Keeps the styles `mount()` wrote to the element, replacing them only when one of them changed. */
@@ -324,7 +346,8 @@ export class UpmadeText extends UpmadeBaseObject<HTMLDivElement> {
 
   /**
    * Whether the size of the text can differ from what it was last measured as: it was not measured yet, the last
-   * measurement failed, or something the size depends on changed since. Only compares, so it can run on every render.
+   * measurement failed, or something of the text its size depends on changed since. Only compares, so it can run on
+   * every render. Changes from outside the text (fonts, images, zoom) are reported by `handleTextElementResize()`.
    */
   private needsMeasure(): boolean {
     const { appliedStyles, measurement } = this.measureState;
@@ -335,8 +358,7 @@ export class UpmadeText extends UpmadeBaseObject<HTMLDivElement> {
       measurement.styles !== appliedStyles ||
       measurement.scaleFactor !== this.scaleFactor ||
       measurement.width !== this.width ||
-      measurement.height !== this.height ||
-      measurement.textLayoutEpoch !== this.textLayoutEpoch
+      measurement.height !== this.height
     );
   }
 
@@ -468,7 +490,6 @@ export class UpmadeText extends UpmadeBaseObject<HTMLDivElement> {
         scaleFactor: this.scaleFactor,
         width: this.width,
         height: this.height,
-        textLayoutEpoch: this.textLayoutEpoch,
       };
     } else {
       // Not laid out (e.g. hidden or detached): measured again when it is rendered next.
