@@ -349,6 +349,16 @@ describe('UpmadeText', () => {
       expect(mockElement.children[0]).toBe(textObject.editor!.dom);
     });
 
+    it('mounts where the platform has no ResizeObserver', () => {
+      expect(typeof ResizeObserver).toBe('undefined');
+      textObject.isMounted = false;
+      jest.spyOn(textObject, 'isInViewport').mockReturnValue(true);
+
+      textObject.mount(document.createElement('div'));
+
+      expect(textObject.isMounted).toBe(true);
+    });
+
     it('should not remount if already mounted with same element', () => {
       const mockElement = document.createElement('div');
       jest.spyOn(textObject, 'isInViewport').mockReturnValue(true);
@@ -359,6 +369,293 @@ describe('UpmadeText', () => {
       textObject.mount(mockElement);
 
       expect(appendChildSpy).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('measuring when rendered', () => {
+    /** Stands in for the browser's `ResizeObserver`, which the test environment lacks. */
+    class FakeResizeObserver {
+      static instances: FakeResizeObserver[] = [];
+      readonly observed = new Set<Element>();
+
+      constructor(private readonly callback: ResizeObserverCallback) {
+        FakeResizeObserver.instances.push(this);
+      }
+
+      observe(target: Element) {
+        this.observed.add(target);
+      }
+
+      unobserve(target: Element) {
+        this.observed.delete(target);
+      }
+
+      disconnect() {
+        this.observed.clear();
+      }
+
+      /** Reports that the targets changed size, as the browser does after a layout. */
+      resize(...targets: Element[]) {
+        this.callback(targets.map(target => ({ target }) as ResizeObserverEntry), this as unknown as ResizeObserver);
+      }
+    }
+
+    /** The observer of the texts' elements, created with the first text mounted in this block. */
+    const resizeObserver = () => FakeResizeObserver.instances[0];
+
+    let frames: FrameRequestCallback[];
+    let requestAnimationFrameSpy: jest.SpyInstance;
+    let element: HTMLDivElement;
+
+    /** Runs the frames requested so far, as the browser does on its next frame. */
+    const runFrames = () => {
+      const requested = frames;
+      frames = [];
+      requested.forEach(frame => frame(0));
+    };
+
+    /** Lays the element out at a size, as the browser would. */
+    const layOut = (target: HTMLElement, width: number, height: number) => {
+      Object.defineProperty(target, 'scrollWidth', { value: width, configurable: true });
+      Object.defineProperty(target, 'scrollHeight', { value: height, configurable: true });
+    };
+
+    /** Renders the text, as the engine does on every render, and runs the measurement that schedules, if any. */
+    const renderAndMeasure = (target: HTMLDivElement = element) => {
+      textObject.mount(target);
+      runFrames();
+    };
+
+    beforeAll(() => {
+      (globalThis as any).ResizeObserver = FakeResizeObserver;
+    });
+
+    afterAll(() => {
+      delete (globalThis as any).ResizeObserver;
+    });
+
+    beforeEach(() => {
+      frames = [];
+      requestAnimationFrameSpy = jest.spyOn(globalThis, 'requestAnimationFrame').mockImplementation(callback => frames.push(callback));
+      jest.spyOn(textObject, 'isInViewport').mockReturnValue(true);
+      element = document.createElement('div');
+      document.body.appendChild(element);
+      layOut(element, 200, 30);
+    });
+
+    afterEach(() => {
+      requestAnimationFrameSpy.mockRestore();
+      document.body.innerHTML = '';
+    });
+
+    it('measures the text in the frame after it is mounted', () => {
+      textObject.mount(element);
+
+      expect(frames).toHaveLength(1);
+      runFrames();
+      expect(textObject.width).toBe(200);
+      expect(textObject.height).toBe(30);
+    });
+
+    it('does not measure again when rendered again unchanged, e.g. on every frame of a pan or zoom', () => {
+      renderAndMeasure();
+
+      textObject.mount(element);
+      textObject.mount(element);
+      textObject.mount(element);
+
+      expect(frames).toHaveLength(0);
+    });
+
+    it.each<[string, (text: UpmadeText) => void]>([
+      ['font size', text => (text.fontSize = 18)],
+      ['font family', text => (text.fontFamily = 'Georgia')],
+      ['minimum width', text => (text.initialWidth += 10)],
+      ['minimum height', text => (text.initialHeight += 10)],
+      ['scale factor', text => (text.scaleFactor = 2)],
+      ['width, e.g. set by a remote update', text => (text.width = 999)],
+      ['height', text => (text.height = 999)],
+      ['content, e.g. set by a remote update', text => ((text.editor as any).state = { ...text.editor!.state, doc: { content: { size: 12 } } })],
+      ['editability', text => ((text.editor as any).editable = true)],
+    ])('measures again once its %s changed', (_change, change) => {
+      renderAndMeasure();
+
+      change(textObject);
+      layOut(element, 260, 40);
+      textObject.mount(element);
+
+      expect(frames).toHaveLength(1);
+      runFrames();
+      expect(textObject.width).toBe(260 * textObject.scaleFactor);
+      expect(textObject.height).toBe(40 * textObject.scaleFactor);
+
+      textObject.mount(element);
+      expect(frames).toHaveLength(0);
+    });
+
+    it('measures again once its element changed size although the text did not, e.g. because a web font loaded', () => {
+      renderAndMeasure();
+      expect(resizeObserver().observed.has(element)).toBe(true);
+
+      layOut(element, 210, 45);
+      resizeObserver().resize(element);
+
+      expect(frames).toHaveLength(1);
+      runFrames();
+      expect(textObject.width).toBe(210);
+      expect(textObject.height).toBe(45);
+      textObject.mount(element);
+      expect(frames).toHaveLength(0);
+    });
+
+    it('observes its element once however often it is rendered', () => {
+      renderAndMeasure();
+      const observe = jest.spyOn(resizeObserver(), 'observe');
+
+      textObject.mount(element);
+      textObject.mount(element);
+
+      expect(observe).not.toHaveBeenCalled();
+    });
+
+    it('stops observing an element that was removed, and observes it again when mounted in it again', () => {
+      renderAndMeasure();
+
+      element.remove();
+      resizeObserver().resize(element);
+      expect(frames).toHaveLength(0);
+      expect(resizeObserver().observed.has(element)).toBe(false);
+
+      document.body.appendChild(element);
+      renderAndMeasure();
+      expect(resizeObserver().observed.has(element)).toBe(true);
+      // The browser reports the size of an element when it starts to observe it.
+      layOut(element, 200, 60);
+      resizeObserver().resize(element);
+      runFrames();
+      expect(textObject.height).toBe(60);
+    });
+
+    it('stops observing the element it left for another', () => {
+      renderAndMeasure();
+      const otherElement = document.createElement('div');
+      document.body.appendChild(otherElement);
+      layOut(otherElement, 300, 30);
+      renderAndMeasure(otherElement);
+
+      resizeObserver().resize(element);
+
+      expect(frames).toHaveLength(0);
+      expect(resizeObserver().observed.has(element)).toBe(false);
+      expect(resizeObserver().observed.has(otherElement)).toBe(true);
+    });
+
+    it('measures a change while the viewport pans or zooms', () => {
+      renderAndMeasure();
+      (mockCore.store.state as any).isPanning = true;
+      (mockCore.store.state as any).isScaling = true;
+
+      textObject.fontSize = 18;
+      textObject.mount(element);
+
+      expect(frames).toHaveLength(1);
+    });
+
+    it('measures when mounted into another element', () => {
+      renderAndMeasure();
+      const otherElement = document.createElement('div');
+      layOut(otherElement, 300, 30);
+
+      renderAndMeasure(otherElement);
+
+      expect(textObject.width).toBe(300);
+    });
+
+    it('measures again when rendered after a measurement found no layout, e.g. while hidden', () => {
+      const width = textObject.width;
+      layOut(element, 0, 0);
+      renderAndMeasure();
+      expect(textObject.width).toBe(width);
+
+      layOut(element, 200, 30);
+      textObject.mount(element);
+
+      expect(frames).toHaveLength(1);
+      runFrames();
+      expect(textObject.width).toBe(200);
+    });
+
+    it('measures once per frame however often it is rendered and changed before', () => {
+      textObject.mount(element);
+      textObject.fontSize = 18;
+      textObject.mount(element);
+      textObject.invalidateMeasurement();
+
+      expect(frames).toHaveLength(1);
+      runFrames();
+      textObject.mount(element);
+      expect(frames).toHaveLength(0);
+    });
+
+    it('does not measure again when rendered after it was measured right away, e.g. while typing', () => {
+      renderAndMeasure();
+
+      (textObject.editor as any).state = { ...textObject.editor!.state, doc: { content: { size: 12 } } };
+      layOut(element, 230, 30);
+      textObject.adjustSizeOnInput();
+      textObject.mount(element);
+
+      expect(textObject.width).toBe(230);
+      expect(frames).toHaveLength(0);
+    });
+
+    it('measures a copy when it is mounted, although the original was measured', () => {
+      renderAndMeasure();
+      const copy = textObject.copy();
+      jest.spyOn(copy, 'isInViewport').mockReturnValue(true);
+      const copyElement = document.createElement('div');
+      layOut(copyElement, 220, 30);
+
+      copy.mount(copyElement);
+
+      expect(frames).toHaveLength(1);
+      runFrames();
+      expect(copy.width).toBe(220);
+    });
+
+    it('measures a clone that takes the element of the original over, e.g. when an undo restores it', () => {
+      renderAndMeasure();
+      const clone = textObject.clone() as UpmadeText;
+      jest.spyOn(clone, 'isInViewport').mockReturnValue(true);
+      layOut(element, 240, 30);
+
+      clone.mount(element);
+      expect(frames).toHaveLength(1);
+      runFrames();
+      expect(clone.width).toBe(240);
+
+      // An image that loads afterwards resizes the clone, not the original.
+      layOut(element, 240, 90);
+      resizeObserver().resize(element);
+      runFrames();
+      expect(clone.height).toBe(90);
+      expect(textObject.height).toBe(30);
+    });
+
+    it('keeps how it was measured off the object, so it is not serialized, synced or copied', () => {
+      // A spy on the instance would be one of its own keys, which `serialize()` cannot clone.
+      const isInViewportSpy = jest.spyOn(UpmadeText.prototype, 'isInViewport').mockReturnValue(true);
+      const text = UpmadeText.create(mockCore, 12, 'Helvetica');
+      const ownKeys = Object.keys(text);
+      const serializedKeys = Object.keys(text.serialize());
+
+      text.mount(element);
+      runFrames();
+
+      expect(text.width).toBe(200);
+      expect(Object.keys(text)).toEqual(ownKeys);
+      expect(Object.keys(text.serialize())).toEqual(serializedKeys);
+      isInViewportSpy.mockRestore();
     });
   });
 

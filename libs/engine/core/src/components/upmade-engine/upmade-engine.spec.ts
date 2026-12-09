@@ -1502,6 +1502,27 @@ describe('UpmadeEngine', () => {
         ...overrides,
       }) as WheelEvent;
 
+    /** Puts `object` under the pointer and into the workspace, where the engine looks for a selected embedded object. */
+    const hoverObject = (object: any) => {
+      (core.getObjectFromPointerEvent as jest.Mock).mockReturnValue(object);
+      (core.store.objects.filter as jest.Mock).mockImplementation((predicate: (object: any) => boolean) => [object].filter(predicate));
+    };
+
+    /** A selected embedded object whose content can still scroll down, and the path of a wheel event over that content. */
+    const createScrollableEmbeddedObject = () => {
+      const scrollHost = document.createElement('div');
+      scrollHost.style.overflowY = 'auto';
+      Object.defineProperty(scrollHost, 'scrollHeight', { value: 300, configurable: true });
+      Object.defineProperty(scrollHost, 'clientHeight', { value: 100, configurable: true });
+      scrollHost.scrollTop = 50;
+
+      const objectElement = document.createElement('div');
+      objectElement.appendChild(scrollHost);
+
+      const object = { ...createEmbeddedObject([objectElement]), __class__: 'UpmadeDynamicObject', elementRef: objectElement } as any;
+      return { object, path: [scrollHost, objectElement] };
+    };
+
     it('applies viewport wheel handling for Ctrl+wheel when zooming is enabled', () => {
       const activeTool = { handleWheel: jest.fn() } as any;
       core.store.state.activeTool = activeTool;
@@ -1576,7 +1597,7 @@ describe('UpmadeEngine', () => {
         elementRef: objectElement,
       } as any;
 
-      (core.getObjectFromPointerEvent as jest.Mock).mockReturnValue(hoveredDynamicObject);
+      hoverObject(hoveredDynamicObject);
 
       engine.handleWheel(
         createWheelEvent({
@@ -1601,7 +1622,7 @@ describe('UpmadeEngine', () => {
         elementRef: objectElement,
       } as any;
 
-      (core.getObjectFromPointerEvent as jest.Mock).mockReturnValue(hoveredDynamicObject);
+      hoverObject(hoveredDynamicObject);
 
       engine.handleWheel(
         createWheelEvent({
@@ -1623,7 +1644,7 @@ describe('UpmadeEngine', () => {
         __class__: 'UpmadeDynamicObject',
       } as any;
 
-      (core.getObjectFromPointerEvent as jest.Mock).mockReturnValue(hoveredDynamicObject);
+      hoverObject(hoveredDynamicObject);
 
       engine.handleWheel(createWheelEvent({ ctrlKey: true, deltaY: -8 }));
 
@@ -1646,12 +1667,12 @@ describe('UpmadeEngine', () => {
       objectElement.appendChild(scrollHost);
 
       const hoveredDynamicObject = {
+        ...createEmbeddedObject([objectElement]),
         __class__: 'UpmadeDynamicObject',
-        isSelected: true,
         elementRef: objectElement,
       } as any;
 
-      (core.getObjectFromPointerEvent as jest.Mock).mockReturnValue(hoveredDynamicObject);
+      hoverObject(hoveredDynamicObject);
 
       engine.handleWheel(
         createWheelEvent({
@@ -1683,7 +1704,7 @@ describe('UpmadeEngine', () => {
         elementRef: objectElement,
       } as any;
 
-      (core.getObjectFromPointerEvent as jest.Mock).mockReturnValue(hoveredDynamicObject);
+      hoverObject(hoveredDynamicObject);
 
       engine.handleWheel(
         createWheelEvent({
@@ -1711,12 +1732,12 @@ describe('UpmadeEngine', () => {
       objectElement.appendChild(scrollHost);
 
       const hoveredDynamicObject = {
+        ...createEmbeddedObject([objectElement]),
         __class__: 'UpmadeDynamicObject',
-        isSelected: true,
         elementRef: objectElement,
       } as any;
 
-      (core.getObjectFromPointerEvent as jest.Mock).mockReturnValue(hoveredDynamicObject);
+      hoverObject(hoveredDynamicObject);
 
       engine.handleWheel(
         createWheelEvent({
@@ -1747,7 +1768,7 @@ describe('UpmadeEngine', () => {
         elmeentRef: typoRefContainer,
       } as any;
 
-      (core.getObjectFromPointerEvent as jest.Mock).mockReturnValue(hoveredDynamicObject);
+      hoverObject(hoveredDynamicObject);
 
       engine.handleWheel(createWheelEvent({ deltaY: -5 }));
 
@@ -1774,7 +1795,7 @@ describe('UpmadeEngine', () => {
         elementRef: objectElement,
       } as any;
 
-      (core.getObjectFromPointerEvent as jest.Mock).mockReturnValue(hoveredDynamicObject);
+      hoverObject(hoveredDynamicObject);
 
       engine.handleWheel(
         createWheelEvent({
@@ -1808,7 +1829,7 @@ describe('UpmadeEngine', () => {
         elementRef: objectElement,
       } as any;
 
-      (core.getObjectFromPointerEvent as jest.Mock).mockReturnValue(hoveredDynamicObject);
+      hoverObject(hoveredDynamicObject);
 
       engine.handleWheel(
         createWheelEvent({
@@ -1841,7 +1862,7 @@ describe('UpmadeEngine', () => {
         elementRef: objectElement,
       } as any;
 
-      (core.getObjectFromPointerEvent as jest.Mock).mockReturnValue(hoveredDynamicObject);
+      hoverObject(hoveredDynamicObject);
 
       engine.handleWheel(
         createWheelEvent({
@@ -1870,12 +1891,12 @@ describe('UpmadeEngine', () => {
       objectElement.appendChild(scrollHost);
 
       const hoveredDynamicObject = {
+        ...createEmbeddedObject([objectElement]),
         __class__: 'UpmadeDynamicObject',
-        isSelected: true,
         elementRef: objectElement,
       } as any;
 
-      (core.getObjectFromPointerEvent as jest.Mock).mockReturnValue(hoveredDynamicObject);
+      hoverObject(hoveredDynamicObject);
 
       engine.handleWheel(
         createWheelEvent({
@@ -1887,6 +1908,131 @@ describe('UpmadeEngine', () => {
 
       expect(engine.viewport.handleWheel).toHaveBeenCalledTimes(1);
       expect(activeTool.handleWheel).toHaveBeenCalledTimes(1);
+    });
+
+    describe('looking up the hovered object', () => {
+      it('does not look it up for a Ctrl+wheel, which zooms the viewport even over a selected embedded object that can scroll', () => {
+        engine.isZoomingEnabled = true;
+        const { object, path } = createScrollableEmbeddedObject();
+        hoverObject(object);
+
+        engine.handleWheel(createWheelEvent({ ctrlKey: true, deltaY: 10, composedPath: () => path }));
+
+        expect(core.getObjectFromPointerEvent).not.toHaveBeenCalled();
+        expect(engine.viewport.handleWheel).toHaveBeenCalledTimes(1);
+      });
+
+      it('does not look it up while no embedded object is selected, and lets the viewport handle the wheel', () => {
+        const activeTool = { handleWheel: jest.fn() } as any;
+        core.store.state.activeTool = activeTool;
+        const { object, path } = createScrollableEmbeddedObject();
+        object.isSelected = false;
+        hoverObject(object);
+
+        engine.handleWheel(createWheelEvent({ deltaY: 10, composedPath: () => path }));
+
+        expect(core.getObjectFromPointerEvent).not.toHaveBeenCalled();
+        expect(engine.viewport.handleWheel).toHaveBeenCalledTimes(1);
+        expect(activeTool.handleWheel).toHaveBeenCalledTimes(1);
+      });
+
+      it('does not look it up for selected objects that are not embedded objects', () => {
+        const text = { id: 'text-1', __class__: 'UpmadeText', isSelected: true };
+        (core.store.objects.filter as jest.Mock).mockImplementation((predicate: (object: any) => boolean) => [text].filter(predicate));
+
+        engine.handleWheel(createWheelEvent({ deltaY: 10 }));
+
+        expect(core.getObjectFromPointerEvent).not.toHaveBeenCalled();
+        expect(engine.viewport.handleWheel).toHaveBeenCalledTimes(1);
+      });
+
+      it('looks it up for an embedded object a marquee flags as selected before it is in the selection', () => {
+        core.store.selectionGroup = null;
+        const { object, path } = createScrollableEmbeddedObject();
+        hoverObject(object);
+
+        engine.handleWheel(createWheelEvent({ deltaY: 10, composedPath: () => path }));
+
+        expect(core.getObjectFromPointerEvent).toHaveBeenCalledTimes(1);
+        expect(engine.viewport.handleWheel).not.toHaveBeenCalled();
+      });
+
+      it('lets the viewport handle a wheel over a selected object that is not an embedded object', () => {
+        // An embedded object is selected too, so the object under the pointer is looked up.
+        hoverObject(createScrollableEmbeddedObject().object);
+        (core.getObjectFromPointerEvent as jest.Mock).mockReturnValue({ id: 'text-1', __class__: 'UpmadeText', isSelected: true });
+
+        engine.handleWheel(createWheelEvent({ deltaY: 10 }));
+
+        expect(core.getObjectFromPointerEvent).toHaveBeenCalledTimes(1);
+        expect(engine.viewport.handleWheel).toHaveBeenCalledTimes(1);
+      });
+
+      it('looks it up while an embedded object is selected, and lets the viewport handle a wheel over anything else', () => {
+        const { object } = createScrollableEmbeddedObject();
+        hoverObject(object);
+        (core.getObjectFromPointerEvent as jest.Mock).mockReturnValue(null);
+
+        engine.handleWheel(createWheelEvent({ deltaY: 10 }));
+
+        expect(core.getObjectFromPointerEvent).toHaveBeenCalledTimes(1);
+        expect(engine.viewport.handleWheel).toHaveBeenCalledTimes(1);
+      });
+
+      it('searches the workspace for embedded objects only after its objects changed, but reads their selection on every wheel', () => {
+        const { object, path } = createScrollableEmbeddedObject();
+        hoverObject(object);
+        const filter = core.store.objects.filter as jest.Mock;
+        const wheel = () => engine.handleWheel(createWheelEvent({ deltaY: 10, composedPath: () => path }));
+
+        wheel();
+        wheel();
+        expect(filter).toHaveBeenCalledTimes(1);
+        expect(core.getObjectFromPointerEvent).toHaveBeenCalledTimes(2);
+
+        object.isSelected = false;
+        wheel();
+        expect(core.getObjectFromPointerEvent).toHaveBeenCalledTimes(2);
+
+        object.isSelected = true;
+        wheel();
+        expect(filter).toHaveBeenCalledTimes(1);
+        expect(core.getObjectFromPointerEvent).toHaveBeenCalledTimes(3);
+
+        // An object was added, removed or replaced: here, the embedded object was removed.
+        filter.mockImplementation(() => []);
+        core.store.objects.revision++;
+        wheel();
+        expect(filter).toHaveBeenCalledTimes(2);
+        expect(core.getObjectFromPointerEvent).toHaveBeenCalledTimes(3);
+        expect(engine.viewport.handleWheel).toHaveBeenCalledTimes(2);
+      });
+
+      it('searches the objects of another workspace although their revision is the same', () => {
+        const { object, path } = createScrollableEmbeddedObject();
+        hoverObject(object);
+        engine.handleWheel(createWheelEvent({ deltaY: 10, composedPath: () => path }));
+        expect(core.getObjectFromPointerEvent).toHaveBeenCalledTimes(1);
+
+        core.store.objects = { ...core.store.objects, filter: jest.fn().mockReturnValue([]) };
+        engine.handleWheel(createWheelEvent({ deltaY: 10, composedPath: () => path }));
+
+        expect(core.store.objects.filter).toHaveBeenCalledTimes(1);
+        expect(core.getObjectFromPointerEvent).toHaveBeenCalledTimes(1);
+        expect(engine.viewport.handleWheel).toHaveBeenCalledTimes(1);
+      });
+
+      it('searches the workspace again after a disconnect', () => {
+        const { object, path } = createScrollableEmbeddedObject();
+        hoverObject(object);
+        const filter = core.store.objects.filter as jest.Mock;
+        engine.handleWheel(createWheelEvent({ deltaY: 10, composedPath: () => path }));
+
+        engine.disconnectedCallback();
+        engine.handleWheel(createWheelEvent({ deltaY: 10, composedPath: () => path }));
+
+        expect(filter).toHaveBeenCalledTimes(2);
+      });
     });
   });
 

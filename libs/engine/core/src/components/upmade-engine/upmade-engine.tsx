@@ -62,6 +62,7 @@ import {
   UpmadeObjectChangeSource,
   ObjectHelper,
   UpmadeWheelHelper,
+  UpmadeEmbeddedObject,
   ObjectsAddedEvent,
   ObjectsRemovedEvent,
   ObjectsUpdatedEvent,
@@ -648,14 +649,19 @@ export class UpmadeEngine implements UpmadeEngineHost {
       this.hideContextMenu();
     }
 
-    const hoveredObject = this.core.getObjectFromPointerEvent(ev as unknown as PointerEvent);
+    // Only a selected embedded object can keep a wheel event, and never a Ctrl+wheel (see `UpmadeWheelHelper`). So the
+    // object under the pointer is only looked up then: the lookup forces style, layout and a hit-test, which every
+    // event of a trackpad pan or pinch would otherwise pay for.
+    if (!ev.ctrlKey && this.hasSelectedEmbeddedObject()) {
+      const hoveredObject = this.core.getObjectFromPointerEvent(ev as unknown as PointerEvent);
 
-    if (
-      hoveredObject &&
-      ObjectHelper.isUpmadeEmbeddedObject(hoveredObject) &&
-      UpmadeWheelHelper.shouldKeepWheelInDynamicObject(ev, hoveredObject)
-    ) {
-      return;
+      if (
+        hoveredObject &&
+        ObjectHelper.isUpmadeEmbeddedObject(hoveredObject) &&
+        UpmadeWheelHelper.shouldKeepWheelInDynamicObject(ev, hoveredObject)
+      ) {
+        return;
+      }
     }
 
     if (ev.ctrlKey) {
@@ -2714,6 +2720,11 @@ export class UpmadeEngine implements UpmadeEngineHost {
   private _iframeSlots: (string | null)[] = [];
   /** The iframe objects of the workspace, kept until an object is added, removed or replaced, see `getIframeObjects`. */
   private _iframeObjectsCache: { objects: unknown; revision: number; iframeObjects: UpmadeIframeObject[] } | null = null;
+  /**
+   * The embedded objects of each object map, kept until an object is added, removed or replaced, see
+   * `hasSelectedEmbeddedObject`. Weak, so the map of a workspace that was left is not kept with its objects.
+   */
+  private _embeddedObjectsByMap = new WeakMap<object, { revision: number; embeddedObjects: UpmadeEmbeddedObject[] }>();
   private _revealedImageKeys: Set<string> = new Set();
   /** Owners whose titlebar plays the appear animation with them, see `resolveAppearingTitlebarOwners`. */
   private _appearingTitlebarOwners: Set<string> = new Set();
@@ -2970,6 +2981,7 @@ export class UpmadeEngine implements UpmadeEngineHost {
     this._previousRenderedEmbeddedObjects.clear();
     this._iframeSlots = [];
     this._iframeObjectsCache = null;
+    this._embeddedObjectsByMap = new WeakMap();
 
     // Clear cursor position and agents in awareness before destroying
     this.core.store.objects?.clearCursorPosition();
@@ -3616,6 +3628,23 @@ export class UpmadeEngine implements UpmadeEngineHost {
     const ids = new Set(iframeObjects.map(object => object.id));
     const others = visibleObjects.filter((object): object is UpmadeIframeObject => object instanceof UpmadeIframeObject && !ids.has(object.id));
     return others.length > 0 ? [...iframeObjects, ...others] : iframeObjects;
+  }
+
+  /**
+   * Whether an embedded object (dynamic object, iframe object) is flagged as selected: by the selection, a marquee's
+   * preview or otherwise. The flag is read, not the selection, as `UpmadeWheelHelper` does. The workspace is only
+   * searched for embedded objects when an object was added, removed or replaced since the last search (see
+   * `UpmadeObjectMap.revision`), not on every wheel event.
+   */
+  private hasSelectedEmbeddedObject(): boolean {
+    const objects = this.core.store.objects;
+    let cached = this._embeddedObjectsByMap.get(objects);
+    if (!cached || cached.revision !== objects.revision) {
+      const embeddedObjects = objects.filter(object => ObjectHelper.isUpmadeEmbeddedObject(object)) as unknown as UpmadeEmbeddedObject[];
+      cached = { revision: objects.revision, embeddedObjects };
+      this._embeddedObjectsByMap.set(objects, cached);
+    }
+    return cached.embeddedObjects.some(object => object.isSelected === true);
   }
 
   /**
