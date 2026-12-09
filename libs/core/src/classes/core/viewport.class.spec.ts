@@ -943,7 +943,7 @@ describe('UpmadeViewport', () => {
 
         viewport.handleWheel(event);
 
-        // translateX should decrease by deltaX * 0.8
+        // translateX should decrease by deltaX * 1.2
         expect(mockState.translateX).toBeLessThan(100);
       });
     });
@@ -959,8 +959,8 @@ describe('UpmadeViewport', () => {
 
         viewport.handleWheel(event);
 
-        // translateX -= deltaX * 0.8 = 100 - 40 = 60
-        expect(mockState.translateX).toBe(60);
+        // translateX -= deltaX * 1.2 = 100 - 60 = 40
+        expect(mockState.translateX).toBe(40);
       });
 
       it('should pan vertically based on deltaY', () => {
@@ -973,8 +973,8 @@ describe('UpmadeViewport', () => {
 
         viewport.handleWheel(event);
 
-        // translateY -= deltaY * 0.8 = 100 - 40 = 60
-        expect(mockState.translateY).toBe(60);
+        // translateY -= deltaY * 1.2 = 100 - 60 = 40
+        expect(mockState.translateY).toBe(40);
       });
 
       it('should set hasViewportChanged to true on pan', () => {
