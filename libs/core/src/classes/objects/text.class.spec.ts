@@ -400,8 +400,8 @@ describe('UpmadeText', () => {
       }
     }
 
-    /** The observer of the texts' elements, created with the first text mounted in this block. */
-    const resizeObserver = () => FakeResizeObserver.instances[0];
+    /** The latest observer of texts' elements: the one of `mockCore` once a text of it was mounted in the test. */
+    const resizeObserver = () => FakeResizeObserver.instances[FakeResizeObserver.instances.length - 1];
 
     let frames: FrameRequestCallback[];
     let requestAnimationFrameSpy: jest.SpyInstance;
@@ -534,6 +534,44 @@ describe('UpmadeText', () => {
       resizeObserver().resize(element);
       runFrames();
       expect(textObject.height).toBe(60);
+    });
+
+    it('does not observe an element out of the document, which would only be reported once it has a size', () => {
+      const observers = FakeResizeObserver.instances.length;
+      element.remove();
+
+      renderAndMeasure();
+
+      expect(FakeResizeObserver.instances).toHaveLength(observers);
+    });
+
+    it('stops observing the elements of a core once told to, e.g. when its engine is disconnected', () => {
+      renderAndMeasure();
+      const observer = resizeObserver();
+      const disconnect = jest.spyOn(observer, 'disconnect');
+
+      UpmadeText.unobserveElements(mockCore);
+      expect(disconnect).toHaveBeenCalledTimes(1);
+
+      // A text mounted afterwards, e.g. when the engine is connected again, is observed again.
+      textObject.mount(element);
+      expect(resizeObserver()).not.toBe(observer);
+      expect(resizeObserver().observed.has(element)).toBe(true);
+    });
+
+    it('observes the texts of each core with an observer of its own', () => {
+      renderAndMeasure();
+      const observer = resizeObserver();
+      const otherText = UpmadeText.create({ ...mockCore } as unknown as UpmadeCore, 12, 'Helvetica');
+      jest.spyOn(otherText, 'isInViewport').mockReturnValue(true);
+      const otherElement = document.createElement('div');
+      document.body.appendChild(otherElement);
+
+      otherText.mount(otherElement);
+      UpmadeText.unobserveElements(mockCore);
+
+      expect(resizeObserver()).not.toBe(observer);
+      expect(resizeObserver().observed.has(otherElement)).toBe(true);
     });
 
     it('stops observing the element it left for another', () => {

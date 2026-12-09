@@ -88,6 +88,7 @@ import {
   DEFAULT_TEXT_TOOL_AVAILABLE_FONTS,
   LEGACY_CONTENT_CSS_VARIABLES,
   UpmadeReviver,
+  UpmadeText,
 } from '@upmade/core';
 
 /** Builds a fake object whose prototype makes `instanceof` checks in the engine pass. */
@@ -2033,6 +2034,17 @@ describe('UpmadeEngine', () => {
 
         expect(filter).toHaveBeenCalledTimes(2);
       });
+    });
+  });
+
+  describe('texts', () => {
+    it('stops observing the sizes of their elements on disconnect', () => {
+      const unobserveElements = jest.spyOn(UpmadeText, 'unobserveElements');
+
+      engine.disconnectedCallback();
+
+      expect(unobserveElements).toHaveBeenCalledWith(core);
+      unobserveElements.mockRestore();
     });
   });
 

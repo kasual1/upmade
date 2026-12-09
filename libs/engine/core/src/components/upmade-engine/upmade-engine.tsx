@@ -2982,6 +2982,7 @@ export class UpmadeEngine implements UpmadeEngineHost {
     this._iframeSlots = [];
     this._iframeObjectsCache = null;
     this._embeddedObjectsByMap = new WeakMap();
+    UpmadeText.unobserveElements(this.core);
 
     // Clear cursor position and agents in awareness before destroying
     this.core.store.objects?.clearCursorPosition();

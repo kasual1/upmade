@@ -77,11 +77,20 @@ const textMeasureStates = new WeakMap<UpmadeText, UpmadeTextMeasureState>();
  */
 const textsByElement = new WeakMap<HTMLElement, UpmadeText>();
 
-/** The elements `textResizeObserver` observes. */
-const observedTextElements = new WeakSet<HTMLElement>();
+/** An observer of the elements of the mounted texts, see `handleTextElementResize()`, and the elements it observes. */
+interface UpmadeTextResizeObservation {
+  observer: ResizeObserver;
+  observedElements: WeakSet<Element>;
+}
 
-/** Observes the elements of the mounted texts, see `observeTextElement()`. Created with the first one. */
-let textResizeObserver: ResizeObserver | undefined;
+/**
+ * The observation of each core's texts, created with its first mounted text. One per core, so an engine can end its own
+ * (see `UpmadeText.unobserveElements()`) without ending another's.
+ */
+const textResizeObservations = new WeakMap<object, UpmadeTextResizeObservation>();
+
+/** Keys the observation of texts that have no core. */
+const coreless = {};
 
 /**
  * Measures a text again when its element changed size although nothing `UpmadeText.needsMeasure()` compares changed:
@@ -89,30 +98,42 @@ let textResizeObserver: ResizeObserver | undefined;
  * visible. The element's box follows its content (`width: max-content`, `height: auto`) and no transform changes it,
  * so a pan or zoom reports nothing; measuring sizes the text's wrapper, not this element, so it reports nothing either.
  */
-function handleTextElementResize(entries: ResizeObserverEntry[]): void {
+function handleTextElementResize(entries: ResizeObserverEntry[], observation: UpmadeTextResizeObservation): void {
   for (const { target } of entries) {
     const element = target as HTMLElement;
     const text = textsByElement.get(element);
     if (!text || !element.isConnected || text.elementRef !== element) {
       // Removed (its text left the viewport or was deleted) or left behind: observed again if mounted again.
-      textResizeObserver?.unobserve(element);
-      observedTextElements.delete(element);
+      observation.observer.unobserve(element);
+      observation.observedElements.delete(element);
       continue;
     }
     text.invalidateMeasurement();
   }
 }
 
-/** Observes a text's element for `handleTextElementResize()`, where the platform supports it. */
-function observeTextElement(element: HTMLElement): void {
-  if (observedTextElements.has(element) || typeof ResizeObserver === 'undefined') {
+/**
+ * Observes a text's element for `handleTextElementResize()`, where the platform supports it. Not while the element is
+ * out of the document: it would only be reported once it has a size.
+ */
+function observeTextElement(core: object | undefined, element: HTMLElement): void {
+  if (typeof ResizeObserver === 'undefined' || !element.isConnected) {
     return;
   }
-  if (!textResizeObserver) {
-    textResizeObserver = new ResizeObserver(handleTextElementResize);
+  const key = core ?? coreless;
+  let observation = textResizeObservations.get(key);
+  if (!observation) {
+    const created: UpmadeTextResizeObservation = {
+      observer: new ResizeObserver(entries => handleTextElementResize(entries, created)),
+      observedElements: new WeakSet<Element>(),
+    };
+    textResizeObservations.set(key, created);
+    observation = created;
   }
-  textResizeObserver.observe(element);
-  observedTextElements.add(element);
+  if (!observation.observedElements.has(element)) {
+    observation.observer.observe(element);
+    observation.observedElements.add(element);
+  }
 }
 
 /**
@@ -287,7 +308,7 @@ export class UpmadeText extends UpmadeBaseObject<HTMLDivElement> {
     // after it patched the elements.
     this.recordAppliedStyles(fontFamily);
     textsByElement.set(element, this);
-    observeTextElement(element);
+    observeTextElement(this._core, element);
 
     if (this.isMounted && this.elementRef === element && this.editor!.dom.parentElement === element) {
       // The engine calls this on every render (it is an inline ref), also on every frame of a pan or zoom, which does
@@ -308,6 +329,18 @@ export class UpmadeText extends UpmadeBaseObject<HTMLDivElement> {
     this.isMounted = true;
 
     this.scheduleMeasure();
+  }
+
+  /**
+   * Stops observing the size of the elements of a core's texts (see `handleTextElementResize()`); the texts mounted
+   * afterwards are observed again. For when the core's engine is disconnected: a removed element is only reported, and
+   * so only stops being observed, if it had a size (not inside a hidden engine), and some browsers keep the elements
+   * they observe alive.
+   * @param core - The core of the texts.
+   */
+  static unobserveElements(core: UpmadeCore): void {
+    textResizeObservations.get(core)?.observer.disconnect();
+    textResizeObservations.delete(core);
   }
 
   /**
