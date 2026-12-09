@@ -38,6 +38,54 @@ export interface UpmadeTextConfig {
   scaleY?: number;
 }
 
+/** The inputs of a text's size that `UpmadeText.mount()` writes to its element, as it last wrote them. */
+interface UpmadeTextAppliedStyles {
+  fontFamily: string;
+  fontSize: number;
+  initialWidth: number;
+  initialHeight: number;
+}
+
+/** What the last successful measurement of a text was taken from, and what it wrote. */
+interface UpmadeTextMeasurement {
+  doc: unknown;
+  editable: boolean | undefined;
+  styles: UpmadeTextAppliedStyles | undefined;
+  scaleFactor: number;
+  width: number;
+  height: number;
+  textLayoutEpoch: number;
+}
+
+interface UpmadeTextMeasureState {
+  /** The styles `mount()` last wrote; replaced only when one of them changes, so it can be compared by identity. */
+  appliedStyles?: UpmadeTextAppliedStyles;
+  /** The last successful measurement; `null` before the first one and after one failed. */
+  measurement: UpmadeTextMeasurement | null;
+  /** Whether a measurement is scheduled for the next frame. */
+  isMeasurePending: boolean;
+}
+
+/**
+ * How each text was measured. Kept outside the objects so it is never serialized, copied or cloned with them: a
+ * copy, a clone or a revived text has none, so it is measured when it is mounted.
+ */
+const textMeasureStates = new WeakMap<UpmadeText, UpmadeTextMeasureState>();
+
+/**
+ * The text last mounted in each element, see `handleTextContentLoad()`. Kept on every mount, as another instance of
+ * the text can take its element over (e.g. the clone an undo restores).
+ */
+const textsByElement = new WeakMap<HTMLElement, UpmadeText>();
+
+/**
+ * Measures a text again once an image in its content loaded, which changes its size although the text did not
+ * change. A single function, so mounting into the same element again does not add another listener.
+ */
+function handleTextContentLoad(event: Event): void {
+  textsByElement.get(event.currentTarget as HTMLElement)?.invalidateMeasurement();
+}
+
 /**
  * Represents a text object on the canvas that supports rich text editing via ProseMirror.
  * Extends the base object class to inherit common object properties and behaviors.
@@ -202,13 +250,21 @@ export class UpmadeText extends UpmadeBaseObject<HTMLDivElement> {
       return;
     }
 
-    element.style.fontFamily = UpmadeFontRegistry.resolveCssFontFamily(this.fontFamily);
+    const fontFamily = UpmadeFontRegistry.resolveCssFontFamily(this.fontFamily);
+    element.style.fontFamily = fontFamily;
     element.style.fontSize = `${this.fontSize}pt`;
     element.style.color = UpmadeColorHelper.resolveThemeColor(this.fontColor, this._core?.themeManager?.currentTheme);
+    // The render already wrote the min-width and min-height (`initialWidth`, `initialHeight`): Stencil calls refs
+    // after it patched the elements.
+    this.recordAppliedStyles(fontFamily);
+    textsByElement.set(element, this);
 
     if (this.isMounted && this.elementRef === element && this.editor!.dom.parentElement === element) {
-      if (!this._core.store.state.isScaling && !this._core.store.state.isPanning) {
-        requestAnimationFrame(() => this.adjustSizeOnInput());
+      // The engine calls this on every render (it is an inline ref), also on every frame of a pan or zoom, which does
+      // not change the size. Measuring reads the layout, so the text is only measured again once something its size
+      // depends on changed since the last measurement.
+      if (this.needsMeasure()) {
+        this.scheduleMeasure();
       }
       return;
     }
@@ -221,7 +277,80 @@ export class UpmadeText extends UpmadeBaseObject<HTMLDivElement> {
 
     this.isMounted = true;
 
-    requestAnimationFrame(() => this.adjustSizeOnInput());
+    // `load` does not bubble, so it is caught on the way down.
+    element.addEventListener('load', handleTextContentLoad, true);
+
+    this.scheduleMeasure();
+  }
+
+  /**
+   * Measures the text again in the next frame, although none of its inputs changed: e.g. an image in its content
+   * finished loading.
+   */
+  invalidateMeasurement(): void {
+    this.measureState.measurement = null;
+    this.scheduleMeasure();
+  }
+
+  /** How this text was measured, see `textMeasureStates`. */
+  private get measureState(): UpmadeTextMeasureState {
+    let state = textMeasureStates.get(this);
+    if (!state) {
+      state = { measurement: null, isMeasurePending: false };
+      textMeasureStates.set(this, state);
+    }
+    return state;
+  }
+
+  /** The core's `textLayoutEpoch`, 0 without a core. */
+  private get textLayoutEpoch(): number {
+    return this._core?.textLayoutEpoch ?? 0;
+  }
+
+  /** Keeps the styles `mount()` wrote to the element, replacing them only when one of them changed. */
+  private recordAppliedStyles(fontFamily: string): void {
+    const state = this.measureState;
+    const applied = state.appliedStyles;
+    if (
+      !applied ||
+      applied.fontFamily !== fontFamily ||
+      applied.fontSize !== this.fontSize ||
+      applied.initialWidth !== this.initialWidth ||
+      applied.initialHeight !== this.initialHeight
+    ) {
+      state.appliedStyles = { fontFamily, fontSize: this.fontSize, initialWidth: this.initialWidth, initialHeight: this.initialHeight };
+    }
+  }
+
+  /**
+   * Whether the size of the text can differ from what it was last measured as: it was not measured yet, the last
+   * measurement failed, or something the size depends on changed since. Only compares, so it can run on every render.
+   */
+  private needsMeasure(): boolean {
+    const { appliedStyles, measurement } = this.measureState;
+    return (
+      !measurement ||
+      measurement.doc !== this.editor?.state.doc ||
+      measurement.editable !== this.editor?.editable ||
+      measurement.styles !== appliedStyles ||
+      measurement.scaleFactor !== this.scaleFactor ||
+      measurement.width !== this.width ||
+      measurement.height !== this.height ||
+      measurement.textLayoutEpoch !== this.textLayoutEpoch
+    );
+  }
+
+  /** Measures the text in the next frame; once, however often this is called until then. */
+  private scheduleMeasure(): void {
+    const state = this.measureState;
+    if (state.isMeasurePending) {
+      return;
+    }
+    state.isMeasurePending = true;
+    requestAnimationFrame(() => {
+      state.isMeasurePending = false;
+      this.adjustSizeOnInput();
+    });
   }
 
   /**
@@ -328,6 +457,22 @@ export class UpmadeText extends UpmadeBaseObject<HTMLDivElement> {
           this.translateY += rotatedDeltaY - deltaHeight;
         }
       }
+
+      // The styles are the ones `mount()` last wrote, which are the ones measured, even if a property changed since:
+      // then the next render writes it and finds that it differs.
+      const state = this.measureState;
+      state.measurement = {
+        doc: this.editor?.state.doc,
+        editable: this.editor?.editable,
+        styles: state.appliedStyles,
+        scaleFactor: this.scaleFactor,
+        width: this.width,
+        height: this.height,
+        textLayoutEpoch: this.textLayoutEpoch,
+      };
+    } else {
+      // Not laid out (e.g. hidden or detached): measured again when it is rendered next.
+      this.measureState.measurement = null;
     }
   }
 

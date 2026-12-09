@@ -62,6 +62,8 @@ import {
   UpmadeObjectChangeSource,
   ObjectHelper,
   UpmadeWheelHelper,
+  UpmadeEmbeddedObject,
+  UpmadeFontRegistry,
   ObjectsAddedEvent,
   ObjectsRemovedEvent,
   ObjectsUpdatedEvent,
@@ -648,14 +650,19 @@ export class UpmadeEngine implements UpmadeEngineHost {
       this.hideContextMenu();
     }
 
-    const hoveredObject = this.core.getObjectFromPointerEvent(ev as unknown as PointerEvent);
+    // Only a selected embedded object can keep a wheel event, and never a Ctrl+wheel (see `UpmadeWheelHelper`). So the
+    // object under the pointer is only looked up then: the lookup forces style, layout and a hit-test, which every
+    // event of a trackpad pan or pinch would otherwise pay for.
+    if (!ev.ctrlKey && this.hasSelectedEmbeddedObject()) {
+      const hoveredObject = this.core.getObjectFromPointerEvent(ev as unknown as PointerEvent);
 
-    if (
-      hoveredObject &&
-      ObjectHelper.isUpmadeEmbeddedObject(hoveredObject) &&
-      UpmadeWheelHelper.shouldKeepWheelInDynamicObject(ev, hoveredObject)
-    ) {
-      return;
+      if (
+        hoveredObject &&
+        ObjectHelper.isUpmadeEmbeddedObject(hoveredObject) &&
+        UpmadeWheelHelper.shouldKeepWheelInDynamicObject(ev, hoveredObject)
+      ) {
+        return;
+      }
     }
 
     if (ev.ctrlKey) {
@@ -878,6 +885,8 @@ export class UpmadeEngine implements UpmadeEngineHost {
   @Listen('resize', { target: 'window' })
   handleResize() {
     this.viewport.handleResize();
+    // Browser zoom resizes the window too, and can round the width of text differently.
+    this.core.invalidateTextLayout();
   }
 
   @Listen('keydown', { target: 'window' })
@@ -2695,6 +2704,14 @@ export class UpmadeEngine implements UpmadeEngineHost {
   private readonly handleVisualViewportResize = () => {
     this.viewport?.handleVisualViewportResize();
   };
+
+  /**
+   * Measures the texts again when a web font finished loading or the font registry changed: either can change how
+   * their text lays out while no text changed.
+   */
+  private readonly handleTextLayoutChange = () => {
+    this.core.invalidateTextLayout();
+  };
   private _isYjsInitialized: boolean = false;
   private _isAssetStorageInitialized: boolean = false;
   private _isResolvingActiveWorkspaceId: boolean = false;
@@ -2714,6 +2731,8 @@ export class UpmadeEngine implements UpmadeEngineHost {
   private _iframeSlots: (string | null)[] = [];
   /** The iframe objects of the workspace, kept until an object is added, removed or replaced, see `getIframeObjects`. */
   private _iframeObjectsCache: { objects: unknown; revision: number; iframeObjects: UpmadeIframeObject[] } | null = null;
+  /** The embedded objects of the workspace, kept until an object is added, removed or replaced, see `hasSelectedEmbeddedObject`. */
+  private _embeddedObjectsCache: { objects: unknown; revision: number; embeddedObjects: UpmadeEmbeddedObject[] } | null = null;
   private _revealedImageKeys: Set<string> = new Set();
   /** Owners whose titlebar plays the appear animation with them, see `resolveAppearingTitlebarOwners`. */
   private _appearingTitlebarOwners: Set<string> = new Set();
@@ -2938,6 +2957,8 @@ export class UpmadeEngine implements UpmadeEngineHost {
     this.core.agentManager.setDisposed(false);
     this.syncAgentHome();
     this.bindChatSession();
+    document.fonts?.addEventListener('loadingdone', this.handleTextLayoutChange);
+    window.addEventListener(UpmadeFontRegistry.changeEventName, this.handleTextLayoutChange);
   }
 
   disconnectedCallback() {
@@ -2949,6 +2970,8 @@ export class UpmadeEngine implements UpmadeEngineHost {
     this.throttledPointerMoveMulti.cancel();
     this.cancelObjectsInViewportCheck();
     window.visualViewport?.removeEventListener('resize', this.handleVisualViewportResize);
+    document.fonts?.removeEventListener('loadingdone', this.handleTextLayoutChange);
+    window.removeEventListener(UpmadeFontRegistry.changeEventName, this.handleTextLayoutChange);
     this._revealedImageKeys.clear();
     this.core.objectAppearManager.clear();
     this._appearingTitlebarOwners.clear();
@@ -2970,6 +2993,7 @@ export class UpmadeEngine implements UpmadeEngineHost {
     this._previousRenderedEmbeddedObjects.clear();
     this._iframeSlots = [];
     this._iframeObjectsCache = null;
+    this._embeddedObjectsCache = null;
 
     // Clear cursor position and agents in awareness before destroying
     this.core.store.objects?.clearCursorPosition();
@@ -3616,6 +3640,23 @@ export class UpmadeEngine implements UpmadeEngineHost {
     const ids = new Set(iframeObjects.map(object => object.id));
     const others = visibleObjects.filter((object): object is UpmadeIframeObject => object instanceof UpmadeIframeObject && !ids.has(object.id));
     return others.length > 0 ? [...iframeObjects, ...others] : iframeObjects;
+  }
+
+  /**
+   * Whether an embedded object (dynamic object, iframe object) is flagged as selected: by the selection, a marquee's
+   * preview or otherwise. The flag is read, not the selection, as `UpmadeWheelHelper` does. The workspace is only
+   * searched for embedded objects when an object was added, removed or replaced since the last search (see
+   * `UpmadeObjectMap.revision`), not on every wheel event.
+   */
+  private hasSelectedEmbeddedObject(): boolean {
+    const objects = this.core.store.objects;
+    const cache = this._embeddedObjectsCache;
+    const embeddedObjects =
+      cache && cache.objects === objects && cache.revision === objects.revision
+        ? cache.embeddedObjects
+        : (objects.filter(object => ObjectHelper.isUpmadeEmbeddedObject(object)) as unknown as UpmadeEmbeddedObject[]);
+    this._embeddedObjectsCache = { objects, revision: objects.revision, embeddedObjects };
+    return embeddedObjects.some(object => object.isSelected === true);
   }
 
   /**

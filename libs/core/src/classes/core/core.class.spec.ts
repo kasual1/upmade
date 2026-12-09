@@ -332,6 +332,18 @@ describe('UpmadeCore', () => {
     });
   });
 
+  describe('invalidateTextLayout', () => {
+    it('changes the text layout epoch, so texts measure again when rendered, and renders', () => {
+      const epoch = core.textLayoutEpoch;
+      const forceUpdate = mockEngine.forceUpdate;
+
+      core.invalidateTextLayout();
+
+      expect(core.textLayoutEpoch).not.toBe(epoch);
+      expect(mockEngine.forceUpdate).toBe(forceUpdate + 1);
+    });
+  });
+
   describe('findObjectById', () => {
     it('should return the object when found', () => {
       const obj = { id: 'obj-1' } as UpmadeBaseObject<any>;
