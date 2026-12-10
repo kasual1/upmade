@@ -849,8 +849,12 @@ export class UpmadeViewport {
     this._core.store.state.pointerY = (yRelativeToHost - this._core.store.state.translateY) / this._core.store.state.scale;
     this._core.store.objects?.updateCursorPosition(this._core.store.state.pointerX, this._core.store.state.pointerY);
 
-    const rawScaleFactor = 1 + (event.deltaY * -0.012);
-    const scaleFactor = Math.max(0.8, Math.min(1.2, rawScaleFactor));
+    // Exponential so zooming in and out by the same delta cancels out. Small trackpad
+    // pinch deltas scale ~2% per pixel; a mouse-wheel notch (deltaY ≈ 100) hits the cap.
+    const maxStepFactor = 1.4;
+    const zoomSensitivity = 0.02;
+    const rawScaleFactor = Math.exp(-event.deltaY * zoomSensitivity);
+    const scaleFactor = Math.max(1 / maxStepFactor, Math.min(maxStepFactor, rawScaleFactor));
     const effectiveMinScale = this.getEffectiveMinScale();
     const newScale = Math.min(this._core.store.state.scaleMax, Math.max(effectiveMinScale, this._core.store.state.scale * scaleFactor));
 
@@ -865,7 +869,7 @@ export class UpmadeViewport {
 
     // Apply horizontal pan from trackpad pinch+drag gestures
     if (event.deltaX !== 0) {
-      newTranslateX -= event.deltaX * 0.8;
+      newTranslateX -= event.deltaX * 1.2;
     }
 
     const clamped = this.clampTranslate(newTranslateX, newTranslateY);
@@ -885,7 +889,7 @@ export class UpmadeViewport {
    * @param event - The wheel event without Ctrl modifier
    */
   private handlePan(event: WheelEvent): void {
-    const panSpeed = 0.8;
+    const panSpeed = 1.2;
 
     const newTranslateX = this._core.store.state.translateX - event.deltaX * panSpeed;
     const newTranslateY = this._core.store.state.translateY - event.deltaY * panSpeed;

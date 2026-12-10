@@ -7,10 +7,10 @@ import {
   Res,
   UseGuards,
 } from '@nestjs/common';
-import { AuthGuard } from '@nestjs/passport';
 import { ConfigService } from '@nestjs/config';
 import type { Request, Response } from 'express';
 import { AuthService } from './auth.service';
+import { GoogleAuthGuard } from './google-auth.guard';
 import { JwtAuthGuard } from './jwt.guard';
 import { User } from '../user/user.entity';
 
@@ -27,13 +27,13 @@ export class AuthController {
   ) {}
 
   @Get('google')
-  @UseGuards(AuthGuard('google'))
+  @UseGuards(GoogleAuthGuard)
   googleLogin() {
     // Passport redirects to Google
   }
 
   @Get('google/callback')
-  @UseGuards(AuthGuard('google'))
+  @UseGuards(GoogleAuthGuard)
   googleCallback(@Req() req: Request & { user: User }, @Res() res: Response) {
     const clientUrl = this.configService.get<string>('CLIENT_URL')!;
     const isHttpsClient = clientUrl.startsWith('https://');

@@ -364,6 +364,10 @@ export namespace Components {
          */
         "group": (objects: UpmadeBaseObject<any>[]) => Promise<UpmadeGroup | null>;
         /**
+          * Returns whether the canvas holds any objects, not counting the selection UI (selection groups and boxes). Cheaper than `getAllObjects()` when only that matters: it stops at the first object.
+         */
+        "hasObjects": () => Promise<boolean>;
+        /**
           * Hides the context menu and resets any associated selection state.
          */
         "hideContextMenu": () => Promise<void>;
@@ -467,7 +471,7 @@ export namespace Components {
          */
         "paste": (x: number, y: number) => Promise<void>;
         /**
-          * Describes the elements inside an object's content that match a CSS selector, in document order. The object must be mounted, which it is while it is in or near the viewport.
+          * Describes the elements inside an object's content that match a CSS selector, in document order. The object must be mounted, which an iframe object is until it is removed, also outside the viewport.
           * @param objectId - The object ID.
           * @param selector - A CSS selector, e.g. `'button'` or `'[data-upmade-id]'`.
           * @param limit - Maximum number of elements, 1 to 500. Defaults to 100.
@@ -1114,7 +1118,7 @@ declare namespace LocalJSX {
          */
         "onObjectsChange"?: (event: UpmadeEngineCustomEvent<UpmadeBaseObject[]>) => void;
         /**
-          * Emitted when the set of objects visible in the current viewport changes (e.g., after pan or zoom).
+          * Emitted when the set of objects visible in the current viewport changes (e.g., after pan or zoom), or the canvas gets its first or loses its last object. Reported shortly after a change, not on every frame.
          */
         "onObjectsInViewportChange"?: (event: UpmadeEngineCustomEvent<ObjectsInViewportChangeEvent>) => void;
         /**
@@ -1134,7 +1138,7 @@ declare namespace LocalJSX {
          */
         "onUndoStateChange"?: (event: UpmadeEngineCustomEvent<UpmadeUndoState>) => void;
         /**
-          * Emitted when the viewport position, scale, or dimensions change (e.g., after pan, zoom, or resize).
+          * Emitted when the viewport position, scale, or dimensions change (e.g., after pan, zoom, or resize). Not emitted for the initial viewport.
          */
         "onViewportChange"?: (event: UpmadeEngineCustomEvent<UpmadeViewportState>) => void;
         /**

@@ -212,7 +212,7 @@ click(
 
 Uses an element inside an object's content as a user would, for example the play button of an iframe widget. The cursor flies to the element and presses while the content performs the [interaction](#upmadeobjectelementinteraction): a click, hover, fill, check, key press, or scroll. Before the cursor moves, the content scrolls the element into view and checks that it is visible, enabled, and not covered. On success, `objectIds` holds the object and `element` the element afterwards, with its state and value; the cursor stays on the element. When the element refuses, the result has `reason: 'element-interaction-failed'`, an [`elementReason`](#upmadeobjectelementinteractionfailurereason), and a `message`.
 
-The interaction changes the content's own state, not the object, so it has no undo step. The object must be mounted, which it is while it is in or near the viewport. The object does not need to be selected.
+The interaction changes the content's own state, not the object, so it has no undo step. The object must be mounted, which an iframe object is until it is removed, also outside the viewport. The object does not need to be selected.
 
 ```ts
 interactWithElement(

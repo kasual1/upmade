@@ -70,11 +70,37 @@ export class UpmadeStore {
 
   /**
    * Gets the next available z-index for new objects.
-   * Calculates the maximum z-index among all non-selection objects and adds 1.
+   * Calculates the maximum z-index among all non-selection objects and adds 1. Strokes collaborators are drawing
+   * count too, so a new object goes above them rather than sharing their z-index: clients may stack two objects with
+   * the same z-index differently. They come from awareness, which any client can set, so they raise it by at most two
+   * per stroke above the workspace's own objects.
    * @returns The next z-index value to use for new objects
    */
   get currentZIndex() {
-    return Math.max(0, ...this.objects.filter(o => !(o instanceof UpmadeSelectionGroup) && !(o instanceof UpmadeSelectionBox)).map(o => o.zIndex)) + 1;
+    const next = UpmadeZOrderHelper.nextZIndex(this.objects.allObjects());
+    const remotePending = this.objects.remotePendingObjects;
+    if (remotePending.length === 0) {
+      return next;
+    }
+    let zIndex = Math.max(next, Math.min(UpmadeZOrderHelper.nextZIndex(remotePending), next + remotePending.length));
+    // Within that bound a stroke can still have the z-index found (e.g. one counted on the sender's side only).
+    for (let i = 0; i < remotePending.length && remotePending.some(object => object.zIndex === zIndex); i++) {
+      zIndex++;
+    }
+    return zIndex;
+  }
+
+  /**
+   * Whether the workspace holds any object besides selection UI (selection groups and boxes).
+   * When viewport boundaries are set, only objects within them count, like in `allObjects`.
+   * Stops at the first such object instead of collecting all objects.
+   */
+  get hasContentObjects(): boolean {
+    const isContent = (object: UpmadeBaseObject<Element>) => !(object instanceof UpmadeSelectionGroup) && !(object instanceof UpmadeSelectionBox);
+    if (this.hasViewportBoundaries) {
+      return this.objects.query(this.viewportBoundaryBounds).some(isContent);
+    }
+    return this.objects.some(isContent);
   }
 
   /**
@@ -158,6 +184,21 @@ export class UpmadeStore {
     };
 
     return this.objects.query(viewportBounds).sort(UpmadeZOrderHelper.compareStackOrder);
+  }
+
+  /**
+   * Adds the strokes collaborators are drawing (see `UpmadeObjectMap.remotePendingObjects`), which are not part of the
+   * workspace, to objects to render, e.g. those of `getObjectsInViewport()`. They are few and short-lived, so they
+   * are not culled.
+   * @param objects - Objects sorted by z-index ascending; returned as they are when no collaborator is drawing
+   * @returns The objects and the collaborators' strokes, sorted by z-index ascending
+   */
+  withRemotePendingObjects(objects: UpmadeBaseObject<Element>[]): UpmadeBaseObject<Element>[] {
+    const remotePending = this.objects.remotePendingObjects;
+    if (remotePending.length === 0) {
+      return objects;
+    }
+    return objects.concat(remotePending).sort(UpmadeZOrderHelper.compareStackOrder);
   }
 
   /**
@@ -366,8 +407,9 @@ export class UpmadeStore {
    * @typeParam K - The state property key type
    * @param property - The property key to listen for changes on
    * @param listener - The callback function to invoke on changes
+   * @returns A function that removes the listener again
    */
-  onStateChange<K extends StatePropertyKey>(property: K, listener: StateChangeListener<UpmadeEngineState[K]>): void {
+  onStateChange<K extends StatePropertyKey>(property: K, listener: StateChangeListener<UpmadeEngineState[K]>): () => void {
     if (!this._listeners.has(property)) {
       this._listeners.set(property, new Set());
     }
@@ -379,6 +421,9 @@ export class UpmadeStore {
     }
 
     listenersForProperty.add(listener);
+    return () => {
+      listenersForProperty.delete(listener);
+    };
   }
 
   /**

@@ -1,6 +1,7 @@
 import { ThemeHelper } from './theme.helper';
 import { UpmadeTheme } from '../interfaces/theme.interface';
 import { lightTheme } from '../themes/light-theme';
+import { darkTheme } from '../themes/dark-theme';
 
 describe('ThemeHelper', () => {
   describe('camelToKebab', () => {
@@ -117,6 +118,12 @@ describe('ThemeHelper', () => {
       expect(variables.get('--upmade-image-drop-shadow')).toBe(lightTheme.image!.dropShadow);
       expect(variables.get('--upmade-object-appear-animation-duration')).toBe(lightTheme.objectAppear!.animationDuration);
       expect(variables.get('--upmade-chat-box-chip-muted-text-color')).toBe('#71717a');
+    });
+
+    it('gives images no shadow in the default themes', () => {
+      for (const theme of [lightTheme, darkTheme]) {
+        expect(ThemeHelper.flattenThemeToVariables(theme).get('--upmade-image-drop-shadow')).toBe('none');
+      }
     });
   });
 

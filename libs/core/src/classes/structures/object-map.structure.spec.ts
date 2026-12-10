@@ -1014,6 +1014,34 @@ describe('UpmadeObjectMap', () => {
       expect(objectMap.findById('frame-1')).toBeFalsy();
     });
 
+    it('changes its revision when an object is added, removed or replaced, not when it is updated in place', () => {
+      const existing = createMockObject('obj-r');
+      const initial = objectMap.revision;
+      objectMap.insert(existing);
+      const afterInsert = objectMap.revision;
+      expect(afterInsert).not.toBe(initial);
+
+      objectMap.update(existing);
+      expect(objectMap.revision).toBe(afterInsert);
+
+      // A remote update replaces the instance.
+      const revived = { ...createMockObject('obj-r'), adoptTransientStateFrom: jest.fn() };
+      mockRevive.mockReturnValueOnce(revived);
+      mockMapGet.mockReturnValueOnce({ id: 'obj-r', type: 'mock' });
+      observerCallback({
+        transaction: { origin: null },
+        keysChanged: new Set(['obj-r']),
+        changes: { keys: new Map([['obj-r', { action: 'update' }]]) },
+      });
+      expect(objectMap.findById('obj-r')).toBe(revived);
+      const afterReplace = objectMap.revision;
+      expect(afterReplace).not.toBe(afterInsert);
+
+      mockQuadtreeFilter.mockReturnValueOnce([revived]);
+      objectMap.remove(object => object.id === 'obj-r');
+      expect(objectMap.revision).not.toBe(afterReplace);
+    });
+
     it('should rebuild the anchor index when a remote line is updated', () => {
       const { UpmadeLine } = require('../objects/line.class');
       const mockLine: any = {

@@ -405,7 +405,14 @@ export class UpmadeAwarenessCursors {
   }
 
   private getActiveObjectTip(objectId: string): { x: number; y: number } | null {
-    const obj = this.core.store.objects?.findById(objectId);
+    // While a collaborator draws a stroke it is not a workspace object yet, only shared through awareness. Past the
+    // points that are shared it ends short of their pointer: the shared cursor, which comes with it, is closer.
+    const objects = this.core.store.objects;
+    let obj = objects?.findById(objectId);
+    if (!obj) {
+      if (objects?.isRemotePendingTruncated?.(objectId)) return null;
+      obj = objects?.findRemotePendingById?.(objectId);
+    }
     if (!obj) return null;
 
     if (obj instanceof UpmadePath && !obj.isCompleted) {

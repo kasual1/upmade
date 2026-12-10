@@ -3,7 +3,6 @@ import { HttpClient } from '@angular/common/http';
 import { firstValueFrom, timeout } from 'rxjs';
 
 interface PublicConfig {
-  assetBaseUrl: string;
   /** Whether the API can reach a model for the editor's chat box. */
   chatEnabled?: boolean;
 }
@@ -41,12 +40,7 @@ export class ConfigService {
         // ignore malformed cache
       }
     }
-    return { assetBaseUrl: '', chatEnabled: false };
-  }
-
-  async getAssetBaseUrl(): Promise<string> {
-    const cfg = await this.load();
-    return (cfg.assetBaseUrl ?? '').replace(/\/+$/, '');
+    return { chatEnabled: false };
   }
 
   async isChatEnabled(): Promise<boolean> {

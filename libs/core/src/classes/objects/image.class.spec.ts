@@ -422,6 +422,65 @@ describe('UpmadeImage', () => {
     });
   });
 
+  describe('ensureResolved', () => {
+    let resolve: jest.Mock;
+
+    beforeEach(() => {
+      jest.useFakeTimers();
+      jest.spyOn(console, 'warn').mockImplementation(() => {});
+      (mockCore as any).rerender = jest.fn();
+      resolve = mockCore.assetResolver.resolve as jest.Mock;
+      imageObject.assetId = 'asset-1';
+    });
+
+    afterEach(() => {
+      jest.useRealTimers();
+    });
+
+    it('backs off exponentially while the asset is unavailable', async () => {
+      resolve.mockRejectedValue(new Error('[UpmadeAssetResolver] Failed to resolve asset asset-1'));
+
+      imageObject.ensureResolved();
+      await jest.advanceTimersByTimeAsync(0);
+      expect(resolve).toHaveBeenCalledTimes(1);
+
+      let calls = 1;
+      for (const delay of [250, 500, 1_000, 2_000, 4_000, 8_000, 8_000]) {
+        await jest.advanceTimersByTimeAsync(delay - 1);
+        expect(resolve).toHaveBeenCalledTimes(calls);
+        await jest.advanceTimersByTimeAsync(1);
+        expect(resolve).toHaveBeenCalledTimes(++calls);
+      }
+    });
+
+    it('shows the error state once the transient retry window has passed', async () => {
+      resolve.mockRejectedValue(new Error('[UpmadeAssetResolver] Failed to resolve asset asset-1'));
+
+      imageObject.ensureResolved();
+      await jest.advanceTimersByTimeAsync(60_000);
+
+      expect(imageObject.loadState).toBe('error');
+      // 0, 0.25, 0.75, 1.75, 3.75, 7.75, 15.75, 23.75 and 31.75 seconds.
+      expect(resolve).toHaveBeenCalledTimes(9);
+    });
+
+    it('renders the asset once a retry succeeds and resets the backoff', async () => {
+      resolve
+        .mockRejectedValueOnce(new Error('not uploaded yet'))
+        .mockRejectedValueOnce(new Error('not uploaded yet'))
+        .mockResolvedValue('blob:asset-1');
+
+      imageObject.ensureResolved();
+      await jest.advanceTimersByTimeAsync(750);
+
+      expect(resolve).toHaveBeenCalledTimes(3);
+      expect(imageObject.loadState).toBe('ready');
+      expect(imageObject.resolvedSrc).toBe('blob:asset-1');
+      expect(imageObject.transientRetryAttempts).toBe(0);
+      expect(imageObject.serialize()).not.toHaveProperty('transientRetryAttempts');
+    });
+  });
+
   describe('inheritance from UpmadeBaseObject', () => {
     it('should inherit default property values from UpmadeBaseObject', () => {
       const image = new UpmadeImage();

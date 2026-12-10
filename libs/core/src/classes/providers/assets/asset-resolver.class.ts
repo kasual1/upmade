@@ -7,6 +7,7 @@ import {
 } from '../../../interfaces/asset-provider.interface';
 import { UpmadeAssetStorageConfig } from '../../../interfaces/asset-storage-config.interface';
 import { IndexedDBAssetProvider } from './indexeddb-asset-provider.class';
+import { getAssetRequestRetryPolicy } from './asset-request-error.class';
 
 /** In-memory retry state for a pending remote upload. */
 interface PendingUpload {
@@ -48,8 +49,9 @@ export class AssetNotFoundError extends Error {
  *    local cache / optimistic write buffer.
  *  - Implements a write-through upload pipeline: bytes are written to the
  *    local provider immediately (so UI renders instantly), and remote
- *    providers receive a copy via an in-memory retry loop with
- *    exponential backoff.
+ *    providers that accept uploads receive a copy via an in-memory retry
+ *    loop with exponential backoff. Failures that retrying can't fix
+ *    (e.g. 401, 413) are not retried; see `getAssetRequestRetryPolicy`.
  *  - Resolves asset ids to URLs by walking providers in order; the local
  *    provider serves as a cache for remote assets.
  *
@@ -64,6 +66,8 @@ export class UpmadeAssetResolver {
   private _local: IndexedDBAssetProvider | null = null;
   /** Remote providers ordered as configured. */
   private _remoteProviders: IAssetStorageProvider[] = [];
+  /** Remote providers that receive uploads (`canUpload !== false`). */
+  private _uploadProviders: IAssetStorageProvider[] = [];
   private _initialized = false;
   /**
    * Promise that resolves when the resolver is ready to serve requests.
@@ -80,6 +84,20 @@ export class UpmadeAssetResolver {
   /** In-memory retry state keyed by `${id}::${providerName}`. */
   private _pending = new Map<string, PendingUpload>();
   private _flushTimer: ReturnType<typeof setTimeout> | null = null;
+  /**
+   * Generation of the flush that is running, or null. Flushes of the
+   * same generation never overlap; one left over from before destroy()
+   * does not hold up the next generation.
+   */
+  private _flushingGeneration: number | null = null;
+  /** Set when a flush was requested while one was running. */
+  private _flushRequested = false;
+  /**
+   * Incremented by {@link destroy}, so a flush that started before
+   * `destroy()` (or before a later `init()`) stops instead of touching
+   * the new state.
+   */
+  private _generation = 0;
   private _destroyed = false;
   private _quiet = true;
   /** Dedupes concurrent resolves of the same id. */
@@ -99,6 +117,14 @@ export class UpmadeAssetResolver {
     return this._remoteProviders.length > 0;
   }
 
+  /**
+   * Whether any remote provider receives uploads. When false (no remote,
+   * or only read-only ones), assets added on this device stay local.
+   */
+  get hasRemoteUploadProvider(): boolean {
+    return this._uploadProviders.length > 0;
+  }
+
   /** Returns the local (IndexedDB) provider instance, if available. */
   get localProvider(): IndexedDBAssetProvider | null {
     return this._local;
@@ -113,6 +139,9 @@ export class UpmadeAssetResolver {
    */
   async init(config?: UpmadeAssetStorageConfig): Promise<void> {
     if (this._initialized) return;
+    // A resolver can be initialized again after destroy() (see the
+    // engine's reinitSync); without this, uploads would never flush.
+    this._destroyed = false;
     // Ensure the deferred ready promise exists before any async work so
     // concurrent callers awaiting `ensureReady()` are unblocked together.
     this.getReadyPromise();
@@ -142,6 +171,7 @@ export class UpmadeAssetResolver {
       p => p.type === 'local' && p.name === 'IndexedDBAssetProvider',
     ) as IndexedDBAssetProvider) ?? null;
     this._remoteProviders = providers.filter(p => p.type === 'remote');
+    this._uploadProviders = this._remoteProviders.filter(p => p.canUpload !== false);
 
     // Initialize the local provider first (must succeed), then remote
     // providers individually so a failing remote does not block init.
@@ -188,6 +218,8 @@ export class UpmadeAssetResolver {
       console.info('[Upmade] Asset resolver destroyed');
     }
     this._destroyed = true;
+    this._generation++;
+    this._flushRequested = false;
     if (this._flushTimer) {
       clearTimeout(this._flushTimer);
       this._flushTimer = null;
@@ -202,6 +234,7 @@ export class UpmadeAssetResolver {
     this._providers = [];
     this._local = null;
     this._remoteProviders = [];
+    this._uploadProviders = [];
     this._pending.clear();
     this._resolvePromises.clear();
     this._initialized = false;
@@ -218,8 +251,8 @@ export class UpmadeAssetResolver {
    * Uploads a blob through the write-through pipeline.
    *
    *   1. The local provider stores the bytes immediately and assigns the id.
-   *   2. Remote providers are marked pending on the local metadata and
-   *      scheduled via the in-memory retry loop.
+   *   2. Remote providers that accept uploads are marked pending on the
+   *      local metadata and scheduled via the in-memory retry loop.
    *
    * Callers receive the asset descriptor synchronously after the local
    * write completes; remote replication happens in the background.
@@ -237,8 +270,8 @@ export class UpmadeAssetResolver {
       asset = await this._local.put(blob, fullMetadata);
     }
 
-    if (this._remoteProviders.length > 0) {
-      const providerNames = this._remoteProviders.map(p => p.name);
+    if (this._uploadProviders.length > 0) {
+      const providerNames = this._uploadProviders.map(p => p.name);
       // Persist the pending list on the metadata so a reload can
       // rediscover in-flight uploads.
       if (this._local) {
@@ -256,10 +289,10 @@ export class UpmadeAssetResolver {
 
     if (!asset) {
       // No local provider? Upload synchronously to the first remote.
-      if (this._remoteProviders.length === 0) {
+      if (this._uploadProviders.length === 0) {
         throw new Error('[UpmadeAssetResolver] No providers configured to store asset.');
       }
-      asset = await this._remoteProviders[0].put(blob, fullMetadata);
+      asset = await this._uploadProviders[0].put(blob, fullMetadata);
     }
 
     this.scheduleFlush(0);
@@ -399,8 +432,12 @@ export class UpmadeAssetResolver {
     if (this._local) {
       lines.push(`Write strategy: local-first (${this._local.name} → immediate, remote → background queue)`);
     }
-    if (this._remoteProviders.length > 0) {
-      lines.push(`Remote replication: ${this._remoteProviders.map(p => p.name).join(', ')}`);
+    if (this._uploadProviders.length > 0) {
+      lines.push(`Remote replication: ${this._uploadProviders.map(p => p.name).join(', ')}`);
+    }
+    const readOnly = this._remoteProviders.filter(p => !this._uploadProviders.includes(p));
+    if (readOnly.length > 0) {
+      lines.push(`Read-only remotes: ${readOnly.map(p => p.name).join(', ')}`);
     }
     if (this._pending.size > 0) {
       lines.push(`Pending uploads recovered: ${this._pending.size}`);
@@ -427,12 +464,18 @@ export class UpmadeAssetResolver {
    * Reads pending uploads back from the local provider's metadata and
    * seeds the in-memory retry map. Only uploads targeting remote
    * providers that are still configured are re-enqueued.
+   *
+   * A pending upload for a provider that is configured but read-only
+   * (e.g. a guest session in a browser where a signed-in user still has
+   * unsent uploads; the local store is shared) keeps its flag, so it is
+   * sent once that provider accepts uploads again.
    */
   private async recoverPendingUploads(): Promise<void> {
     if (!this._local || this._remoteProviders.length === 0) return;
 
     const pending = await this._local.listAssetsWithPendingRemotes();
     const configured = new Set(this._remoteProviders.map(p => p.name));
+    const uploadable = new Set(this._uploadProviders.map(p => p.name));
     const now = Date.now();
     let recoveredCount = 0;
 
@@ -443,7 +486,7 @@ export class UpmadeAssetResolver {
         await this._local.setPendingRemotes(asset.id, []);
         continue;
       }
-      for (const name of names) {
+      for (const name of names.filter(n => uploadable.has(n))) {
         this._pending.set(this.pendingKey(asset.id, name), {
           id: asset.id,
           providerName: name,
@@ -470,18 +513,43 @@ export class UpmadeAssetResolver {
 
   private async flushQueue(): Promise<void> {
     if (this._destroyed) return;
-    if (!this._local) return; // Cannot flush without local source of truth.
+    // Never run two flushes at once: a second one would upload the jobs
+    // the first is still waiting on a second time.
+    if (this._flushingGeneration === this._generation) {
+      this._flushRequested = true;
+      return;
+    }
+    const generation = this._generation;
+    this._flushingGeneration = generation;
+    try {
+      await this.runFlush(generation);
+    } finally {
+      if (this._flushingGeneration === generation) {
+        this._flushingGeneration = null;
+      }
+    }
+    if (generation === this._generation && this._flushRequested && !this._destroyed) {
+      this._flushRequested = false;
+      this.scheduleFlush(0);
+    }
+  }
+
+  private async runFlush(generation: number): Promise<void> {
+    const local = this._local;
+    if (!local) return; // Cannot flush without local source of truth.
+    const isCurrent = () => !this._destroyed && generation === this._generation;
 
     const now = Date.now();
     let nextRetryIn = Number.POSITIVE_INFINITY;
 
     for (const [key, job] of Array.from(this._pending.entries())) {
+      if (!isCurrent()) return;
       if (job.nextAttemptAt > now) {
         nextRetryIn = Math.min(nextRetryIn, job.nextAttemptAt - now);
         continue;
       }
 
-      const provider = this._remoteProviders.find(p => p.name === job.providerName);
+      const provider = this._uploadProviders.find(p => p.name === job.providerName);
       if (!provider) {
         this._pending.delete(key);
         continue;
@@ -491,14 +559,15 @@ export class UpmadeAssetResolver {
       let metadata: UpmadeAsset | undefined;
       try {
         [blob, metadata] = await Promise.all([
-          this._local.fetch(job.id),
-          this._local.getMetadata(job.id),
+          local.fetch(job.id),
+          local.getMetadata(job.id),
         ]);
       } catch {
         // Bytes no longer available locally (asset deleted?). Drop job.
         this._pending.delete(key);
         continue;
       }
+      if (!isCurrent()) return;
 
       try {
         await provider.put(blob, {
@@ -510,12 +579,35 @@ export class UpmadeAssetResolver {
           durationMs: metadata?.durationMs,
           originalFilename: metadata?.originalFilename,
         });
+        if (!isCurrent()) return;
         this._pending.delete(key);
         await this.clearPendingRemote(job.id, job.providerName);
         if (this.canLogInfo()) {
           console.info(`[Upmade] Asset resolver uploaded ${job.id} to ${provider.name}`);
         }
       } catch (err) {
+        if (!isCurrent()) return;
+        const policy = getAssetRequestRetryPolicy(err);
+        if (policy !== 'retry') {
+          // Retrying won't help: stop for this page load. 'later' keeps
+          // the pending flag so a later page load tries once more (e.g.
+          // after signing in again); 'never' drops it for good.
+          this._pending.delete(key);
+          if (policy === 'never') {
+            await this.clearPendingRemote(job.id, job.providerName);
+          }
+          if (this.canLogInfo()) {
+            console.warn(
+              `[Upmade] Asset resolver upload to ${provider.name} failed for ${job.id}; ` +
+                (policy === 'never'
+                  ? 'the asset stays local-only.'
+                  : 'not retrying until the next page load.'),
+              err,
+            );
+          }
+          continue;
+        }
+
         job.attempts += 1;
         const delay = Math.min(
           MAX_RETRY_DELAY_MS,

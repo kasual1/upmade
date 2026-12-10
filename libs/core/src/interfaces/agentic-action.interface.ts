@@ -65,7 +65,7 @@ export interface UpmadeAgenticClickAction {
  * Interacts with an element inside an object's content, e.g. a button in an `UpmadeIframeObject`: the agent's
  * cursor flies to the element and the interaction is performed as a user would (see
  * `UpmadeObjectElementInteraction`). Works for actors working as the user too. The content's own state changes,
- * not the object, so the action has no undo step. The object must be mounted (in or near the viewport).
+ * not the object, so the action has no undo step. The object must be mounted, which an iframe object is once the engine has rendered it.
  */
 export interface UpmadeAgenticInteractWithElementAction {
   type: 'interactWithElement';

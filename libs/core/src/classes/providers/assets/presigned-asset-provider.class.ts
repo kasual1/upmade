@@ -1,5 +1,6 @@
 import { UpmadeAsset } from '../../../interfaces/asset.interface';
 import { IAssetStorageProvider, UpmadeAssetPutMetadata } from '../../../interfaces/asset-provider.interface';
+import { AssetRequestError } from './asset-request-error.class';
 
 /**
  * Pre-signed upload descriptor returned by the host application.
@@ -110,7 +111,7 @@ export class PresignedAssetProvider implements IAssetStorageProvider {
 
     const res = await fetch(descriptor.url, { method, headers, body });
     if (!res.ok) {
-      throw new Error(`[PresignedAssetProvider] Upload failed: ${res.status} ${res.statusText}`);
+      throw new AssetRequestError(`[PresignedAssetProvider] Upload failed: ${res.status} ${res.statusText}`, res.status);
     }
 
     return {
@@ -134,7 +135,10 @@ export class PresignedAssetProvider implements IAssetStorageProvider {
     const url = await this._options.getDownloadUrl(id);
     const res = await fetch(url);
     if (!res.ok) {
-      throw new Error(`[PresignedAssetProvider] Failed to fetch asset ${id}: ${res.status} ${res.statusText}`);
+      throw new AssetRequestError(
+        `[PresignedAssetProvider] Failed to fetch asset ${id}: ${res.status} ${res.statusText}`,
+        res.status,
+      );
     }
     return res.blob();
   }

@@ -64,14 +64,14 @@
 | `objectElementPick`             | Emitted when the user picks an element inside an object that is picking elements, see `setObjectElementPicking`.                                                                                                                                               | `CustomEvent<UpmadeObjectElementPickEvent>`                  |
 | `objectsAdded`                  | Emitted when one or more objects are added to the canvas. `source` is set when an agent made the change.                                                                                                                                                       | `CustomEvent<ObjectsAddedEvent>`                             |
 | `objectsChange`                 | Emitted when objects on the canvas are added, removed, or modified.                                                                                                                                                                                            | `CustomEvent<UpmadeBaseObject<HTMLElement \| SVGElement>[]>` |
-| `objectsInViewportChange`       | Emitted when the set of objects visible in the current viewport changes (e.g., after pan or zoom).                                                                                                                                                             | `CustomEvent<UpmadeBaseObject<Element>[]>`                   |
+| `objectsInViewportChange`       | Emitted when the set of objects visible in the current viewport changes (e.g., after pan or zoom), or the canvas gets its first or loses its last object. Reported shortly after a change, not on every frame.                                                 | `CustomEvent<UpmadeBaseObject<Element>[]>`                   |
 | `objectsRemoved`                | Emitted when one or more objects are removed from the canvas. `source` is set when an agent made the change.                                                                                                                                                   | `CustomEvent<ObjectsRemovedEvent>`                           |
 | `objectsSelectionChange`        | Emitted when the set of selected objects changes.                                                                                                                                                                                                              | `CustomEvent<UpmadeBaseObject<HTMLElement \| SVGElement>[]>` |
 | `objectsUpdated`                | Emitted when one or more objects are updated on the canvas. `source` is set when an agent made the change.                                                                                                                                                     | `CustomEvent<ObjectsUpdatedEvent>`                           |
 | `objectTitlebarAction`          | Emitted when a button or a menu item in an object titlebar is clicked.                                                                                                                                                                                         | `CustomEvent<UpmadeObjectTitlebarActionEvent>`               |
 | `objectTitlebarMenuStateChange` | Emitted when a titlebar menu opens or closes. The engine renders no menu itself; hosts render `items` anchored to `anchor` and report selections through `selectObjectTitlebarMenuItem`.                                                                       | `CustomEvent<UpmadeObjectTitlebarMenuState>`                 |
 | `undoStateChange`               | Emitted when the undo/redo state changes, providing current undo availability.                                                                                                                                                                                 | `CustomEvent<UpmadeUndoState>`                               |
-| `viewportChange`                | Emitted when the viewport position, scale, or dimensions change (e.g., after pan, zoom, or resize).                                                                                                                                                            | `CustomEvent<UpmadeViewportState>`                           |
+| `viewportChange`                | Emitted when the viewport position, scale, or dimensions change (e.g., after pan, zoom, or resize). Not emitted for the initial viewport.                                                                                                                      | `CustomEvent<UpmadeViewportState>`                           |
 | `workspacesChange`              | Emitted when workspaces are created, updated, or deleted.                                                                                                                                                                                                      | `CustomEvent<UpmadeWorkspace[]>`                             |
 
 
@@ -757,6 +757,17 @@ Type: `Promise<UpmadeGroup>`
 
 The created group, or `null` (with a console warning) when fewer than two objects could be grouped.
 
+### `hasObjects() => Promise<boolean>`
+
+Returns whether the canvas holds any objects, not counting the selection UI (selection groups and boxes).
+Cheaper than `getAllObjects()` when only that matters: it stops at the first object.
+
+#### Returns
+
+Type: `Promise<boolean>`
+
+
+
 ### `hideContextMenu() => Promise<void>`
 
 Hides the context menu and resets any associated selection state.
@@ -933,7 +944,7 @@ Type: `Promise<void>`
 ### `queryObjectElements(objectId: string, selector: string, limit?: number) => Promise<UpmadeObjectElementInfo[]>`
 
 Describes the elements inside an object's content that match a CSS selector, in document order.
-The object must be mounted, which it is while it is in or near the viewport.
+The object must be mounted, which an iframe object is until it is removed, also outside the viewport.
 
 #### Parameters
 

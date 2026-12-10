@@ -24,6 +24,12 @@ const ALLOWED_MIME_TYPES = new Set([
 
 const DEFAULT_MAX_SIZE = 10 * 1024 * 1024; // 10 MB
 
+/** Whether a failed insert broke a unique constraint (Postgres error 23505). */
+function isUniqueViolation(err: unknown): boolean {
+  const e = err as { code?: unknown; driverError?: { code?: unknown } } | null;
+  return e?.driverError?.code === '23505' || e?.code === '23505';
+}
+
 export interface AssetMetadataInput {
   id?: string;
   mimeType?: string;
@@ -93,8 +99,17 @@ export class AssetService {
     }
 
     const id = this.sanitizeId(metadata.id) ?? randomUUID();
-    const storageKey = `users/${userId}/${id}`;
 
+    // Asset ids are global and the first upload of an id owns it. Uploading the id again (a retry
+    // after a lost response, or the re-import of a portable export, possibly by another user)
+    // returns the stored asset unchanged, so nobody can replace someone else's image by reusing
+    // its id: GET /assets/:id serves whatever this record points to.
+    const existing = await this.assetRepository.findOneBy({ id });
+    if (existing) {
+      return { id, url: this.r2.publicUrl(existing.storageKey) };
+    }
+
+    const storageKey = `users/${userId}/${id}`;
     await this.r2.putObject(storageKey, file.buffer, mimeType);
 
     const asset = this.assetRepository.create({
@@ -107,9 +122,38 @@ export class AssetService {
       filename: metadata.filename ?? file.originalname ?? null,
       storageKey,
     });
-    await this.assetRepository.save(asset);
+    try {
+      await this.assetRepository.insert(asset);
+    } catch (err) {
+      // A concurrent upload of the same id got there first: keep its record.
+      const winner = isUniqueViolation(err)
+        ? await this.assetRepository.findOneBy({ id })
+        : null;
+      if (!winner) throw err;
+      if (winner.storageKey !== storageKey) {
+        await this.r2.deleteObject(storageKey).catch(() => undefined);
+      }
+      return { id, url: this.r2.publicUrl(winner.storageKey) };
+    }
 
     return { id, url: this.r2.publicUrl(storageKey) };
+  }
+
+  /**
+   * The public URL of an asset's file, whoever uploaded it. Files are stored under their
+   * uploader's id, which other viewers don't know, so clients load assets by id via
+   * GET /assets/:id, which redirects here.
+   */
+  async getPublicUrl(id: string): Promise<string> {
+    const safeId = this.sanitizeId(id);
+    if (!safeId) {
+      throw new NotFoundException();
+    }
+    const asset = await this.assetRepository.findOneBy({ id: safeId });
+    if (!asset) {
+      throw new NotFoundException();
+    }
+    return this.r2.publicUrl(asset.storageKey);
   }
 
   async delete(userId: string, id: string): Promise<void> {

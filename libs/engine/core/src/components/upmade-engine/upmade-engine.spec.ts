@@ -82,6 +82,7 @@ import {
   UpmadeDynamicObject,
   UpmadeIframeObject,
   UpmadeImage,
+  UpmadePath,
   UpmadeObjectAppearManager,
   UPMADE_OBJECT_APPEAR_MAX_BATCH,
   DEFAULT_TEXT_TOOL_AVAILABLE_FONTS,
@@ -216,6 +217,7 @@ describe('UpmadeEngine', () => {
       isDisabled: false,
       currentZIndex: 0,
       totalObjectCount: 0,
+      hasContentObjects: false,
       allObjects: [] as any[],
       allNonSelectionObjects: [] as any[],
       objectsInViewport: [] as any[],
@@ -223,10 +225,15 @@ describe('UpmadeEngine', () => {
       activeText: null as any,
       activeShape: null as any,
       objects: {
+        revision: 0,
+        filter: jest.fn().mockReturnValue([]),
         remove: jest.fn(),
         clearLocalSelectionBox: jest.fn(),
         clearCursorPosition: jest.fn(),
         findById: jest.fn().mockReturnValue(null),
+        remotePendingObjects: [] as any[],
+        isRemotePending: jest.fn().mockReturnValue(false),
+        findRemotePendingById: jest.fn().mockReturnValue(null),
         destroy: jest.fn(),
         whenNetworkSynced: jest.fn().mockResolvedValue(undefined),
         transaction: jest.fn().mockImplementation((cb: () => void) => cb()),
@@ -265,6 +272,7 @@ describe('UpmadeEngine', () => {
       },
       setState: jest.fn(),
       setSelectionBox: jest.fn(),
+      withRemotePendingObjects: jest.fn((objects: any[]) => objects),
     },
     toolRegistry: {
       getTool: jest.fn(),
@@ -273,6 +281,7 @@ describe('UpmadeEngine', () => {
     },
     assetResolver: {
       hasRemoteProvider: false,
+      hasRemoteUploadProvider: false,
       fetchBlob: jest.fn(),
       put: jest.fn().mockResolvedValue({ id: 'asset-1' }),
     },
@@ -337,6 +346,8 @@ describe('UpmadeEngine', () => {
   });
 
   afterEach(() => {
+    // Renders schedule a check of the objects in the viewport.
+    (engine as any).cancelObjectsInViewportCheck();
     jest.clearAllMocks();
   });
 
@@ -1491,6 +1502,27 @@ describe('UpmadeEngine', () => {
         ...overrides,
       }) as WheelEvent;
 
+    /** Puts `object` under the pointer and into the workspace, where the engine looks for a selected embedded object. */
+    const hoverObject = (object: any) => {
+      (core.getObjectFromPointerEvent as jest.Mock).mockReturnValue(object);
+      (core.store.objects.filter as jest.Mock).mockImplementation((predicate: (object: any) => boolean) => [object].filter(predicate));
+    };
+
+    /** A selected embedded object whose content can still scroll down, and the path of a wheel event over that content. */
+    const createScrollableEmbeddedObject = () => {
+      const scrollHost = document.createElement('div');
+      scrollHost.style.overflowY = 'auto';
+      Object.defineProperty(scrollHost, 'scrollHeight', { value: 300, configurable: true });
+      Object.defineProperty(scrollHost, 'clientHeight', { value: 100, configurable: true });
+      scrollHost.scrollTop = 50;
+
+      const objectElement = document.createElement('div');
+      objectElement.appendChild(scrollHost);
+
+      const object = { ...createEmbeddedObject([objectElement]), __class__: 'UpmadeDynamicObject', elementRef: objectElement } as any;
+      return { object, path: [scrollHost, objectElement] };
+    };
+
     it('applies viewport wheel handling for Ctrl+wheel when zooming is enabled', () => {
       const activeTool = { handleWheel: jest.fn() } as any;
       core.store.state.activeTool = activeTool;
@@ -1565,7 +1597,7 @@ describe('UpmadeEngine', () => {
         elementRef: objectElement,
       } as any;
 
-      (core.getObjectFromPointerEvent as jest.Mock).mockReturnValue(hoveredDynamicObject);
+      hoverObject(hoveredDynamicObject);
 
       engine.handleWheel(
         createWheelEvent({
@@ -1590,7 +1622,7 @@ describe('UpmadeEngine', () => {
         elementRef: objectElement,
       } as any;
 
-      (core.getObjectFromPointerEvent as jest.Mock).mockReturnValue(hoveredDynamicObject);
+      hoverObject(hoveredDynamicObject);
 
       engine.handleWheel(
         createWheelEvent({
@@ -1612,7 +1644,7 @@ describe('UpmadeEngine', () => {
         __class__: 'UpmadeDynamicObject',
       } as any;
 
-      (core.getObjectFromPointerEvent as jest.Mock).mockReturnValue(hoveredDynamicObject);
+      hoverObject(hoveredDynamicObject);
 
       engine.handleWheel(createWheelEvent({ ctrlKey: true, deltaY: -8 }));
 
@@ -1635,12 +1667,12 @@ describe('UpmadeEngine', () => {
       objectElement.appendChild(scrollHost);
 
       const hoveredDynamicObject = {
+        ...createEmbeddedObject([objectElement]),
         __class__: 'UpmadeDynamicObject',
-        isSelected: true,
         elementRef: objectElement,
       } as any;
 
-      (core.getObjectFromPointerEvent as jest.Mock).mockReturnValue(hoveredDynamicObject);
+      hoverObject(hoveredDynamicObject);
 
       engine.handleWheel(
         createWheelEvent({
@@ -1672,7 +1704,7 @@ describe('UpmadeEngine', () => {
         elementRef: objectElement,
       } as any;
 
-      (core.getObjectFromPointerEvent as jest.Mock).mockReturnValue(hoveredDynamicObject);
+      hoverObject(hoveredDynamicObject);
 
       engine.handleWheel(
         createWheelEvent({
@@ -1700,12 +1732,12 @@ describe('UpmadeEngine', () => {
       objectElement.appendChild(scrollHost);
 
       const hoveredDynamicObject = {
+        ...createEmbeddedObject([objectElement]),
         __class__: 'UpmadeDynamicObject',
-        isSelected: true,
         elementRef: objectElement,
       } as any;
 
-      (core.getObjectFromPointerEvent as jest.Mock).mockReturnValue(hoveredDynamicObject);
+      hoverObject(hoveredDynamicObject);
 
       engine.handleWheel(
         createWheelEvent({
@@ -1736,7 +1768,7 @@ describe('UpmadeEngine', () => {
         elmeentRef: typoRefContainer,
       } as any;
 
-      (core.getObjectFromPointerEvent as jest.Mock).mockReturnValue(hoveredDynamicObject);
+      hoverObject(hoveredDynamicObject);
 
       engine.handleWheel(createWheelEvent({ deltaY: -5 }));
 
@@ -1763,7 +1795,7 @@ describe('UpmadeEngine', () => {
         elementRef: objectElement,
       } as any;
 
-      (core.getObjectFromPointerEvent as jest.Mock).mockReturnValue(hoveredDynamicObject);
+      hoverObject(hoveredDynamicObject);
 
       engine.handleWheel(
         createWheelEvent({
@@ -1797,7 +1829,7 @@ describe('UpmadeEngine', () => {
         elementRef: objectElement,
       } as any;
 
-      (core.getObjectFromPointerEvent as jest.Mock).mockReturnValue(hoveredDynamicObject);
+      hoverObject(hoveredDynamicObject);
 
       engine.handleWheel(
         createWheelEvent({
@@ -1830,7 +1862,7 @@ describe('UpmadeEngine', () => {
         elementRef: objectElement,
       } as any;
 
-      (core.getObjectFromPointerEvent as jest.Mock).mockReturnValue(hoveredDynamicObject);
+      hoverObject(hoveredDynamicObject);
 
       engine.handleWheel(
         createWheelEvent({
@@ -1859,12 +1891,12 @@ describe('UpmadeEngine', () => {
       objectElement.appendChild(scrollHost);
 
       const hoveredDynamicObject = {
+        ...createEmbeddedObject([objectElement]),
         __class__: 'UpmadeDynamicObject',
-        isSelected: true,
         elementRef: objectElement,
       } as any;
 
-      (core.getObjectFromPointerEvent as jest.Mock).mockReturnValue(hoveredDynamicObject);
+      hoverObject(hoveredDynamicObject);
 
       engine.handleWheel(
         createWheelEvent({
@@ -1876,6 +1908,131 @@ describe('UpmadeEngine', () => {
 
       expect(engine.viewport.handleWheel).toHaveBeenCalledTimes(1);
       expect(activeTool.handleWheel).toHaveBeenCalledTimes(1);
+    });
+
+    describe('looking up the hovered object', () => {
+      it('does not look it up for a Ctrl+wheel, which zooms the viewport even over a selected embedded object that can scroll', () => {
+        engine.isZoomingEnabled = true;
+        const { object, path } = createScrollableEmbeddedObject();
+        hoverObject(object);
+
+        engine.handleWheel(createWheelEvent({ ctrlKey: true, deltaY: 10, composedPath: () => path }));
+
+        expect(core.getObjectFromPointerEvent).not.toHaveBeenCalled();
+        expect(engine.viewport.handleWheel).toHaveBeenCalledTimes(1);
+      });
+
+      it('does not look it up while no embedded object is selected, and lets the viewport handle the wheel', () => {
+        const activeTool = { handleWheel: jest.fn() } as any;
+        core.store.state.activeTool = activeTool;
+        const { object, path } = createScrollableEmbeddedObject();
+        object.isSelected = false;
+        hoverObject(object);
+
+        engine.handleWheel(createWheelEvent({ deltaY: 10, composedPath: () => path }));
+
+        expect(core.getObjectFromPointerEvent).not.toHaveBeenCalled();
+        expect(engine.viewport.handleWheel).toHaveBeenCalledTimes(1);
+        expect(activeTool.handleWheel).toHaveBeenCalledTimes(1);
+      });
+
+      it('does not look it up for selected objects that are not embedded objects', () => {
+        const text = { id: 'text-1', __class__: 'UpmadeText', isSelected: true };
+        (core.store.objects.filter as jest.Mock).mockImplementation((predicate: (object: any) => boolean) => [text].filter(predicate));
+
+        engine.handleWheel(createWheelEvent({ deltaY: 10 }));
+
+        expect(core.getObjectFromPointerEvent).not.toHaveBeenCalled();
+        expect(engine.viewport.handleWheel).toHaveBeenCalledTimes(1);
+      });
+
+      it('looks it up for an embedded object a marquee flags as selected before it is in the selection', () => {
+        core.store.selectionGroup = null;
+        const { object, path } = createScrollableEmbeddedObject();
+        hoverObject(object);
+
+        engine.handleWheel(createWheelEvent({ deltaY: 10, composedPath: () => path }));
+
+        expect(core.getObjectFromPointerEvent).toHaveBeenCalledTimes(1);
+        expect(engine.viewport.handleWheel).not.toHaveBeenCalled();
+      });
+
+      it('lets the viewport handle a wheel over a selected object that is not an embedded object', () => {
+        // An embedded object is selected too, so the object under the pointer is looked up.
+        hoverObject(createScrollableEmbeddedObject().object);
+        (core.getObjectFromPointerEvent as jest.Mock).mockReturnValue({ id: 'text-1', __class__: 'UpmadeText', isSelected: true });
+
+        engine.handleWheel(createWheelEvent({ deltaY: 10 }));
+
+        expect(core.getObjectFromPointerEvent).toHaveBeenCalledTimes(1);
+        expect(engine.viewport.handleWheel).toHaveBeenCalledTimes(1);
+      });
+
+      it('looks it up while an embedded object is selected, and lets the viewport handle a wheel over anything else', () => {
+        const { object } = createScrollableEmbeddedObject();
+        hoverObject(object);
+        (core.getObjectFromPointerEvent as jest.Mock).mockReturnValue(null);
+
+        engine.handleWheel(createWheelEvent({ deltaY: 10 }));
+
+        expect(core.getObjectFromPointerEvent).toHaveBeenCalledTimes(1);
+        expect(engine.viewport.handleWheel).toHaveBeenCalledTimes(1);
+      });
+
+      it('searches the workspace for embedded objects only after its objects changed, but reads their selection on every wheel', () => {
+        const { object, path } = createScrollableEmbeddedObject();
+        hoverObject(object);
+        const filter = core.store.objects.filter as jest.Mock;
+        const wheel = () => engine.handleWheel(createWheelEvent({ deltaY: 10, composedPath: () => path }));
+
+        wheel();
+        wheel();
+        expect(filter).toHaveBeenCalledTimes(1);
+        expect(core.getObjectFromPointerEvent).toHaveBeenCalledTimes(2);
+
+        object.isSelected = false;
+        wheel();
+        expect(core.getObjectFromPointerEvent).toHaveBeenCalledTimes(2);
+
+        object.isSelected = true;
+        wheel();
+        expect(filter).toHaveBeenCalledTimes(1);
+        expect(core.getObjectFromPointerEvent).toHaveBeenCalledTimes(3);
+
+        // An object was added, removed or replaced: here, the embedded object was removed.
+        filter.mockImplementation(() => []);
+        core.store.objects.revision++;
+        wheel();
+        expect(filter).toHaveBeenCalledTimes(2);
+        expect(core.getObjectFromPointerEvent).toHaveBeenCalledTimes(3);
+        expect(engine.viewport.handleWheel).toHaveBeenCalledTimes(2);
+      });
+
+      it('searches the objects of another workspace although their revision is the same', () => {
+        const { object, path } = createScrollableEmbeddedObject();
+        hoverObject(object);
+        engine.handleWheel(createWheelEvent({ deltaY: 10, composedPath: () => path }));
+        expect(core.getObjectFromPointerEvent).toHaveBeenCalledTimes(1);
+
+        core.store.objects = { ...core.store.objects, filter: jest.fn().mockReturnValue([]) };
+        engine.handleWheel(createWheelEvent({ deltaY: 10, composedPath: () => path }));
+
+        expect(core.store.objects.filter).toHaveBeenCalledTimes(1);
+        expect(core.getObjectFromPointerEvent).toHaveBeenCalledTimes(1);
+        expect(engine.viewport.handleWheel).toHaveBeenCalledTimes(1);
+      });
+
+      it('searches the workspace again after a disconnect', () => {
+        const { object, path } = createScrollableEmbeddedObject();
+        hoverObject(object);
+        const filter = core.store.objects.filter as jest.Mock;
+        engine.handleWheel(createWheelEvent({ deltaY: 10, composedPath: () => path }));
+
+        engine.disconnectedCallback();
+        engine.handleWheel(createWheelEvent({ deltaY: 10, composedPath: () => path }));
+
+        expect(filter).toHaveBeenCalledTimes(2);
+      });
     });
   });
 
@@ -2366,6 +2523,233 @@ describe('UpmadeEngine', () => {
     });
   });
 
+  describe('viewport and objects in viewport events', () => {
+    type VNode = { $tag$?: unknown; $attrs$?: Record<string, any> | null; $children$?: VNode[] | null };
+    const findVNodes = (node: VNode | null | undefined, predicate: (node: VNode) => boolean): VNode[] =>
+      !node ? [] : (predicate(node) ? [node] : []).concat(...(node.$children$ ?? []).map(child => findVNodes(child, predicate)));
+
+    let viewport: { translateX: number; translateY: number; scale: number; width: number; height: number };
+
+    beforeEach(() => {
+      jest.useFakeTimers();
+      // The parts of the core that render() reads but no other test needs.
+      Object.assign(core.objectTitlebarManager, {
+        getMetrics: jest.fn().mockReturnValue({}),
+        getCullingPadding: jest.fn().mockReturnValue(0),
+        resolveTitlebars: jest.fn().mockReturnValue([]),
+        getRotationHandleDistance: jest.fn().mockReturnValue(0),
+      });
+      core.cursorManager.applyCursor = jest.fn();
+      Object.assign(core.anchorManager, {
+        getSnapIndicatorRenderData: jest.fn().mockReturnValue(null),
+        getSnapPreviewRenderData: jest.fn().mockReturnValue(null),
+        getAnchorLinesRenderData: jest.fn().mockReturnValue(null),
+      });
+      Object.assign((engine as any).core, {
+        displaySelectionGroupUI: jest.fn().mockReturnValue(false),
+        displaySelectionLineUI: jest.fn().mockReturnValue(false),
+        user: { id: 'user-1' },
+        localizationManager: { translate: jest.fn((key: string) => key) },
+      });
+      core.store.getObjectsInViewport = jest.fn().mockReturnValue([]);
+
+      viewport = { translateX: 0, translateY: 0, scale: 1, width: 1000, height: 800 };
+      (engine.viewport.getViewport as jest.Mock).mockImplementation(() => ({ ...viewport }));
+    });
+
+    afterEach(() => {
+      jest.clearAllTimers();
+      jest.useRealTimers();
+    });
+
+    it('does not report the initial viewport, then reports it once whenever one of its values changes', () => {
+      const emit = (engine as any).viewportChange.emit as jest.Mock;
+      engine.render();
+      engine.render();
+      expect(emit).not.toHaveBeenCalled();
+
+      const changes: Array<[keyof typeof viewport, number]> = [
+        ['translateX', 10],
+        ['translateY', -20],
+        ['scale', 2],
+        ['width', 640],
+        ['height', 480],
+      ];
+      changes.forEach(([key, value], index) => {
+        viewport[key] = value;
+        engine.render();
+        expect(emit).toHaveBeenCalledTimes(index + 1);
+        expect(emit).toHaveBeenLastCalledWith({ ...viewport });
+
+        engine.render();
+        expect(emit).toHaveBeenCalledTimes(index + 1);
+      });
+    });
+
+    it('compares the viewport itself rather than trusting hasViewportChanged, and clears the flag', () => {
+      const emit = (engine as any).viewportChange.emit as jest.Mock;
+      engine.render();
+
+      core.store.state.hasViewportChanged = true;
+      engine.render();
+      expect(emit).not.toHaveBeenCalled();
+      expect(core.store.state.hasViewportChanged).toBe(false);
+
+      viewport.scale = 1.5;
+      engine.render();
+      expect(emit).toHaveBeenCalledTimes(1);
+      expect(emit).toHaveBeenCalledWith({ ...viewport });
+    });
+
+    it('checks the objects in the viewport once, 100 ms after the first of many renders', () => {
+      const check = jest.spyOn(engine, 'emitObjectsInViewportChange');
+      const emit = (engine as any).objectsInViewportChange.emit as jest.Mock;
+      const visible: any[] = [{ id: 'a' }];
+      core.store.objectsInViewport = visible;
+      core.store.hasContentObjects = true;
+
+      engine.render();
+      jest.advanceTimersByTime(50);
+      engine.render();
+      engine.render();
+      jest.advanceTimersByTime(49);
+      expect(check).not.toHaveBeenCalled();
+
+      jest.advanceTimersByTime(1);
+      expect(check).toHaveBeenCalledTimes(1);
+      expect(emit).toHaveBeenCalledTimes(1);
+      expect(emit).toHaveBeenCalledWith(visible);
+
+      // The next render schedules a new check, which finds nothing new.
+      engine.render();
+      jest.advanceTimersByTime(100);
+      expect(check).toHaveBeenCalledTimes(2);
+      expect(emit).toHaveBeenCalledTimes(1);
+    });
+
+    it('reports the objects in the viewport only when their ids, their order or whether there are objects at all changed', () => {
+      const emit = (engine as any).objectsInViewportChange.emit as jest.Mock;
+      const report = (ids: string[], hasContentObjects: boolean) => {
+        core.store.objectsInViewport = ids.map(id => ({ id }));
+        core.store.hasContentObjects = hasContentObjects;
+        emit.mockClear();
+        engine.emitObjectsInViewportChange();
+        return emit.mock.calls.length > 0;
+      };
+
+      // An empty board is what the engine starts from.
+      expect(report([], false)).toBe(false);
+      expect(report(['a', 'b'], true)).toBe(true);
+      expect(emit).toHaveBeenCalledWith([{ id: 'a' }, { id: 'b' }]);
+      // Other instances of the same objects, e.g. after they moved within the viewport.
+      expect(report(['a', 'b'], true)).toBe(false);
+      expect(report(['b', 'a'], true)).toBe(true);
+      expect(report(['b'], true)).toBe(true);
+      // The last visible object left the viewport, while the board still has objects.
+      expect(report([], true)).toBe(true);
+      // The board lost its last object.
+      expect(report([], false)).toBe(true);
+      expect(report([], false)).toBe(false);
+      // The board got an object outside the viewport.
+      expect(report([], true)).toBe(true);
+    });
+
+    it('drops the scheduled check when it is reported right away', () => {
+      const check = jest.spyOn(engine, 'emitObjectsInViewportChange');
+      const emit = (engine as any).objectsInViewportChange.emit as jest.Mock;
+      engine.render();
+      core.store.objectsInViewport = [{ id: 'a' }];
+      core.store.hasContentObjects = true;
+
+      engine.emitObjectsInViewportChange();
+      expect(emit).toHaveBeenCalledTimes(1);
+
+      jest.advanceTimersByTime(100);
+      expect(check).toHaveBeenCalledTimes(1);
+      expect(emit).toHaveBeenCalledTimes(1);
+    });
+
+    it('cancels a scheduled check when disconnected', () => {
+      const emit = (engine as any).objectsInViewportChange.emit as jest.Mock;
+      engine.render();
+      core.store.objectsInViewport = [{ id: 'a' }];
+      core.store.hasContentObjects = true;
+
+      engine.disconnectedCallback();
+      jest.advanceTimersByTime(100);
+
+      expect(emit).not.toHaveBeenCalled();
+    });
+
+    it('hasObjects returns whether the store holds objects besides the selection UI, without listing them', async () => {
+      const allObjects = jest.fn().mockReturnValue([]);
+      Object.defineProperty(core.store, 'allObjects', { get: allObjects, configurable: true });
+
+      core.store.hasContentObjects = false;
+      expect(await engine.hasObjects()).toBe(false);
+      core.store.hasContentObjects = true;
+      expect(await engine.hasObjects()).toBe(true);
+
+      expect(allObjects).not.toHaveBeenCalled();
+    });
+
+    describe('strokes collaborators are drawing', () => {
+      const createPath = (id: string, zIndex: number) => {
+        const path = new UpmadePath({ points: [[0, 0], [10, 10], [20, 5]] });
+        path.id = id;
+        path.zIndex = zIndex;
+        return path;
+      };
+
+      /** The `.object` wrapper of an object and the svg of its path. */
+      const findParts = (tree: VNode, id: string) => {
+        const wrappers = findVNodes(tree, node => typeof node.$attrs$?.class === 'string' && node.$attrs$.class.split(/\s+/).includes('object') && node.$attrs$?.id === id);
+        expect(wrappers).toHaveLength(1);
+        const [svg] = findVNodes(wrappers[0], node => node.$tag$ === 'svg');
+        return { wrapper: wrappers[0], svg };
+      };
+
+      it('renders them among the objects, without pointer events or a titlebar', () => {
+        const own = createPath('own-path', 1);
+        const remote = createPath('remote-path', 2);
+        core.store.getObjectsInViewport = jest.fn().mockReturnValue([own]);
+        core.store.withRemotePendingObjects = jest.fn((objects: any[]) => [...objects, remote]);
+        core.store.objects.isRemotePending = jest.fn((id: string) => id === remote.id);
+        Object.assign(core.objectTitlebarManager, {
+          isEnabled: true,
+          resolveTitlebars: jest.fn((objects: any[]) => objects.map(owner => ({ owner }))),
+        });
+
+        const tree = engine.render() as VNode;
+
+        expect(core.store.withRemotePendingObjects).toHaveBeenCalledWith([own]);
+        const ownParts = findParts(tree, own.id);
+        const remoteParts = findParts(tree, remote.id);
+        expect(ownParts.wrapper.$attrs$?.style?.pointerEvents).toBe('auto');
+        expect(ownParts.svg.$attrs$?.style?.pointerEvents).toBe('auto');
+        expect(remoteParts.wrapper.$attrs$?.style?.pointerEvents).toBe('none');
+        expect(remoteParts.svg.$attrs$?.style?.pointerEvents).toBe('none');
+        expect(remoteParts.wrapper.$attrs$?.style?.zIndex).toBe('2');
+
+        expect(core.objectTitlebarManager.resolveTitlebars).toHaveBeenCalledWith([own]);
+        const [layer] = findVNodes(tree, node => node.$attrs$?.appearingOwners instanceof Map);
+        expect(layer.$attrs$?.titlebars).toEqual([{ owner: own }]);
+      });
+
+      it('does not look objects up while no collaborator is drawing', () => {
+        const own = createPath('own-path', 1);
+        core.store.getObjectsInViewport = jest.fn().mockReturnValue([own]);
+        core.store.objects.isRemotePending = jest.fn().mockReturnValue(true);
+
+        const { wrapper, svg } = findParts(engine.render() as VNode, own.id);
+
+        expect(wrapper.$attrs$?.style?.pointerEvents).toBe('auto');
+        expect(svg.$attrs$?.style?.pointerEvents).toBe('auto');
+        expect(core.store.objects.isRemotePending).not.toHaveBeenCalled();
+      });
+    });
+  });
+
   describe('importFromJson validation', () => {
     it('throws when the data is not a workspace export', async () => {
       const invalid = JSON.stringify({ foo: 'bar' });
@@ -2537,9 +2921,10 @@ describe('UpmadeEngine', () => {
       expect((core.store.state.activeWorkspace as any).serialize).toHaveBeenCalledWith({ includeObjects: true });
     });
 
-    it('uses lightweight export mode when a remote asset provider exists', async () => {
+    it('uses lightweight export mode when a remote asset provider receives uploads', async () => {
       const serialized = { __class__: 'UpmadeWorkspace', id: 'w1', objects: [] };
       core.assetResolver.hasRemoteProvider = true;
+      core.assetResolver.hasRemoteUploadProvider = true;
       core.store.state.activeWorkspace = {
         serialize: jest.fn().mockReturnValue(serialized),
       } as unknown as UpmadeWorkspace;
@@ -2551,6 +2936,22 @@ describe('UpmadeEngine', () => {
         exportMode: 'lightweight',
       });
       expect(core.assetResolver.fetchBlob).not.toHaveBeenCalled();
+    });
+
+    it('uses portable export mode when the only remote asset provider is read-only', async () => {
+      const serialized = { __class__: 'UpmadeWorkspace', id: 'w1', objects: [] };
+      core.assetResolver.hasRemoteProvider = true;
+      core.assetResolver.hasRemoteUploadProvider = false;
+      core.store.state.activeWorkspace = {
+        serialize: jest.fn().mockReturnValue(serialized),
+      } as unknown as UpmadeWorkspace;
+
+      const json = await engine.exportAsJson();
+
+      expect(JSON.parse(json)).toEqual({
+        ...serialized,
+        exportMode: 'portable',
+      });
     });
 
     it('embeds image assets for portable exports when no remote provider exists', async () => {
@@ -3515,6 +3916,126 @@ describe('UpmadeEngine', () => {
       );
     });
 
+    describe('image shadow', () => {
+      type Point = [number, number];
+
+      /** A loaded image, 300 by 200, added at 100% zoom unless `scale` says otherwise. */
+      const loadedImage = (config: ConstructorParameters<typeof UpmadeImage>[0] = {}) => {
+        const image = new UpmadeImage({ width: 300, height: 200, ...config });
+        image.id = 'image-shadow';
+        image.loadState = 'ready';
+        image.resolvedSrc = 'blob:image';
+        return image;
+      };
+
+      /** The styles of an image's frame, which holds its shadow, and of its `<img>` inside the frame. */
+      const renderImage = (image: UpmadeImage) => {
+        const { container } = renderParts(image, 'upmade-image-frame');
+        const [frame] = findVNodes(container, node => classes(node).includes('upmade-image-frame'));
+        const [img] = findVNodes(frame, node => classes(node).includes('upmade-image-object'));
+        return { frame: frame.$attrs$?.style ?? {}, img: img.$attrs$?.style ?? {} };
+      };
+
+      /** Maps a point through a CSS transform of `translate()`, `rotate()` and `scale()` with its origin at 0 0. */
+      const applyTransform = (transform: string | undefined, point: Point): Point =>
+        [...(transform ?? '').matchAll(/(\w+)\(([^)]*)\)/g)].reduceRight<Point>(([x, y], [, name, args]) => {
+          const [a, b] = args.split(',').map(arg => parseFloat(arg));
+          if (name === 'translate') return [x + a, y + b];
+          if (name === 'scale') return [x * a, y * (b ?? a)];
+          if (name === 'rotate') {
+            const angle = (a * Math.PI) / 180;
+            return [x * Math.cos(angle) - y * Math.sin(angle), x * Math.sin(angle) + y * Math.cos(angle)];
+          }
+          throw new Error(`Unexpected transform ${name}`);
+        }, point);
+
+      /** Where a point of the image lands in its object: through the image's transform, then its frame's. */
+      const placeInObject = (styles: ReturnType<typeof renderImage>, point: Point) => applyTransform(styles.frame.transform, applyTransform(styles.img.transform, point));
+
+      const corners: Point[] = [
+        [0, 0],
+        [300, 0],
+        [300, 200],
+        [0, 200],
+      ];
+
+      it('draws the shadow, opacity and rotation on the frame, leaving the image untransformed up to 100% zoom', () => {
+        core.store.state.scale = 1;
+        const styles = renderImage(loadedImage({ dropShadow: 'drop-shadow(0 8px 12px red)' }));
+
+        expect(styles.frame).toEqual(
+          expect.objectContaining({ filter: 'drop-shadow(0 8px 12px red)', opacity: '1', width: '300px', height: '200px', pointerEvents: 'none' }),
+        );
+        expect(styles.frame.transform).toBeUndefined();
+        expect(styles.img.transform).toBeUndefined();
+        expect(styles.img).not.toHaveProperty('filter');
+        expect(styles.img).not.toHaveProperty('opacity');
+
+        // Zoomed out, the shadow shrinks with the image.
+        core.store.state.scale = 0.25;
+        expect(renderImage(loadedImage()).frame.transform).toBeUndefined();
+      });
+
+      it('keeps the shadow at its 100% size on screen when zoomed in further, leaving the image at its size', () => {
+        core.store.state.scale = 50;
+        const styles = renderImage(loadedImage());
+
+        expect(styles.frame.transform).toBe('scale(0.02)');
+        expect(styles.img.transform).toBe('scale(50)');
+        // The frame keeps the image's box on screen.
+        expect(styles.frame).toEqual(expect.objectContaining({ width: '15000px', height: '10000px' }));
+        for (const corner of corners) {
+          const [x, y] = placeInObject(styles, corner);
+          expect(x).toBeCloseTo(corner[0], 9);
+          expect(y).toBeCloseTo(corner[1], 9);
+        }
+      });
+
+      it('draws no shadow unless the theme or the image sets one, also over a loading image', () => {
+        const { readFileSync } = jest.requireActual<{ readFileSync(path: string, encoding: 'utf8'): string }>('fs');
+        const css = readFileSync(`${__dirname}/upmade-engine.css`, 'utf8');
+        /** The declarations of the stylesheet's rule for `selector`. */
+        const rule = (selector: string) => {
+          const start = css.indexOf(`\n${selector} {`);
+          return start === -1 ? '' : css.slice(start, css.indexOf('}', start));
+        };
+
+        expect(rule('.upmade-image-frame')).toContain('filter: var(--upmade-image-drop-shadow, none);');
+        expect(rule('.object--image > .upmade-loading-placeholder')).toContain('box-shadow: var(--upmade-loading-placeholder-box-shadow, none);');
+        // Without its own shadow, an image leaves the frame's filter to the stylesheet.
+        expect(renderImage(loadedImage()).frame.filter).toBeUndefined();
+      });
+
+      it('measures the zoom from the scale the image was added at', () => {
+        // Added at 10%, so at 100% zoom it appears 10 times its size.
+        core.store.state.scale = 1;
+        expect(renderImage(loadedImage({ scale: 0.1 })).img.transform).toBe('scale(10)');
+
+        core.store.state.scale = 4;
+        expect(renderImage(loadedImage({ scale: 8 })).img.transform).toBeUndefined();
+      });
+
+      it('rotates the image about its center whether or not its shadow is reduced', () => {
+        const center: Point = [150, 100];
+        const rotatedAboutCenter = ([x, y]: Point): Point => {
+          const angle = (30 * Math.PI) / 180;
+          const [dx, dy] = [x - center[0], y - center[1]];
+          return [center[0] + dx * Math.cos(angle) - dy * Math.sin(angle), center[1] + dx * Math.sin(angle) + dy * Math.cos(angle)];
+        };
+
+        for (const scale of [1, 7.5]) {
+          core.store.state.scale = scale;
+          const styles = renderImage(loadedImage({ rotation: 30 }));
+          for (const corner of corners) {
+            const [x, y] = placeInObject(styles, corner);
+            const [expectedX, expectedY] = rotatedAboutCenter(corner);
+            expect(x).toBeCloseTo(expectedX, 9);
+            expect(y).toBeCloseTo(expectedY, 9);
+          }
+        }
+      });
+    });
+
     describe('appear animation', () => {
       afterEach(() => {
         core.objectAppearManager.clear();
@@ -3628,6 +4149,131 @@ describe('UpmadeEngine', () => {
       const [container] = findVNodes(engine.render() as VNode, node => node.$attrs$?.id === plain.id);
       expect(classes(container)).toEqual(['object']);
       expect(container.$attrs$?.style).not.toHaveProperty('--upmade-content-border-radius');
+    });
+
+    describe('iframe objects', () => {
+      const createIframe = (id: string) => {
+        const iframe = new UpmadeIframeObject({ width: 200, height: 120 });
+        iframe.id = id;
+        return iframe;
+      };
+
+      /** Renders with `allObjects` in the workspace and `visible` in the viewport. */
+      const render = (allObjects: UpmadeBaseObject<any>[], visible: UpmadeBaseObject<any>[]) => {
+        if (allObjects !== core.store.allObjects) {
+          core.store.allObjects = allObjects;
+          core.store.objects.filter = jest.fn((predicate: (object: UpmadeBaseObject<any>) => boolean) => allObjects.filter(predicate));
+          core.store.objects.revision++;
+        }
+        core.store.getObjectsInViewport = jest.fn().mockReturnValue(visible);
+        return engine.render() as VNode;
+      };
+
+      /** The id of the object in each slot of the iframe layer (`null` in a free slot), and whether the slot is inert. */
+      const slots = (tree: VNode) => {
+        const [layer] = findVNodes(tree, node => classes(node).includes('upmade-iframe-layer'));
+        return (layer.$children$ ?? []).map(slot => ({ id: slot.$children$?.[0]?.$attrs$?.id ?? null, inert: slot.$attrs$?.inert }));
+      };
+
+      it('renders iframe objects outside the viewport too, inert, in a layer before the other objects', () => {
+        const inView = createIframe('iframe-in-view');
+        const away = createIframe('iframe-away');
+        const plain = new UpmadeBaseObject();
+        plain.id = 'plain-1';
+
+        const tree = render([inView, away, plain], [plain, inView]);
+
+        expect(slots(tree)).toEqual([
+          { id: 'iframe-in-view', inert: false },
+          { id: 'iframe-away', inert: true },
+        ]);
+        // First in the origin, so the layer never moves and iframes paint below the objects they tie with.
+        const [origin] = findVNodes(tree, node => node.$attrs$?.id === 'origin');
+        expect(classes(origin.$children$![0])).toEqual(['upmade-iframe-layer']);
+        expect(origin.$children$![1].$attrs$?.id).toBe('plain-1');
+        expect(findVNodes(tree, node => node.$attrs$?.id === 'iframe-in-view')).toHaveLength(1);
+      });
+
+      it('renders an iframe object in the viewport that the workspace list leaves out', () => {
+        const iframe = createIframe('iframe-unlisted');
+        expect(slots(render([], [iframe]))).toEqual([{ id: 'iframe-unlisted', inert: false }]);
+      });
+
+      it('searches the workspace for iframe objects only after its objects changed, not while the viewport moves', () => {
+        const iframe = createIframe('iframe-cached');
+        const workspace = [iframe];
+        render(workspace, [iframe]);
+        render(workspace, []);
+        render(workspace, [iframe]);
+        expect(core.store.objects.filter).toHaveBeenCalledTimes(1);
+
+        core.store.objects.revision++;
+        render(workspace, []);
+        expect(core.store.objects.filter).toHaveBeenCalledTimes(2);
+      });
+
+      it('takes the focus from an iframe that left the viewport', () => {
+        const slot = document.createElement('div');
+        slot.className = 'upmade-iframe-slot';
+        const iframe = document.createElement('iframe');
+        slot.appendChild(iframe);
+        const blur = jest.fn();
+        iframe.blur = blur;
+        engine.host = { shadowRoot: { activeElement: iframe } } as any;
+
+        engine.componentDidRender();
+        expect(blur).not.toHaveBeenCalled();
+
+        slot.setAttribute('inert', '');
+        engine.componentDidRender();
+        expect(blur).toHaveBeenCalledTimes(1);
+      });
+
+      it('keeps each iframe object in its slot while others are added and removed', () => {
+        const [a, b, c, d] = ['a', 'b', 'c', 'd'].map(createIframe);
+        const ids = (tree: VNode) => slots(tree).map(slot => slot.id);
+
+        expect(ids(render([a, b, c], []))).toEqual(['a', 'b', 'c']);
+        // `a` is removed and `d` added in one render: `d` takes the free slot, the others stay in theirs.
+        expect(ids(render([b, c, d], []))).toEqual(['d', 'b', 'c']);
+        // A free slot between others is kept, so the iframes after it stay; free slots at the end are dropped.
+        expect(ids(render([d, c], []))).toEqual(['d', null, 'c']);
+        expect(ids(render([d], []))).toEqual(['d']);
+      });
+
+      it('unmounts an iframe object once it is removed, not when it leaves the viewport', () => {
+        const iframe = createIframe('iframe-removed');
+        const unmount = jest.spyOn(iframe, 'unmount');
+
+        render([iframe], [iframe]);
+        render([iframe], []);
+        expect(unmount).not.toHaveBeenCalled();
+
+        render([], []);
+        expect(unmount).toHaveBeenCalledTimes(1);
+      });
+
+      it('still unmounts a dynamic object that leaves the viewport', () => {
+        const dynamic = new UpmadeDynamicObject({ width: 200, height: 120 });
+        dynamic.id = 'dynamic-culled';
+        const unmount = jest.spyOn(dynamic, 'unmount');
+
+        render([dynamic], [dynamic]);
+        render([dynamic], []);
+
+        expect(unmount).toHaveBeenCalledTimes(1);
+      });
+
+      it('unmounts the iframe objects it rendered on disconnect', () => {
+        const iframe = createIframe('iframe-disconnect');
+        const unmount = jest.spyOn(iframe, 'unmount');
+        render([iframe], []);
+
+        core.store.allObjects = [];
+        engine.disconnectedCallback();
+
+        expect(unmount).toHaveBeenCalledTimes(1);
+      });
     });
   });
 });

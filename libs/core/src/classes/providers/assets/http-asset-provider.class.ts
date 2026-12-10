@@ -1,5 +1,6 @@
 import { UpmadeAsset } from '../../../interfaces/asset.interface';
 import { IAssetStorageProvider, UpmadeAssetPutMetadata } from '../../../interfaces/asset-provider.interface';
+import { AssetRequestError } from './asset-request-error.class';
 
 /**
  * Response shape expected from the upload endpoint. Fields are optional
@@ -22,8 +23,12 @@ export interface HttpAssetProviderOptions {
   /**
    * Returns the URL the asset should be POSTed to.
    * Called once per upload; may be async to support signed endpoints.
+   *
+   * Omit it for a read-only provider: assets are loaded from
+   * `resolveUrl`, but nothing is uploaded (e.g. for a guest without a
+   * session who views a shared workspace).
    */
-  uploadUrl: (metadata: UpmadeAssetPutMetadata) => string | Promise<string>;
+  uploadUrl?: (metadata: UpmadeAssetPutMetadata) => string | Promise<string>;
 
   /**
    * Returns the URL from which a given asset id can be loaded.
@@ -45,7 +50,9 @@ export interface HttpAssetProviderOptions {
   /**
    * Upload transport. Defaults to a single `POST` carrying a
    * `multipart/form-data` body with the file and metadata as JSON.
-   * Override when the backend expects a different shape.
+   * Override when the backend expects a different shape. Reject with an
+   * {@link AssetRequestError} on an HTTP error, so the resolver knows
+   * whether retrying can help.
    */
   upload?: (
     url: string,
@@ -77,6 +84,11 @@ export class HttpAssetProvider implements IAssetStorageProvider {
     this._options = options;
   }
 
+  /** Whether assets are uploaded to this provider, i.e. whether `uploadUrl` is set. */
+  get canUpload(): boolean {
+    return !!this._options.uploadUrl;
+  }
+
   /**
    * Factory helper enabling use as `HttpAssetProvider.with({ ... })` inside
    * an `UpmadeAssetStorageConfig.providers` array.
@@ -101,6 +113,9 @@ export class HttpAssetProvider implements IAssetStorageProvider {
   }
 
   async put(blob: Blob, metadata: UpmadeAssetPutMetadata): Promise<UpmadeAsset> {
+    if (!this._options.uploadUrl) {
+      throw new Error('[HttpAssetProvider] Uploads are disabled: no uploadUrl is configured.');
+    }
     const id = metadata.id ?? this.generateUuid();
     const fullMetadata: UpmadeAssetPutMetadata = { ...metadata, id };
     const headers = (await this._options.headers?.()) ?? {};
@@ -131,7 +146,10 @@ export class HttpAssetProvider implements IAssetStorageProvider {
     const headers = (await this._options.headers?.()) ?? {};
     const res = await fetch(url, { headers });
     if (!res.ok) {
-      throw new Error(`[HttpAssetProvider] Failed to fetch asset ${id}: ${res.status} ${res.statusText}`);
+      throw new AssetRequestError(
+        `[HttpAssetProvider] Failed to fetch asset ${id}: ${res.status} ${res.statusText}`,
+        res.status,
+      );
     }
     return res.blob();
   }
@@ -142,7 +160,10 @@ export class HttpAssetProvider implements IAssetStorageProvider {
     const headers = (await this._options.headers?.()) ?? {};
     const res = await fetch(url, { method: 'DELETE', headers });
     if (!res.ok) {
-      throw new Error(`[HttpAssetProvider] Failed to delete asset ${id}: ${res.status} ${res.statusText}`);
+      throw new AssetRequestError(
+        `[HttpAssetProvider] Failed to delete asset ${id}: ${res.status} ${res.statusText}`,
+        res.status,
+      );
     }
     if (!this._options.quiet) {
       console.info(`HttpAssetProvider: deleted asset ${id}`);
@@ -170,7 +191,7 @@ export class HttpAssetProvider implements IAssetStorageProvider {
     });
 
     if (!res.ok) {
-      throw new Error(`[HttpAssetProvider] Upload failed: ${res.status} ${res.statusText}`);
+      throw new AssetRequestError(`[HttpAssetProvider] Upload failed: ${res.status} ${res.statusText}`, res.status);
     }
 
     // Try to parse a JSON response; tolerate empty/plain-text bodies.

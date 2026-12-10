@@ -47,6 +47,7 @@ export * from './classes/providers/sync/websocket-sync-provider.class';
 export * from './classes/providers/sync/hocuspocus-sync-provider.class';
 
 export * from './classes/providers/assets/asset-resolver.class';
+export * from './classes/providers/assets/asset-request-error.class';
 export * from './classes/providers/assets/indexeddb-asset-provider.class';
 export * from './classes/providers/assets/http-asset-provider.class';
 export * from './classes/providers/assets/presigned-asset-provider.class';

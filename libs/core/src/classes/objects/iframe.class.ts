@@ -479,6 +479,27 @@ export class UpmadeIframeObject extends UpmadeBaseObject<HTMLIFrameElement> impl
     previous.messageListener = null;
     previous.isMounted = false;
     previous._elementRef = null as unknown as HTMLIFrameElement;
+
+    // The page was built from the previous instance, and an iframe stays mounted while it is outside the viewport, so
+    // a synced update (e.g. by a collaborator, or undo) must reach the page: other content, sandbox or policy load it
+    // again, another state is sent to it.
+    if (this.hasOtherDocumentThan(previous)) {
+      this.elementRef.setAttribute('sandbox', this.sandboxAttribute);
+      this.refreshDocument();
+    } else if (JSON.stringify(this.state) !== JSON.stringify(previous.state)) {
+      this.elementRef.contentWindow?.postMessage({ type: IFRAME_PARENT_STATE_MESSAGE, state: this.state }, '*');
+    }
+  }
+
+  /** Whether this object's page would be built differently from that of `other`, apart from its state. */
+  private hasOtherDocumentThan(other: UpmadeIframeObject): boolean {
+    return (
+      this.content.html !== other.content.html ||
+      this.content.css !== other.content.css ||
+      this.content.script !== other.content.script ||
+      this.contentSecurityPolicy !== other.contentSecurityPolicy ||
+      this.sandboxAttribute !== other.sandboxAttribute
+    );
   }
 
   private get elementBridge(): UpmadeIframeElementBridge {

@@ -150,6 +150,22 @@ export class UpmadeZOrderHelper {
     return anchors.length > 0 ? Math.max(...anchors) : object.zIndex;
   }
 
+  /**
+   * The zIndex for a new object on top of the given ones: one above the highest zIndex among them, ignoring
+   * selections, and at least 1. Objects without a numeric zIndex are skipped.
+   * Runs in one pass without copying the objects, so it also suits large workspaces.
+   * @param objects - The objects of the workspace.
+   */
+  static nextZIndex(objects: Iterable<UpmadeBaseObject<any>>): number {
+    let max = 0;
+    for (const object of objects) {
+      if (object.zIndex > max && !(object instanceof UpmadeSelectionGroup) && !(object instanceof UpmadeSelectionBox)) {
+        max = object.zIndex;
+      }
+    }
+    return max + 1;
+  }
+
   /** The objects z-order changes are planned for, each once and without selections, with their items. */
   static collect(objects: Iterable<UpmadeBaseObject<any>>): { objects: Map<string, UpmadeBaseObject<any>>; items: UpmadeZOrderItem[] } {
     const byId = new Map<string, UpmadeBaseObject<any>>();

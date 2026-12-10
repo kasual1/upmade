@@ -698,8 +698,7 @@ export class UpmadeCore {
    * Returns the next free z-index within an object map.
    */
   private nextZIndexOf(objectsMap: UpmadeObjectMap<UpmadeBaseObject<any>>): number {
-    const objects = objectsMap.allObjects().filter(o => !(o instanceof UpmadeSelectionGroup) && !(o instanceof UpmadeSelectionBox));
-    return Math.max(0, ...objects.map(o => o.zIndex)) + 1;
+    return UpmadeZOrderHelper.nextZIndex(objectsMap.allObjects());
   }
 
   /**
