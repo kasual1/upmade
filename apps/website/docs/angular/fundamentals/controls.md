@@ -165,5 +165,5 @@ For the full list of related APIs, see the following reference sections.
 - [Editor Object Titlebar](../api-reference/editor.md#object-titlebar)
 - [Configuring Objects](./objects.md#configuring-objects)
 - [Titlebar Theming](../api-reference/theming.md#titlebar)
-- [Chat Box Chips](../api-reference/editor.md#chat-box-chips)
+- [Editor AI Chatbox](../api-reference/editor.md#ai-chatbox)
 - [Chat Session](../api-reference/chat-session.md)

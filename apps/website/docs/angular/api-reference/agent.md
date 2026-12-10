@@ -8,18 +8,7 @@ toc_max_heading_level: 2
 
 # Agent
 
-`UpmadeAgent` is a participant on the canvas that is driven by code instead of a pointer device, for example an AI assistant. An agent has a cursor, a name and a color, and its own selection, action queue, and undo history. Create an agent, add it to the editor with `addAgent()` once the editor is ready, then let it act:
-
-```ts
-import { UpmadeAgent } from '@upmade/angular-editor';
-
-const agent = new UpmadeAgent({ name: 'Planner', color: '#7C3AED' });
-
-await editor.addAgent(agent);
-await agent.createShape({ x: 0, y: 0, width: 160, height: 80, text: 'Idea' });
-```
-
-For a guided introduction, see [AI Integration](../advanced/ai-integration.md). The editor methods `addAgent`, `removeAgent`, `getAgent`, `getAgents`, and `getRemoteAgents`, and the `agentsChange` event are listed in the [Editor API Reference](./editor.md#agents). Collaborators see agents through presence, as described in [Collaboration](#collaboration), and [`tools()`](#tools) hands an agent to an LLM.
+`UpmadeAgent` is a participant on the canvas that is driven by code, for example an AI assistant, with its own cursor, selection, action queue, and undo history. Agents are added with the editor's [`addAgent()`](./editor.md#agents). For a guide, see [Agents](../advanced/ai-agents.md).
 
 ## Constructor
 
@@ -29,19 +18,19 @@ new UpmadeAgent(options: UpmadeAgentOptions)
 
 Throws a `TypeError` when `name` is missing or empty.
 
-| Option | Type | Default | Description |
-|--------|------|---------|-------------|
-| id | string | `'agent-…'` | Unique ID. Becomes the `userId` of the objects the agent creates. |
-| name | string | — | Required. Name shown in the cursor label. |
-| color | string | Derived from the name | Any CSS color for the cursor arrow and the agent's selection. |
-| avatarUrl | string | — | URL of an avatar image, reported in `agentsChange`. Initials of the name are shown when omitted. |
-| cursorIcon | string | — | Icon shown before the name on the cursor label: SVG markup (`'<svg …>…</svg>'`) or an image URL (`http:`, `https:`, `data:image/`, or relative). When omitted, a circle in the agent's `color` is shown. See [Cursor Label](#cursor-label). |
-| speed | number | `1200` | Default speed of moves and actions in screen pixels per second. |
-| broadcast | boolean | `true` | Whether collaborators see the agent. See [Collaboration](#collaboration). |
-| status | string | — | What the agent is doing (e.g. `'Thinking…'`), shown in place of its name on the cursor label until cleared. |
-| cursorActions | UpmadeCursorLabelAction[] | `[UPMADE_REMOVE_AGENT_CURSOR_ACTION]` | Buttons after the name or status on the cursor label. By default an "X" that removes the agent; `[]` shows none. See [Cursor Label](#cursor-label). |
-| visible | boolean | `true` | Whether the cursor is visible. |
-| position | UpmadeAgenticTarget | Behind the chat box (center of the viewport without one) | Where the cursor starts when the agent is added. Without it, while the editor's chat box shows, the agent appears behind it and flies out to just above it. An object target sticks the cursor to that object. An element target starts at the center of the object and sticks the cursor to the element once the page has reported it. If the object does not exist then, for example because it was deleted or the editor shows another document, the cursor starts at the center of the viewport. |
+| Option | Type | Description |
+|--------|------|-------------|
+| id | string | Unique ID. Becomes the `userId` of the objects the agent creates. Defaults to `'agent-…'`. |
+| name | string | Required. Name shown in the cursor label. |
+| color | string | Any CSS color for the cursor arrow and the agent's selection. Derived from the name by default. |
+| avatarUrl | string | URL of an avatar image, reported in `agentsChange`. Initials of the name are shown when omitted. |
+| cursorIcon | string | Icon shown before the name on the cursor label: SVG markup (`'<svg …>…</svg>'`) or an image URL (`http:`, `https:`, `data:image/`, or relative). When omitted, a circle in the agent's `color` is shown. See [Cursor Label](#cursor-label). |
+| speed | number | Default speed of moves and actions in screen pixels per second. Defaults to `1200`. |
+| broadcast | boolean | Whether collaborators see the agent. See [Collaboration](../advanced/ai-agents.md#collaboration). Defaults to `true`. |
+| status | string | What the agent is doing (e.g. `'Thinking…'`), shown in place of its name on the cursor label until cleared. |
+| cursorActions | UpmadeCursorLabelAction[] | Buttons after the name or status on the cursor label. By default an "X" that removes the agent; `[]` shows none. See [Cursor Label](#cursor-label). Defaults to `[UPMADE_REMOVE_AGENT_CURSOR_ACTION]`. |
+| visible | boolean | Whether the cursor is visible. Defaults to `true`. |
+| position | UpmadeAgenticTarget | Where the cursor starts when the agent is added. Without it, while the editor's chat box shows, the agent appears behind it and flies out to just above it; otherwise it starts at the center of the viewport. An object target sticks the cursor to that object. An element target starts at the center of the object and sticks the cursor to the element once the page has reported it. If the object does not exist then, for example because it was deleted or the editor shows another document, the cursor starts at the center of the viewport. |
 
 `isUpmadeAgent(value)` returns whether a value is an `UpmadeAgent`, also when it comes from another copy of the package.
 
@@ -382,7 +371,7 @@ The object is not changed until the insert: the object and the children of a gro
 addObject(object: UpmadeBaseObject, options?: UpmadeAgenticActionOptions): Promise<UpmadeAgenticActionResult>
 ```
 
-To show the object before its content is ready, perform the action with a `fill`, a promise of a [`UpmadeAgenticFill`](#upmadeagenticfill): `perform({ type: 'addObject', object, fill })`. The object is placed as a [loading placeholder](./objects.md#loading-state), and the action stays open until `fill` resolves. Then `content` is prepared like an added object, so an image is fetched and stored, `apply` copies it onto the placeholder, and loading ends. Placing and filling are one step of the agent's history.
+To show the object before its content is ready, perform the action with a `fill`, a promise of a [`UpmadeAgenticFill`](#upmadeagenticfill): `perform({ type: 'addObject', object, fill })`. The object is placed as a [loading placeholder](./theming.md#loading-placeholder), and the action stays open until `fill` resolves. Then `content` is prepared like an added object, so an image is fetched and stored, `apply` copies it onto the placeholder, and loading ends. Placing and filling are one step of the agent's history.
 
 - While the action waits, the placeholder is the user's: the user can move, resize, or delete it, and it is filled in where the user left it. These changes belong to the action's step, so stopping the action or undoing it removes the placeholder with them. Changes a collaborator makes meanwhile are not part of it.
 - A rejected `fill` and a stopped action roll the whole action back and resolve with `'aborted'`. A deleted placeholder resolves with `'object-removed'`.
@@ -434,153 +423,6 @@ An action belongs to the task that runs when the action starts. Every action of 
 ```ts
 task<T>(label: string, fn: () => Promise<T> | T): Promise<T>
 ```
-
----
-
-## LLM Tools
-
-Provider-neutral tool definitions and a canvas snapshot for LLMs. To connect the chat box to an LLM without writing the tool loop, use a [chat session](../advanced/ai-integration.md#connecting-the-chat-box).
-
-### tools
-
-Returns tool definitions for any LLM provider: `observe_canvas`, `inspect_elements`, and one tool per action. Hand `name`, `description`, and `inputSchema` to the model, and call `run(input, { signal })` with the model's input. Every call returns new tool objects. A tool keeps working when it is copied, as some tool runners do, and while the agent is not added, `run()` resolves with `reason: 'agent-removed'`.
-
-```ts
-tools(options?: UpmadeAgentToolsOptions): UpmadeAgentTool[]
-```
-
-| Option | Type | Default | Description |
-|--------|------|---------|-------------|
-| only | string[] | All tools | Only these tools, by name without `prefix`. |
-| prefix | string | `''` | Put in front of every tool name, for example `'upmade_'`, to avoid clashes with other tools. |
-| maxTextLength | number | `2000` | Longest `text` that `create_shape`, `create_text`, or `type_text` may type. Longer input is rejected with `'invalid-input'`. |
-| instant | boolean | `false` | Skips all animation in the actions of these tools: the changes appear at once. Placed objects still play the theme's appear animation. |
-| images | `boolean \| { urls?: boolean }` | `true` | Offers `create_image`, which places images drawn as SVG markup by the model. `{ urls: true }` also loads images from URLs that the model chooses, fetched by the user's browser. |
-| iframes | boolean | `false` | Offers `create_iframe`, `read_iframe`, and `update_iframe`, which place, read, and change widgets of model-written code. |
-| viewport | boolean | `true` | Offers `set_viewport` and `fit_viewport`, which pan and zoom the local user's view. |
-
-| Tool | Runs | Input |
-|------|------|-------|
-| observe_canvas | [`observe()`](#observe) | `scope?` (`'all'` or `'viewport'`), `objectIds?` |
-| inspect_elements | `queryElements()` of the object | `objectId`, `selector?`, `limit?` |
-| click | [`click()`](#click) | `target`, `count?` |
-| interact_with_element | [`interactWithElement()`](#interactwithelement) | `target` (`{ objectId, selector }`), `interaction` |
-| select | [`select()`](#select) | `objectIds`, `additive?` |
-| clear_selection | [`clearSelection()`](#clearselection) | — |
-| move_object | [`moveObject()`](#moveobject) | `objectId`, `to`, `align?` |
-| resize_object | [`resizeObject()`](#resizeobject) | `objectId`, `width?`, `height?`, `keepAspectRatio?`, `handle?` |
-| rotate_object | [`rotateObject()`](#rotateobject) | `objectId`, `angle`, `relative?` |
-| copy_objects | [`copyObjects()`](#copyobjects) | `objectIds`, `to?` |
-| group_objects | [`groupObjects()`](#groupobjects) | `objectIds` |
-| ungroup_objects | [`ungroupObjects()`](#ungroupobjects) | `objectIds` |
-| order_objects | [`orderObjects()`](#orderobjects) | `objectIds`, `order` |
-| create_shape | [`createShape()`](#createshape) | `x`, `y`, `width`, `height`, `shapeType?`, `text?`, `style?` |
-| create_text | [`createText()`](#createtext) | `x`, `y`, `text`, `style?` |
-| type_text | [`typeText()`](#typetext) | `objectId`, `text`, `mode?` |
-| draw_path | [`drawPath()`](#drawpath) | `points`, `style?` |
-| connect | [`connect()`](#connect) | `from`, `to`, `style?` |
-| set_style | [`setStyle()`](#setstyle) | `objectIds`, `style` |
-| delete_objects | [`deleteObjects()`](#deleteobjects) | `objectIds` |
-| undo | [`undo()`](#undo) | — |
-| redo | [`redo()`](#redo) | — |
-| create_image | [`addObject()`](#addobject) with an `UpmadeImage` of the SVG markup or, with `images: { urls: true }`, of the URL | `name?`, `x`, `y`, `width?`, `height?` (together; the image's own size, fitted into 300×300, when left out), `svg` (with `urls`, exactly one of `svg?` and `url?`) |
-| create_iframe | [`addObject()`](#addobject) with an `UpmadeIframeObject` sandboxed to scripts only, with `MODEL_IFRAME_CONTENT_SECURITY_POLICY`, which blocks network access | `name`, `x`, `y`, `width`, `height`, `html`, `css?`, `script?` |
-| read_iframe | — | `objectId` |
-| update_iframe | [`updateIframe()`](#updateiframe) | `objectId`, `name?`, `html?`, `css?`, `script?`, `edits?` |
-| set_viewport | The engine's viewport | `x?`, `y?` (together), `zoom?` or `zoomBy?` |
-| fit_viewport | The engine's viewport | `objectIds?` (all objects when left out), `maxZoom?` (default `1`) |
-
-`addObject()` has no tool of its own, because it needs an object that the app builds; `create_image` and `create_iframe` place the objects they build with it. A target (`target`, `to`) is one object in the schema: a point `{ x, y }` or a point on an object `{ objectId, anchor?, offset? }`, where `objectId` wins. The `click` tool clicks on the canvas only; models use widgets with `interact_with_element`, whose `interaction` is one object in the schema with a `type` and the fields of that type. Colors are CSS color strings.
-
-`inspect_elements` lists the elements inside a widget (an object whose content has elements, such as an iframe object), so the model can find the selectors to use with `interact_with_element`. Without a `selector`, it lists the elements a user can interact with: buttons, links, form fields, elements with an interactive ARIA role, and elements that show a pointer cursor. It resolves with the `elements` as [`UpmadeCanvasElement`](#upmadecanvaselement) objects, at most `limit` (default 50, at most 200), and `truncated: true` when more matched. Both tools are offered to agents and to chat sessions that work as the user.
-
-`run()` works as follows:
-
-- It accepts the input as an object or as a JSON string, as some providers send it. `null` counts as a missing field. Unknown fields, missing required fields, and invalid values resolve with `reason: 'invalid-input'` and a `message` that names the field.
-- An action tool runs [`perform()`](#perform) with the `signal` of the context. Calls that run in parallel queue up in call order, and `observe_canvas` waits until the queued actions of the agent are done, so its snapshot shows their result.
-- An action tool resolves with a [`UpmadeAgentToolResult`](#upmadeagenttoolresult) as JSON. On success, it has the `objectIds` of the action and, except for `click`, `select`, `clear_selection`, and `delete_objects`, the `objects` that were created or changed (up to 10). On failure, it has the `reason`, the `objectIds` that caused it, and a `hint` from [`AGENT_TOOL_REASON_HINTS`](#agent_tool_reason_hints). Inside [`task()`](#task), refusals are reported the same way instead of being thrown.
-- `read_iframe` and `update_iframe` only work on widgets that `create_iframe` placed: iframes sandboxed to scripts only, with the content security policy of model-written code. Other iframes of your app resolve with `'not-allowed'`, so a model never puts code into an iframe that runs with more rights. `read_iframe` resolves with the widget's `name`, `html`, `css`, and `script`. `edits` of `update_iframe` are find-and-replace changes `{ part, find, replace }`, applied in order; each `find` must occur exactly once in its part, otherwise the call resolves with `'invalid-input'` and a `message` that says why.
-- `set_viewport` and `fit_viewport` move only the view of the local user, never objects, and never the view of collaborators. They wait until the queued actions of the agent are done, so they can show what the same reply created, and resolve with `{ completed: true, viewport }`, the visible area as `observe_canvas` reports it. The zoom is clamped to the allowed range.
-- `observe_canvas` resolves with a [`UpmadeCanvasSnapshot`](#upmadecanvassnapshot) as JSON. It uses the defaults of `observe()`; `maxTextLength` of `tools()` does not change them.
-- It never rejects for mistakes of the model, only for unexpected errors.
-
-`create_iframe` and `create_image` also have [`begin()`](#upmadeagenttool), which a runner that streams tool calls, such as a [chat session](../advanced/ai-integration.md#streaming), calls while the model writes a call. They place a loading placeholder as soon as the position and size are written, `create_image` only with a `width` and `height`, and fill it in when the call finishes. Their schemas list the position and size before the content, because models write the fields in the order of the schema. Runners that don't stream tool calls only call `run()`.
-
-### observe
-
-Returns what the agent sees of the canvas: the visible area, the user's selection, the agent's cursor and selection, and the objects, back to front, with their geometry, text, connections, style, and creator. Coordinates are world units, rounded to one decimal. Image data, iframe content, the points of strokes, and hidden objects are left out. Rejects while the agent is not added and while no workspace is loaded.
-
-```ts
-observe(options?: UpmadeObserveOptions): Promise<UpmadeCanvasSnapshot>
-```
-
-| Option | Type | Default | Description |
-|--------|------|---------|-------------|
-| scope | `'all'` \| `'viewport'` | `'all'` | `'viewport'` keeps only the objects in the visible area. |
-| objectIds | string[] | — | Only these objects and the children of these groups. |
-| maxObjects | number | `100` | At most this many objects. Selected objects are kept first, then visible ones, then the ones nearest to the center of the viewport, and children only with their group. `truncated` is `true` when objects were left out. |
-| maxTextLength | number | `300` | Longer texts are cut and end with "…". |
-
-`busy` marks the objects whose actions would be refused: `'user'` when the user has the object selected or is editing it, `'collaborator'` when a collaborator is working on it, and `'agent'` when another agent, also one of a collaborator, has it selected or is working on it.
-
-```ts
-const snapshot = await agent.observe({ scope: 'viewport', maxObjects: 50 });
-
-for (const object of snapshot.objects) {
-  console.log(object.id, object.type, object.text ?? '', object.busy ?? 'free');
-}
-```
-
-### formatAgentToolResult
-
-Formats a result as the JSON string that the tools return. Use it in your own tools to answer the same way as the tools of the agent.
-
-```ts
-formatAgentToolResult(result: UpmadeAgentToolResult): string
-```
-
-### parsePartialJson
-
-Reads JSON text that may stop anywhere, such as the input of a tool call while the model writes it. Open objects and arrays are closed, and values that the text has not finished are left out: a string without its closing quote, a number that may go on, a half-written literal, and a key without its value. Returns `undefined` when the text holds no value yet or is not the start of valid JSON. Use it in the `update()` of a [begun tool call](#upmadeagenttool).
-
-```ts
-parsePartialJson(text: string): unknown
-```
-
-```ts
-import { parsePartialJson } from '@upmade/angular-editor';
-
-parsePartialJson('{"x":10,"y":2'); // { x: 10 }
-parsePartialJson('{"x":10,"y":2,'); // { x: 10, y: 2 }
-```
-
-### AGENT_TOOL_REASON_HINTS
-
-What a model should do about each failure reason, as used for the `hint` of tool results.
-
-```ts
-const AGENT_TOOL_REASON_HINTS: Record<UpmadeAgenticActionFailureReason | 'invalid-input', string>;
-```
-
-```ts
-import { AGENT_TOOL_REASON_HINTS, formatAgentToolResult } from '@upmade/angular-editor';
-
-const result = await agent.addObject(page);
-const json = formatAgentToolResult(result.reason ? { ...result, hint: AGENT_TOOL_REASON_HINTS[result.reason] } : result);
-```
-
----
-
-## Collaboration
-
-When the editor shares presence with collaborators, it shares every agent whose [`broadcast`](#properties) is `true`, the default. See [Collaboration](../advanced/ai-integration.md#collaboration) for a guide.
-
-- **What is shared:** the name, color, avatar URL, cursor icon, status, visibility, running action and queue length, cursor position and attachment, presses, the agent's selection, and the objects of its running action. The agent's history and the agent object itself are not shared. A cursor that sticks to an element inside an object is shared by its position only, sent at most every 100 ms like other cursor motion: the editors of collaborators don't track the element, so there the cursor follows it only through these updates.
-- **When:** only when something changed. Adding or removing the agent, renaming, recoloring, changing the avatar or cursor icon, hiding or showing it, and turning `broadcast` on or off are sent at once. The status, activity, selection, and cursor motion are sent at most every 100 ms. Each workspace has its own presence, so the agents are shared in the open workspace.
-- **Limits:** the status is cut to 200 characters, and the selection and the objects of the running action to 50 IDs each.
-- **Requirement:** a sync provider with awareness, such as the WebSocket and Hocuspocus providers, or `BroadcastSyncProvider.with({ awareness: true })` between tabs. Without one, nothing is shared. See [Providers](./providers.md).
-
-The editors of collaborators show the agent's cursor, dashed outlines around its selection and the objects of its running action, and its avatar. They list it as a [`UpmadeRemoteAgentPresence`](#upmaderemoteagentpresence) in `getRemoteAgents()` and `agentsChange`, but `getAgent()` does not return it there. Their agents refuse objects that it has selected or is working on with `'claimed-by-agent'`. An avatar URL or cursor icon URL from a collaborator is only used when it is an `http:`, `https:`, `data:image/`, or relative URL, and a cursor icon is always drawn as an image.
 
 ---
 
@@ -875,7 +717,7 @@ Why an element refused an interaction: `elementReason` of an action result with 
 
 ### UpmadeObjectElementState
 
-The `state` of an element in a [`UpmadeCanvasElement`](#upmadecanvaselement) and in element descriptions: what the element's attributes don't show. Only the fields that apply are set.
+The `state` of an element in a [`UpmadeCanvasElement`](./llm-tools.md#upmadecanvaselement) and in element descriptions: what the element's attributes don't show. Only the fields that apply are set.
 
 ```ts
 interface UpmadeObjectElementState {
@@ -1084,194 +926,5 @@ interface UpmadeAgentChangeSource {
   type: 'agent';
   agentId: string;
   actionType: UpmadeAgenticActionType;
-}
-```
-
-### UpmadeAgentTool
-
-A tool definition returned by [`tools()`](#tools). Anthropic calls the schema `input_schema`, OpenAI calls it `parameters`.
-
-```ts
-interface UpmadeAgentTool {
-  name: string;
-  description: string;
-  inputSchema: UpmadeAgentToolSchema;
-  /** Runs the tool with the model's input (an object or a JSON string) and resolves with a JSON result. */
-  run: (input: unknown, context?: UpmadeAgentToolContext) => Promise<string>;
-  /** Optional: begins a call while the model is still writing its input. */
-  begin?: (context: UpmadeAgentToolContext) => UpmadeAgentToolCall;
-}
-
-interface UpmadeAgentToolContext {
-  /** Stops the action like the `signal` of an action. */
-  signal?: AbortSignal | null;
-  /** The ID of the tool call being run, when the runner has one. A chat session always passes it. */
-  toolCallId?: string;
-}
-
-interface UpmadeAgentToolCall {
-  /** More input arrived: the input's JSON text written so far. */
-  update(inputText: string): void;
-  /** The input is complete: finishes the call and resolves with its result, exactly like `run()`. */
-  finish(input: unknown): Promise<string>;
-  /** The call won't run: undoes whatever the call began. A promise makes the runner wait until that is done. */
-  cancel(): void | Promise<void>;
-}
-```
-
-`begin()` is optional. A runner that streams tool calls, such as a [chat session](../advanced/ai-integration.md#streaming), calls it when the model starts a call and gets an `UpmadeAgentToolCall`. It passes the input written so far to `update()` as the input streams, then either calls `finish()` with the complete input instead of `run()`, or `cancel()` when the call won't run, for example because it was dropped or the prompt was stopped. A begun call is finished or cancelled exactly once. Runners that don't stream tool calls only call `run()`. `create_iframe` and `create_image` use `begin()` to show a loading placeholder while the model writes, and [`parsePartialJson()`](#parsepartialjson) reads the input written so far.
-
-### UpmadeAgentToolSchema
-
-The JSON Schema of a tool's input. It uses only keywords that the major LLM providers accept: no `anyOf`, `const`, `$ref`, or minimum and maximum values. It is a type alias, not an interface, so that it fits SDK types that index schemas by string. The schemas are made for standard tool use, not for strict modes, so send the tools without strict mode: leave `strict` off with Anthropic and in OpenAI's Chat Completions API, and set `strict: false` in OpenAI's Responses API and Agents SDK.
-
-```ts
-type UpmadeAgentToolSchema = {
-  type: 'object';
-  description?: string;
-  properties: Record<string, object>;
-  required?: string[];
-  additionalProperties?: false;
-};
-```
-
-### UpmadeAgentToolsOptions
-
-Options of [`tools()`](#tools).
-
-```ts
-interface UpmadeAgentToolsOptions {
-  /** Only these tools (names without prefix), e.g. ['observe_canvas', 'create_shape']. */
-  only?: string[];
-  /** Prefix for every tool name, e.g. 'upmade_'. */
-  prefix?: string;
-  /** Longest text an action may type. Defaults to 2000 characters. */
-  maxTextLength?: number;
-}
-```
-
-### UpmadeAgentToolResult
-
-What the `run()` of an action tool resolves with, as JSON. `formatAgentToolResult()` formats it.
-
-```ts
-interface UpmadeAgentToolResult {
-  completed: boolean;
-  /** Why the action did not complete; 'invalid-input' when the input was rejected. */
-  reason?: UpmadeAgenticActionFailureReason | 'invalid-input';
-  objectIds?: string[];
-  /** What was wrong with the input, or why an element refused an interaction. */
-  message?: string;
-  /** What to do about the failure. */
-  hint?: string;
-  /** Snapshots of the objects the action created or changed. */
-  objects?: UpmadeCanvasObject[];
-  /** The element an interaction acted on, as it is afterwards (interact_with_element). */
-  element?: UpmadeCanvasElement;
-  /** The elements inside an object (inspect_elements). */
-  elements?: UpmadeCanvasElement[];
-  /** Whether more elements matched than were returned. */
-  truncated?: boolean;
-}
-```
-
-### UpmadeCanvasElement
-
-An element inside an object's content as `inspect_elements` and `interact_with_element` describe it to models. Its strings come from the content, which may be untrusted.
-
-```ts
-interface UpmadeCanvasElement {
-  /** CSS selector of the element; pass it to interact_with_element. */
-  selector: string;
-  tagName: string;
-  /** The element's text, truncated to 200 characters. */
-  text?: string;
-  classList?: string[];
-  /** Descriptive attributes such as role, aria-*, type, placeholder, or title. */
-  attributes?: Record<string, string>;
-  /** State such as disabled, checked, or focused. */
-  state?: UpmadeObjectElementState;
-  /** The value of a form field; never of password fields. */
-  value?: string;
-  /** Whether part of the element can be seen. */
-  visible?: boolean;
-}
-```
-
-### UpmadeObserveOptions
-
-Options of [`observe()`](#observe).
-
-```ts
-interface UpmadeObserveOptions {
-  /** 'all' (default) or only objects in the viewport. */
-  scope?: 'all' | 'viewport';
-  /** Only these objects (and their group children). */
-  objectIds?: string[];
-  /** At most this many objects (default 100); selected and visible objects are kept first. */
-  maxObjects?: number;
-  /** Longer texts are cut with "…" (default 300 characters). */
-  maxTextLength?: number;
-}
-```
-
-### UpmadeCanvasSnapshot
-
-Returned by [`observe()`](#observe) and by the `observe_canvas` tool.
-
-```ts
-interface UpmadeCanvasSnapshot {
-  /** The visible part of the canvas in world coordinates. */
-  viewport: { x: number; y: number; width: number; height: number; scale: number };
-  theme: string;
-  /** Objects the user has selected. */
-  userSelection: string[];
-  agent: { id: string; position: UpmadePoint | null; selection: string[] };
-  /** Back to front. */
-  objects: UpmadeCanvasObject[];
-  /** Number of objects that matched, before `maxObjects`. */
-  totalObjects: number;
-  /** true when objects were left out because of `maxObjects`. */
-  truncated?: true;
-}
-```
-
-### UpmadeCanvasObject
-
-One object of a snapshot. Coordinates are world units, and the box is the box of the unrotated object. Colors are resolved for the current theme.
-
-```ts
-interface UpmadeCanvasObject {
-  id: string;
-  type: 'shape' | 'text' | 'path' | 'line' | 'image' | 'iframe' | 'group' | 'custom' | 'object';
-  shapeType?: string;
-  name?: string;
-  x: number;
-  y: number;
-  width: number;
-  height: number;
-  /** Degrees clockwise around the center; omitted when 0. */
-  rotation?: number;
-  text?: string;
-  /** Set for children of a group: such objects are not top-level. */
-  parentId?: string;
-  childIds?: string[];
-  /** For lines: the objects the ends are connected to. */
-  from?: string;
-  to?: string;
-  style?: {
-    fillColor?: string;
-    strokeColor?: string;
-    strokeWidth?: number;
-    fontSize?: number;
-    fontFamily?: string;
-    fontColor?: string;
-    opacity?: number;
-    arrows?: { start?: string; end?: string };
-  };
-  /** Someone else is working on the object; actions on it will be refused. */
-  busy?: 'user' | 'collaborator' | 'agent';
-  /** Who created it: an agent ID, a user ID, or omitted. */
-  createdBy?: string;
 }
 ```

@@ -260,7 +260,7 @@ export const addReportTool: UpmadeChatTool = {
 };
 ```
 
-To run the canvas tools in a tool loop of your own instead of a session, `agent.tools()` returns them for any provider. See [LLM Tools](../api-reference/agent.md#llm-tools).
+To run the canvas tools in a tool loop of your own instead of a session, `agent.tools()` returns them for any provider. See [LLM Tools](../api-reference/llm-tools.md).
 
 ## Testing Without a Model
 
@@ -284,4 +284,4 @@ For the full list of related APIs, see the following reference sections.
 - [Agent](../api-reference/agent.md)
 - [Chat Session](../api-reference/chat-session.md)
 - [Editor: Agents](../api-reference/editor.md#agents)
-- [Editor: UI Elements](../api-reference/editor.md#ui-elements)
+- [Editor: AI Chatbox](../api-reference/editor.md#ai-chatbox)

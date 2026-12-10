@@ -16,7 +16,7 @@ import { createHttpTransport, UpmadeChatSession } from '@upmade/angular-editor';
 const session = new UpmadeChatSession({ transport: createHttpTransport('/api/chat') });
 ```
 
-For a guided introduction, see [AI Integration](../advanced/ai-integration.md). The `chatSession` prop is listed in the [Editor API Reference](./editor.md#ui-elements).
+For a guided introduction, see [AI Integration](../advanced/ai-integration.md). The `chatSession` prop is listed in the [Editor API Reference](./editor.md#ai-chatbox).
 
 ## Constructor
 
@@ -26,19 +26,19 @@ new UpmadeChatSession(options: UpmadeChatSessionOptions)
 
 Throws a `TypeError` when `transport` is not a function or `maxSteps` is not a positive integer.
 
-| Option | Type | Default | Description |
-|--------|------|---------|-------------|
-| transport | UpmadeChatTransport | — | Required. Sends one step of the conversation to your server. See [UpmadeChatTransport](#upmadechattransport). |
-| agent | UpmadeAgent | — | The agent the model acts as. Without one, the model works as the user. The editor adds the agent when the session is bound. |
-| canvasTools | `{ images?: boolean \| { urls?: boolean }; iframes?: boolean; viewport?: boolean }` | — | Which optional canvas tools the model gets. `images` (default `true`, SVG only) offers `create_image`, which places images drawn as SVG markup by the model; `{ urls: true }` also loads images from URLs that the model chooses, fetched by the user's browser. `iframes` (default `false`) offers `create_iframe`, `read_iframe`, and `update_iframe`, which place, read, and change widgets of model-written code. `viewport` (default `true`) offers `set_viewport` and `fit_viewport`, which pan and zoom the local user's view. See [`tools()`](./agent.md#tools). |
-| system | string | — | Instructions sent with every request. |
-| context | `Record<string, unknown> \| () => Record<string, unknown> \| undefined` | — | App data sent with every request. A function is called for each request. |
-| tools | UpmadeChatTool[] | `[]` | Your own tools, added to the canvas tools. A name that clashes with a canvas tool ends the prompt with `status: 'error'`. `run()` gets the `toolCallId` of the call and the session's `actor` in its context, and an optional `begin()` lets a tool act while the model still writes the call. See [UpmadeChatTool](#upmadechattool). |
-| maxSteps | number | `25` | Most model steps per prompt. |
-| messages | UpmadeChatMessage[] | `[]` | A conversation to continue. Tool calls without a result get an `'aborted'` result. |
-| instant | boolean | `false` | Agent mode: skips the cursor animation. Working as the user is always instant. |
-| thinkingStatus | string \| false | `'Thinking…'` | Agent mode: the agent's status while the model thinks. `false` keeps the status. |
-| eagerToolCalls | boolean | `true` | Streamed answers: runs each tool call as soon as its part arrives and the calls started before it have run, while the model still writes the rest of the answer. `false` runs the calls once the answer has ended, like those of answers that are not streamed, for example for a server whose model can take back calls it already sent. See [Streaming](../advanced/ai-integration.md#streaming). |
+| Option | Type | Description |
+|--------|------|-------------|
+| transport | UpmadeChatTransport | Required. Sends one step of the conversation to your server. See [UpmadeChatTransport](#upmadechattransport). |
+| agent | UpmadeAgent | The agent the model acts as. Without one, the model works as the user. The editor adds the agent when the session is bound. |
+| canvasTools | object | Which optional canvas tools the model gets, as an object with `images`, `iframes`, and `viewport`. `images` (a boolean or `{ urls?: boolean }`, default `true`, SVG only) offers `create_image`, which places images drawn as SVG markup by the model; `{ urls: true }` also loads images from URLs that the model chooses, fetched by the user's browser. `iframes` (default `false`) offers `create_iframe`, `read_iframe`, and `update_iframe`, which place, read, and change widgets of model-written code. `viewport` (default `true`) offers `set_viewport` and `fit_viewport`, which pan and zoom the local user's view. See [`tools()`](./llm-tools.md#tools). |
+| system | string | Instructions sent with every request. |
+| context | object \| function | App data sent with every request, as a `Record<string, unknown>`. A function returns it, or `undefined`, and is called for each request. |
+| tools | UpmadeChatTool[] | Your own tools, added to the canvas tools. A name that clashes with a canvas tool ends the prompt with `status: 'error'`. `run()` gets the `toolCallId` of the call and the session's `actor` in its context, and an optional `begin()` lets a tool act while the model still writes the call. See [UpmadeChatTool](#upmadechattool). Defaults to `[]`. |
+| maxSteps | number | Most model steps per prompt. Defaults to `25`. |
+| messages | UpmadeChatMessage[] | A conversation to continue. Tool calls without a result get an `'aborted'` result. Defaults to `[]`. |
+| instant | boolean | Agent mode: skips the cursor animation. Working as the user is always instant. Defaults to `false`. |
+| thinkingStatus | string \| false | Agent mode: the agent's status while the model thinks. `false` keeps the status. Defaults to `'Thinking…'`. |
+| eagerToolCalls | boolean | Streamed answers: runs each tool call as soon as its part arrives and the calls started before it have run, while the model still writes the rest of the answer. `false` runs the calls once the answer has ended, like those of answers that are not streamed, for example for a server whose model can take back calls it already sent. See [Streaming](../advanced/ai-integration.md#streaming). Defaults to `true`. |
 
 ## Properties
 
@@ -108,16 +108,6 @@ whenIdle(): Promise<void>
 | end | UpmadeChatSendResult | A prompt ended. |
 | agent-session | UpmadeChatSession | [`forAgent()`](#foragent) created a session for an agent, e.g. when the chat box's agent chip first sends a prompt as that agent. |
 
-## Binding
-
-The editor binds the session given in `chatSession` and unbinds it when the editor is removed from the page. A session that is replaced finishes its running prompt first. A session belongs to one editor at a time. While the session is bound:
-
-- The chat box sends its prompts to the session, with the [chat box chips](./editor.md#chat-box-chips), unless a `chatSubmit` listener calls `preventDefault()`.
-- A prompt sent with the agent chip (an agent picked with "Add agent" above the chat box or with `@`) adds that agent to the board unless it is there and goes to `forAgent(agent)` instead, with the [chat box chips](./editor.md#chat-box-chips).
-- The chat box shows its progress while the session or one of its `forAgent()` sessions runs, and its stop button calls their `stop()`.
-- Working as the user, one session runs at a time in the editor. With an agent, one session runs at a time per agent. Others resolve with `status: 'busy'`.
-- A running prompt ends with `status: 'detached'` when the session is unbound, its agent is removed, or the workspace changes.
-
 ## Functions
 
 ### createHttpTransport
@@ -130,12 +120,12 @@ createHttpTransport(urlOrOptions: string | URL | UpmadeHttpTransportOptions): Up
 
 Throws a `TypeError` without a URL.
 
-| Option | Type | Default | Description |
-|--------|------|---------|-------------|
-| url | string \| URL | — | Required. The endpoint of your server, for example `'/api/chat'`. |
-| headers | `HeadersInit \| (request: UpmadeChatRequest) => HeadersInit \| Promise<HeadersInit>` | — | Headers sent with every request, for example `Authorization`. A function is called for each request. |
-| credentials | RequestCredentials | — | Whether cookies are sent, as in `fetch()`. |
-| fetch | typeof fetch | global `fetch` | The `fetch` to use, for example in tests. |
+| Option | Type | Description |
+|--------|------|-------------|
+| url | string \| URL | Required. The endpoint of your server, for example `'/api/chat'`. |
+| headers | HeadersInit \| function | Headers sent with every request, for example `Authorization`. A function gets the `UpmadeChatRequest`, returns the headers or a promise of them, and is called for each request. |
+| credentials | RequestCredentials | Whether cookies are sent, as in `fetch()`. |
+| fetch | typeof fetch | The `fetch` to use, for example in tests. Defaults to global `fetch`. |
 
 The request has the headers `Content-Type: application/json` and `Accept: application/x-ndjson, text/event-stream, application/json`, unless `headers` sets them. The `Content-Type` of the answer decides how it is read:
 
@@ -160,15 +150,24 @@ createScriptedTransport(
 ): UpmadeChatTransport
 ```
 
-| Option | Type | Default | Description |
-|--------|------|---------|-------------|
-| delayMs | number | `0` | How long each answer takes, like a model thinking. The `delayMs` of an answer overrides it. |
-| stream | `boolean \| { chunkSize?: number; chunkDelayMs?: number }` | `false` | Streams each answer like a model: its text as `text-delta` chunks, each tool call as `tool-call-start`, the JSON of its input as `tool-call-delta` chunks, and its `part`, then the extra `parts` and `finish`. The messages are the same as without streaming. `chunkSize` is in characters (default `16`), `chunkDelayMs` is the wait before each chunk (default `0`). |
+| Option | Type | Description |
+|--------|------|-------------|
+| delayMs | number | How long each answer takes, like a model thinking. The `delayMs` of an answer overrides it. Defaults to `0`. |
+| stream | boolean \| object | Streams each answer like a model: its text as `text-delta` chunks, each tool call as `tool-call-start`, the JSON of its input as `tool-call-delta` chunks, and its `part`, then the extra `parts` and `finish`. The messages are the same as without streaming. Pass `{ chunkSize, chunkDelayMs }` to tune it: `chunkSize` is in characters (default `16`), `chunkDelayMs` is the wait before each chunk (default `0`). Defaults to `false`. |
 
 | Type | Description |
 |------|-------------|
-| UpmadeScriptedStep | `string` (a text answer), `UpmadeScriptedAnswer`, or `(request, index) => string \| UpmadeScriptedAnswer`. |
-| UpmadeScriptedAnswer | `{ text?: string; toolCalls?: { tool: string; input?: object; id?: string }[]; parts?: UpmadeChatPart[]; delayMs?: number }` |
+| UpmadeScriptedStep | `string` (a text answer), `UpmadeScriptedAnswer`, or a function of `(request, index)` that returns one of them. |
+| UpmadeScriptedAnswer | One answer: text, tool calls, and parts in any mix. See below. |
+
+`UpmadeScriptedAnswer` has these properties:
+
+| Property | Type | Description |
+|----------|------|-------------|
+| text | string (optional) | The text of the answer. |
+| toolCalls | `{ tool, input?, id? }[]` (optional) | Tool calls, each with the `tool` name, its `input` object, and an optional `id`. |
+| parts | UpmadeChatPart[] (optional) | More parts, added after the text and the tool calls. |
+| delayMs | number (optional) | Overrides the transport's `delayMs` for this answer. |
 
 ### isUpmadeChatSession
 
@@ -209,7 +208,7 @@ Chips are sent as a text part after the prompt that names their labels, `objectI
 
 ### UpmadeChatTool
 
-A tool of your app, passed in the `tools` option. Like [`UpmadeAgentTool`](./agent.md#upmadeagenttool), but `run()` and `begin()` get the session's `actor` to act on the canvas with. See [Adding Your Own Tools](../advanced/ai-integration.md#adding-your-own-tools).
+A tool of your app, passed in the `tools` option. Like [`UpmadeAgentTool`](./llm-tools.md#upmadeagenttool), but `run()` and `begin()` get the session's `actor` to act on the canvas with. See [Adding Your Own Tools](../advanced/ai-integration.md#adding-your-own-tools).
 
 ```ts
 interface UpmadeChatTool {
@@ -243,7 +242,7 @@ interface UpmadeChatActor {
 
 Changes made through `actor` behave like those of the canvas tools: working as the user, they are part of the prompt's undo step, the stop button rolls them back, and with an agent they are the agent's changes.
 
-With `begin()`, the session begins a call of a streamed answer when the model starts writing it, once every call started before it has ended. It passes the input written so far to the `update()` of the returned [`UpmadeAgentToolCall`](./agent.md#upmadeagenttool) after each `tool-call-delta`, and then calls `finish()` instead of `run()` when the call runs, or `cancel()` when it won't run: its part never arrived, a `message` event left it out, or the prompt was stopped or ended early. The prompt goes on only once a promise that `cancel()` returns has resolved. With `eagerToolCalls: false`, the first call of an answer runs only once the answer has ended, so only that call is begun while the model writes. Calls of answers that are not streamed only get `run()`.
+With `begin()`, the session begins a call of a streamed answer when the model starts writing it, once every call started before it has ended. It passes the input written so far to the `update()` of the returned [`UpmadeAgentToolCall`](./llm-tools.md#upmadeagenttool) after each `tool-call-delta`, and then calls `finish()` instead of `run()` when the call runs, or `cancel()` when it won't run: its part never arrived, a `message` event left it out, or the prompt was stopped or ended early. The prompt goes on only once a promise that `cancel()` returns has resolved. With `eagerToolCalls: false`, the first call of an answer runs only once the answer has ended, so only that call is begun while the model writes. Calls of answers that are not streamed only get `run()`.
 
 ### UpmadeChatToolCallUpdate
 
@@ -296,12 +295,14 @@ Every part can have `providerData`. A `tool-call` without an `id` gets one.
 
 | Property | Type | Description |
 |----------|------|-------------|
-| version | 1 | `UPMADE_CHAT_PROTOCOL_VERSION`. |
+| version | 1 | The protocol version. |
 | system | string | The `system` option. |
 | messages | UpmadeChatMessage[] | The whole conversation. |
 | tools | UpmadeChatToolDefinition[] | `name`, `description`, and `inputSchema` (JSON Schema) of each tool. |
 | mode | 'agent' \| 'user' | Whether the tools act as an agent or as the user. |
 | context | `Record<string, unknown>` | The `context` option. |
+
+The protocol version is exported as `UPMADE_CHAT_PROTOCOL_VERSION`.
 
 ### UpmadeChatResponse
 
@@ -313,15 +314,15 @@ Every part can have `providerData`. A `tool-call` without an `id` gets one.
 
 ### UpmadeChatStreamEvent
 
-| Event | Description |
-|-------|-------------|
-| `{ type: 'text-delta', text }` | Appended to the last text part, or starts one. |
-| `{ type: 'tool-call-start', id, name }` | Optional. The model began a tool call. The session reports it as a `tool-call` event and, when its tool has `begin()`, begins it once the calls started before it have ended (see [UpmadeChatTool](#upmadechattool)). A call never runs from it alone. |
-| `{ type: 'tool-call-delta', id, inputDelta }` | Optional. More of the call's input as JSON text. The deltas joined are the input as written so far, which a begun call gets in `update()`. |
-| `{ type: 'part', part }` | Adds a complete part, for example a tool call. A tool call with the ID of a started call completes that call; its `name` and `input` win over the start and the deltas. The call can run right away (see `eagerToolCalls`). |
-| `{ type: 'message', message }` | Replaces everything streamed so far. Complete calls it leaves out are dropped unless they already started running; calls still being written wait for their part; calls it adds run once the answer has ended. |
-| `{ type: 'finish', stopReason?, providerData? }` | Ends the answer. |
-| `{ type: 'error', message }` | Ends the prompt with `status: 'error'` and an `Error` with `message`, like a transport that throws: the answer is dropped, or kept as far as it got when one of its calls already ran. |
+| Type | Fields | Description |
+|------|--------|-------------|
+| `'text-delta'` | `text` | Appended to the last text part, or starts one. |
+| `'tool-call-start'` | `id`, `name` | Optional. The model began a tool call. The session reports it as a `tool-call` event and, when its tool has `begin()`, begins it once the calls started before it have ended (see [UpmadeChatTool](#upmadechattool)). A call never runs from it alone. |
+| `'tool-call-delta'` | `id`, `inputDelta` | Optional. More of the call's input as JSON text. The deltas joined are the input as written so far, which a begun call gets in `update()`. |
+| `'part'` | `part` | Adds a complete part, for example a tool call. A tool call with the ID of a started call completes that call; its `name` and `input` win over the start and the deltas. The call can run right away (see `eagerToolCalls`). |
+| `'message'` | `message` | Replaces everything streamed so far. Complete calls it leaves out are dropped unless they already started running; calls still being written wait for their part; calls it adds run once the answer has ended. |
+| `'finish'` | `stopReason?`, `providerData?` | Ends the answer. |
+| `'error'` | `message` | Ends the prompt with `status: 'error'` and an `Error` with `message`, like a transport that throws: the answer is dropped, or kept as far as it got when one of its calls already ran. |
 
 Your server follows these rules:
 
@@ -351,4 +352,4 @@ Thrown by [`createHttpTransport()`](#createhttptransport) when your server answe
 |----------|------|-------------|
 | status | number | The HTTP status, for example `401`. |
 | body | string | The body of the answer. |
-| message | string | `The chat request failed with status <status>: <detail>`, where `<detail>` is the `error`, `error.message`, or `message` of a JSON body. Without one, `The chat request failed with status <status>.` |
+| message | string | "The chat request failed with status &lt;status&gt;: &lt;detail&gt;", where the detail is the `error`, `error.message`, or `message` of a JSON body. Without one, "The chat request failed with status &lt;status&gt;." |

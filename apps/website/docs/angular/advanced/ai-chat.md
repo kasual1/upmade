@@ -108,11 +108,48 @@ constructor() {
 
 ### Referring to the Selection
 
-Selected objects can become chips above the chat box. The session sends their labels and IDs with the prompt, so the model knows what "this" means. The user turns this on with "Objects" in the chat box's "+" menu. The `chatContext` input sets whether it starts on, and `clearOnSubmit` removes the chips after each prompt. See [Chat box chips](../api-reference/editor.md#chat-box-chips).
+Selected objects can become chips above the chat box. The session sends their labels and IDs with the prompt, so the model knows what "this" means. The user turns this on with "Objects" in the chat box's "+" menu. The `chatContext` input sets whether it starts on, and `clearOnSubmit` removes the chips after each prompt. See [Chat Box Chips](#chat-box-chips).
 
 ```html
 <upmade-editor [chatSession]="session" [chatContext]="{ fromSelection: true }"></upmade-editor>
 ```
+
+## Chat Box Chips
+
+The chips above the chat box name what the next prompt refers to. A bound `chatSession` tells the model about them. The editor manages them by itself:
+
+- While "Objects" in the chat box's "+" menu is checked, every selected object gets a chip with its title and type icon. It starts unchecked unless `chatContext.fromSelection` is `true`. The title is the titlebar's `title` resolver, the object's name, or its localized type label.
+- Elements picked inside a selected object (see `setObjectElementPicking`) replace the object's chip with one chip per element. A plain pick replaces the picked elements; with Cmd, Ctrl or Shift held, a pick adds the element or removes it again.
+- Closing a chip removes it. A selection chip stays hidden until its object is selected again; closing the last element chip of an object brings back the object's chip.
+- Typing `@` mentions an agent and shows its agent chip, see [Mentioning Agents](./ai-agents.md#mentioning-agents).
+- Chips of deleted objects are removed. After a prompt is sent, chips of the sources in `clearOnSubmit` are removed.
+
+Which objects can become chips at all is decided by `isReferenceable` of the [`objectConfig` prop](../fundamentals/objects.md). `chatContext` (`UpmadeChatContextConfig`) changes the rest:
+
+| Property | Type | Description |
+|----------|------|-------------|
+| fromSelection | boolean (optional) | Whether selected objects become chips when the editor starts, or when this value changes. The user turns this on and off with "Objects" in the "+" menu. Defaults to `false`. |
+| fromElementPicks | boolean (optional) | Whether elements picked inside a selected object become chips in place of the object's chip, while selected objects become chips. Defaults to `true`. |
+| chip | (context: UpmadeChatChipContext) => UpmadeChatChipAppearance \| null (optional) | Changes the `label`, `detail`, `hint` or `icon` of a chip; return `null` to leave the object or element out. Gets the `object`, the picked `element`, the chip's `source`, the object's resolved `title` and whether the object `isPicking`. Must be synchronous. |
+| clearOnSubmit | UpmadeChatChipSource[] (optional) | Sources whose chips are removed after a prompt is sent, e.g. `['selection', 'element']`. Defaults to `[]`. |
+| agentMentions | boolean (optional) | Whether typing `@` opens the [menu of agents to mention](./ai-agents.md#mentioning-agents). Defaults to `true`. |
+
+`UpmadeChatBoxChip` describes one chip. Its texts are shown verbatim, they are not translated:
+
+| Property | Type | Description |
+|----------|------|-------------|
+| id | string | Unique, stable identifier, e.g. the id of the referenced object. |
+| label | string | Main text, shown bold, e.g. the referenced object's name. |
+| detail | string (optional) | A narrower part of the label, shown after `›`, e.g. the element picked inside the object. |
+| hint | string (optional) | Muted text after the label and detail, e.g. what the user can do next. |
+| icon | UpmadeIconName (optional) | Registered icon shown before the label, e.g. `'cursor'`. |
+| objectId | string (optional) | The object the chip refers to. A chat session tells the model about it. Not shown. |
+| selector | string (optional) | CSS selector of the element inside the object the chip refers to. A chat session tells the model about it. Not shown. |
+| agentId | string (optional) | Makes it an agent chip: the ID of the agent the prompt is addressed to. A chat session leaves agent chips out of what the prompt refers to. |
+| color | string (optional) | Colour of the chip's icon, any CSS colour, e.g. an agent's colour. |
+| source | UpmadeChatChipSource (optional) | Where the chip came from: `'selection'`, `'element'` or `'api'`. Set by the editor. |
+
+To read and change the chips from code, use `getChatChips()`, `addChatChips()`, `removeChatChips()`, and `clearChatChips()`. See [Editor: AI Chatbox](../api-reference/editor.md#ai-chatbox).
 
 ## Connecting Your Server
 
@@ -239,7 +276,7 @@ Out of the box, the model gets the **canvas tools**. With them it can:
 - move, resize, rotate, copy, group, order, restyle, and delete objects, and select them;
 - pan and zoom the user's view.
 
-The full list is under [LLM Tools](../api-reference/agent.md#tools). `canvasTools` turns the optional ones on or off, for example `{ iframes: true }` for [widgets](./generative-ui.md). All changes of one prompt are one step of the user's undo history.
+The full list is under [LLM Tools](../api-reference/llm-tools.md#tools). `canvasTools` turns the optional ones on or off, for example `{ iframes: true }` for [widgets](./generative-ui.md). All changes of one prompt are one step of the user's undo history.
 
 ## Adding Your Own Tools
 
@@ -265,7 +302,7 @@ export const addReportTool: UpmadeChatTool = {
 };
 ```
 
-A tool that throws doesn't end the prompt: the model gets an error result and can try something else. To run the canvas tools in a tool loop of your own instead of a session, `agent.tools()` returns them for any provider. See [LLM Tools](../api-reference/agent.md#llm-tools).
+A tool that throws doesn't end the prompt: the model gets an error result and can try something else. To run the canvas tools in a tool loop of your own instead of a session, `agent.tools()` returns them for any provider. See [LLM Tools](../api-reference/llm-tools.md).
 
 ## Testing Without a Model
 
@@ -289,6 +326,6 @@ Each answer of the script answers one step, in order. For a script that reacts t
 For the full list of related APIs, see the following reference sections.
 
 - [Chat Session](../api-reference/chat-session.md)
-- [Editor: UI Elements](../api-reference/editor.md#ui-elements)
-- [Agent: LLM Tools](../api-reference/agent.md#llm-tools)
+- [Editor: AI Chatbox](../api-reference/editor.md#ai-chatbox)
+- [LLM Tools](../api-reference/llm-tools.md)
 - [`@upmade/server`](https://github.com/kasual1/upmade/tree/main/libs/server#readme)
