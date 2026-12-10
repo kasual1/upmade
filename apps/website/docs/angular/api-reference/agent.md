@@ -24,11 +24,11 @@ Throws a `TypeError` when `name` is missing or empty.
 | name | string | Required. Name shown in the cursor label. |
 | color | string | Any CSS color for the cursor arrow and the agent's selection. Derived from the name by default. |
 | avatarUrl | string | URL of an avatar image, reported in `agentsChange`. Initials of the name are shown when omitted. |
-| cursorIcon | string | Icon shown before the name on the cursor label: SVG markup (`'<svg …>…</svg>'`) or an image URL (`http:`, `https:`, `data:image/`, or relative). When omitted, a circle in the agent's `color` is shown. See [Cursor Label](#cursor-label). |
+| cursorIcon | string | Icon shown before the name on the cursor label: SVG markup (`'<svg …>…</svg>'`) or an image URL (`http:`, `https:`, `data:image/`, or relative). When omitted, a circle in the agent's `color` is shown. See [Cursor Label](../advanced/ai-agents.md#cursor-label). |
 | speed | number | Default speed of moves and actions in screen pixels per second. Defaults to `1200`. |
 | broadcast | boolean | Whether collaborators see the agent. See [Collaboration](../advanced/ai-agents.md#collaboration). Defaults to `true`. |
 | status | string | What the agent is doing (e.g. `'Thinking…'`), shown in place of its name on the cursor label until cleared. |
-| cursorActions | UpmadeCursorLabelAction[] | Buttons after the name or status on the cursor label. By default an "X" that removes the agent; `[]` shows none. See [Cursor Label](#cursor-label). Defaults to `[UPMADE_REMOVE_AGENT_CURSOR_ACTION]`. |
+| cursorActions | UpmadeCursorLabelAction[] | Buttons after the name or status on the cursor label. By default an "X" that removes the agent; `[]` shows none. See [Cursor Label](../advanced/ai-agents.md#cursor-label). Defaults to `[UPMADE_REMOVE_AGENT_CURSOR_ACTION]`. |
 | visible | boolean | Whether the cursor is visible. Defaults to `true`. |
 | position | UpmadeAgenticTarget | Where the cursor starts when the agent is added. Without it, while the editor's chat box shows, the agent appears behind it and flies out to just above it; otherwise it starts at the center of the viewport. An object target sticks the cursor to that object. An element target starts at the center of the object and sticks the cursor to the element once the page has reported it. If the object does not exist then, for example because it was deleted or the editor shows another document, the cursor starts at the center of the viewport. |
 
@@ -54,71 +54,28 @@ Throws a `TypeError` when `name` is missing or empty.
 | isAdded | boolean | Read-only. Whether the agent is added to an editor. |
 | state | UpmadeAgentState | Read-only. A snapshot of the agent's state. See [State](#state). |
 
-### Cursor Label
+---
 
-The cursor label is a white, rounded pill next to the cursor arrow, with the agent's name after a circle in the agent's `color`. Pass `cursorIcon` to show another icon in place of the circle, for example the agent's logo:
+## Events
 
-```ts
-const agent = new UpmadeAgent({
-  name: 'Agent',
-  color: '#F472B6',
-  cursorIcon: '<svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="15" rx="6" fill="#F472B6"/></svg>',
-});
-```
-
-The icon is drawn as an image, 18px by default, so markup without an `xmlns` attribute works too, and scripts or event handlers in it never run. Collaborators see the icon as well; it is limited to 8192 characters. Users get the same label: set `cursorIcon` on the [`user`](./editor.md#user-management) (`IUpmadeUser`) to show an icon on their cursor in the editors of collaborators.
-
-#### At the caret
-
-While an agent types into a text or a shape (`createText`, `typeText`, or `createShape` with `text`), its caret shows at the end of the text in the agent's `color`: solid while it types, blinking once it is done. While the caret is on screen, the label sits at its top-right, and the arrow and the outline of the agent's selection around that text hide. The caret stays until the agent's next action or move, or until the text is removed, and makes way while a person edits the text. Once the agent has been idle for `--upmade-agentic-cursor-fade-delay` (default `3.5s`), the caret fades out completely, also for the engine's `activeAgentId` and an agent with a status, and the label goes back to the agent's selection or its arrow. Where the caret can't be placed exactly, such as in a line with right-to-left text or past the edge of a shape that cuts its text off, it isn't drawn, and the label stays above the agent's selection or at its arrow. Collaborators see the caret too. The caret is as wide as the theme's [`text.caretWidth`](./theming.md#text).
-
-#### Label buttons
-
-Buttons can follow the name or status on the label, set with `cursorActions`. By default an agent shows an "X" that removes it from the editor (`UPMADE_REMOVE_AGENT_CURSOR_ACTION`). Each action has an `id`, an `icon` (a registered icon name such as `'x'`, SVG markup, or an image URL), an optional `label` for the tooltip, and an optional `onClick`. A click calls `onClick`, then the editor emits `cursorLabelAction` with the action's `id` and the agent's ID. An `onClick` on the remove action replaces the removal.
-
-```ts
-const agent = new UpmadeAgent({
-  name: 'Agent',
-  cursorActions: [
-    { id: 'stop', icon: 'x', label: 'Stop', onClick: () => agent.cancel() },
-  ],
-});
-
-// Keep the X and add a button before it.
-agent.cursorActions = [{ id: 'chat', icon: '/icons/chat.svg', label: 'Open chat' }, UPMADE_REMOVE_AGENT_CURSOR_ACTION];
-```
-
-The buttons stay hidden until the label is hovered (on touch screens, which cannot hover, they always show). Only the editor the agent is added to shows its buttons; collaborators see its label without them. Pressing a button never starts a drag or a selection on the canvas. Collaborators' cursors can have buttons too, with the editor's `userCursorActions` prop (none by default).
-
-Restyle the label with the CSS variables `--upmade-agentic-cursor-label-background-color`, `-text-color`, `-border-color`, `-border-radius`, `-box-shadow`, `-font-size`, `-icon-size`, `-action-color`, and `-action-hover-background-color` (for collaborators' cursors: `--upmade-awareness-cursor-label-…`).
+| Event | Payload Type | Description |
+|-------|--------------|-------------|
+| change | UpmadeAgentState | The state changed: the agent was added or removed (`isAdded`), or its status, visibility, name, color, avatar, `broadcast`, activity, selection, history, or attachment changed. Also emitted for these changes while the agent is not added, and when a workspace switch drops the history (`canUndo` and `canRedo`). Not emitted for plain cursor motion. |
+| detached | UpmadeAgentDetachedEvent | The cursor stopped sticking to an object or an element inside it, because the object was deleted (`'object-removed'`) or after `detach()` (`'manual'`). |
+| interrupted | UpmadeAgentInterruptedEvent | Someone took over the objects of a running action: the user selected or grabbed them, a collaborator started editing them, or they were changed elsewhere. |
+| removed | void | The agent was removed from its editor. |
 
 ---
 
-## State
+## Methods
 
-`agent.state` returns a new `UpmadeAgentState` snapshot on every read. Subscribe to the [`change` event](#events) to be notified when it changes.
+`setStatus`, `show`, `hide`, `moveTo`, `detach`, and `toPresence` change what the cursor shows. They take effect at once and never wait for running actions.
 
-| Field | Type | Description |
-|-------|------|-------------|
-| isAdded | boolean | Whether the agent is added to an editor. |
-| position | UpmadePoint \| null | Cursor position in world coordinates, or `null` while the agent is not added. |
-| attachedTo | UpmadeAgenticAttachment \| null | The object the cursor sticks to, or `null`. Includes the `selector` while it sticks to an element inside the object. |
-| isMoving | boolean | Whether the cursor is animating. |
-| status | string \| null | The status message, or `null`. |
-| visible | boolean | Whether the cursor is visible. |
-| selection | string[] | IDs of the objects the agent selected with `select()`. |
-| activeAction | UpmadeAgenticActionType \| null | Type of the running action, or `null` when the agent is idle. |
-| queueLength | number | Number of actions waiting behind the running one. |
-| canUndo | boolean | Whether `undo()` has a step to undo. |
-| canRedo | boolean | Whether `redo()` has a step to redo. |
+The methods from `perform` to `redo` are actions. In an action, the cursor flies to the target, presses, and animates the change. Changes are saved and synced like the user's edits, but they are recorded in the agent's own history. Actions of one agent run one after another, in the order they are called, while different agents work at the same time.
 
-While the agent is not added, `status` and `visible` keep their values and every other field has its empty default.
+Every action resolves with a [`UpmadeAgenticActionResult`](#upmadeagenticactionresult) when it ends. `completed` is `false` with a `reason` when the action was refused or stopped. The promise rejects for an invalid action (`TypeError`) and when the agent is not added to an editor. An action that starts while a [`task()`](#task) runs belongs to that task: if it does not complete and the task is still running when it ends, it rejects with a [`UpmadeAgentActionError`](#upmadeagentactionerror) instead.
 
----
-
-## Presence
-
-Presence methods change what the cursor shows. They take effect at once and never wait for running actions.
+Object IDs must belong to top-level objects. Every action takes [`UpmadeAgenticActionOptions`](#upmadeagenticactionoptions) as its last argument.
 
 ### setStatus
 
@@ -167,16 +124,6 @@ Returns the agent as it appears in the `agentsChange` event of the editor.
 ```ts
 toPresence(): UpmadeAgentPresence
 ```
-
----
-
-## Actions
-
-In an action, the cursor flies to the target, presses, and animates the change. Changes are saved and synced like the user's edits, but they are recorded in the agent's own history. Actions of one agent run one after another, in the order they are called, while different agents work at the same time.
-
-Every action resolves with a [`UpmadeAgenticActionResult`](#upmadeagenticactionresult) when it ends. `completed` is `false` with a `reason` when the action was refused or stopped. The promise rejects for an invalid action (`TypeError`) and when the agent is not added to an editor. An action that starts while a [`task()`](#task) runs belongs to that task: if it does not complete and the task is still running when it ends, it rejects with a [`UpmadeAgentActionError`](#upmadeagentactionerror) instead.
-
-Object IDs must belong to top-level objects. Every action takes [`UpmadeAgenticActionOptions`](#upmadeagenticactionoptions) as its last argument.
 
 ### perform
 
@@ -402,10 +349,6 @@ Redoes the agent's last undone action. Resolves with `'nothing-to-redo'` when th
 redo(options?: UpmadeAgenticActionOptions): Promise<UpmadeAgenticActionResult>
 ```
 
----
-
-## Control
-
 ### cancel
 
 Stops the running action, rolling its changes back, and drops the queued actions. They resolve with `reason: 'aborted'`. While a `task()` runs, every action that starts later resolves as aborted, and therefore throws, until the task returns.
@@ -424,10 +367,6 @@ An action belongs to the task that runs when the action starts. Every action of 
 task<T>(label: string, fn: () => Promise<T> | T): Promise<T>
 ```
 
----
-
-## Events
-
 ### on
 
 Subscribes to an event of the agent and returns a function that unsubscribes. Errors thrown by a listener are logged and don't affect other listeners.
@@ -436,14 +375,27 @@ Subscribes to an event of the agent and returns a function that unsubscribes. Er
 on<K extends keyof UpmadeAgentEventMap>(event: K, listener: (payload: UpmadeAgentEventMap[K]) => void): () => void
 ```
 
-| Event | Payload Type | Description |
-|-------|--------------|-------------|
-| change | UpmadeAgentState | The state changed: the agent was added or removed (`isAdded`), or its status, visibility, name, color, avatar, `broadcast`, activity, selection, history, or attachment changed. Also emitted for these changes while the agent is not added, and when a workspace switch drops the history (`canUndo` and `canRedo`). Not emitted for plain cursor motion. |
-| detached | UpmadeAgentDetachedEvent | The cursor stopped sticking to an object or an element inside it, because the object was deleted (`'object-removed'`) or after `detach()` (`'manual'`). |
-| interrupted | UpmadeAgentInterruptedEvent | Someone took over the objects of a running action: the user selected or grabbed them, a collaborator started editing them, or they were changed elsewhere. |
-| removed | void | The agent was removed from its editor. |
+---
 
-The editor emits `agentsChange` with a [`UpmadeAgentsChangeEvent`](#upmadeagentschangeevent) when agents are added or removed, or when their presence changes.
+## State
+
+`agent.state` returns a new `UpmadeAgentState` snapshot on every read. Subscribe to the [`change` event](#events) to be notified when it changes.
+
+| Field | Type | Description |
+|-------|------|-------------|
+| isAdded | boolean | Whether the agent is added to an editor. |
+| position | UpmadePoint \| null | Cursor position in world coordinates, or `null` while the agent is not added. |
+| attachedTo | UpmadeAgenticAttachment \| null | The object the cursor sticks to, or `null`. Includes the `selector` while it sticks to an element inside the object. |
+| isMoving | boolean | Whether the cursor is animating. |
+| status | string \| null | The status message, or `null`. |
+| visible | boolean | Whether the cursor is visible. |
+| selection | string[] | IDs of the objects the agent selected with `select()`. |
+| activeAction | UpmadeAgenticActionType \| null | Type of the running action, or `null` when the agent is idle. |
+| queueLength | number | Number of actions waiting behind the running one. |
+| canUndo | boolean | Whether `undo()` has a step to undo. |
+| canRedo | boolean | Whether `redo()` has a step to redo. |
+
+While the agent is not added, `status` and `visible` keep their values and every other field has its empty default.
 
 ---
 

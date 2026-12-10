@@ -71,6 +71,44 @@ Typing `@` at the start of the text or after a space opens a menu at the `@`, ov
 - Picking an agent takes out what was typed for it (the `@` and the query) and addresses the prompts to a new agent of that kind: it shows selected among the agents above the chat box, and the placeholder reads "Message Green...". The agent's name is not written into the text. Picking another agent replaces it. The new agent joins the board once a prompt is sent to it, so the same one can join more than once: while its name is taken, it gets a counter, e.g. "Pink 2".
 - Sending clears the text; the agent stays addressed for the next prompts, so follow-ups go to it too. Clicking the label of an agent's cursor selects that agent above the chat box. Hiding the chat box (`isChatBoxVisible`) discards its text; the addressed agent stays.
 
+## Cursor Label
+
+The cursor label is a white, rounded pill next to the cursor arrow, with the agent's name after a circle in the agent's `color`. Pass `cursorIcon` to show another icon in place of the circle, for example the agent's logo:
+
+```ts
+const agent = new UpmadeAgent({
+  name: 'Agent',
+  color: '#F472B6',
+  cursorIcon: '<svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="15" rx="6" fill="#F472B6"/></svg>',
+});
+```
+
+The icon is drawn as an image, 18px by default, so markup without an `xmlns` attribute works too, and scripts or event handlers in it never run. Collaborators see the icon as well; it is limited to 8192 characters. Users get the same label: set `cursorIcon` on the [`user`](../api-reference/editor.md#user-management) (`IUpmadeUser`) to show an icon on their cursor in the editors of collaborators.
+
+### At the Caret
+
+While an agent types into a text or a shape (`createText`, `typeText`, or `createShape` with `text`), its caret shows at the end of the text in the agent's `color`: solid while it types, blinking once it is done. While the caret is on screen, the label sits at its top-right, and the arrow and the outline of the agent's selection around that text hide. The caret stays until the agent's next action or move, or until the text is removed, and makes way while a person edits the text. Once the agent has been idle for `--upmade-agentic-cursor-fade-delay` (default `3.5s`), the caret fades out completely, also for the engine's `activeAgentId` and an agent with a status, and the label goes back to the agent's selection or its arrow. Where the caret can't be placed exactly, such as in a line with right-to-left text or past the edge of a shape that cuts its text off, it isn't drawn, and the label stays above the agent's selection or at its arrow. Collaborators see the caret too. The caret is as wide as the theme's [`text.caretWidth`](../api-reference/theming.md#text).
+
+### Label Buttons
+
+Buttons can follow the name or status on the label, set with `cursorActions`. By default an agent shows an "X" that removes it from the editor (`UPMADE_REMOVE_AGENT_CURSOR_ACTION`). Each action has an `id`, an `icon` (a registered icon name such as `'x'`, SVG markup, or an image URL), an optional `label` for the tooltip, and an optional `onClick`. A click calls `onClick`, then the editor emits `cursorLabelAction` with the action's `id` and the agent's ID. An `onClick` on the remove action replaces the removal.
+
+```ts
+const agent = new UpmadeAgent({
+  name: 'Agent',
+  cursorActions: [
+    { id: 'stop', icon: 'x', label: 'Stop', onClick: () => agent.cancel() },
+  ],
+});
+
+// Keep the X and add a button before it.
+agent.cursorActions = [{ id: 'chat', icon: '/icons/chat.svg', label: 'Open chat' }, UPMADE_REMOVE_AGENT_CURSOR_ACTION];
+```
+
+The buttons stay hidden until the label is hovered (on touch screens, which cannot hover, they always show). Only the editor the agent is added to shows its buttons; collaborators see its label without them. Pressing a button never starts a drag or a selection on the canvas. Collaborators' cursors can have buttons too, with the editor's `userCursorActions` prop (none by default).
+
+Restyle the label with the CSS variables `--upmade-agentic-cursor-label-background-color`, `-text-color`, `-border-color`, `-border-radius`, `-box-shadow`, `-font-size`, `-icon-size`, `-action-color`, and `-action-hover-background-color` (for collaborators' cursors: `--upmade-awareness-cursor-label-…`).
+
 ## Collaboration
 
 When the editor shares presence with collaborators, it shares every agent whose [`broadcast`](../api-reference/agent.md#properties) is `true`, the default. See [Collaboration](./ai-integration.md#collaboration) for a guide.

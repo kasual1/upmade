@@ -52,6 +52,16 @@ Throws a `TypeError` when `transport` is not a function or `maxSteps` is not a p
 | agentSessions | readonly UpmadeChatSession[] | The sessions of [`forAgent()`](#foragent), one per agent ID. |
 | tools | UpmadeAgentTool[] | The tools the model gets: the canvas tools of the mode plus your own. |
 
+## Events
+
+| Event | Payload | Description |
+|-------|---------|-------------|
+| change | void | `messages` or `running` changed. |
+| message | UpmadeChatMessage | A message was added. |
+| tool-call | UpmadeChatToolCallUpdate | A tool call of a streamed answer made progress: once per input delta while the model writes it. Calls are written and ready before the answer is in `messages`. They run and end before it with eager tool calls, or after it with `eagerToolCalls: false` and for calls that a `message` event added. Throttle what you render from it. See [UpmadeChatToolCallUpdate](#upmadechattoolcallupdate). |
+| end | UpmadeChatSendResult | A prompt ended. |
+| agent-session | UpmadeChatSession | [`forAgent()`](#foragent) created a session for an agent, e.g. when the chat box's agent chip first sends a prompt as that agent. |
+
 ## Methods
 
 ### send
@@ -97,16 +107,6 @@ Resolves when no prompt is running.
 ```ts
 whenIdle(): Promise<void>
 ```
-
-## Events
-
-| Event | Payload | Description |
-|-------|---------|-------------|
-| change | void | `messages` or `running` changed. |
-| message | UpmadeChatMessage | A message was added. |
-| tool-call | UpmadeChatToolCallUpdate | A tool call of a streamed answer made progress: once per input delta while the model writes it. Calls are written and ready before the answer is in `messages`. They run and end before it with eager tool calls, or after it with `eagerToolCalls: false` and for calls that a `message` event added. Throttle what you render from it. See [UpmadeChatToolCallUpdate](#upmadechattoolcallupdate). |
-| end | UpmadeChatSendResult | A prompt ended. |
-| agent-session | UpmadeChatSession | [`forAgent()`](#foragent) created a session for an agent, e.g. when the chat box's agent chip first sends a prompt as that agent. |
 
 ## Functions
 
