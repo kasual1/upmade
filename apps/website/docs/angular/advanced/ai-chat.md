@@ -12,7 +12,7 @@ import MockedLlmNotice from '@site/src/components/MockedLlmNotice';
 
 ## Overview
 
-To extend your canvas with AI capabilities, Upmade uses chat sessions. A chat session connects the editor's chat box to an LLM of your choice and keeps the conversation. It reaches the model through your server and passes instructions back to the canvas.
+To extend your canvas with AI capabilities, Upmade uses chat sessions. A chat session connects the editor's chat box to an LLM of your choice and manages the ongoing conversation. It reaches the model through your server and passes instructions back to the canvas.
 
 The model never changes the canvas itself. It answers with predefined tool calls to deliver consistent results. The session runs those tools in the browser, sends the results back, and repeats until the model answers without a tool call.
 
@@ -24,7 +24,7 @@ flowchart LR
   session <-->|tool calls| canvas[Canvas]
 ```
 Since chat sessions are the central piece for integrating AI features into your canvas other concepts build on top of it.
-You can give the model [your own tools](#adding-your-own-tools), let it work through [agents](./ai-agents.md) with cursors of their own, or let it build custom [widgets](./generative-ui.md).
+You can give the model [your own tools](#adding-your-own-tools), let it work through [agents](./ai-agents.md) with cursors of their own, or let it build custom [ui widgets](./generative-ui.md).
 
 ## Creating a Chat Session
 

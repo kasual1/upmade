@@ -17,6 +17,7 @@ import { MoreMenuOpenComponent } from './pages/fundamentals/controls/more-menu-o
 import { ToolbarUtilityPanelComponent } from './pages/fundamentals/controls/toolbar-utility-panel.component';
 import { TitlebarConfigurationComponent } from './pages/fundamentals/controls/titlebar-configuration.component';
 import { TitlebarStylingComponent } from './pages/fundamentals/controls/titlebar-styling.component';
+import { ChatBoxComponent } from './pages/fundamentals/controls/chat-box.component';
 import { ZoomPanelToggleComponent } from './pages/fundamentals/controls/zoom-panel-toggle.component';
 import { ObjectsAddComponent } from './pages/fundamentals/objects/objects-add.component';
 import { ObjectsRemoveComponent } from './pages/fundamentals/objects/objects-remove.component';
@@ -109,6 +110,7 @@ export const routes: Routes = [
           { path: 'titlebar-configuration', component: TitlebarConfigurationComponent },
           { path: 'titlebar-styling', component: TitlebarStylingComponent },
           { path: 'zoom-panel-toggle', component: ZoomPanelToggleComponent },
+          { path: 'chat-box', component: ChatBoxComponent },
         ],
       },
       {
