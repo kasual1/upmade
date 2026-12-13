@@ -45,6 +45,8 @@ Titlebars are styled through the `titlebar` and `titlebarMenu` sections of `Upma
   repoFiles={['src/app/pages/fundamentals/controls/titlebar-styling.component.ts']}
 />
 
+For titlebars on widgets that a model builds, see [Giving Widgets a Titlebar](../advanced/generative-ui.md#giving-widgets-a-titlebar).
+
 ## Workspace Manager
 
 The workspace manager in the top-left corner lets people switch between workspaces and create, rename, or delete them. Set `isWorkspaceManagerVisible` to `false` in order to hide it. Call `openWorkspaceManagerMenu()` to programmatically open the workspace manager's menu.
@@ -137,7 +139,7 @@ Use `chatBoxValue` to prefill the input with a suggested prompt, and `chatBoxMod
 
 The chat box in the example below is not connected to a real LLM and only demonstrates its visual configuration.
 
-Please read [AI Chat](../advanced/ai-chat.md) to learn how to connect the chat box to a real LLM or go to [Agents](../advanced/ai-agents.md) in order to become familiar with setting up the chatbox for multiple simultaneous agents on the board.
+Please read [AI Chat](../advanced/ai-chat.md) to learn how to connect the chat box to a real LLM or go to [Agents](../advanced/ai-agents.md#adding-agents-from-the-chat-box) in order to become familiar with setting up the chatbox for multiple simultaneous agents on the board.
 
 <LiveDemo
   repoUrl="https://github.com/kasual1/upmade/tree/main/apps/demos/angular"

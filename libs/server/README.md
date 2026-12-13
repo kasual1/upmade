@@ -412,7 +412,7 @@ Before the answer starts streaming, an error is answered with a status and a JSO
 { "error": { "message": "The model is busy right now. Try again in a moment.", "retryAfter": 30 } }
 ```
 
-`retryAfter` is only there when it is known. `createHttpTransport()` throws an `UpmadeChatHttpError` with the status, the body, and the message.
+`retryAfter` is only there when it is known. `createHttpTransport()` throws an `UpmadeChatHttpError` with the status, the body, and the message. The session ends the prompt with this error. The chat box doesn't show it, so show it yourself from the session's `end` event.
 
 | Status | When | Message |
 |---|---|---|
@@ -430,7 +430,7 @@ Before the answer starts streaming, an error is answered with a status and a JSO
 | 503 | The `apiKey` option is given but empty. | "The chat is not set up on this server (the apiKey option is empty)." |
 | 500 | `onRequest` threw an error that isn't an `UpmadeChatError`, or the handler failed. | "The server could not handle the request." |
 
-Once the answer has started streaming, an error becomes the last line of the stream, and the session shows its message:
+Once the answer has started streaming, an error becomes the last line of the stream, and the session ends the prompt with an error that has its message:
 
 ```json
 {"type":"error","message":"The answer broke off. Try again."}

@@ -38,14 +38,49 @@ const customTheme: UpmadeTheme = {
 
 | Property | Light default | Dark default |
 |----------|---------------|--------------|
+| agenticCursorFontFamily | (`global.fontFamily`) | (`global.fontFamily`) |
+| agenticCursorLabelActionColor | #71717a | #a1a1aa |
+| agenticCursorLabelActionHoverBackgroundColor | #f4f4f5 | #2a2a2f |
+| agenticCursorLabelBackgroundColor | #ffffff | #1c1c1f |
+| agenticCursorLabelBorderColor | #e4e4e7 | #2e2e33 |
+| agenticCursorLabelBorderRadius | (unset: `999px`) | (unset: `999px`) |
+| agenticCursorLabelBoxShadow | 0 1px 2px rgba(16, 16, 24, 0.05), 0 6px 16px rgba(16, 16, 24, 0.07) | 0 1px 2px rgba(0, 0, 0, 0.4), 0 6px 16px rgba(0, 0, 0, 0.45) |
+| agenticCursorLabelFontSize | (unset: `12px`) | (unset: `12px`) |
+| agenticCursorLabelIconSize | (unset: `18px`) | (unset: `18px`) |
+| agenticCursorLabelTextColor | #0a0a0a | #fafafa |
+| agenticCursorRippleSize | (unset: `28px`) | (unset: `28px`) |
+| agenticCursorSelectionBorderWidth | (unset: `1.5px`) | (unset: `1.5px`) |
+| agenticCursorSelectionFillOpacity | (unset: `0`) | (unset: `0`) |
+| agenticCursorStatusMaxWidth | (unset: `240px`) | (unset: `240px`) |
 | borderColor | #ebebeb | #3a3a3a |
 | dividerColor | #e0e0e0 | #3a3a3a |
 | focusColor | #333333 | #ffffff |
 | focusRingColor | #333333 | #ffffff |
+| fontFamily | sans-serif | sans-serif |
 | iconColor | currentColor | currentColor |
 | scrollbarThumbColor | #ebebeb | #555555 |
 | textPrimary | #000000 | #ffffff |
 | textSecondary | #333333 | #e0e0e0 |
+
+Agents' cursors also read these CSS variables, which have no token, each also as `--upmade-global-agentic-cursor-*`: `--upmade-agentic-cursor-fade-delay` (`3.5s`), `--upmade-agentic-cursor-fade-duration` (`600ms`), `--upmade-agentic-cursor-faded-opacity` (`0.5`), `--upmade-agentic-cursor-idle-hide-delay` (`400ms`), `--upmade-agentic-cursor-label-dot-size` (`8px`), `--upmade-agentic-cursor-selection-label-offset` (`4px`), `--upmade-agentic-cursor-rotation-handle-border-width` (`2px`), and `--upmade-agentic-cursor-rotation-handle-fill` (`selection.handleColor`). An idle agent's cursor and caret fade after the fade delay, except the cursor of the agent selected above the chat box or of one with a status; `none` turns the fade off.
+
+## Awareness
+
+Applies to collaborators' cursors and their labels. The cursors of agents, collaborators' agents included, use the `agenticCursor*` tokens in [Global](#global).
+
+| Property | Light default | Dark default |
+|----------|---------------|--------------|
+| cursorLabelActionColor | #71717a | #a1a1aa |
+| cursorLabelActionHoverBackgroundColor | #f4f4f5 | #2a2a2f |
+| cursorLabelBackgroundColor | #ffffff | #1c1c1f |
+| cursorLabelBorderColor | #e4e4e7 | #2e2e33 |
+| cursorLabelBorderRadius | (unset: `999px`) | (unset: `999px`) |
+| cursorLabelBoxShadow | 0 1px 2px rgba(16, 16, 24, 0.05), 0 6px 16px rgba(16, 16, 24, 0.07) | 0 1px 2px rgba(0, 0, 0, 0.4), 0 6px 16px rgba(0, 0, 0, 0.45) |
+| cursorLabelFontSize | (unset: `12px`) | (unset: `12px`) |
+| cursorLabelIconSize | (unset: `18px`) | (unset: `18px`) |
+| cursorLabelTextColor | #0a0a0a | #fafafa |
+| cursorTransitionDuration | (unset: `100ms`) | (unset: `100ms`) |
+| fontFamily | (`global.fontFamily`) | (`global.fontFamily`) |
 
 ## Back To Content
 
@@ -197,7 +232,7 @@ The corner radius and shadow of images, as the CSS variables `--upmade-image-bor
 
 ## Loading Placeholder
 
-Applies to the placeholder the engine draws over an object while its [`isLoading`](./objects.md#properties) is `true`: a grey surface with rounded corners and a glare that sweeps across it. The values are applied as the CSS variables `--upmade-loading-placeholder-background-color`, `--upmade-loading-placeholder-border-radius`, `--upmade-loading-placeholder-glare-color`, `--upmade-loading-placeholder-box-shadow`, and `--upmade-loading-placeholder-animation-duration`. `borderRadius` and `boxShadow` are unset by default, so the placeholder takes the corner radius of the object it covers and `object.boxShadow` (no shadow over images, which have none by default), and content keeps its corners and shadow when it replaces the placeholder. The glare stops when the user prefers reduced motion.
+Applies to the placeholder the engine draws over an object while its [`isLoading`](./objects.md#properties) is `true`: a grey surface with rounded corners and a glare that sweeps across it. It also shows where a widget will appear while the model writes it, when its tool call streams in; see [Showing a Placeholder While the Model Writes](../advanced/generative-ui.md#showing-a-placeholder-while-the-model-writes). The values are applied as the CSS variables `--upmade-loading-placeholder-background-color`, `--upmade-loading-placeholder-border-radius`, `--upmade-loading-placeholder-glare-color`, `--upmade-loading-placeholder-box-shadow`, and `--upmade-loading-placeholder-animation-duration`. `borderRadius` and `boxShadow` are unset by default, so the placeholder takes the corner radius of the object it covers and `object.boxShadow` (no shadow over images, which have none by default), and content keeps its corners and shadow when it replaces the placeholder. The glare stops when the user prefers reduced motion.
 
 | Property | Light default | Dark default |
 |----------|---------------|--------------|
@@ -476,7 +511,7 @@ The animation is purely visual: the object is at its place, with its opacity, fr
 
 ## Text
 
-Applies to text objects and the text inside shapes, as the CSS variables `--upmade-text-caret-color`, `--upmade-text-caret-width`, `--upmade-text-selection-background-color`, and `--upmade-text-selection-color`. The caret is drawn over the text while it is edited: `caretWidth` wide on screen at every zoom level, blinking, and solid while the user types. `caretColor` is unset by default, so the caret takes the color of the text. An agent that types into a text or a shape draws its caret in its own `color` instead, see [Cursor Label](../advanced/ai-agents.md#cursor-label), and so does a collaborator who edits one, in their user `color`, see [Carets](../advanced/collaboration.md#carets). The browser's own caret, in `caretColor`, shows instead on phones and tablets, during IME composition, while text is selected, in forced-colors mode, in a line with right-to-left text, and at a line wrap, where the browser may show it at the end of one line or at the start of the next.
+Applies to text objects and the text inside shapes, as the CSS variables `--upmade-text-caret-color`, `--upmade-text-caret-width`, `--upmade-text-selection-background-color`, and `--upmade-text-selection-color`. The caret is drawn over the text while it is edited: `caretWidth` wide on screen at every zoom level, blinking, and solid while the user types. `caretColor` is unset by default, so the caret takes the color of the text. An agent that types into a text or a shape draws its caret in its own `color` instead, see [`typeText`](./agent.md#typetext), and so does a collaborator who edits one, in their user `color`, see [Carets](../advanced/collaboration.md#carets). The browser's own caret, in `caretColor`, shows instead on phones and tablets, during IME composition, while text is selected, in forced-colors mode, in a line with right-to-left text, and at a line wrap, where the browser may show it at the end of one line or at the start of the next.
 
 | Property | Light default | Dark default |
 |----------|---------------|--------------|

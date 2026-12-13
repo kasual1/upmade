@@ -244,8 +244,9 @@ export type UpmadeChatInput =
 export interface UpmadeChatSendResult {
   /**
    * `'completed'`: the model answered without more tool calls. `'stopped'`: `stop()` was called. `'step-limit'`:
-   * `maxSteps` was reached. `'error'`: the transport or a tool threw (see `error`). `'busy'`: this session, its
-   * agent or (working as the user) another session of the editor was already running. `'detached'`: the session
+   * `maxSteps` was reached. `'error'`: the transport threw, or a tool's name clashed (see `error`); a tool that throws
+   * does not end the prompt, the model gets its error. `'busy'`: this session, its agent or (working as the user)
+   * another session of the editor was already running. `'detached'`: the session
    * is not bound to an editor, or its agent was removed, or the workspace changed while it ran. `'blocked'`: working
    * as an agent, an action met objects the user has selected or is working on (`'user-selected'`,
    * `'user-interaction'`); the prompt ended there, and the agent's cursor label tells the user why.

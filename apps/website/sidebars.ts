@@ -112,7 +112,7 @@ const sidebars: SidebarsConfig = {
       type: 'category',
       label: 'Api Reference',
       collapsed: true,
-      items: ['api-reference/editor', 'api-reference/engine', 'api-reference/objects', 'api-reference/tools', 'api-reference/providers', 'api-reference/agent', 'api-reference/chat-session', 'api-reference/llm-tools', 'api-reference/theming', 'api-reference/icons', 'api-reference/localization-terms'],
+      items: ['api-reference/editor', 'api-reference/engine', 'api-reference/objects', 'api-reference/tools', 'api-reference/providers', 'api-reference/chat-session', 'api-reference/agent', 'api-reference/theming', 'api-reference/icons', 'api-reference/localization-terms'],
     }
   ],
 };

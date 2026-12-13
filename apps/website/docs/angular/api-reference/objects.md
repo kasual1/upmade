@@ -532,7 +532,7 @@ hasFocusedInputElement()
 
 ## Iframe Object
 
-`UpmadeIframeObject` renders HTML, CSS, and JavaScript in a sandboxed iframe on the canvas. See [Rendering iFrames](../advanced/dynamic-objects.md#rendering-iframes) and [Interacting with iFrame Content](../advanced/dynamic-objects.md#interacting-with-iframe-content). The editor's [object element methods](./editor.md#object-elements) call the element methods below by object ID.
+`UpmadeIframeObject` renders HTML, CSS, and JavaScript in a sandboxed iframe on the canvas. See [Rendering iFrames](../advanced/dynamic-objects.md#rendering-iframes), [Interacting with iFrame Content](../advanced/dynamic-objects.md#interacting-with-iframe-content), and [Generative UI](../advanced/generative-ui.md). The editor's [object element methods](./editor.md#object-elements) call the element methods below by object ID.
 
 ### Properties
 

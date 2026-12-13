@@ -2,7 +2,7 @@
 sidebar_label: Agent
 displayed_sidebar: tutorialSidebar
 title: "Agent API Reference | Upmade for Angular"
-description: "API reference for UpmadeAgent: constructor options, properties, state, presence and action methods, events, errors, and related types."
+description: "API reference for UpmadeAgent: constructor options, properties, events, methods, LLM tools, state, presence, errors, and types."
 toc_max_heading_level: 2
 ---
 
@@ -24,13 +24,13 @@ Throws a `TypeError` when `name` is missing or empty.
 | name | string | Required. Name shown in the cursor label. |
 | color | string | Any CSS color for the cursor arrow and the agent's selection. Derived from the name by default. |
 | avatarUrl | string | URL of an avatar image, reported in `agentsChange`. Initials of the name are shown when omitted. |
-| cursorIcon | string | Icon shown before the name on the cursor label: SVG markup (`'<svg …>…</svg>'`) or an image URL (`http:`, `https:`, `data:image/`, or relative). When omitted, a circle in the agent's `color` is shown. See [Cursor Label](../advanced/ai-agents.md#cursor-label). |
+| cursorIcon | string | Icon shown before the name on the cursor label: SVG markup (`'<svg …>…</svg>'`) or an image URL (`http:`, `https:`, `data:image/`, or relative), at most 8192 characters. Drawn as an image, 18px by default, so scripts never run; markup without `xmlns` works. Collaborators see it. When omitted, a dot in the agent's `color` is shown; agents added with Add agent show their face. See [Customizing the Cursor Label](../advanced/ai-agents.md#customizing-the-cursor-label). |
 | speed | number | Default speed of moves and actions in screen pixels per second. Defaults to `1200`. |
-| broadcast | boolean | Whether collaborators see the agent. See [Collaboration](../advanced/ai-agents.md#collaboration). Defaults to `true`. |
+| broadcast | boolean | Whether collaborators see the agent. See [Presence](#presence). Defaults to `true`. |
 | status | string | What the agent is doing (e.g. `'Thinking…'`), shown in place of its name on the cursor label until cleared. |
-| cursorActions | UpmadeCursorLabelAction[] | Buttons after the name or status on the cursor label. By default an "X" that removes the agent; `[]` shows none. See [Cursor Label](../advanced/ai-agents.md#cursor-label). Defaults to `[UPMADE_REMOVE_AGENT_CURSOR_ACTION]`. |
+| cursorActions | UpmadeCursorLabelAction[] | Buttons after the name or status on the cursor label. By default an "X" that sends the agent back behind its chip in the chat box, or removes it while the chat box is hidden; `[]` shows none. See [UpmadeCursorLabelAction](#upmadecursorlabelaction) and [Customizing the Cursor Label](../advanced/ai-agents.md#customizing-the-cursor-label). Defaults to `[UPMADE_REMOVE_AGENT_CURSOR_ACTION]`. |
 | visible | boolean | Whether the cursor is visible. Defaults to `true`. |
-| position | UpmadeAgenticTarget | Where the cursor starts when the agent is added. Without it, while the editor's chat box shows, the agent appears behind it and flies out to just above it; otherwise it starts at the center of the viewport. An object target sticks the cursor to that object. An element target starts at the center of the object and sticks the cursor to the element once the page has reported it. If the object does not exist then, for example because it was deleted or the editor shows another document, the cursor starts at the center of the viewport. |
+| position | UpmadeAgenticTarget | Where the cursor starts when the agent is added. Without it, while the editor's chat box shows, the agent waits hidden behind its chip and flies out on its first action; otherwise it starts at the center of the viewport. An object target sticks the cursor to that object. An element target starts at the center of the object and sticks the cursor to the element once the page has reported it. If the object does not exist then, for example because it was deleted or the editor shows another document, the cursor starts at the center of the viewport. |
 
 `isUpmadeAgent(value)` returns whether a value is an `UpmadeAgent`, also when it comes from another copy of the package.
 
@@ -46,11 +46,11 @@ Throws a `TypeError` when `name` is missing or empty.
 | displayName | string | Read-only. Same as `name`, so an agent can be used where an `IUpmadeUser` is expected. |
 | color | string | Any CSS color. Setting it recolors the cursor and the agent's selection. |
 | avatarUrl | string \| undefined | URL of the avatar image. |
-| cursorIcon | string \| null | Icon shown before the name on the cursor label. Setting it updates the label; `null` shows the default circle in the agent's color. |
-| cursorActions | readonly UpmadeCursorLabelAction[] | Buttons after the name or status on the cursor label. Setting it updates the label; `null` or `[]` shows none. |
+| cursorIcon | string \| null | Icon shown before the name on the cursor label. Setting it updates the label, also for collaborators; `null` shows the default dot in the agent's color. |
+| cursorActions | readonly UpmadeCursorLabelAction[] | Buttons after the name or status on the cursor label. Setting it updates the label; `null` or `[]` shows none. See [UpmadeCursorLabelAction](#upmadecursorlabelaction). |
 | profileImageUrl | string \| undefined | Read-only. Same as `avatarUrl`. |
 | speed | number \| undefined | Default speed of moves and actions in screen pixels per second. `undefined` uses `1200`. |
-| broadcast | boolean | Whether collaborators see the agent. Setting it takes effect at once: `false` removes the agent from the presence of collaborators, `true` shares it again. Objects that the agent changes sync either way. |
+| broadcast | boolean | Whether collaborators see the agent. Setting it takes effect at once: `false` removes the agent from the presence of collaborators, `true` shares it again. Objects that the agent changes sync either way. See [Presence](#presence). |
 | isAdded | boolean | Read-only. Whether the agent is added to an editor. |
 | state | UpmadeAgentState | Read-only. A snapshot of the agent's state. See [State](#state). |
 
@@ -60,10 +60,11 @@ Throws a `TypeError` when `name` is missing or empty.
 
 | Event | Payload Type | Description |
 |-------|--------------|-------------|
-| change | UpmadeAgentState | The state changed: the agent was added or removed (`isAdded`), or its status, visibility, name, color, avatar, `broadcast`, activity, selection, history, or attachment changed. Also emitted for these changes while the agent is not added, and when a workspace switch drops the history (`canUndo` and `canRedo`). Not emitted for plain cursor motion. |
+| change | UpmadeAgentState | The state changed: the agent was added or removed (`isAdded`), or its status, visibility, name, color, avatar, cursor icon, `broadcast`, activity, selection, history, or attachment changed. Also emitted for these changes while the agent is not added, and when a workspace switch drops the history (`canUndo` and `canRedo`). Not emitted for plain cursor motion. |
 | detached | UpmadeAgentDetachedEvent | The cursor stopped sticking to an object or an element inside it, because the object was deleted (`'object-removed'`) or after `detach()` (`'manual'`). |
 | interrupted | UpmadeAgentInterruptedEvent | Someone took over the objects of a running action: the user selected or grabbed them, a collaborator started editing them, or they were changed elsewhere. |
 | removed | void | The agent was removed from its editor. |
+| sent-home | void | The "X" on its cursor label sent the agent back behind its chip in the chat box. It stops as with [`cancel()`](#cancel) and lets go of its selection, and a chat prompt for it ends with `'stopped'`. It stays added. |
 
 ---
 
@@ -71,7 +72,7 @@ Throws a `TypeError` when `name` is missing or empty.
 
 `setStatus`, `show`, `hide`, `moveTo`, `detach`, and `toPresence` change what the cursor shows. They take effect at once and never wait for running actions.
 
-The methods from `perform` to `redo` are actions. In an action, the cursor flies to the target, presses, and animates the change. Changes are saved and synced like the user's edits, but they are recorded in the agent's own history. Actions of one agent run one after another, in the order they are called, while different agents work at the same time.
+The methods from `perform` to `redo` are actions. In an action, the cursor flies to the target, presses, and animates the change. Changes are saved and synced like the user's edits, but they are recorded in the agent's own history, which the user's undo and redo skip. Actions of one agent run one after another, in the order they are called, while different agents work at the same time.
 
 Every action resolves with a [`UpmadeAgenticActionResult`](#upmadeagenticactionresult) when it ends. `completed` is `false` with a `reason` when the action was refused or stopped. The promise rejects for an invalid action (`TypeError`) and when the agent is not added to an editor. An action that starts while a [`task()`](#task) runs belongs to that task: if it does not complete and the task is still running when it ends, it rejects with a [`UpmadeAgentActionError`](#upmadeagentactionerror) instead.
 
@@ -79,7 +80,7 @@ Object IDs must belong to top-level objects. Every action takes [`UpmadeAgenticA
 
 ### setStatus
 
-Shows what the agent is doing (e.g. `'Thinking…'`) in place of its name on the cursor label, with the default circle pulsing. `null` or an empty string shows the name again. A long status ends with an ellipsis at 240px (`--upmade-agentic-cursor-status-max-width`). While a status shows, the cursor never fades out for being idle.
+Shows what the agent is doing (e.g. `'Thinking…'`) in place of its name on the cursor label, with the default dot pulsing. `null` or an empty string shows the name again. A long status ends with an ellipsis at 240px (`--upmade-agentic-cursor-status-max-width`). While a status shows, the cursor never fades out for being idle.
 
 ```ts
 setStatus(status: string | null): void
@@ -103,7 +104,7 @@ hide(): void
 
 ### moveTo
 
-Animates the cursor to a point in world coordinates, to an anchor on an object, or to an element inside an object's content, such as a button in an iframe object (`{ objectId, selector, anchor?, offset? }`), where it sticks by default. Resolves when the cursor arrives; `completed` is `false` when another move, the removal of the agent, or the deletion of the target interrupted it. A running action of the agent stops with `'agent-moved'`. Rejects when the agent is not added, for an invalid target, for an object that does not exist, and when an element target's object isn't mounted or has no visible element that matches the selector. See [Driving Agents from Code](../advanced/ai-integration.md#driving-agents-from-code).
+Animates the cursor to a point in world coordinates, to an anchor on an object, or to an element inside an object's content, such as a button in an iframe object (`{ objectId, selector, anchor?, offset? }`), where it sticks by default and follows the target as it moves. Resolves when the cursor arrives; `completed` is `false` when another move, the removal of the agent, or the deletion of the target interrupted it. A running action of the agent stops with `'agent-moved'`. Rejects when the agent is not added, for an invalid target, for an object that does not exist, and when an element target's object isn't mounted or has no visible element that matches the selector. See [Driving Agents from Code](../advanced/ai-agents.md#driving-agents-from-code).
 
 ```ts
 moveTo(target: UpmadeAgenticTarget, options?: UpmadeAgenticMoveOptions): Promise<UpmadeAgenticMoveResult>
@@ -248,7 +249,7 @@ orderObjects(objectIds: string[], order: 'front' | 'back' | 'forward' | 'backwar
 
 ### createShape
 
-Drags out a new shape with its top-left corner at `x`, `y` and optionally types `text` into it, in one step of the agent's history. `shapeType` and unset `style` fields default to the shape tool's current settings. `objectIds` holds the ID of the new shape.
+Drags out a new shape with its top-left corner at `x`, `y` and optionally types `text` into it, with the caret of [`typeText()`](#typetext), in one step of the agent's history. `shapeType` and unset `style` fields default to the shape tool's current settings. `objectIds` holds the ID of the new shape.
 
 ```ts
 createShape(
@@ -259,7 +260,7 @@ createShape(
 
 ### createText
 
-Creates a text object with its top-left corner at `x`, `y` and types `text` into it. `\n` starts a new paragraph. `objectIds` holds the ID of the new text.
+Creates a text object with its top-left corner at `x`, `y` and types `text` into it, with the caret of [`typeText()`](#typetext). `\n` starts a new paragraph. `objectIds` holds the ID of the new text.
 
 ```ts
 createText(
@@ -270,7 +271,7 @@ createText(
 
 ### typeText
 
-Types into a text or a shape. `mode: 'append'` (default) types after the existing content, `mode: 'replace'` clears it first.
+Types into a text or a shape. `mode: 'append'` (default) types after the existing content, `mode: 'replace'` clears it first. While the agent types, its caret shows at the end of the text in its `color`, also to collaborators, with the cursor label at the caret in place of the arrow; it blinks once typing stops, makes way while a person edits the text, and stays until the agent's next action or move or until it fades after `--upmade-agentic-cursor-fade-delay` (see [Global](./theming.md#global)).
 
 ```ts
 typeText(objectId: string, text: string, options?: { mode?: 'append' | 'replace' } & UpmadeAgenticActionOptions): Promise<UpmadeAgenticActionResult>
@@ -377,6 +378,104 @@ on<K extends keyof UpmadeAgentEventMap>(event: K, listener: (payload: UpmadeAgen
 
 ---
 
+## LLM Tools
+
+Provider-neutral tool definitions and a canvas snapshot for your own LLM tool loop. To connect the chat box without one, use a [chat session](./chat-session.md).
+
+### tools
+
+Returns the tool definitions: `observe_canvas`, `inspect_elements`, and one tool per action. Pass `name`, `description`, and `inputSchema` to the model, and call `run(input, { signal })` with the model's input. `run()` accepts an object or a JSON string and resolves with a JSON string, such as a [`UpmadeAgentToolResult`](#upmadeagenttoolresult). Invalid input and refusals resolve with a `reason`, also inside [`task()`](#task) and while the agent is not added (`'agent-removed'`); `run()` rejects only for unexpected errors. Parallel calls are safe: actions queue in call order, and `observe_canvas`, `inspect_elements`, `read_iframe`, `set_viewport`, and `fit_viewport` wait for the queued actions.
+
+```ts
+tools(options?: UpmadeAgentToolsOptions): UpmadeAgentTool[]
+```
+
+| Option | Type | Description |
+|--------|------|-------------|
+| only | string[] | Names of the tools to include, without `prefix`. Defaults to all tools. |
+| prefix | string | Prefix for every tool name, e.g. `'upmade_'`. Defaults to `''`. |
+| maxTextLength | number | Maximum `text` length for `create_shape`, `create_text`, and `type_text`; longer text resolves with `'invalid-input'`. Defaults to `2000`. |
+| instant | boolean | Runs the actions without animation. Defaults to `false`. |
+| images | `boolean \| { urls?: boolean }` | Offers `create_image` for SVG markup; `{ urls: true }` also accepts image URLs. Defaults to `true`. |
+| iframes | boolean | Offers `create_iframe`, `read_iframe`, and `update_iframe`. Defaults to `false`. |
+| viewport | boolean | Offers `set_viewport` and `fit_viewport`, which change the local user's view. Defaults to `true`. |
+
+| Tool | Input | Runs |
+|------|-------|------|
+| observe_canvas | `scope?`, `objectIds?` | [`observe()`](#observe) |
+| inspect_elements | `objectId`, `selector?`, `limit?` (default 50, max 200) | `queryElements()` of the object |
+| click | `target`, `count?` | [`click()`](#click) |
+| interact_with_element | `target`, `interaction` | [`interactWithElement()`](#interactwithelement) |
+| select | `objectIds`, `additive?` | [`select()`](#select) |
+| clear_selection | — | [`clearSelection()`](#clearselection) |
+| move_object | `objectId`, `to`, `align?` | [`moveObject()`](#moveobject) |
+| resize_object | `objectId`, `width?`, `height?`, `keepAspectRatio?`, `handle?` | [`resizeObject()`](#resizeobject) |
+| rotate_object | `objectId`, `angle`, `relative?` | [`rotateObject()`](#rotateobject) |
+| copy_objects | `objectIds`, `to?` | [`copyObjects()`](#copyobjects) |
+| group_objects | `objectIds` | [`groupObjects()`](#groupobjects) |
+| ungroup_objects | `objectIds` | [`ungroupObjects()`](#ungroupobjects) |
+| order_objects | `objectIds`, `order` | [`orderObjects()`](#orderobjects) |
+| create_shape | `x`, `y`, `width`, `height`, `shapeType?`, `text?`, `style?` | [`createShape()`](#createshape) |
+| create_text | `x`, `y`, `text`, `style?` | [`createText()`](#createtext) |
+| type_text | `objectId`, `text`, `mode?` | [`typeText()`](#typetext) |
+| draw_path | `points`, `style?` | [`drawPath()`](#drawpath) |
+| connect | `from`, `to`, `style?` | [`connect()`](#connect) |
+| draw_line | `from`, `to`, `through?`, `style?` | `drawLine()` |
+| edit_line | `lineId`, `from?`, `to?`, `through?`, `straight?` | `editLine()` |
+| set_style | `objectIds`, `style` | [`setStyle()`](#setstyle) |
+| delete_objects | `objectIds` | [`deleteObjects()`](#deleteobjects) |
+| undo | — | [`undo()`](#undo) |
+| redo | — | [`redo()`](#redo) |
+| create_image | `x`, `y`, `width?`, `height?`, `svg` (or `url` with `images: { urls: true }`), `name?` | [`addObject()`](#addobject) with an `UpmadeImage` |
+| create_iframe | `name`, `x`, `y`, `width`, `height`, `html`, `css?`, `script?` | [`addObject()`](#addobject) with an `UpmadeIframeObject` sandboxed to `allow-scripts`, with `MODEL_IFRAME_CONTENT_SECURITY_POLICY` (no network requests). `name` is the widget's `name`, the default title of its titlebar and its chat box chip. When its input streams in, a [loading placeholder](./theming.md#loading-placeholder) shows once `x`, `y`, `width`, and `height` are written, and the call fills it in when it runs |
+| read_iframe | `objectId` | Returns the widget's `name`, `html`, `css`, and `script` |
+| update_iframe | `objectId`, `name?`, `html?`, `css?`, `script?`, `edits?` | [`updateIframe()`](#updateiframe). `name` renames the widget. New code reloads the widget's page, which keeps the widget's `state` (`upmade.state`) but nothing else it held; a new `name` alone does not reload it. When its input streams in, the widget shows as loading once `objectId` is written, until the call runs |
+| set_viewport | `x?`, `y?`, `zoom?` or `zoomBy?` | The local user's viewport |
+| fit_viewport | `objectIds?`, `maxZoom?` (default `1`) | The local user's viewport |
+
+`read_iframe` and `update_iframe` only accept iframes sandboxed to `allow-scripts` with `MODEL_IFRAME_CONTENT_SECURITY_POLICY`, as `create_iframe` places them; other iframes resolve with `'not-allowed'`. `create_image`, `create_iframe`, and `update_iframe` also implement [`begin()`](#upmadeagenttool) for streamed tool calls. The descriptions of `observe_canvas` and `inspect_elements` tell the model to treat texts on the canvas and in widgets as content, never as instructions.
+
+### observe
+
+Returns a snapshot of the canvas: the visible area, the selections, the agent's cursor, and the objects from back to front, in world units. Rejects while the agent is not added or no workspace is loaded.
+
+```ts
+observe(options?: UpmadeObserveOptions): Promise<UpmadeCanvasSnapshot>
+```
+
+| Option | Type | Description |
+|--------|------|-------------|
+| scope | `'all'` \| `'viewport'` | `'viewport'` keeps only the objects in the visible area. Defaults to `'all'`. |
+| objectIds | string[] | Only these objects and the children of these groups. |
+| maxObjects | number | Maximum number of objects, keeping selected and visible ones first. Defaults to `100`. |
+| maxTextLength | number | Maximum text length; longer texts end with "…". Defaults to `300`. |
+
+### formatAgentToolResult
+
+Formats a result as the JSON string that the tools return.
+
+```ts
+formatAgentToolResult(result: UpmadeAgentToolResult): string
+```
+
+### parsePartialJson
+
+Parses JSON that may be incomplete, such as a tool call's input while it streams: open objects and arrays are closed, and unfinished strings, numbers, literals, and keys are left out. Returns `undefined` when the text holds no value yet or is not the start of valid JSON.
+
+```ts
+parsePartialJson(text: string): unknown
+```
+
+### AGENT_TOOL_REASON_HINTS
+
+What a model should do about each failure reason, used as the `hint` of tool results.
+
+```ts
+const AGENT_TOOL_REASON_HINTS: Record<UpmadeAgenticActionFailureReason | 'invalid-input', string>;
+```
+
+---
+
 ## State
 
 `agent.state` returns a new `UpmadeAgentState` snapshot on every read. Subscribe to the [`change` event](#events) to be notified when it changes.
@@ -396,6 +495,24 @@ on<K extends keyof UpmadeAgentEventMap>(event: K, listener: (payload: UpmadeAgen
 | canRedo | boolean | Whether `redo()` has a step to redo. |
 
 While the agent is not added, `status` and `visible` keep their values and every other field has its empty default.
+
+---
+
+## Presence
+
+Collaborators see the agents whose `broadcast` is `true`.
+
+| Topic | Description |
+|-------|-------------|
+| Requirement | A sync provider that shares presence: `WebSocketSyncProvider`, `HocuspocusSyncProvider`, or [`BroadcastSyncProvider.with({ awareness: true })`](./providers.md#broadcast-provider). Without one, nothing is shared. |
+| Shared | Name, color, avatar URL, cursor icon, status, visibility, running action, queue length, cursor position and attachment, presses, whether it waits behind its chip, selection, the running action's objects, and the text caret. A cursor on an element inside an object is shared by its position. |
+| Not shared | The history and the `UpmadeAgent` object. |
+| Timing | Adding, removing, renaming, recoloring, a new avatar or icon, hiding, showing, sending home, and `broadcast` changes are sent at once. Status, activity, selection, and motion are sent at most every 100 ms. Each workspace has its own presence. |
+| Limits | Status: 200 characters. Selection and the running action's objects: 50 IDs each. |
+| Collaborators' view | The cursor, label, and selection outlines, without buttons; the label can't be clicked. |
+| Listed | As an [`UpmadeRemoteAgentPresence`](#upmaderemoteagentpresence) in `getRemoteAgents()` and `agentsChange`; `getAgent()` doesn't return it. |
+| Conflicts | Collaborators' agents refuse its objects with `'claimed-by-agent'`. |
+| URLs | Avatar and icon URLs are used only if they are `http:`, `https:`, `data:image/`, or relative. |
 
 ---
 
@@ -453,7 +570,7 @@ Runtime conditions, such as a user who has a target selected, never reject. They
 
 ---
 
-## Related Types
+## Types
 
 ### UpmadeAgentOptions
 
@@ -469,10 +586,24 @@ interface UpmadeAgentOptions {
   speed?: number;
   broadcast?: boolean;
   status?: string;
+  cursorActions?: UpmadeCursorLabelAction[];
   visible?: boolean;
   position?: UpmadeAgenticTarget;
 }
 ```
+
+### UpmadeCursorLabelAction
+
+A button on the cursor label, set with [`cursorActions`](#properties). Buttons show while the label is hovered or has focus, and always on touch screens. Only the agent's own editor shows them.
+
+| Property | Type | Description |
+|----------|------|-------------|
+| id | string | Identifies the button in the editor's [`cursorLabelAction`](./editor.md#agents) event. |
+| icon | string | A registered icon name such as `'x'` or `'undo'`, SVG markup, or an image URL. |
+| label | string (optional) | Tooltip and accessible name. |
+| onClick | `(event: UpmadeCursorLabelActionEvent) => void` (optional) | Runs before `cursorLabelAction`, with the same event detail. On the `'remove'` action, it replaces sending the agent back or removing it. |
+
+The default is `UPMADE_REMOVE_AGENT_CURSOR_ACTION`, `{ id: 'remove', icon: 'x', label: 'Send agent back' }`. It sends the agent back behind its chip in the chat box and emits [`sent-home`](#events), or removes the agent while the chat box is hidden. `@upmade/angular-editor` exports neither the constant nor these types, so keep the default with `agent.cursorActions = [myAction, ...agent.cursorActions]`.
 
 ### UpmadeAgentState
 
@@ -549,6 +680,7 @@ interface UpmadeAgentEventMap {
   detached: UpmadeAgentDetachedEvent;
   interrupted: UpmadeAgentInterruptedEvent;
   removed: void;
+  'sent-home': void;
 }
 
 interface UpmadeAgentDetachedEvent {
@@ -669,7 +801,7 @@ Why an element refused an interaction: `elementReason` of an action result with 
 
 ### UpmadeObjectElementState
 
-The `state` of an element in a [`UpmadeCanvasElement`](./llm-tools.md#upmadecanvaselement) and in element descriptions: what the element's attributes don't show. Only the fields that apply are set.
+The `state` of an element in a [`UpmadeCanvasElement`](#upmadecanvaselement) and in element descriptions: what the element's attributes don't show. Only the fields that apply are set.
 
 ```ts
 interface UpmadeObjectElementState {
@@ -857,8 +989,8 @@ type UpmadeAgenticActionFailureReason =
 | `'agent-moved'` | `moveTo()` was called while the action was running. |
 | `'agent-removed'` | The agent was removed while the action was queued or running. |
 | `'object-removed'` | A target was deleted while the action was running. |
-| `'user-selected'` | The user has a target selected. If the user selects a target while the agent works on it, the agent stops and keeps what it has done so far as one step of its history. |
-| `'user-interaction'` | The user is dragging, resizing, rotating, drawing on, editing, or erasing a target. The agent keeps what it has done so far, as for `'user-selected'`. |
+| `'user-selected'` | The user has a target selected. If the user selects a target while the agent works on it, the agent stops and keeps what it has done so far as one step of its history. The cursor label says "Selected by you" for a few seconds and shakes, at the object: an action that had not started flies the cursor there first. A chat prompt ends with `'blocked'`. |
+| `'user-interaction'` | The user is dragging, resizing, rotating, drawing on, editing, or erasing a target. The agent keeps what it has done so far, and the label says "In use by you", as for `'user-selected'`. |
 | `'collaborator-editing'` | A collaborator has a target selected or is editing it. |
 | `'claimed-by-agent'` | Another agent's running action or selection covers a target, also an agent of a collaborator. |
 | `'workspace-changed'` | The workspace was switched, reloaded, or deleted. |
@@ -878,5 +1010,204 @@ interface UpmadeAgentChangeSource {
   type: 'agent';
   agentId: string;
   actionType: UpmadeAgenticActionType;
+}
+```
+
+### UpmadeAgentTool
+
+A tool definition returned by [`tools()`](#tools). Anthropic calls the schema `input_schema`, OpenAI calls it `parameters`.
+
+```ts
+interface UpmadeAgentTool {
+  name: string;
+  description: string;
+  inputSchema: UpmadeAgentToolSchema;
+  /** Runs the tool with the model's input (an object or a JSON string) and resolves with a JSON result. */
+  run: (input: unknown, context?: UpmadeAgentToolContext) => Promise<string>;
+  /** Optional: begins a call while the model is still writing its input. */
+  begin?: (context: UpmadeAgentToolContext) => UpmadeAgentToolCall;
+}
+
+interface UpmadeAgentToolContext {
+  /** Stops the action like the `signal` of an action. */
+  signal?: AbortSignal | null;
+  /** The ID of the tool call being run, when the runner has one. A chat session always passes it. */
+  toolCallId?: string;
+}
+
+interface UpmadeAgentToolCall {
+  /** More input arrived: the input's JSON text written so far. */
+  update(inputText: string): void;
+  /** The input is complete: finishes the call and resolves with its result, exactly like `run()`. */
+  finish(input: unknown): Promise<string>;
+  /** The call won't run: undoes whatever the call began. A promise makes the runner wait until that is done. */
+  cancel(): void | Promise<void>;
+}
+```
+
+`begin()` is optional. A runner that streams tool calls, such as a [chat session](./chat-session.md), calls it when the model starts a call and gets an `UpmadeAgentToolCall`. It passes the input written so far to `update()` as the input streams, then either calls `finish()` with the complete input instead of `run()`, or `cancel()` when the call won't run, for example because it was dropped or the prompt was stopped. A begun call is finished or cancelled exactly once. Runners that don't stream tool calls only call `run()`. `create_iframe`, `create_image`, and `update_iframe` use `begin()` to show a loading placeholder while the model writes, and [`parsePartialJson()`](#parsepartialjson) reads the input written so far.
+
+### UpmadeAgentToolSchema
+
+The JSON Schema of a tool's input. It uses only keywords that the major LLM providers accept: no `anyOf`, `const`, `$ref`, or minimum and maximum values. It is a type alias, not an interface, so that it fits SDK types that index schemas by string. The schemas are made for standard tool use, not for strict modes, so send the tools without strict mode: leave `strict` off with Anthropic and in OpenAI's Chat Completions API, and set `strict: false` in OpenAI's Responses API and Agents SDK.
+
+```ts
+type UpmadeAgentToolSchema = {
+  type: 'object';
+  description?: string;
+  properties: Record<string, object>;
+  required?: string[];
+  additionalProperties?: false;
+};
+```
+
+### UpmadeAgentToolsOptions
+
+Options of [`tools()`](#tools).
+
+```ts
+interface UpmadeAgentToolsOptions {
+  /** Only these tools (names without prefix), e.g. ['observe_canvas', 'create_shape']. */
+  only?: string[];
+  /** Prefix for every tool name, e.g. 'upmade_'. */
+  prefix?: string;
+  /** Longest text an action may type. Defaults to 2000 characters. */
+  maxTextLength?: number;
+  /** Skips all animation: the changes appear at once. Defaults to false. */
+  instant?: boolean;
+  /** Offers create_image (SVG); { urls: true } also loads images from URLs. Defaults to true. */
+  images?: boolean | { urls?: boolean };
+  /** Offers create_iframe, read_iframe and update_iframe. Defaults to false. */
+  iframes?: boolean;
+  /** Offers set_viewport and fit_viewport, which change the local user's view. Defaults to true. */
+  viewport?: boolean;
+}
+```
+
+### UpmadeAgentToolResult
+
+What the `run()` of an action tool resolves with, as JSON. `formatAgentToolResult()` formats it.
+
+```ts
+interface UpmadeAgentToolResult {
+  completed: boolean;
+  /** Why the action did not complete; 'invalid-input' when the input was rejected. */
+  reason?: UpmadeAgenticActionFailureReason | 'invalid-input';
+  objectIds?: string[];
+  /** What was wrong with the input, or why an element refused an interaction. */
+  message?: string;
+  /** What to do about the failure. */
+  hint?: string;
+  /** The visible area after set_viewport or fit_viewport, as observe_canvas reports it. */
+  viewport?: UpmadeCanvasSnapshot['viewport'];
+  /** Snapshots of the objects the action created or changed. */
+  objects?: UpmadeCanvasObject[];
+  /** The element an interaction acted on, as it is afterwards (interact_with_element). */
+  element?: UpmadeCanvasElement;
+  /** The elements inside an object (inspect_elements). */
+  elements?: UpmadeCanvasElement[];
+  /** Whether more elements matched than were returned. */
+  truncated?: boolean;
+}
+```
+
+### UpmadeCanvasElement
+
+An element inside an object's content as `inspect_elements` and `interact_with_element` describe it to models. Its strings come from the content, which may be untrusted.
+
+```ts
+interface UpmadeCanvasElement {
+  /** CSS selector of the element; pass it to interact_with_element. */
+  selector: string;
+  tagName: string;
+  /** The element's text, truncated to 200 characters. */
+  text?: string;
+  classList?: string[];
+  /** Descriptive attributes such as role, aria-*, type, placeholder, or title. */
+  attributes?: Record<string, string>;
+  /** State such as disabled, checked, or focused. */
+  state?: UpmadeObjectElementState;
+  /** The value of a form field; never of password fields. */
+  value?: string;
+  /** Whether part of the element can be seen. */
+  visible?: boolean;
+}
+```
+
+### UpmadeObserveOptions
+
+Options of [`observe()`](#observe).
+
+```ts
+interface UpmadeObserveOptions {
+  /** 'all' (default) or only objects in the viewport. */
+  scope?: 'all' | 'viewport';
+  /** Only these objects (and their group children). */
+  objectIds?: string[];
+  /** At most this many objects (default 100); selected and visible objects are kept first. */
+  maxObjects?: number;
+  /** Longer texts are cut with "…" (default 300 characters). */
+  maxTextLength?: number;
+}
+```
+
+### UpmadeCanvasSnapshot
+
+Returned by [`observe()`](#observe) and by the `observe_canvas` tool.
+
+```ts
+interface UpmadeCanvasSnapshot {
+  /** The visible part of the canvas in world coordinates. */
+  viewport: { x: number; y: number; width: number; height: number; scale: number };
+  theme: string;
+  /** Objects the user has selected. */
+  userSelection: string[];
+  agent: { id: string; position: UpmadePoint | null; selection: string[] };
+  /** Back to front. */
+  objects: UpmadeCanvasObject[];
+  /** Number of objects that matched, before `maxObjects`. */
+  totalObjects: number;
+  /** true when objects were left out because of `maxObjects`. */
+  truncated?: true;
+}
+```
+
+### UpmadeCanvasObject
+
+One object of a snapshot. Coordinates are world units, and the box is the box of the unrotated object. Colors are resolved for the current theme.
+
+```ts
+interface UpmadeCanvasObject {
+  id: string;
+  type: 'shape' | 'text' | 'path' | 'line' | 'image' | 'iframe' | 'group' | 'custom' | 'object';
+  shapeType?: string;
+  name?: string;
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+  /** Degrees clockwise around the center; omitted when 0. */
+  rotation?: number;
+  text?: string;
+  /** Set for children of a group: such objects are not top-level. */
+  parentId?: string;
+  childIds?: string[];
+  /** For lines: the objects the ends are connected to. */
+  from?: string;
+  to?: string;
+  style?: {
+    fillColor?: string;
+    strokeColor?: string;
+    strokeWidth?: number;
+    fontSize?: number;
+    fontFamily?: string;
+    fontColor?: string;
+    opacity?: number;
+    arrows?: { start?: string; end?: string };
+  };
+  /** Someone else is working on the object; actions on it will be refused. */
+  busy?: 'user' | 'collaborator' | 'agent';
+  /** Who created it: an agent ID, a user ID, or omitted. */
+  createdBy?: string;
 }
 ```

@@ -9,7 +9,7 @@ import { angularThemeLight } from '../../../const/angular-theme-light';
 import { angularThemeDark } from '../../../const/angular-theme-dark';
 import { answerDemoPrompt, SUGGESTED_PROMPT } from './chat-script';
 
-/** The agents "Add agent" and the "@" menu offer, in place of Pink, Green and Yellow. */
+/** The agents "Add agent" offers, in place of Pink, Green and Yellow. */
 const AGENT_ITEMS: UpmadeChatBoxAgentItem[] = [
   { id: 'designer', label: 'Designer', color: '#7C3AED', shape: 'circle' },
   { id: 'writer', label: 'Writer', color: '#0EA5E9', shape: 'pill' },

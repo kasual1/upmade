@@ -428,12 +428,12 @@ export namespace Components {
          */
         "chatBoxAgentId"?: string;
         /**
-          * The agents the chat box offers to add, with "Add agent" above it (see `isChatBoxAddAgentVisible`) and in its `@` menu. Each pick adds a new agent of the item to the board, named after its `label` (a term key or plain text), in its `color` and with its `shape` as its face. Its ID is `upmade-chat-box-agent-<id>`, with `-2`, `-3` and so on while that is taken. Defaults to pink, green and yellow (`UPMADE_DEFAULT_CHAT_BOX_AGENT_ITEMS`). `[]` offers none; agents on the board can still be addressed. Of items with the same `id`, only the first is used. Set a new array to change it: changes inside the array are not seen. Agents on the board keep their name, colour and face.
+          * The agents the chat box offers to add, with "Add agent" above it (see `isChatBoxAddAgentVisible`). Each pick adds a new agent of the item to the board, named after its `label` (a term key or plain text), in its `color` and with its `shape` as its face. Its ID is `upmade-chat-box-agent-<id>`, with `-2`, `-3` and so on while that is taken. Defaults to pink, green and yellow (`UPMADE_DEFAULT_CHAT_BOX_AGENT_ITEMS`). `[]` offers none; agents on the board can still be addressed. Of items with the same `id`, only the first is used. Set a new array to change it: changes inside the array are not seen. Agents on the board keep their name, colour and face.
           * @default [...UPMADE_DEFAULT_CHAT_BOX_AGENT_ITEMS]
          */
         "chatBoxAgentItems": UpmadeChatBoxAgentItem[];
         /**
-          * Items of the chat box's "+" menu, left of the input. An item with `children` drills down: the menu stays open and slides in its children (any depth) with a back button. Defaults to "Objects" and "File" (`UPMADE_DEFAULT_CHAT_BOX_MENU_ITEMS`): "Objects" (`UPMADE_CHAT_BOX_MENU_SELECTION_ITEM`) turns chips for the selected objects on or off and shows a check mark while they are on; `chatContext.fromSelection` sets whether they start on. "File" (`UPMADE_CHAT_BOX_MENU_FILE_ITEM`) does nothing of its own: handle it in `chatBoxMenuItemSelect`. "Mention" (`UPMADE_CHAT_BOX_MENU_MENTION_ITEM`) types `@` into the chat box, which opens its `@` menu; it shows only while `@` mentions are on (`chatContext.agentMentions`). Agents are not in this menu: they are added with "Add agent" above the chat box and its `@` menu. An item's `action` runs with its parent when it is picked. `[]` hides the "+".
+          * Items of the chat box's "+" menu, left of the input. An item with `children` drills down: the menu stays open and slides in its children (any depth) with a back button. Defaults to "Objects", "File" and "Mention" (`UPMADE_DEFAULT_CHAT_BOX_MENU_ITEMS`): "Objects" (`UPMADE_CHAT_BOX_MENU_SELECTION_ITEM`) turns chips for the selected objects on or off and shows a check mark while they are on; `chatContext.fromSelection` sets whether they start on. "File" (`UPMADE_CHAT_BOX_MENU_FILE_ITEM`) does nothing of its own: handle it in `chatBoxMenuItemSelect`. "Mention" (`UPMADE_CHAT_BOX_MENU_MENTION_ITEM`) types `@` into the chat box, which opens its `@` menu; it shows only while `@` mentions are on (`chatContext.agentMentions`). Agents are not in this menu: they are added with "Add agent" above the chat box. An item's `action` runs with its parent when it is picked. `[]` hides the "+".
           * @default [...UPMADE_DEFAULT_CHAT_BOX_MENU_ITEMS]
          */
         "chatBoxMenuItems": IUpmadeMenuItem[];
@@ -447,11 +447,11 @@ export namespace Components {
          */
         "chatBoxValue"?: string;
         /**
-          * Configures the chips above the chat box, which name what the next prompt refers to. Without it, selected objects get chips only once the user turns on "Objects" in the "+" menu (or with `fromSelection`), and elements picked inside a selected object then replace its chip with one chip per element. Which objects can become chips is decided by `objectConfig.isReferenceable`. The editor's agent chip (picked in the "+" menu) is shown before these chips.
+          * Configures the chips above the chat box, which name what the next prompt refers to. Without it, selected objects get chips only once the user turns on "Objects" in the "+" menu (or with `fromSelection`), and elements picked inside a selected object then replace its chip with one chip per element. Which objects can become chips is decided by `objectConfig.isReferenceable`. The agent the prompts are addressed to shows above the chat box, not among these chips.
          */
         "chatContext"?: UpmadeChatContextConfig;
         /**
-          * A chat session the chat box sends its prompts to, with the chat box chips as what they refer to. A prompt sent with the agent chip goes to `forAgent(agent)` instead. While the session or one of its `forAgent()` sessions runs, the chat box shows its progress and the stop button stops them. Call `preventDefault()` on `chatSubmit` to send a prompt yourself.
+          * A chat session the chat box sends its prompts to, with the chat box chips as what they refer to. A prompt to the addressed agent goes to `forAgent(agent)` instead. While the prompt of the addressed agent runs, or without one the session's own, the chat box shows its progress and its stop button stops it; other agents keep working. Call `preventDefault()` on `chatSubmit` to send a prompt yourself.
          */
         "chatSession"?: UpmadeChatSession | null;
         /**
@@ -563,7 +563,7 @@ export namespace Components {
         "importFromFile": () => Promise<void>;
         "importFromJson": (json: string) => Promise<void>;
         /**
-          * Whether the chat box offers "Add agent" above it (a small "+" after the agents once there are some) and its right Alt+"+" shortcut. Off by default; agents can still be addressed with `@` and the labels of their cursors.
+          * Whether the chat box offers "Add agent" above it (a small "+" after the agents once there are some) and its right Alt+"+" shortcut. Off by default; agents on the board can still be picked above the chat box and by the labels of their cursors.
           * @default false
          */
         "isChatBoxAddAgentVisible": boolean;
@@ -2775,12 +2775,12 @@ declare namespace LocalJSX {
          */
         "chatBoxAgentId"?: string;
         /**
-          * The agents the chat box offers to add, with "Add agent" above it (see `isChatBoxAddAgentVisible`) and in its `@` menu. Each pick adds a new agent of the item to the board, named after its `label` (a term key or plain text), in its `color` and with its `shape` as its face. Its ID is `upmade-chat-box-agent-<id>`, with `-2`, `-3` and so on while that is taken. Defaults to pink, green and yellow (`UPMADE_DEFAULT_CHAT_BOX_AGENT_ITEMS`). `[]` offers none; agents on the board can still be addressed. Of items with the same `id`, only the first is used. Set a new array to change it: changes inside the array are not seen. Agents on the board keep their name, colour and face.
+          * The agents the chat box offers to add, with "Add agent" above it (see `isChatBoxAddAgentVisible`). Each pick adds a new agent of the item to the board, named after its `label` (a term key or plain text), in its `color` and with its `shape` as its face. Its ID is `upmade-chat-box-agent-<id>`, with `-2`, `-3` and so on while that is taken. Defaults to pink, green and yellow (`UPMADE_DEFAULT_CHAT_BOX_AGENT_ITEMS`). `[]` offers none; agents on the board can still be addressed. Of items with the same `id`, only the first is used. Set a new array to change it: changes inside the array are not seen. Agents on the board keep their name, colour and face.
           * @default [...UPMADE_DEFAULT_CHAT_BOX_AGENT_ITEMS]
          */
         "chatBoxAgentItems"?: UpmadeChatBoxAgentItem[];
         /**
-          * Items of the chat box's "+" menu, left of the input. An item with `children` drills down: the menu stays open and slides in its children (any depth) with a back button. Defaults to "Objects" and "File" (`UPMADE_DEFAULT_CHAT_BOX_MENU_ITEMS`): "Objects" (`UPMADE_CHAT_BOX_MENU_SELECTION_ITEM`) turns chips for the selected objects on or off and shows a check mark while they are on; `chatContext.fromSelection` sets whether they start on. "File" (`UPMADE_CHAT_BOX_MENU_FILE_ITEM`) does nothing of its own: handle it in `chatBoxMenuItemSelect`. "Mention" (`UPMADE_CHAT_BOX_MENU_MENTION_ITEM`) types `@` into the chat box, which opens its `@` menu; it shows only while `@` mentions are on (`chatContext.agentMentions`). Agents are not in this menu: they are added with "Add agent" above the chat box and its `@` menu. An item's `action` runs with its parent when it is picked. `[]` hides the "+".
+          * Items of the chat box's "+" menu, left of the input. An item with `children` drills down: the menu stays open and slides in its children (any depth) with a back button. Defaults to "Objects", "File" and "Mention" (`UPMADE_DEFAULT_CHAT_BOX_MENU_ITEMS`): "Objects" (`UPMADE_CHAT_BOX_MENU_SELECTION_ITEM`) turns chips for the selected objects on or off and shows a check mark while they are on; `chatContext.fromSelection` sets whether they start on. "File" (`UPMADE_CHAT_BOX_MENU_FILE_ITEM`) does nothing of its own: handle it in `chatBoxMenuItemSelect`. "Mention" (`UPMADE_CHAT_BOX_MENU_MENTION_ITEM`) types `@` into the chat box, which opens its `@` menu; it shows only while `@` mentions are on (`chatContext.agentMentions`). Agents are not in this menu: they are added with "Add agent" above the chat box. An item's `action` runs with its parent when it is picked. `[]` hides the "+".
           * @default [...UPMADE_DEFAULT_CHAT_BOX_MENU_ITEMS]
          */
         "chatBoxMenuItems"?: IUpmadeMenuItem[];
@@ -2794,11 +2794,11 @@ declare namespace LocalJSX {
          */
         "chatBoxValue"?: string;
         /**
-          * Configures the chips above the chat box, which name what the next prompt refers to. Without it, selected objects get chips only once the user turns on "Objects" in the "+" menu (or with `fromSelection`), and elements picked inside a selected object then replace its chip with one chip per element. Which objects can become chips is decided by `objectConfig.isReferenceable`. The editor's agent chip (picked in the "+" menu) is shown before these chips.
+          * Configures the chips above the chat box, which name what the next prompt refers to. Without it, selected objects get chips only once the user turns on "Objects" in the "+" menu (or with `fromSelection`), and elements picked inside a selected object then replace its chip with one chip per element. Which objects can become chips is decided by `objectConfig.isReferenceable`. The agent the prompts are addressed to shows above the chat box, not among these chips.
          */
         "chatContext"?: UpmadeChatContextConfig;
         /**
-          * A chat session the chat box sends its prompts to, with the chat box chips as what they refer to. A prompt sent with the agent chip goes to `forAgent(agent)` instead. While the session or one of its `forAgent()` sessions runs, the chat box shows its progress and the stop button stops them. Call `preventDefault()` on `chatSubmit` to send a prompt yourself.
+          * A chat session the chat box sends its prompts to, with the chat box chips as what they refer to. A prompt to the addressed agent goes to `forAgent(agent)` instead. While the prompt of the addressed agent runs, or without one the session's own, the chat box shows its progress and its stop button stops it; other agents keep working. Call `preventDefault()` on `chatSubmit` to send a prompt yourself.
          */
         "chatSession"?: UpmadeChatSession | null;
         /**
@@ -2832,7 +2832,7 @@ declare namespace LocalJSX {
          */
         "globalContextMenuItems"?: ContextMenuItem[];
         /**
-          * Whether the chat box offers "Add agent" above it (a small "+" after the agents once there are some) and its right Alt+"+" shortcut. Off by default; agents can still be addressed with `@` and the labels of their cursors.
+          * Whether the chat box offers "Add agent" above it (a small "+" after the agents once there are some) and its right Alt+"+" shortcut. Off by default; agents on the board can still be picked above the chat box and by the labels of their cursors.
           * @default false
          */
         "isChatBoxAddAgentVisible"?: boolean;
@@ -2918,7 +2918,7 @@ declare namespace LocalJSX {
         "onAgentsChange"?: (event: UpmadeEditorCustomEvent<UpmadeAgentsChangeEvent>) => void;
         "onAwarenessChange"?: (event: UpmadeEditorCustomEvent<Map<number, Record<string, any>>>) => void;
         /**
-          * Emitted with the editor's agent chip whenever the agent the chat box's prompts are addressed to changes: the user picked one in the "+" menu (before `chatBoxMenuItemSelect`) or with `@`, or clicked an agent above the chat box or the label of its cursor; and with `null` when they let go of it (its remove button, Backspace in the empty input) or the agent left the board. The agent stays addressed across prompts. Its `agentId` is the agent the prompts are addressed to. Use it to route prompts yourself, without a `chatSession` or after `preventDefault()` on `chatSubmit`.
+          * Emitted with the editor's agent chip whenever the agent the chat box's prompts are addressed to changes: the user picked one with "Add agent", clicked one above the chat box or its cursor label, or pressed Alt+Q. Emitted with `null` when they let go of it by clicking it again or with Backspace in the empty input. When the agent leaves the board, e.g. with its remove button, the next agent above the chat box takes over (the one before it if it was last), or `null` with none left. The agent stays addressed across prompts. Its `agentId` is the agent the prompts are addressed to. Use it to route prompts yourself, without a `chatSession` or after `preventDefault()` on `chatSubmit`.
          */
         "onChatBoxAgentChipChange"?: (event: UpmadeEditorCustomEvent<UpmadeChatBoxChip | null>) => void;
         /**

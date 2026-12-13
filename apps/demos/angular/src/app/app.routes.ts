@@ -56,10 +56,24 @@ import { ImportExportWorkspaceExportComponent } from './pages/advanced/import-ex
 import { ImportExportWorkspaceImportComponent } from './pages/advanced/import-export/import-export-workspace-import.component';
 import { AgentsBasicComponent } from './pages/advanced/agents/agents-basic.component';
 import { AgentsActionsComponent } from './pages/advanced/agents/agents-actions.component';
+import { AgentsAssistantComponent } from './pages/advanced/agents/agents-assistant.component';
+import { AgentsChatBoxComponent } from './pages/advanced/agents/agents-chat-box.component';
+import { AgentsCustomComponent } from './pages/advanced/agents/agents-custom.component';
+import { AgentsCursorLabelComponent } from './pages/advanced/agents/agents-cursor-label.component';
+import { AgentsSharingComponent } from './pages/advanced/agents/agents-sharing.component';
 import { ChatSessionsModesComponent } from './pages/advanced/chat-sessions/chat-sessions-modes.component';
 import { AiIntegrationChatComponent } from './pages/advanced/ai-integration/ai-integration-chat.component';
 import { AiIntegrationAgentsComponent } from './pages/advanced/ai-integration/ai-integration-agents.component';
 import { AiIntegrationCustomAgentsComponent } from './pages/advanced/ai-integration/ai-integration-custom-agents.component';
+import { AiIntegrationCanvasToolsComponent } from './pages/advanced/ai-integration/ai-integration-canvas-tools.component';
+import { AiIntegrationChipsComponent } from './pages/advanced/ai-integration/ai-integration-chips.component';
+import { AiIntegrationInstructionsComponent } from './pages/advanced/ai-integration/ai-integration-instructions.component';
+import { AiIntegrationCustomToolComponent } from './pages/advanced/ai-integration/ai-integration-custom-tool.component';
+import { AiIntegrationConversationComponent } from './pages/advanced/ai-integration/ai-integration-conversation.component';
+import { AiIntegrationPromptEndComponent } from './pages/advanced/ai-integration/ai-integration-prompt-end.component';
+import { GenerativeUiBuildComponent } from './pages/advanced/generative-ui/generative-ui-build.component';
+import { GenerativeUiPlaceholderComponent } from './pages/advanced/generative-ui/generative-ui-placeholder.component';
+import { GenerativeUiTitlebarComponent } from './pages/advanced/generative-ui/generative-ui-titlebar.component';
 import { ThemingApplyComponent } from './pages/customization/theming/theming-apply.component';
 import { ThemingCustomComponent } from './pages/customization/theming/theming-custom.component';
 import { ThemingListenComponent } from './pages/customization/theming/theming-listen.component';
@@ -212,6 +226,11 @@ export const routes: Routes = [
         children: [
           { path: 'basic', component: AgentsBasicComponent },
           { path: 'actions', component: AgentsActionsComponent },
+          { path: 'assistant', component: AgentsAssistantComponent },
+          { path: 'chat-box', component: AgentsChatBoxComponent },
+          { path: 'custom', component: AgentsCustomComponent },
+          { path: 'cursor-label', component: AgentsCursorLabelComponent },
+          { path: 'sharing', component: AgentsSharingComponent },
         ],
       },
       {
@@ -222,8 +241,22 @@ export const routes: Routes = [
         path: 'ai-integration',
         children: [
           { path: 'chat', component: AiIntegrationChatComponent },
+          { path: 'canvas-tools', component: AiIntegrationCanvasToolsComponent },
+          { path: 'chips', component: AiIntegrationChipsComponent },
+          { path: 'instructions', component: AiIntegrationInstructionsComponent },
+          { path: 'custom-tool', component: AiIntegrationCustomToolComponent },
+          { path: 'conversation', component: AiIntegrationConversationComponent },
+          { path: 'prompt-end', component: AiIntegrationPromptEndComponent },
           { path: 'agents', component: AiIntegrationAgentsComponent },
           { path: 'custom-agents', component: AiIntegrationCustomAgentsComponent },
+        ],
+      },
+      {
+        path: 'generative-ui',
+        children: [
+          { path: 'build', component: GenerativeUiBuildComponent },
+          { path: 'placeholder', component: GenerativeUiPlaceholderComponent },
+          { path: 'titlebar', component: GenerativeUiTitlebarComponent },
         ],
       },
     ],

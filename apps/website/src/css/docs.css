@@ -351,7 +351,7 @@ html.plugin-docs .theme-doc-markdown table td:not(:last-child) {
    scrolls instead of squeezing it */
 html.plugin-docs .theme-doc-markdown table:not([data-live-demo] *) td:last-child:not(:first-child) {
   width: 50%;
-  min-width: 15rem;
+  min-width: 14rem;
 }
 
 html.plugin-docs .theme-doc-markdown table th {
@@ -410,6 +410,11 @@ html.plugin-docs .docusaurus-mermaid-container .nodeLabel,
 html.plugin-docs .docusaurus-mermaid-container .nodeLabel p {
   color: var(--lp-ink) !important;
   font-weight: 600;
+}
+
+/* Mermaid sizes labels at normal weight, so the bolder text would be clipped by a pixel or two. */
+html.plugin-docs .docusaurus-mermaid-container .node foreignObject {
+  overflow: visible;
 }
 
 html.plugin-docs .docusaurus-mermaid-container .flowchart-link {
