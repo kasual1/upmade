@@ -401,9 +401,9 @@ export namespace Components {
          */
         "addAgent": (agent: UpmadeAgent) => Promise<UpmadeAgent>;
         /**
-          * Adds chips above the chat box. Pass an object ID for a chip built like the selection chips, or a chip of your own. Added chips stay until the user closes them or they are removed with `removeChatChips()`. IDs of objects that don't exist or can't be referenced are skipped.
+          * Adds references to the next prompt, each shown as a chip above the chat box. Pass an object or its ID for a reference built like those of the selection, or a chip of your own. Added references stay until the user closes their chips or they are removed with `removeChatReferences()` or replaced with `setChatReferences()`. Objects that don't exist or can't be referenced are skipped.
          */
-        "addChatChips": (items: (string | UpmadeChatBoxChip)[]) => Promise<void>;
+        "addChatReferences": (items: (string | UpmadeBaseObject | UpmadeChatBoxChip)[]) => Promise<void>;
         "addObject": <T extends UpmadeBaseObject>(object: T) => Promise<T | null>;
         "addObjects": <T extends UpmadeBaseObject>(objects: T[]) => Promise<T[]>;
         /**
@@ -433,7 +433,7 @@ export namespace Components {
          */
         "chatBoxAgentItems": UpmadeChatBoxAgentItem[];
         /**
-          * Items of the chat box's "+" menu, left of the input. An item with `children` drills down: the menu stays open and slides in its children (any depth) with a back button. Defaults to "Objects", "File" and "Mention" (`UPMADE_DEFAULT_CHAT_BOX_MENU_ITEMS`): "Objects" (`UPMADE_CHAT_BOX_MENU_SELECTION_ITEM`) turns chips for the selected objects on or off and shows a check mark while they are on; `chatContext.fromSelection` sets whether they start on. "File" (`UPMADE_CHAT_BOX_MENU_FILE_ITEM`) does nothing of its own: handle it in `chatBoxMenuItemSelect`. "Mention" (`UPMADE_CHAT_BOX_MENU_MENTION_ITEM`) types `@` into the chat box, which opens its `@` menu; it shows only while `@` mentions are on (`chatContext.agentMentions`). Agents are not in this menu: they are added with "Add agent" above the chat box. An item's `action` runs with its parent when it is picked. `[]` hides the "+".
+          * Items of the chat box's "+" menu, left of the input. An item with `children` drills down: the menu stays open and slides in its children (any depth) with a back button. Defaults to "Objects", "File" and "Mention" (`UPMADE_DEFAULT_CHAT_BOX_MENU_ITEMS`): "Objects" (`UPMADE_CHAT_BOX_MENU_SELECTION_ITEM`) turns chips for the selected objects on or off (`isSelectionReferenced`) and shows a check mark while they are on. "File" (`UPMADE_CHAT_BOX_MENU_FILE_ITEM`) does nothing of its own: handle it in `chatBoxMenuItemSelect`. "Mention" (`UPMADE_CHAT_BOX_MENU_MENTION_ITEM`) types `@` into the chat box, which opens its `@` menu; it shows only while `@` mentions are on (`chatContext.agentMentions`). Agents are not in this menu: they are added with "Add agent" above the chat box. An item's `action` runs with its parent when it is picked. `[]` hides the "+".
           * @default [...UPMADE_DEFAULT_CHAT_BOX_MENU_ITEMS]
          */
         "chatBoxMenuItems": IUpmadeMenuItem[];
@@ -447,7 +447,7 @@ export namespace Components {
          */
         "chatBoxValue"?: string;
         /**
-          * Configures the chips above the chat box, which name what the next prompt refers to. Without it, selected objects get chips only once the user turns on "Objects" in the "+" menu (or with `fromSelection`), and elements picked inside a selected object then replace its chip with one chip per element. Which objects can become chips is decided by `objectConfig.isReferenceable`. The agent the prompts are addressed to shows above the chat box, not among these chips.
+          * Configures the references of the next prompt and the chips that show them above the chat box. With `isSelectionReferenced` on, elements picked inside a selected object replace its reference with one per element. The agent the prompts are addressed to shows above the chat box, not among these chips.
          */
         "chatContext"?: UpmadeChatContextConfig;
         /**
@@ -455,9 +455,9 @@ export namespace Components {
          */
         "chatSession"?: UpmadeChatSession | null;
         /**
-          * Removes every chip, as if the user closed them all: selected objects get their chips back when they are selected again.
+          * Removes every reference, as if the user closed all chips: selected objects are referenced again when they are selected again.
          */
-        "clearChatChips": () => Promise<void>;
+        "clearChatReferences": () => Promise<void>;
         /**
           * Removes element highlights.
           * @param objectId - The object whose highlights are removed. Removes the highlights of all objects when omitted.
@@ -528,9 +528,9 @@ export namespace Components {
          */
         "getAvailableLocales": () => Promise<LocaleCode[]>;
         /**
-          * Returns the chips above the chat box, in the order they are shown.
+          * Returns the references of the next prompt, in the order their chips are shown above the chat box.
          */
-        "getChatChips": () => Promise<UpmadeChatBoxChip[]>;
+        "getChatReferences": () => Promise<UpmadeChatBoxChip[]>;
         "getDisplayableShortcuts": () => Promise<Omit<UpmadeShortcut, "action" | "condition">[]>;
         /**
           * Gets the currently active locale code.
@@ -584,6 +584,11 @@ export namespace Components {
           * @default true
          */
         "isPanningEnabled": boolean;
+        /**
+          * Whether the selected objects are references of the next prompt: each one shows as a chip above the chat box, and the session sends their names and IDs with the prompt. Users switch it with "Objects" in the chat box's "+" menu, which emits `isSelectionReferencedChange` with the new value, so an app that binds this can keep its value in step. Which objects can be referenced is decided by `objectConfig.isReferenceable`. Defaults to `false`.
+          * @default false
+         */
+        "isSelectionReferenced": boolean;
         /**
           * @default true
          */
@@ -686,9 +691,9 @@ export namespace Components {
          */
         "removeAgent": (agent: UpmadeAgent | string, options?: { immediate?: boolean; }) => Promise<boolean>;
         /**
-          * Removes chips by ID, as if the user closed them: a selection chip stays hidden until its object is selected again, and the chip of a picked element forgets that element.
+          * Removes references by ID, as if the user closed their chips: a reference of the selection stays hidden until its object is selected again, and the reference of a picked element forgets that element.
          */
-        "removeChatChips": (ids: string[]) => Promise<void>;
+        "removeChatReferences": (ids: string[]) => Promise<void>;
         "removeObject": <T extends UpmadeBaseObject>(object: T) => Promise<T | null>;
         "removeObjects": <T extends UpmadeBaseObject>(objects: T[]) => Promise<T[]>;
         /**
@@ -706,6 +711,10 @@ export namespace Components {
         "sendToBack": (object?: UpmadeBaseObject<any>) => Promise<void>;
         "setActiveTool": (toolName: string) => Promise<void>;
         "setActiveWorkspace": (id: string) => Promise<void>;
+        /**
+          * Replaces the references added with `addChatReferences()` or `setChatReferences()` by `items`, which take the same forms. References of the selection and of `@` mentions stay. `setChatReferences([])` removes the added ones.
+         */
+        "setChatReferences": (items: (string | UpmadeBaseObject | UpmadeChatBoxChip)[]) => Promise<void>;
         /**
           * Sets the active locale (language) and re-renders the UI.
           * @param code - The locale code to activate, e.g. 'de'.
@@ -1735,8 +1744,9 @@ declare global {
         "chatSubmit": string;
         "chatStop": void;
         "chatBoxAgentChipChange": UpmadeChatBoxChip | null;
-        "chatChipRemove": UpmadeChatBoxChip;
-        "chatChipsChange": UpmadeChatChipsChangeEvent;
+        "chatReferenceRemove": UpmadeChatBoxChip;
+        "chatReferencesChange": UpmadeChatChipsChangeEvent;
+        "isSelectionReferencedChange": boolean;
         "agentsChange": UpmadeAgentsChangeEvent;
         "objectTitlebarAction": UpmadeObjectTitlebarActionEvent;
         "cursorLabelAction": UpmadeCursorLabelActionEvent;
@@ -2780,7 +2790,7 @@ declare namespace LocalJSX {
          */
         "chatBoxAgentItems"?: UpmadeChatBoxAgentItem[];
         /**
-          * Items of the chat box's "+" menu, left of the input. An item with `children` drills down: the menu stays open and slides in its children (any depth) with a back button. Defaults to "Objects", "File" and "Mention" (`UPMADE_DEFAULT_CHAT_BOX_MENU_ITEMS`): "Objects" (`UPMADE_CHAT_BOX_MENU_SELECTION_ITEM`) turns chips for the selected objects on or off and shows a check mark while they are on; `chatContext.fromSelection` sets whether they start on. "File" (`UPMADE_CHAT_BOX_MENU_FILE_ITEM`) does nothing of its own: handle it in `chatBoxMenuItemSelect`. "Mention" (`UPMADE_CHAT_BOX_MENU_MENTION_ITEM`) types `@` into the chat box, which opens its `@` menu; it shows only while `@` mentions are on (`chatContext.agentMentions`). Agents are not in this menu: they are added with "Add agent" above the chat box. An item's `action` runs with its parent when it is picked. `[]` hides the "+".
+          * Items of the chat box's "+" menu, left of the input. An item with `children` drills down: the menu stays open and slides in its children (any depth) with a back button. Defaults to "Objects", "File" and "Mention" (`UPMADE_DEFAULT_CHAT_BOX_MENU_ITEMS`): "Objects" (`UPMADE_CHAT_BOX_MENU_SELECTION_ITEM`) turns chips for the selected objects on or off (`isSelectionReferenced`) and shows a check mark while they are on. "File" (`UPMADE_CHAT_BOX_MENU_FILE_ITEM`) does nothing of its own: handle it in `chatBoxMenuItemSelect`. "Mention" (`UPMADE_CHAT_BOX_MENU_MENTION_ITEM`) types `@` into the chat box, which opens its `@` menu; it shows only while `@` mentions are on (`chatContext.agentMentions`). Agents are not in this menu: they are added with "Add agent" above the chat box. An item's `action` runs with its parent when it is picked. `[]` hides the "+".
           * @default [...UPMADE_DEFAULT_CHAT_BOX_MENU_ITEMS]
          */
         "chatBoxMenuItems"?: IUpmadeMenuItem[];
@@ -2794,7 +2804,7 @@ declare namespace LocalJSX {
          */
         "chatBoxValue"?: string;
         /**
-          * Configures the chips above the chat box, which name what the next prompt refers to. Without it, selected objects get chips only once the user turns on "Objects" in the "+" menu (or with `fromSelection`), and elements picked inside a selected object then replace its chip with one chip per element. Which objects can become chips is decided by `objectConfig.isReferenceable`. The agent the prompts are addressed to shows above the chat box, not among these chips.
+          * Configures the references of the next prompt and the chips that show them above the chat box. With `isSelectionReferenced` on, elements picked inside a selected object replace its reference with one per element. The agent the prompts are addressed to shows above the chat box, not among these chips.
          */
         "chatContext"?: UpmadeChatContextConfig;
         /**
@@ -2853,6 +2863,11 @@ declare namespace LocalJSX {
           * @default true
          */
         "isPanningEnabled"?: boolean;
+        /**
+          * Whether the selected objects are references of the next prompt: each one shows as a chip above the chat box, and the session sends their names and IDs with the prompt. Users switch it with "Objects" in the chat box's "+" menu, which emits `isSelectionReferencedChange` with the new value, so an app that binds this can keep its value in step. Which objects can be referenced is decided by `objectConfig.isReferenceable`. Defaults to `false`.
+          * @default false
+         */
+        "isSelectionReferenced"?: boolean;
         /**
           * @default true
          */
@@ -2926,13 +2941,13 @@ declare namespace LocalJSX {
          */
         "onChatBoxMenuItemSelect"?: (event: UpmadeEditorCustomEvent<IUpmadeMenuItemSelectEvent>) => void;
         /**
-          * Emitted with the chat box chip whose remove button the user activated. The editor removes the chip unless a listener calls `preventDefault()`.
+          * Emitted with the reference whose chip's remove button the user activated. The editor removes the reference unless a listener calls `preventDefault()`.
          */
-        "onChatChipRemove"?: (event: UpmadeEditorCustomEvent<UpmadeChatBoxChip>) => void;
+        "onChatReferenceRemove"?: (event: UpmadeEditorCustomEvent<UpmadeChatBoxChip>) => void;
         /**
-          * Emitted whenever the chat box chips change, for any reason.
+          * Emitted whenever the references of the next prompt change, for any reason.
          */
-        "onChatChipsChange"?: (event: UpmadeEditorCustomEvent<UpmadeChatChipsChangeEvent>) => void;
+        "onChatReferencesChange"?: (event: UpmadeEditorCustomEvent<UpmadeChatChipsChangeEvent>) => void;
         /**
           * Emitted when the user stops the current chat response: the response of the agent the chat box addresses (its `forAgent()` session), or without one the `chatSession`'s own. Other agents keep working.
          */
@@ -2951,6 +2966,10 @@ declare namespace LocalJSX {
         "onCursorLabelClick"?: (event: UpmadeEditorCustomEvent<UpmadeCursorLabelClickEvent>) => void;
         "onIsPublicChange"?: (event: UpmadeEditorCustomEvent<IUpmadeIsPublicChangeEvent>) => void;
         "onIsReady"?: (event: UpmadeEditorCustomEvent<EditorIsReadyEvent>) => void;
+        /**
+          * Emitted with the new value when the user switches `isSelectionReferenced` with "Objects" in the "+" menu.
+         */
+        "onIsSelectionReferencedChange"?: (event: UpmadeEditorCustomEvent<boolean>) => void;
         "onLocaleChange"?: (event: UpmadeEditorCustomEvent<LocaleCode>) => void;
         "onLogin"?: (event: UpmadeEditorCustomEvent<LoginEvent>) => void;
         "onLogout"?: (event: UpmadeEditorCustomEvent<void>) => void;
@@ -3729,6 +3748,7 @@ declare namespace LocalJSX {
         "chatBoxValue": string;
         "chatBoxAgentId": string;
         "isChatBoxLoading": boolean;
+        "isSelectionReferenced": boolean;
         "isUtilityPanelVisible": boolean;
         "isWorkspaceManagerVisible": boolean;
         "isMoreMenuVisible": boolean;

@@ -23,7 +23,7 @@ flowchart LR
   server <--> model[Model]
   session <-->|tool calls| canvas[Canvas]
 ```
-Since chat sessions are the central piece for integrating AI features into your canvas other concepts build on top of it.
+Since chat sessions are the central piece for integrating AI features into your canvas, other concepts build on top of it.
 You can give the model [your own tools](#adding-your-own-tools), let it work through [agents](./ai-agents.md) with cursors of their own, or let it build custom [ui widgets](./generative-ui.md).
 
 ## Creating a Chat Session
@@ -45,11 +45,11 @@ Sending off the prompt in the demo makes the model look at the canvas, add a rec
 
 ## Using the Canvas Tools
 
-Out of the box, the session gives the model the canvas tools. With them, it can look at the canvas, add and change objects, and pan and zoom the view. All changes of one prompt are one step of the undo history.
+Out of the box, the session gives the model default canvas tools. They enable the LLM to look at the canvas, change objects and interact with the viewport. All changes of one prompt are one step of the undo history.
 
 For the full list, see [the canvas tools](../api-reference/agent.md#tools). The `canvasTools` option turns the optional ones on and off, such as `iframes` for [widgets](./generative-ui.md).
 
-In the demo below, the model looks at the board, draws a flowchart below the shapes, connects its steps, and moves the view to it. Afterwards, click an empty spot on the board and press Ctrl+Z to remove the whole flowchart at once. The panel next to the editor lists the conversation, including the tools the model calls.
+In the demo below, the model looks at the board, draws a flowchart in free space inside the view, and connects its steps. Afterwards, click an empty spot on the board and press Ctrl+Z to remove the whole flowchart at once. The panel next to the editor lists the conversation, including the tools the model calls.
 
 <MockedLlmNotice>A script picks the tool calls a model would make: one box for each step you name in the prompt, such as "Plan -> Do -> Check". The tools themselves run for real.</MockedLlmNotice>
 
@@ -60,10 +60,13 @@ In the demo below, the model looks at the board, draws a flowchart below the sha
 />
 
 ## Referring to Objects
+Objects on the board can be passed to the LLM as references of a prompt and show up as chips in the chat box. Objects become references in three ways:
 
-Selected objects can become chips above the chat box, so the model knows what "this" means: the session sends each chip's label and object ID with the prompt. Users turn chips on and off with "Objects" in the chat box's "+" menu. To start with them on, set [`chatContext`](../api-reference/editor.md#upmadechatcontextconfig) to `{ fromSelection: true }`. Typing `@` lists the agents and objects on the board; picking an object adds its chip.
+- **Selection**: while [`isSelectionReferenced`](../api-reference/editor.md#ai-chatbox) is on, every selected object becomes a reference.
+- **Mentions**: typing @ lists the agents and objects on the board and allows users to add them as a reference.
+- **Code**: [`addChatReferences()`](../api-reference/editor.md#addchatreferences) adds objects, their IDs or chips of your own, and [`setChatReferences()`](../api-reference/editor.md#setchatreferences) replaces them.
 
-Select one or two shapes in the demo below and send the prompt to restyle exactly those.
+The demo below starts with the circle selected. Send the prompt to restyle it, or select other shapes first.
 
 <MockedLlmNotice>A script reads the object IDs that the chips add to your prompt and fills those objects with the color you name.</MockedLlmNotice>
 

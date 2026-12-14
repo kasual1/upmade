@@ -6,7 +6,8 @@ export const SUGGESTED_PROMPT = 'Draw a flowchart: Idea → Build → Ship';
 const DEFAULT_STEPS = ['Idea', 'Build', 'Ship'];
 const BOX = { width: 160, height: 70 };
 const GAP = 80;
-const BOX_STYLE = { fillColor: '#fff4c2', strokeColor: '#f5b400' };
+/** Angular pink, as in the demo's seed objects and theme. */
+const BOX_STYLE = { fillColor: '#ffd5ea', strokeColor: '#ff6ab5' };
 const ARROW = { arrows: { end: { enabled: true } } };
 
 /** What the script reads from a tool's JSON output. */
@@ -16,8 +17,8 @@ type ToolOutput = { completed?: boolean; objectIds?: string[]; reason?: string; 
  * The demo's script: stands in for your server and its model, so the demo works without an API key. The page passes
  * it to `createScriptedTransport()`. A real model gets the same request (the conversation and the canvas tools) and
  * chooses its tool calls itself; here only that choice is scripted, the tools run for real. Each step reads the
- * current turn: look at the board, draw one box per step of the prompt below what is there, connect the boxes with
- * the IDs they came back with, then show them. A real app uses `createHttpTransport('/api/chat')` instead.
+ * current turn: look at the board, draw one box per step of the prompt in free space inside the view, then connect the
+ * boxes with the IDs they came back with. A real app uses `createHttpTransport('/api/chat')` instead.
  */
 export function answerFlowchartPrompt(request: UpmadeChatRequest): string | UpmadeScriptedAnswer {
   // The current turn: the newest user message and what followed it.
@@ -40,18 +41,18 @@ export function answerFlowchartPrompt(request: UpmadeChatRequest): string | Upma
     return { text: 'Let me look at the board first.', toolCalls: [{ tool: 'observe_canvas', input: {} }] };
   }
 
-  // 2. One box per step, in a row below everything on the board.
+  // 2. One box per step, in a row in free space inside the view.
   const shapes = results.filter(result => result.name === 'create_shape');
   if (shapes.length === 0) {
     if (!offers('create_shape')) {
       return 'I have no tool to draw shapes here.';
     }
-    const { x, y } = rowStart(results.find(result => result.name === 'observe_canvas')?.output, steps.length);
+    const { x, y, width, height, gap } = layoutRow(results.find(result => result.name === 'observe_canvas')?.output, steps.length);
     return {
       text: `Drawing ${steps.length} boxes in free space.`,
       toolCalls: steps.map((text, i) => ({
         tool: 'create_shape',
-        input: { shapeType: 'rectangle', x: x + i * (BOX.width + GAP), y, ...BOX, text, style: BOX_STYLE },
+        input: { shapeType: 'rectangle', x: x + i * (width + gap), y, width, height, text, style: BOX_STYLE },
       })),
     };
   }
@@ -66,11 +67,6 @@ export function answerFlowchartPrompt(request: UpmadeChatRequest): string | Upma
       text: 'Connecting them in order.',
       toolCalls: boxIds.slice(1).map((to, i) => ({ tool: 'connect', input: { from: boxIds[i], to, style: ARROW } })),
     };
-  }
-
-  // 4. Pan and zoom the view to the new boxes.
-  if (offers('fit_viewport') && !results.some(result => result.name === 'fit_viewport')) {
-    return { text: 'Bringing it into view.', toolCalls: [{ tool: 'fit_viewport', input: { objectIds: boxIds } }] };
   }
 
   const chain = steps.join(' → ');
@@ -107,19 +103,30 @@ function parse(output: string): ToolOutput {
   }
 }
 
-/** Top-left corner of the first box: centered below the objects on the board, or in the middle of an empty view. */
-function rowStart(snapshot: string | undefined, count: number): { x: number; y: number } {
-  const width = count * BOX.width + (count - 1) * GAP;
+/**
+ * Where the row of boxes goes: inside the visible part of the board, so the view needs no `fit_viewport` afterwards.
+ * The row shrinks to fit the view's width and takes the free strip closest to the view's center.
+ */
+function layoutRow(snapshot: string | undefined, count: number): { x: number; y: number; width: number; height: number; gap: number } {
   try {
     const { viewport, objects } = JSON.parse(snapshot ?? '') as UpmadeCanvasSnapshot;
-    if (objects.length === 0) {
-      return { x: Math.round(viewport.x + (viewport.width - width) / 2), y: Math.round(viewport.y + (viewport.height - BOX.height) / 2) };
+    const scale = Math.min(1, (viewport.width * 0.9) / (count * BOX.width + (count - 1) * GAP));
+    const width = Math.round(BOX.width * scale);
+    const height = Math.round(BOX.height * scale);
+    const gap = Math.round(GAP * scale);
+    const x = Math.round(viewport.x + (viewport.width - (count * width + (count - 1) * gap)) / 2);
+    const center = viewport.y + (viewport.height - height) / 2;
+    // A row is free when no object reaches into it (plus a margin of half a gap above and below).
+    const free = (y: number) => objects.every(object => object.y + object.height <= y - gap / 2 || object.y >= y + height + gap / 2);
+    // Try the center first, then strips further and further above and below it, as long as they are in view.
+    for (let offset = 0; offset <= (viewport.height - height) / 2; offset += gap / 2) {
+      const y = [center + offset, center - offset].find(free);
+      if (y !== undefined) {
+        return { x, y: Math.round(y), width, height, gap };
+      }
     }
-    const left = Math.min(...objects.map(object => object.x));
-    const right = Math.max(...objects.map(object => object.x + object.width));
-    const bottom = Math.max(...objects.map(object => object.y + object.height));
-    return { x: Math.round((left + right - width) / 2), y: Math.round(bottom + GAP) };
+    return { x, y: Math.round(center), width, height, gap };
   } catch {
-    return { x: 0, y: 0 };
+    return { x: 0, y: 0, ...BOX, gap: GAP };
   }
 }

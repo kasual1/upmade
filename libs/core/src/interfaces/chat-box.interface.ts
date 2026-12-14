@@ -4,7 +4,7 @@ import type { UpmadeIconName } from '../classes/registries/icon-registry.class';
  * Where a chat box chip came from.
  * - `selection`: a selected object. Rebuilt whenever the selection changes.
  * - `element`: an element picked inside a selected object. Replaces the object's `selection` chip.
- * - `api`: added with the editor's `addChatChips()`. Stays until it is closed or removed.
+ * - `api`: added with the editor's `addChatReferences()` or `setChatReferences()`. Stays until it is closed, removed or replaced.
  * - `mention`: an object on the board the user mentioned with `@` in the chat box. Stays until it is closed or removed.
  */
 export type UpmadeChatChipSource = 'selection' | 'element' | 'api' | 'mention';

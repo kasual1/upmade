@@ -113,9 +113,9 @@ describe('UpmadeEditor', () => {
     component.engineRef = mockEngine as any;
   });
 
-  /** Puts chips into the editor's own chip state, as `addChatChips()` does. */
+  /** Puts chips into the editor's own chip state, as `addChatReferences()` does. */
   const setAppChips = (chips: { id: string; label: string; objectId?: string }[]) => {
-    (component as any).chatChipsChange ??= { emit: jest.fn() };
+    (component as any).chatReferencesChange ??= { emit: jest.fn() };
     (component as any).chatChipsState.addChips(chips, 'api');
     return component.chatChips;
   };
@@ -261,9 +261,9 @@ describe('UpmadeEditor', () => {
         });
       });
 
-      it('lets go of the agent with its remove button among the agents, without chatChipRemove', () => {
+      it('lets go of the agent with its remove button among the agents, without chatReferenceRemove', () => {
         const remove = jest.fn();
-        (component as any).chatChipRemove = { emit: remove };
+        (component as any).chatReferenceRemove = { emit: remove };
         const appChips = setAppChips([{ id: 'page', label: 'Page' }]);
         pickAgent('pink');
 
@@ -774,21 +774,31 @@ describe('UpmadeEditor', () => {
 
     let chipsChange: jest.Mock;
     let chipRemove: jest.Mock;
+    let selectionReferencedChange: jest.Mock;
 
-    /** Sets `chatContext` as the editor starts with it. */
-    const startWith = (chatContext: any) => {
+    /** Sets `chatContext` and `isSelectionReferenced` as the editor starts with them. */
+    const startWith = (chatContext: any, isSelectionReferenced = false) => {
       (component as any).hasAppliedChatContext = false;
       component.chatContext = chatContext;
+      component.isSelectionReferenced = isSelectionReferenced;
       (component as any).applyChatContext();
+    };
+
+    /** Sets `isSelectionReferenced` from outside, as a binding does, and runs its watcher. */
+    const referenceSelection = (isSelectionReferenced: boolean) => {
+      component.isSelectionReferenced = isSelectionReferenced;
+      component.onIsSelectionReferencedChange();
     };
 
     beforeEach(() => {
       chipsChange = jest.fn();
       chipRemove = jest.fn(() => ({ defaultPrevented: false }));
-      (component as any).chatChipsChange = { emit: chipsChange };
-      (component as any).chatChipRemove = { emit: chipRemove };
-      // Selected objects get chips once "Objects" is on, as most of these tests need.
-      startWith({ fromSelection: true });
+      selectionReferencedChange = jest.fn();
+      (component as any).chatReferencesChange = { emit: chipsChange };
+      (component as any).chatReferenceRemove = { emit: chipRemove };
+      (component as any).isSelectionReferencedChange = { emit: selectionReferencedChange };
+      // Selected objects are referenced, as most of these tests need.
+      startWith(undefined, true);
     });
 
     describe('chatBoxValue', () => {
@@ -863,11 +873,15 @@ describe('UpmadeEditor', () => {
           ['b', 'selection'],
         ]);
         expect(shownSelectionItem().isChecked).toBe(true);
+        expect(component.isSelectionReferenced).toBe(true);
+        expect(selectionReferencedChange).toHaveBeenLastCalledWith(true);
         expect(menuSelect).toHaveBeenCalledWith({ item: UPMADE_CHAT_BOX_MENU_SELECTION_ITEM, parent: null });
 
         pickSelectionItem();
         expect(component.chatChips).toEqual([]);
         expect(shownSelectionItem().isChecked).toBe(false);
+        expect(component.isSelectionReferenced).toBe(false);
+        expect(selectionReferencedChange).toHaveBeenLastCalledWith(false);
         expect(menuSelect).toHaveBeenCalledTimes(2);
       });
 
@@ -881,39 +895,45 @@ describe('UpmadeEditor', () => {
         expect(component.chatChips.map(chip => [chip.id, chip.source])).toEqual([['m', 'api']]);
       });
 
-      it('follows chatContext.fromSelection, which overrides the user only when it changes', () => {
-        const previous = { fromSelection: true };
-        component.chatContext = previous;
-        component.onChatContextChange();
+      it('follows isSelectionReferenced set from outside, also after the user switched it', () => {
+        referenceSelection(true);
         selectObjects([createObject('a')]);
-        expect(component.chatChips.map(chip => chip.id)).toEqual(['a']);
-
-        // The user turns it off; a new chatContext with the same value keeps that.
-        pickSelectionItem();
-        component.chatContext = { fromSelection: true, agentMentions: true };
-        component.onChatContextChange();
-        expect(component.chatChips).toEqual([]);
-
-        component.chatContext = { fromSelection: false };
-        component.onChatContextChange();
-        component.chatContext = { fromSelection: true };
-        component.onChatContextChange();
-        expect(component.chatChips.map(chip => chip.id)).toEqual(['a']);
-      });
-
-      it('applies a chatContext set after componentWillLoad without its watcher, as Angular does, before the next render', () => {
-        // Angular sets inputs after componentWillLoad but before Stencil runs @Watch handlers, so only a render follows.
-        component.chatContext = { fromSelection: true };
-        component.componentWillRender();
-        selectObjects([createObject('a')]);
-
         expect(component.chatChips.map(chip => chip.id)).toEqual(['a']);
         expect(shownSelectionItem().isChecked).toBe(true);
 
-        // Later renders with the same chatContext keep what the user picked.
+        // The user turns it off; setting it on again from outside turns it back on.
         pickSelectionItem();
+        expect(component.chatChips).toEqual([]);
+        referenceSelection(true);
+        expect(component.chatChips.map(chip => chip.id)).toEqual(['a']);
+        expect(shownSelectionItem().isChecked).toBe(true);
+
+        referenceSelection(false);
+        expect(component.chatChips).toEqual([]);
+        // Set from outside, it emits no change event: only the user's switch does.
+        expect(selectionReferencedChange).toHaveBeenCalledTimes(1);
+      });
+
+      it('applies isSelectionReferenced set after componentWillLoad without its watcher, as Angular does, before the next render', () => {
+        // Angular sets inputs after componentWillLoad but before Stencil runs @Watch handlers, so only a render follows.
+        selectObjects([createObject('a')]);
+        component.isSelectionReferenced = true;
+        component.componentWillRender();
+
+        expect(component.chatChips.map(chip => chip.id)).toEqual(['a']);
+        expect(shownSelectionItem().isChecked).toBe(true);
+      });
+
+      it('keeps what the user picked when a new chatContext is set', () => {
+        referenceSelection(true);
+        selectObjects([createObject('a')]);
+        pickSelectionItem();
+
+        component.chatContext = { agentMentions: true };
+        component.onChatContextChange();
         component.componentWillRender();
         expect(component.chatChips).toEqual([]);
+        expect(component.isSelectionReferenced).toBe(false);
       });
     });
 
@@ -936,7 +956,7 @@ describe('UpmadeEditor', () => {
     });
 
     it('applies chatContext.chip and lets it leave objects out', () => {
-      component.chatContext = { fromSelection: true, chip: ({ object, title }) => (object.id === 'b' ? null : { label: `${title}!`, icon: 'cursor' }) };
+      component.chatContext = { chip: ({ object, title }) => (object.id === 'b' ? null : { label: `${title}!`, icon: 'cursor' }) };
       component.onChatContextChange();
       selectObjects([createObject('a'), createObject('b')]);
 
@@ -966,7 +986,7 @@ describe('UpmadeEditor', () => {
       expect(component.chatChips).toEqual([]);
     });
 
-    it('keeps a closed chip when a chatChipRemove listener prevents it', () => {
+    it('keeps a closed chip when a chatReferenceRemove listener prevents it', () => {
       chipRemove.mockReturnValue({ defaultPrevented: true });
       selectObjects([createObject('a')]);
 
@@ -984,22 +1004,48 @@ describe('UpmadeEditor', () => {
       expect(component.chatChips.map(chip => chip.id)).toEqual(['b']);
     });
 
-    it('adds, removes and clears chips through its methods', async () => {
+    it('adds, removes and clears references through its methods', async () => {
       mockEngine.getObjectById.mockImplementation((id: string) => Promise.resolve(id === 'c' ? createObject('c') : null));
       selectObjects([createObject('a')]);
 
-      await component.addChatChips(['c', 'missing', { id: 'note', label: 'Note' }]);
-      expect((await component.getChatChips()).map(chip => [chip.id, chip.source])).toEqual([
+      await component.addChatReferences(['c', 'missing', { id: 'note', label: 'Note' }]);
+      expect((await component.getChatReferences()).map(chip => [chip.id, chip.source])).toEqual([
         ['a', 'selection'],
         ['c', 'api'],
         ['note', 'api'],
       ]);
 
-      await component.removeChatChips(['c']);
+      await component.removeChatReferences(['c']);
       expect(component.chatChips.map(chip => chip.id)).toEqual(['a', 'note']);
 
-      await component.clearChatChips();
+      await component.clearChatReferences();
       expect(component.chatChips).toEqual([]);
+    });
+
+    it('adds references for objects passed as instances, looked up by ID', async () => {
+      const current = createObject('c', { name: 'Current' });
+      mockEngine.getObjectById.mockImplementation((id: string) => Promise.resolve(id === 'c' ? current : null));
+
+      await component.addChatReferences([createObject('c', { name: 'Stale' }), createObject('gone')]);
+
+      expect(component.chatChips.map(chip => [chip.id, chip.label, chip.source])).toEqual([['c', 'Current', 'api']]);
+    });
+
+    it('replaces only the added references with setChatReferences', async () => {
+      mockEngine.getObjectById.mockImplementation((id: string) => Promise.resolve(createObject(id)));
+      selectObjects([createObject('a')]);
+      (component as any).chatChipsState.addObjects([createObject('m')], 'mention');
+      await component.addChatReferences(['c', { id: 'note', label: 'Note' }]);
+
+      await component.setChatReferences(['d']);
+      expect(component.chatChips.map(chip => [chip.id, chip.source])).toEqual([
+        ['a', 'selection'],
+        ['m', 'mention'],
+        ['d', 'api'],
+      ]);
+
+      await component.setChatReferences([]);
+      expect(component.chatChips.map(chip => chip.id)).toEqual(['a', 'm']);
     });
 
     describe('mentions', () => {
@@ -1462,7 +1508,7 @@ describe('UpmadeEditor', () => {
         expect(session.send.mock.calls[0][0].chips.map((chip: { id: string }) => chip.id)).toEqual(['a', 'm']);
         expect(component.chatChips.map(chip => chip.id)).toEqual(['a', 'm']);
 
-        component.chatContext = { fromSelection: true, clearOnSubmit: ['api'] };
+        component.chatContext = { clearOnSubmit: ['api'] };
         (component as any).handleChatSubmit('Again');
         expect(component.chatChips.map(chip => chip.id)).toEqual(['a']);
       });

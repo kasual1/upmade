@@ -959,73 +959,82 @@ Above the chat box are this editor's agents on the board, in the order they came
 |----------|------|-------------|
 | chatBoxAgentId | string | The agent the chat box's prompts start addressed to, selected [above the chat box](../advanced/ai-agents.md#adding-agents-from-the-chat-box). Either the `id` of an item of `chatBoxAgentItems`, e.g. `'pink'`: a new agent of that item joins the board as when it is picked with "Add agent", or the one there already is selected. Or the ID of an agent of this editor on the board, e.g. one of `agents`: it is selected. An ID that matches neither yet waits until it does. Applied once the editor is ready and the chat box shows, and when it changes; the user can pick another agent or let go of it. |
 | chatBoxAgentItems | UpmadeChatBoxAgentItem[] | The agents ["Add agent"](../advanced/ai-agents.md#adding-agents-from-the-chat-box) offers, see [`UpmadeChatBoxAgentItem`](#upmadechatboxagentitem). Each pick adds a new agent of the item to the board at once, named after its `label` ("Pink 2" while "Pink" is taken), in its `color`, with its `shape` as its face and cursor icon. It waits behind its chip until its first action. Defaults to Pink, Green and Yellow (`UPMADE_DEFAULT_CHAT_BOX_AGENT_ITEMS`). `[]` hides "Add agent". Pass a new array to change it; changes inside the array are not seen. Agents already on the board keep their name, colour and face. See [Offering Your Own Agents](../advanced/ai-agents.md#offering-your-own-agents). |
-| chatBoxMenuItems | IUpmadeMenuItem[] | Items of the chat box's "+" menu, left of the input. An item with `children` drills down: the menu stays open and slides in its children (any depth) with a back button. Defaults to "Objects", "File" and "Mention" (`UPMADE_DEFAULT_CHAT_BOX_MENU_ITEMS`, IDs `'selection'`, `'file'` and `'mention'`). "Objects" (`UPMADE_CHAT_BOX_MENU_SELECTION_ITEM`) turns [chips for the selected objects](../advanced/ai-chat.md#referring-to-objects) on or off and shows a check mark while they are on. "File" (`UPMADE_CHAT_BOX_MENU_FILE_ITEM`) does nothing of its own: handle it in `chatBoxMenuItemSelect`, e.g. to let the user choose a file. "Mention" (`UPMADE_CHAT_BOX_MENU_MENTION_ITEM`) types `@` at the caret, after a space where the text before it does not end in one, as if the user typed it, which opens the [`@` menu](#upmadechatcontextconfig); it is shown only while `@` mentions are on (`chatContext.agentMentions`). Agents are added with ["Add agent"](../advanced/ai-agents.md#adding-agents-from-the-chat-box), not in this menu. A picked item's `action` runs first, with its parent; `isVisible` hides items at every level, and a parent whose children are all hidden; a label that is a term key is translated. `[]` hides the "+". |
+| chatBoxMenuItems | IUpmadeMenuItem[] | Items of the chat box's "+" menu, left of the input. An item with `children` drills down: the menu stays open and slides in its children (any depth) with a back button. Defaults to "Objects", "File" and "Mention" (`UPMADE_DEFAULT_CHAT_BOX_MENU_ITEMS`, IDs `'selection'`, `'file'` and `'mention'`). "Objects" (`UPMADE_CHAT_BOX_MENU_SELECTION_ITEM`) switches `isSelectionReferenced` and shows a check mark while it is on. "File" (`UPMADE_CHAT_BOX_MENU_FILE_ITEM`) does nothing of its own: handle it in `chatBoxMenuItemSelect`, e.g. to let the user choose a file. "Mention" (`UPMADE_CHAT_BOX_MENU_MENTION_ITEM`) types `@` at the caret, after a space where the text before it does not end in one, as if the user typed it, which opens the [`@` menu](#upmadechatcontextconfig); it is shown only while `@` mentions are on (`chatContext.agentMentions`). Agents are added with ["Add agent"](../advanced/ai-agents.md#adding-agents-from-the-chat-box), not in this menu. A picked item's `action` runs first, with its parent; `isVisible` hides items at every level, and a parent whose children are all hidden; a label that is a term key is translated. `[]` hides the "+". |
 | chatBoxMode | 'collapsed' \| 'expanded' | Initial chat box mode. A collapsed chat box expands automatically when its text overflows one row. |
 | chatBoxValue | string | Text to put in the chat box, e.g. a suggested prompt. It is put there when the chat box appears and whenever this prop changes; the user can edit it, and sending a prompt clears it as usual. |
-| chatContext | UpmadeChatContextConfig | Configures the chips above the chat box, see [`UpmadeChatContextConfig`](#upmadechatcontextconfig). Without it, selected objects get chips only once the user turns on "Objects" in the "+" menu. The agent the prompts are addressed to shows [above the chat box](../advanced/ai-agents.md#adding-agents-from-the-chat-box), not as a chip. |
-| chatSession | UpmadeChatSession | A [chat session](./chat-session.md) the chat box sends its prompts to, with the chat box chips as what they refer to. A prompt to the addressed agent runs in `forAgent(agent)` instead. While the prompt of the addressed agent runs, or without one the session's own, the chat box shows its progress and its stop button stops it; other agents keep working. |
+| chatContext | UpmadeChatContextConfig | Configures the [references](../advanced/ai-chat.md#referring-to-objects) of the next prompt and the chips that show them above the chat box, see [`UpmadeChatContextConfig`](#upmadechatcontextconfig). The agent the prompts are addressed to shows [above the chat box](../advanced/ai-agents.md#adding-agents-from-the-chat-box), not as a chip. |
+| chatSession | UpmadeChatSession | A [chat session](./chat-session.md) the chat box sends its prompts to, with their references. A prompt to the addressed agent runs in `forAgent(agent)` instead. While the prompt of the addressed agent runs, or without one the session's own, the chat box shows its progress and its stop button stops it; other agents keep working. |
 | isChatBoxAddAgentVisible | boolean | Shows ["Add agent"](../advanced/ai-agents.md#adding-agents-from-the-chat-box) above the chat box: a pill with the face of the first of `chatBoxAgentItems` while no agent is there, then a small "+" after the agents. Right Alt+"+" (AltGr+"+", right Option+"+" on macOS) opens or closes it from anywhere but dialogs, without typing the key. Default `false`. Hidden while `chatBoxAgentItems` is `[]` or `chatContext.agentMentions` is `false`. Agents on the board can still be picked above the chat box and by the labels of their cursors. |
 | isChatBoxLoading | boolean | Shows the chat box progress ring and turns its send button into a stop button. A bound `chatSession` does this by itself while the agent the chat box addresses works (or, without one, while the session's own prompt runs). |
 | isChatBoxVisible | boolean | Shows the chat box instead of the toolbar. Hiding it discards its text. When it shows again, `chatBoxValue` and `chatBoxAgentId` are applied again, so `chatBoxAgentId` replaces an agent the user picked. |
+| isSelectionReferenced | boolean | Whether the selected objects are [references](../advanced/ai-chat.md#referring-to-objects) of the next prompt: each one gets a chip above the chat box, and the `chatSession` sends their names and IDs with the prompt. The user switches it with "Objects" in the chat box's "+" menu, which emits `isSelectionReferencedChange`; bind both to keep your own value in step. Which objects can be referenced is decided by `isReferenceable` of the [`objectConfig`](#object) prop. Default `false`. |
 
 ### Events
 
 | Event | Payload Type | Description |
 |-------|--------------|-------------|
 | chatBoxAgentChipChange | UpmadeChatBoxChip \| null | Emitted with the editor's agent chip whenever the agent the chat box's prompts are addressed to changes: the user picked one with "Add agent", clicked one above the chat box or its cursor label, or pressed Alt+Q. Emitted with `null` when they let go of it by clicking it again or with Backspace in the empty input. When the agent leaves the board, e.g. with its remove button, the next agent above the chat box takes over (the one before it if it was last), or `null` with none left. The agent stays addressed across prompts. Its `agentId` is the agent the prompts are addressed to. Use it to route prompts yourself, without a `chatSession` or after `preventDefault()` on `chatSubmit`. |
-| chatBoxMenuItemSelect | IUpmadeMenuItemSelectEvent | Emitted when an item of the chat box's "+" menu is picked, after its `action`. `detail.item` is the item as configured, e.g. `id: 'selection'` for "Objects" (once selection chips were switched on or off), `id: 'file'` for "File" or `id: 'mention'` for "Mention" (after `@` was typed), and `detail.parent` its configured parent (`null` on the top level). |
-| chatChipRemove | UpmadeChatBoxChip | Emitted with the chat box chip whose remove button the user activated. The editor removes the chip unless a listener calls `preventDefault()`. A removed selection chip stays hidden until its object is selected again. Removing the last element chip of an object brings back the object's chip. |
-| chatChipsChange | UpmadeChatChipsChangeEvent | Emitted whenever the chat box chips change, with all chips (`chips`) and the ones that were `added` and `removed`. Chips of deleted objects are removed. |
+| chatBoxMenuItemSelect | IUpmadeMenuItemSelectEvent | Emitted when an item of the chat box's "+" menu is picked, after its `action`. `detail.item` is the item as configured, e.g. `id: 'selection'` for "Objects" (once `isSelectionReferenced` was switched), `id: 'file'` for "File" or `id: 'mention'` for "Mention" (after `@` was typed), and `detail.parent` its configured parent (`null` on the top level). |
+| chatReferenceRemove | UpmadeChatBoxChip | Emitted with the reference whose chip's remove button the user activated. The editor removes the reference unless a listener calls `preventDefault()`. A removed reference of the selection stays hidden until its object is selected again. Removing the last element reference of an object brings back the object's. |
+| chatReferencesChange | UpmadeChatChipsChangeEvent | Emitted whenever the references of the next prompt change, with all of them (`chips`) and the ones that were `added` and `removed`. References of deleted objects are removed. |
 | chatStop | void | Emitted when the user stops the current chat response. With a bound `chatSession`, the response of the agent the chat box addresses is stopped (its `forAgent()` session), or without one the session's own; other agents keep working. |
 | chatSubmit | string | Emitted with the chat box text when the user submits it. With a `chatSession`, the prompt is sent to it unless a listener calls `preventDefault()`. With an addressed agent, the agent is added to the board unless it is there and the prompt runs as it (`chatSession.forAgent(agent)`); `preventDefault()` stops both. `chatBoxAgentChipChange` tells which agent chip a prompt is sent with; it stays for the next prompts. While a response runs, Enter keeps the text in the box. |
+| isSelectionReferencedChange | boolean | Emitted with the new value when the user switches `isSelectionReferenced` with "Objects" in the chat box's "+" menu. Not emitted when the app sets the input. |
 
 ### Methods
 
-#### getChatChips
+#### getChatReferences
 
-Returns the chips currently shown above the chat box.
+Returns the references of the next prompt, in the order their chips are shown above the chat box.
 
 ```ts
-getChatChips(): Promise<UpmadeChatBoxChip[]>
+getChatReferences(): Promise<UpmadeChatBoxChip[]>
 ```
 
-#### addChatChips
+#### addChatReferences
 
-Adds chips above the chat box, given object IDs or chips of your own. They stay until the user closes them or they are removed.
+Adds references to the next prompt, given objects, object IDs or chips of your own, each shown as a chip. Objects that don't exist or can't be referenced are skipped. They stay until the user closes them, or they are removed or replaced.
 
 ```ts
-addChatChips(items: (string | UpmadeChatBoxChip)[]): Promise<void>
+addChatReferences(items: (string | UpmadeBaseObject | UpmadeChatBoxChip)[]): Promise<void>
 ```
 
-#### removeChatChips
+#### setChatReferences
 
-Removes chips by their IDs, as if the user closed them.
+Replaces the references added with `addChatReferences()` or `setChatReferences()` by `items`, which take the same forms. References of the selection and of `@` mentions stay; `setChatReferences([])` removes the added ones.
 
 ```ts
-removeChatChips(ids: string[]): Promise<void>
+setChatReferences(items: (string | UpmadeBaseObject | UpmadeChatBoxChip)[]): Promise<void>
 ```
 
-#### clearChatChips
+#### removeChatReferences
 
-Removes every chip, as if the user closed each one.
+Removes references by their IDs, as if the user closed their chips.
 
 ```ts
-clearChatChips(): Promise<void>
+removeChatReferences(ids: string[]): Promise<void>
+```
+
+#### clearChatReferences
+
+Removes every reference, as if the user closed each chip. Selected objects are referenced again when they are selected again.
+
+```ts
+clearChatReferences(): Promise<void>
 ```
 
 ### Types
 
 #### UpmadeChatContextConfig
 
-Configures the chips above the chat box, set with the `chatContext` prop. Which objects can become chips at all is decided by `isReferenceable` of the [`objectConfig`](#object) prop.
+Configures the references of the next prompt and their chips above the chat box, set with the `chatContext` prop. Whether the selection is referenced is the `isSelectionReferenced` input; which objects can be referenced at all is decided by `isReferenceable` of the [`objectConfig`](#object) prop.
 
 | Property | Type | Description |
 |----------|------|-------------|
 | agentMentions | boolean (optional) | Whether typing `@` (or full-width `＠`) at the start of the text or after a space or line break opens a menu of this editor's agents on the board, then the objects that can become chips. Up and Down move the highlight, Enter or Tab picks, Escape closes the menu; two spaces in a row, a line break or more than 60 characters end the mention. Picking writes `@Name` into the text as one undoable edit. An agent is only mentioned: the prompts keep going to the agent they are addressed to. An object also gets a chip (`source: 'mention'`), which goes with its mention; closing the chip removes its mentions. `false` also hides "Add agent". Defaults to `true`. |
 | chip | (context: UpmadeChatChipContext) => UpmadeChatChipAppearance \| null (optional) | Changes the `label`, `detail`, `hint` or `icon` of a chip of an object; the returned parts replace the defaults: the object's title (the titlebar's `title`, its name, or its localized type label) as `label`, its type icon as `icon`, and for a picked element its `data-upmade-id` or tag name as `detail`. Return `null` to leave the object or element out, or `undefined` to keep the defaults. Gets the `object`, the picked `element`, the chip's `source`, the object's resolved `title` and whether the object `isPicking`. Must be synchronous. |
 | clearOnSubmit | UpmadeChatChipSource[] (optional) | Sources whose chips are removed after a prompt is sent, e.g. `['selection', 'element']`. Defaults to `[]`. |
-| fromElementPicks | boolean (optional) | Whether elements picked inside a selected object (see [`setObjectElementPicking`](#setobjectelementpicking)) become chips in place of the object's chip, while selection chips are on (`fromSelection` or "Objects"). A plain pick replaces the picked elements; with Cmd, Ctrl or Shift held, a pick adds or removes one. Defaults to `true`. |
-| fromSelection | boolean (optional) | Whether selected objects become chips when the editor starts, or when this value changes. The user turns this on and off with "Objects" in the chat box's "+" menu. Defaults to `false`. |
+| fromElementPicks | boolean (optional) | Whether elements picked inside a selected object (see [`setObjectElementPicking`](#setobjectelementpicking)) become references in place of the object's, while `isSelectionReferenced` is on. A plain pick replaces the picked elements; with Cmd, Ctrl or Shift held, a pick adds or removes one. Defaults to `true`. |
 
 #### UpmadeChatBoxChip
 

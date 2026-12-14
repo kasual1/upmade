@@ -558,7 +558,7 @@ export class UpmadeEditor {
    * Items of the chat box's "+" menu, left of the input. An item with `children` drills down: the menu stays open and
    * slides in its children (any depth) with a back button. Defaults to "Objects", "File" and "Mention"
    * (`UPMADE_DEFAULT_CHAT_BOX_MENU_ITEMS`): "Objects" (`UPMADE_CHAT_BOX_MENU_SELECTION_ITEM`) turns chips for the selected
-   * objects on or off and shows a check mark while they are on; `chatContext.fromSelection` sets whether they start on.
+   * objects on or off (`isSelectionReferenced`) and shows a check mark while they are on.
    * "File" (`UPMADE_CHAT_BOX_MENU_FILE_ITEM`) does nothing of its own: handle it in `chatBoxMenuItemSelect`. "Mention"
    * (`UPMADE_CHAT_BOX_MENU_MENTION_ITEM`) types `@` into the chat box, which opens its `@` menu; it shows only while `@`
    * mentions are on (`chatContext.agentMentions`). Agents are not in this menu: they are added
@@ -569,9 +569,19 @@ export class UpmadeEditor {
   /** Whether the chat box shows its progress ring and turns its send button into a stop button. */
   @Prop() isChatBoxLoading: boolean = false;
   /**
-   * Configures the chips above the chat box, which name what the next prompt refers to. Without it, selected objects
-   * get chips only once the user turns on "Objects" in the "+" menu (or with `fromSelection`), and elements picked inside a selected object then replace its chip with one chip per element.
-   * Which objects can become chips is decided by `objectConfig.isReferenceable`.
+   * Whether the selected objects are references of the next prompt: each one shows as a chip above the chat box, and
+   * the session sends their names and IDs with the prompt. Users switch it with "Objects" in the chat box's "+" menu,
+   * which emits `isSelectionReferencedChange` with the new value, so an app that binds this can keep its value in step.
+   * Which objects can be referenced is decided by `objectConfig.isReferenceable`. Defaults to `false`.
+   */
+  @Prop({ mutable: true }) isSelectionReferenced: boolean = false;
+  @Watch("isSelectionReferenced")
+  onIsSelectionReferencedChange() {
+    this.configureChatChips();
+  }
+  /**
+   * Configures the references of the next prompt and the chips that show them above the chat box. With
+   * `isSelectionReferenced` on, elements picked inside a selected object replace its reference with one per element.
    * The agent the prompts are addressed to shows above the chat box, not among these chips.
    */
   @Prop() chatContext?: UpmadeChatContextConfig;
@@ -582,20 +592,17 @@ export class UpmadeEditor {
   /** The `chatContext` the chips were last configured with, see `applyChatContext`. */
   private appliedChatContext?: UpmadeChatContextConfig;
   private hasAppliedChatContext = false;
+  /** The `isSelectionReferenced` the chips were last configured with, see `configureChatChips`. */
+  private appliedSelectionReferenced?: boolean;
   /**
-   * Configures the chips with `chatContext`, once per value: from `componentWillLoad`, the watcher and
-   * `componentWillRender`, since frameworks such as Angular set it after `componentWillLoad` but before Stencil runs
-   * @Watch handlers. The first value sets whether selection chips are on; after that, only a changed `fromSelection`
-   * overrides what the user picked in the "+" menu.
+   * Configures the chips with `chatContext` and `isSelectionReferenced`, once per value: from `componentWillLoad`, the
+   * watchers and `componentWillRender`, since frameworks such as Angular set them after `componentWillLoad` but before
+   * Stencil runs @Watch handlers.
    */
   private applyChatContext(): void {
     const context = this.chatContext;
-    if (this.hasAppliedChatContext && context === this.appliedChatContext) {
+    if (this.hasAppliedChatContext && context === this.appliedChatContext && this.isSelectionReferenced === this.appliedSelectionReferenced) {
       return;
-    }
-    const fromSelection = context?.fromSelection ?? false;
-    if (!this.hasAppliedChatContext || fromSelection !== (this.appliedChatContext?.fromSelection ?? false)) {
-      this.isSelectionChipsOn = fromSelection;
     }
     this.hasAppliedChatContext = true;
     this.appliedChatContext = context;
@@ -682,12 +689,14 @@ export class UpmadeEditor {
    */
   @Event() chatBoxAgentChipChange!: EventEmitter<UpmadeChatBoxChip | null>;
   /**
-   * Emitted with the chat box chip whose remove button the user activated. The editor removes the chip
+   * Emitted with the reference whose chip's remove button the user activated. The editor removes the reference
    * unless a listener calls `preventDefault()`.
    */
-  @Event({ cancelable: true }) chatChipRemove!: EventEmitter<UpmadeChatBoxChip>;
-  /** Emitted whenever the chat box chips change, for any reason. */
-  @Event() chatChipsChange!: EventEmitter<UpmadeChatChipsChangeEvent>;
+  @Event({ cancelable: true }) chatReferenceRemove!: EventEmitter<UpmadeChatBoxChip>;
+  /** Emitted whenever the references of the next prompt change, for any reason. */
+  @Event() chatReferencesChange!: EventEmitter<UpmadeChatChipsChangeEvent>;
+  /** Emitted with the new value when the user switches `isSelectionReferenced` with "Objects" in the "+" menu. */
+  @Event() isSelectionReferencedChange!: EventEmitter<boolean>;
   /**
    * Emitted when agents are added or removed, or when what is shown of them changes
    * (name, color, avatar, status, visibility, activity). Never emitted for plain cursor motion.
@@ -745,11 +754,6 @@ export class UpmadeEditor {
    */
   @State() chatBoxAgent: UpmadeChatBoxAgentTarget | null = null;
   private chatBoxAgentChipCache: UpmadeChatBoxChip | null = null;
-  /**
-   * Whether selected objects get chips, switched with "Objects" in the chat box's "+" menu. Starts as
-   * `chatContext.fromSelection`.
-   */
-  @State() isSelectionChipsOn: boolean = false;
   /** The "+" menu items as shown, with "Objects" checked or not, for the items and state they were made from. */
   private renderedChatBoxMenuItemsCache: { items: IUpmadeMenuItem[]; isOn: boolean; mentions: boolean; shown: IUpmadeMenuItem[]; selectionItem?: IUpmadeMenuItem } | null = null;
   private renderedChatBoxChipsCache: { agentChip: UpmadeChatBoxChip | null; appChips: UpmadeChatBoxChip[]; chips: UpmadeChatBoxChip[] } | null = null;
@@ -1347,8 +1351,9 @@ export class UpmadeEditor {
   private handleChatBoxMenuItemSelect(detail: IUpmadeMenuItemSelectEvent): void {
     // The chat box hands out the shown copy of "Objects": switch the mode, and report the item as configured.
     if (detail.item === this.renderedChatBoxMenuItemsCache?.selectionItem) {
-      this.isSelectionChipsOn = !this.isSelectionChipsOn;
+      this.isSelectionReferenced = !this.isSelectionReferenced;
       this.configureChatChips();
+      this.isSelectionReferencedChange.emit(this.isSelectionReferenced);
       this.chatBoxMenuItemSelect.emit({ ...detail, item: UPMADE_CHAT_BOX_MENU_SELECTION_ITEM });
       return;
     }
@@ -1360,7 +1365,8 @@ export class UpmadeEditor {
 
   /** Applies `chatContext` to the chips, with selection chips as switched in the "+" menu. */
   private configureChatChips(): void {
-    this.chatChipsState.configure({ ...this.chatContext, fromSelection: this.isSelectionChipsOn });
+    this.appliedSelectionReferenced = this.isSelectionReferenced;
+    this.chatChipsState.configure({ ...this.chatContext, fromSelection: this.isSelectionReferenced });
   }
 
   /**
@@ -1369,7 +1375,7 @@ export class UpmadeEditor {
    */
   private getRenderedChatBoxMenuItems(): IUpmadeMenuItem[] {
     const items = this.chatBoxMenuItems ?? [];
-    const isOn = this.isSelectionChipsOn;
+    const isOn = this.isSelectionReferenced;
     const mentions = this.chatContext?.agentMentions !== false;
     const cached = this.renderedChatBoxMenuItemsCache;
     if (cached && cached.items === items && cached.isOn === isOn && cached.mentions === mentions) {
@@ -1809,51 +1815,68 @@ export class UpmadeEditor {
     this.chatChipsState.refresh();
   }
 
-  /** Returns the chips above the chat box, in the order they are shown. */
+  /** Returns the references of the next prompt, in the order their chips are shown above the chat box. */
   @Method()
-  async getChatChips(): Promise<UpmadeChatBoxChip[]> {
+  async getChatReferences(): Promise<UpmadeChatBoxChip[]> {
     return [...this.chatChipsState.chips];
   }
 
   /**
-   * Adds chips above the chat box. Pass an object ID for a chip built like the selection chips, or a chip of
-   * your own. Added chips stay until the user closes them or they are removed with `removeChatChips()`.
-   * IDs of objects that don't exist or can't be referenced are skipped.
+   * Adds references to the next prompt, each shown as a chip above the chat box. Pass an object or its ID for a
+   * reference built like those of the selection, or a chip of your own. Added references stay until the user closes
+   * their chips or they are removed with `removeChatReferences()` or replaced with `setChatReferences()`.
+   * Objects that don't exist or can't be referenced are skipped.
    */
   @Method()
-  async addChatChips(items: (string | UpmadeChatBoxChip)[]): Promise<void> {
-    const objects: UpmadeBaseObject[] = [];
-    const chips: UpmadeChatBoxChip[] = [];
-    for (const item of items) {
-      if (typeof item !== "string") {
-        chips.push(item);
-        continue;
-      }
-      const object = await this.engineRef.getObjectById(item);
-      if (object) {
-        objects.push(object);
-      }
-    }
+  async addChatReferences(items: (string | UpmadeBaseObject | UpmadeChatBoxChip)[]): Promise<void> {
+    const { objects, chips } = await this.resolveChatReferences(items);
     this.chatChipsState.addObjects(objects, "api");
     this.chatChipsState.addChips(chips, "api");
   }
 
   /**
-   * Removes chips by ID, as if the user closed them: a selection chip stays hidden until its object is
-   * selected again, and the chip of a picked element forgets that element.
+   * Replaces the references added with `addChatReferences()` or `setChatReferences()` by `items`, which take the same
+   * forms. References of the selection and of `@` mentions stay. `setChatReferences([])` removes the added ones.
    */
   @Method()
-  async removeChatChips(ids: string[]): Promise<void> {
+  async setChatReferences(items: (string | UpmadeBaseObject | UpmadeChatBoxChip)[]): Promise<void> {
+    const { objects, chips } = await this.resolveChatReferences(items);
+    this.chatChipsState.replaceAdded(objects, chips, "api");
+  }
+
+  /**
+   * Removes references by ID, as if the user closed their chips: a reference of the selection stays hidden until its
+   * object is selected again, and the reference of a picked element forgets that element.
+   */
+  @Method()
+  async removeChatReferences(ids: string[]): Promise<void> {
     this.chatChipsState.remove(ids);
   }
 
   /**
-   * Removes every chip, as if the user closed them all: selected objects get their chips back when they are selected
-   * again.
+   * Removes every reference, as if the user closed all chips: selected objects are referenced again when they are
+   * selected again.
    */
   @Method()
-  async clearChatChips(): Promise<void> {
+  async clearChatReferences(): Promise<void> {
     this.chatChipsState.clear();
+  }
+
+  /** The objects (current instances, looked up by ID) and the custom chips among `items`, in order. */
+  private async resolveChatReferences(items: (string | UpmadeBaseObject | UpmadeChatBoxChip)[]): Promise<{ objects: UpmadeBaseObject[]; chips: UpmadeChatBoxChip[] }> {
+    const objects: UpmadeBaseObject[] = [];
+    const chips: UpmadeChatBoxChip[] = [];
+    for (const item of items) {
+      if (typeof item !== "string" && !(item instanceof UpmadeBaseObject)) {
+        chips.push(item);
+        continue;
+      }
+      const object = await this.engineRef.getObjectById(typeof item === "string" ? item : item.id);
+      if (object) {
+        objects.push(object);
+      }
+    }
+    return { objects, chips };
   }
 
   /**
@@ -2125,8 +2148,8 @@ export class UpmadeEditor {
 
   componentWillRender() {
     this.registerCustomSvgIcons(this.customSvgIcons);
-    // Frameworks can set `chatSession` and `chatContext` after componentWillLoad but before Stencil runs @Watch
-    // handlers, so both are checked again before every render (a no-op when they are current).
+    // Frameworks can set `chatSession`, `chatContext` and `isSelectionReferenced` after componentWillLoad but before
+    // Stencil runs @Watch handlers, so they are checked again before every render (a no-op when they are current).
     this.subscribeChatSession();
     this.applyChatContext();
   }
@@ -2556,7 +2579,7 @@ export class UpmadeEditor {
     createChip: (object, source, element) => this.createChatChip(object, source, element),
     onChange: (event) => {
       this.chatChips = event.chips;
-      this.chatChipsChange.emit(event);
+      this.chatReferencesChange.emit(event);
     },
   });
 
@@ -2803,7 +2826,7 @@ export class UpmadeEditor {
 
   handleChatChipRemove(event: CustomEvent<UpmadeChatBoxChip>) {
     event.stopPropagation();
-    if (!this.chatChipRemove.emit(event.detail)?.defaultPrevented) {
+    if (!this.chatReferenceRemove.emit(event.detail)?.defaultPrevented) {
       this.chatChipsState.remove([event.detail.id]);
     }
   }

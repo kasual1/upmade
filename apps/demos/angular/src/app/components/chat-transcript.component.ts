@@ -16,7 +16,7 @@ function describeMessage(message: UpmadeChatMessage): string {
 }
 
 /**
- * Lists the messages of a chat session next to the editor. The chat box only takes prompts, so an app shows the
+ * Lists the messages of a chat session in an info panel next to the editor. The chat box only takes prompts, so an app shows the
  * conversation itself: `session.messages`, read again on each `change` event.
  */
 @Component({
@@ -35,7 +35,8 @@ function describeMessage(message: UpmadeChatMessage): string {
     </ol>
   `,
   styles: `
-    :host { display: block; width: 260px; overflow: auto; border-left: 2px solid #0a0a0a; background: #fafaf8; font-size: 12px; }
+    /* Shown inside an app-info-panel, which draws the frame and scrolls. */
+    :host { display: block; font-size: 12px; }
     ol { list-style: none; margin: 0; padding: 8px; display: flex; flex-direction: column; gap: 6px; }
     li { display: flex; flex-direction: column; gap: 2px; padding: 6px 8px; border-radius: 6px; background: #fff; border: 1px solid #e5e5e0; }
     li[data-role='user'] { background: #ffeaf4; border-color: #ffc2e0; }

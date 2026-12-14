@@ -1,20 +1,23 @@
 import type { UpmadeChatMessage, UpmadeChatRequest, UpmadeChatToolResultPart, UpmadeScriptedAnswer } from '@upmade/angular-editor';
 
 /** The prompt the chat box starts with. */
-export const SUGGESTED_PROMPT = 'Make this yellow';
+export const SUGGESTED_PROMPT = 'Make the selected object yellow';
 
-/** The fill for each color word the script knows. */
-const FILLS: Record<string, string> = {
-  yellow: '#fde047',
-  pink: '#f9a8d4',
-  blue: '#93c5fd',
-  green: '#86efac',
-  purple: '#c4b5fd',
-  orange: '#fdba74',
-  red: '#fca5a5',
+/**
+ * The fill and outline for each color word the script knows, in the style of the seed shapes: a pastel fill and a
+ * bright outline of the same hue. Pink, blue and green are the seed shapes' own colors.
+ */
+const COLORS: Record<string, { fillColor: string; strokeColor: string }> = {
+  yellow: { fillColor: '#fff1c2', strokeColor: '#ffc83d' },
+  pink: { fillColor: '#ffd5ea', strokeColor: '#ff6ab5' },
+  blue: { fillColor: '#d7eeff', strokeColor: '#6fc3ff' },
+  green: { fillColor: '#ccf6db', strokeColor: '#4ade80' },
+  purple: { fillColor: '#e6dcff', strokeColor: '#a78bfa' },
+  orange: { fillColor: '#ffe2c6', strokeColor: '#ff9f43' },
+  red: { fillColor: '#ffd6d6', strokeColor: '#ff6b6b' },
 };
 
-const COLOR_WORD = new RegExp(`\\b(${Object.keys(FILLS).join('|')})\\b`);
+const COLOR_WORD = new RegExp(`\\b(${Object.keys(COLORS).join('|')})\\b`);
 
 /** How the text part the session adds for the chips starts. One line per chip follows. */
 const CHIPS_HEADER = 'The prompt refers to:';
@@ -68,6 +71,6 @@ export function answerChipsPrompt(request: UpmadeChatRequest): string | UpmadeSc
   }
   return {
     text: `Making ${them} ${color}.`,
-    toolCalls: [{ tool: 'set_style', input: { objectIds: ids, style: { fillColor: FILLS[color] } } }],
+    toolCalls: [{ tool: 'set_style', input: { objectIds: ids, style: COLORS[color] } }],
   };
 }

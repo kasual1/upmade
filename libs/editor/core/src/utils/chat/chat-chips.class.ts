@@ -144,6 +144,35 @@ export class UpmadeChatChips {
     this.refresh();
   }
 
+  /**
+   * Replaces the chips added with `source` by chips for `objects`, then `chips`, in one change. Chips of other
+   * sources stay.
+   */
+  replaceAdded(objects: UpmadeBaseObject[], chips: UpmadeChatBoxChip[], source: UpmadeAddedChatChipSource): void {
+    const kept = this._added.filter(entry => getEntrySource(entry) !== source);
+    const ids = new Set<string>();
+    const added: UpmadeAddedChatChip[] = [];
+    for (const object of objects) {
+      if (!ids.has(object.id)) {
+        ids.add(object.id);
+        added.push({ kind: 'object', object, source, id: object.id });
+      }
+    }
+    for (const chip of chips) {
+      const entry: UpmadeAddedChatChip = { kind: 'custom', chip: { ...chip, source } };
+      const index = added.findIndex(other => getEntryId(other) === chip.id);
+      if (index >= 0) {
+        added[index] = entry;
+      } else {
+        ids.add(chip.id);
+        added.push(entry);
+      }
+    }
+    // A kept chip of another source with the same id gives way, as `addChips()` replaces it.
+    this._added = [...kept.filter(entry => !ids.has(getEntryId(entry))), ...added];
+    this.refresh();
+  }
+
   /** Removes chips by id, the way closing them does. */
   remove(ids: string[]): void {
     const removing = new Set(ids);

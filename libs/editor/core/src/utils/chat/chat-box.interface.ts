@@ -18,19 +18,14 @@ export interface UpmadeChatChipContext {
 export type UpmadeChatChipAppearance = Partial<Pick<UpmadeChatBoxChip, 'label' | 'detail' | 'hint' | 'icon'>>;
 
 /**
- * Configures the chips the editor shows above its chat box. Every option has a default. Which objects can become
- * chips at all is decided by `objectConfig.isReferenceable`.
+ * Configures the references of the next prompt and the chips the editor shows for them above its chat box. Every
+ * option has a default. Whether the selection is referenced is the editor's `isSelectionReferenced`; which objects
+ * can be referenced at all is decided by `objectConfig.isReferenceable`.
  */
 export interface UpmadeChatContextConfig {
   /**
-   * Whether selected objects become chips when the editor starts, or when this value changes. The user turns this on
-   * and off with "Objects" in the chat box's "+" menu (`UPMADE_CHAT_BOX_MENU_SELECTION_ITEM`). Defaults
-   * to `false`.
-   */
-  fromSelection?: boolean;
-  /**
-   * Whether elements picked inside a selected object become chips, one per element, in place of the
-   * object's chip, while selected objects become chips (`fromSelection`). A plain pick replaces the picked elements;
+   * Whether elements picked inside a selected object become references, one per element, in place of the
+   * object's, while the selection is referenced (`isSelectionReferenced`). A plain pick replaces the picked elements;
    * with Cmd, Ctrl or Shift held, a pick adds the element or removes it again. Picks are forgotten when the object is
    * deselected. Defaults to `true`.
    */
@@ -115,7 +110,7 @@ export interface UpmadeChatBoxAgent {
   isLeaving?: boolean;
 }
 
-/** Emitted by the editor whenever its chat box chips change. */
+/** Emitted by the editor (`chatReferencesChange`) whenever the references of the next prompt, shown as chips, change. */
 export interface UpmadeChatChipsChangeEvent {
   /** All chips, in the order they are shown. */
   chips: UpmadeChatBoxChip[];
@@ -164,10 +159,10 @@ export interface UpmadeChatBoxAgentMentionSelectEvent {
 }
 
 /**
- * Item of the chat box's "+" menu that turns chips for the selected objects on or off: while it is checked, every
- * selected object gets a chip (see `UpmadeChatContextConfig.fromSelection`, which sets whether it starts checked).
- * Shown by default; the editor shows it checked while the mode is on and emits `chatBoxMenuItemSelect` with this item
- * after switching the mode.
+ * Item of the chat box's "+" menu that switches the editor's `isSelectionReferenced`: while it is checked, every
+ * selected object is a reference of the next prompt and gets a chip. Shown by default; the editor shows it checked
+ * while `isSelectionReferenced` is on, and after switching it emits `isSelectionReferencedChange`, then
+ * `chatBoxMenuItemSelect` with this item.
  */
 export const UPMADE_CHAT_BOX_MENU_SELECTION_ITEM: Readonly<IUpmadeMenuItem> = Object.freeze({
   id: 'selection',

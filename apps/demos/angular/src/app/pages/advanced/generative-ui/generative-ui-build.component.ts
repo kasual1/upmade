@@ -1,13 +1,14 @@
 import { ChangeDetectionStrategy, Component, signal } from '@angular/core';
 import { UpmadeChatSession, UpmadeEditor, UpmadeWorkspace } from '@upmade/angular-editor';
 import { ChatTranscriptComponent } from '../../../components/chat-transcript.component';
+import { InfoPanelComponent } from '../../../components/info-panel.component';
 import { angularThemeDark } from '../../../const/angular-theme-dark';
 import { angularThemeLight } from '../../../const/angular-theme-light';
 import { BUILD_PROMPT, createWidgetTransport } from './widget-script';
 
 @Component({
   selector: 'app-generative-ui-build',
-  imports: [UpmadeEditor, ChatTranscriptComponent],
+  imports: [UpmadeEditor, ChatTranscriptComponent, InfoPanelComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="content">
@@ -20,13 +21,16 @@ import { BUILD_PROMPT, createWidgetTransport } from './widget-script';
         [chatSession]="session"
         [chatBoxValue]="suggestedPrompt"
       ></upmade-editor>
-      <app-chat-transcript [session]="session" />
+      <app-info-panel class="info-panel-content-column">
+        <app-chat-transcript [session]="session" />
+      </app-info-panel>
     </div>
   `,
   styles: `
     :host { display: flex; flex-direction: column; height: 100%; font-family: Roboto, sans-serif; }
-    .content { display: flex; flex: 1; min-height: 0; }
+    .content { display: flex; flex: 1; min-height: 0; position: relative; }
     upmade-editor { flex: 1; min-width: 0; }
+    app-info-panel { --demo-info-panel-width: 260px; --demo-info-panel-body-padding: 0; }
   `,
 })
 export class GenerativeUiBuildComponent {

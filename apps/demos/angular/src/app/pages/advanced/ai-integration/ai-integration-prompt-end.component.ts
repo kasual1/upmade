@@ -8,13 +8,14 @@ import {
   type UpmadeChatTransport,
 } from '@upmade/angular-editor';
 import { ChatTranscriptComponent } from '../../../components/chat-transcript.component';
+import { InfoPanelComponent } from '../../../components/info-panel.component';
 import { angularThemeDark } from '../../../const/angular-theme-dark';
 import { angularThemeLight } from '../../../const/angular-theme-light';
 import { answerNotesPrompt, SUGGESTED_PROMPT } from './prompt-end-script';
 
 @Component({
   selector: 'app-ai-integration-prompt-end',
-  imports: [UpmadeEditor, ChatTranscriptComponent],
+  imports: [UpmadeEditor, ChatTranscriptComponent, InfoPanelComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="control-panel">
@@ -41,7 +42,9 @@ import { answerNotesPrompt, SUGGESTED_PROMPT } from './prompt-end-script';
         [chatSession]="session()"
         [chatBoxValue]="suggestedPrompt"
       ></upmade-editor>
-      <app-chat-transcript [session]="session()" />
+      <app-info-panel class="info-panel-content-column">
+        <app-chat-transcript [session]="session()" />
+      </app-info-panel>
     </div>
   `,
   styles: `
@@ -55,8 +58,9 @@ import { answerNotesPrompt, SUGGESTED_PROMPT } from './prompt-end-script';
     .status[data-status='completed'] { background: #dcfce7; color: #166534; }
     .status[data-status='step-limit'] { background: #fef3c7; color: #92400e; }
     .status[data-status='error'] { background: #fee2e2; color: #991b1b; }
-    .content { display: flex; flex: 1; min-height: 0; }
+    .content { display: flex; flex: 1; min-height: 0; position: relative; }
     upmade-editor { flex: 1; min-width: 0; }
+    app-info-panel { --demo-info-panel-width: 260px; --demo-info-panel-body-padding: 0; }
   `,
 })
 export class AiIntegrationPromptEndComponent {
