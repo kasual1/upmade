@@ -11,8 +11,9 @@
 //   img/logo_avatar.png    512x512 on white with room around it (also the apple-touch-icon), no alpha channel
 //
 // and, outside the website:
-//   logo.svg (repo root)   the README badge: the agent idling (breathing, glancing about, blinking; animated in
-//                          CSS from Agents/animations/idle.ts) on a white rounded tile with a light grey border
+//   logo.svg (repo root)   the README badge: the agent waving hello, then idling (breathing, blinking, glancing about,
+//                          and a double glance up to the right; animated in CSS from Brand/readmeBadge.ts) on a white
+//                          rounded tile with a light grey border
 //   apps/app/client/public/  the demo app's icons, on the same white tile: favicon.svg and favicon.ico (16, 32, 48; the agent
 //                          a little bigger, for the tab), favicon-96x96.png, apple-touch-icon.png (180),
 //                          web-app-manifest-192x192.png and web-app-manifest-512x512.png
@@ -32,10 +33,10 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { Resvg } from "@resvg/resvg-js";
 import { COLOURS, INK, SHAPES, STROKE } from "../src/components/Agents/tokens.ts";
-// the agents' own timeline and idle animation, for the README badge's loop (the npm script loads ./ts-resolve.mjs,
-// so their extensionless imports resolve)
+// the agents' own timeline and the README badge's loop (the npm script loads ./ts-resolve.mjs, so their extensionless
+// imports resolve)
 import { poseAt } from "../src/components/Agents/timeline.ts";
-import { idle } from "../src/components/Agents/animations/idle.ts";
+import { readmeBadge } from "../src/components/Brand/readmeBadge.ts";
 
 const STATIC = join(dirname(fileURLToPath(import.meta.url)), "..", "static");
 const REPO = join(STATIC, "..", "..", "..");
@@ -137,24 +138,26 @@ function watermarkAgent() {
   ].join("");
 }
 
-// ---- the README badge: the agent idling (Agents/animations/idle.ts), baked into CSS keyframes ----
+// ---- the README badge: the agent's badge loop (Brand/readmeBadge.ts), baked into CSS keyframes ----
 
 /**
- * The agent's idle loop as an animated SVG: the rig's moving parts (Agents/Agent.tsx applyPose) as groups, each with
- * a CSS animation sampled from the idle animation's poses (poseAt). An <img> on GitHub plays CSS animations but runs
- * no script, so the loop is baked in. Breathing moves the body and hands, the gaze moves the eyes, and blinks squash
- * them about their middle; with reduced motion it stands still.
+ * The README badge's loop as an animated SVG: the rig's moving parts (Agents/Agent.tsx applyPose) as groups, each with
+ * a CSS animation sampled from the loop's poses (poseAt). An <img> on GitHub plays CSS animations but runs no script, so
+ * the loop is baked in. The lean tips everything about the feet, breathing scales the body and hands, the gaze moves
+ * the eyes, blinks squash them about their middle, the left hand waves, and the open eyes swap with the happy ones
+ * (^ ^) while it does; with reduced motion it stands still, at rest.
  */
-function idleAgent() {
-  const D = idle.duration;
+function badgeAgent() {
+  const anim = readmeBadge;
+  const D = anim.duration;
   const [fx, fy] = SHAPES.squircle.feet;
   const eyesMid = EYES_Y + 3.1;
-  const pose = (t) => poseAt(idle, t % D, "squircle");
+  const pose = (t) => poseAt(anim, t % D, "squircle");
   /**
-   * One channel as keyframes: `values(t)` sampled every `step` ms, keeping only the frames that linear interpolation
-   * between the kept ones can't reproduce within `eps` (flat stretches shrink to their two ends).
+   * One channel as keyframes of the CSS property `prop`: `values(t)` sampled every `step` ms, keeping only the frames
+   * that linear interpolation between the kept ones can't reproduce within `eps` (flat stretches shrink to their two ends).
    */
-  function keyframes(name, step, values, css, eps) {
+  function keyframes(name, step, values, css, eps, prop = "transform") {
     const s = [];
     for (let t = 0; t <= D; t += step) s.push([t, values(t)]);
     if (s[s.length - 1][0] !== D) s.push([D, values(D)]);
@@ -170,35 +173,44 @@ function idleAgent() {
       }
     }
     kept.push(s[s.length - 1]);
-    const frames = kept.map(([t, v]) => `${n((t / D) * 100)}%{transform:${css(v)}}`).join("");
+    const frames = kept.map(([t, v]) => `${n((t / D) * 100)}%{${prop}:${css(v)}}`).join("");
     return `@keyframes ${name}{${frames}}`;
   }
   const px = (v) => `${n(v)}px`;
+  const about = (t) => `translate(${px(fx)},${px(fy)}) ${t} translate(${px(-fx)},${px(-fy)})`;
+  const [hx, hy] = HANDS.L;
+  const happy = (t) => (pose(t).eyes.happy ? 1 : 0);
+  const parts = ["lean", "breathe", "look", "blink", "open", "happy", "wave"];
   const css = [
-    keyframes("breathe", 100, (t) => pose(t).body.scale, ([sx, sy]) =>
-      `translate(${px(fx)},${px(fy)}) scale(${n(sx)},${n(sy)}) translate(${px(-fx)},${px(-fy)})`, 0.0004),
+    keyframes("lean", 20, (t) => [pose(t).body.lean], ([a]) => about(`rotate(${n(a)}deg)`), 0.02),
+    keyframes("breathe", 50, (t) => pose(t).body.scale, ([sx, sy]) => about(`scale(${n(sx)},${n(sy)})`), 0.0004),
     keyframes("look", 20, (t) => pose(t).eyes.look, ([x, y]) => `translate(${px(x)},${px(y)})`, 0.03),
     keyframes("blink", 10, (t) => [pose(t).eyes.open], ([o]) =>
       `translate(0,${px(eyesMid)}) scale(1,${n(o)}) translate(0,${px(-eyesMid)})`, 0.01),
-    `.breathe{animation:breathe ${D}ms linear infinite}`,
-    `.look{animation:look ${D}ms linear infinite}`,
-    `.blink{animation:blink ${D}ms linear infinite}`,
-    `@media (prefers-reduced-motion:reduce){.breathe,.look,.blink{animation:none}}`,
+    // the swap between open and happy eyes is sampled finely, so its fade (between two samples) is a mere 5 ms
+    keyframes("open", 5, (t) => [1 - happy(t)], ([o]) => o, 0, "opacity"),
+    keyframes("happy", 5, (t) => [happy(t)], ([o]) => o, 0, "opacity"),
+    keyframes("wave", 10, (t) => [pose(t).hands.L.at[0] - hx, pose(t).hands.L.at[1] - hy], ([x, y]) => `translate(${px(x)},${px(y)})`, 0.03),
+    ...parts.map((p) => `.${p}{animation:${p} ${D}ms linear infinite}`),
+    `@media (prefers-reduced-motion:reduce){${parts.map((p) => `.${p}`).join(",")}{animation:none}}`,
   ].join("");
   const hand = ([x, y]) =>
     `<circle cx="${x}" cy="${y}" r="${HAND_R}" fill="url(#${GRADIENT})" stroke="${INK}" stroke-width="${STROKE.hand}"/>`;
   const inner = [
-    `<g class="breathe">`,
+    `<g class="lean"><g class="breathe">`,
     `<path d="${OUTLINE}" fill="url(#${GRADIENT})" stroke="${INK}" stroke-width="${STROKE.body}" stroke-linejoin="round"/>`,
-    `<g class="look"><g class="blink">`,
+    `<g class="look"><g class="blink"><g class="open">`,
     `<rect x="24.55" y="${EYES_Y}" width="4.3" height="6.2" rx="2.15" fill="${INK}"/>`,
     `<rect x="35.15" y="${EYES_Y}" width="4.3" height="6.2" rx="2.15" fill="${INK}"/>`,
     `<circle cx="27.2" cy="${EYES_Y + 1.7}" r="1" fill="#FFFFFF"/>`,
     `<circle cx="37.8" cy="${EYES_Y + 1.7}" r="1" fill="#FFFFFF"/>`,
     `</g></g>`,
-    hand(HANDS.L),
-    hand(HANDS.R),
+    // the happy eyes (closed, smiling arcs, as the rig's `happy` eyes): hidden until the wave
+    `<path class="happy" opacity="0" d="M23.7 ${EYES_Y + 4.3}q3 -4.5 6 0M34.3 ${EYES_Y + 4.3}q3 -4.5 6 0" fill="none" stroke="${INK}" stroke-width="2.4" stroke-linecap="round"/>`,
     `</g>`,
+    `<g class="wave">${hand(HANDS.L)}</g>`,
+    hand(HANDS.R),
+    `</g></g>`,
   ].join("");
   return { inner, style: `<style>${css}</style>` };
 }
@@ -282,8 +294,8 @@ writeFileSync(
   ico([16, 32, 48, 64].map((size) => ({ size, data: png(files["img/favicon.svg"], size) }))),
 );
 
-// the README badge: the agent idling, animated
-writeFileSync(join(REPO, "logo.svg"), tile({ background: "#ffffff", width: 700, border: "#ededed", ...idleAgent() }) + "\n");
+// the README badge: the agent waving, then idling, animated
+writeFileSync(join(REPO, "logo.svg"), tile({ background: "#ffffff", width: 700, border: "#ededed", ...badgeAgent() }) + "\n");
 
 // the demo app: the same white rounded tile as the website's favicon
 const light = { background: "#ffffff", rounded: true };

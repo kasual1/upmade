@@ -5,10 +5,10 @@ import { Test } from '@nestjs/testing';
 import cookieParser from 'cookie-parser';
 import request from 'supertest';
 import type { App } from 'supertest/types';
+import type { UpmadeChatStreamEvent } from '@upmade/server';
 import { ChatController } from './chat.controller';
 import { ChatRateLimiter } from './chat-rate-limiter';
-import type { ChatStreamEvent } from './chat-protocol';
-import { GeminiService, toGeminiContents } from './gemini.service';
+import { ChatService } from './chat.service';
 
 const chatRequest = {
   version: 1,
@@ -49,7 +49,7 @@ describe('ChatController', () => {
         JwtModule.register({ secret: 'secret' }),
       ],
       controllers: [ChatController],
-      providers: [GeminiService, ChatRateLimiter],
+      providers: [ChatService, ChatRateLimiter],
     }).compile();
     app = moduleRef.createNestApplication();
     app.use(cookieParser());
@@ -106,11 +106,29 @@ describe('ChatController', () => {
   });
 
   it('rejects malformed requests', async () => {
-    await request(app.getHttpServer())
+    const res = await request(app.getHttpServer())
       .post('/chat')
       .set('Cookie', `token=${token}`)
       .send({ version: 2, messages: [], tools: [] })
       .expect(400);
+    // The shape createHttpTransport() reads the message from.
+    expect(res.body).toEqual({
+      error: { message: 'Unsupported chat protocol version (expected 1).' },
+    });
+  });
+
+  it('does not count invalid requests against the limit', async () => {
+    fetchMock.mockImplementation(() => Promise.resolve(ok()));
+    await request(app.getHttpServer())
+      .post('/chat')
+      .send({ version: 2, messages: [], tools: [] })
+      .expect(400);
+    // The guest's only step is still there.
+    await request(app.getHttpServer())
+      .post('/chat')
+      .send(chatRequest)
+      .expect(200);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 
   it('streams Gemini text and tool calls as NDJSON chat events', async () => {
@@ -145,7 +163,7 @@ describe('ChatController', () => {
     const events = res.text
       .trim()
       .split('\n')
-      .map((line) => JSON.parse(line) as ChatStreamEvent);
+      .map((line) => JSON.parse(line) as UpmadeChatStreamEvent);
     expect(events.map((e) => e.type)).toEqual([
       'text-delta',
       'tool-call-start',
@@ -216,6 +234,36 @@ describe('ChatController', () => {
     expect(res.text).toContain('"stopReason":"end"');
   });
 
+  it('answers 503 when GEMINI_API_KEY is missing', async () => {
+    delete process.env.GEMINI_API_KEY;
+    const moduleRef = await Test.createTestingModule({
+      imports: [
+        ConfigModule.forRoot({ ignoreEnvFile: true }),
+        JwtModule.register({ secret: 'secret' }),
+      ],
+      controllers: [ChatController],
+      providers: [ChatService, ChatRateLimiter],
+    }).compile();
+    const unconfigured =
+      moduleRef.createNestApplication<INestApplication<App>>();
+    await unconfigured.init();
+    try {
+      const res = await request(unconfigured.getHttpServer())
+        .post('/chat')
+        .send(chatRequest)
+        .expect(503);
+      expect(res.body).toEqual({
+        error: {
+          message:
+            'The chat is not set up on this server (GEMINI_API_KEY is missing).',
+        },
+      });
+      expect(fetchMock).not.toHaveBeenCalled();
+    } finally {
+      await unconfigured.close();
+    }
+  });
+
   it('limits the steps per user', async () => {
     fetchMock.mockImplementation(() => Promise.resolve(ok()));
     for (let i = 0; i < 2; i++) {
@@ -231,48 +279,5 @@ describe('ChatController', () => {
       .send(chatRequest)
       .expect(429)
       .expect('Retry-After', /\d+/);
-  });
-});
-
-describe('toGeminiContents', () => {
-  it('merges tool results and the next prompt into one user turn', () => {
-    const contents = toGeminiContents(
-      [
-        { role: 'user', parts: [{ type: 'text', text: 'Draw' }] },
-        {
-          role: 'assistant',
-          parts: [
-            {
-              type: 'tool-call',
-              id: 'upmade-call-1',
-              name: 'draw',
-              input: '{"a":1}',
-            },
-          ],
-        },
-        {
-          role: 'tool',
-          parts: [
-            {
-              type: 'tool-result',
-              toolCallId: 'upmade-call-1',
-              name: 'draw',
-              output: '"done"',
-            },
-          ],
-        },
-        { role: 'user', parts: [{ type: 'text', text: 'Again' }] },
-      ],
-      'model-a',
-    );
-    expect(contents.map((c) => c.role)).toEqual(['user', 'model', 'user']);
-    expect(contents[1].parts[0]).toEqual({
-      functionCall: { name: 'draw', args: { a: 1 } },
-      thoughtSignature: 'skip_thought_signature_validator',
-    });
-    expect(contents[2].parts).toEqual([
-      { functionResponse: { name: 'draw', response: { result: 'done' } } },
-      { text: 'Again' },
-    ]);
   });
 });

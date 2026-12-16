@@ -354,8 +354,8 @@ Check sign-in before you call the handler, or in `onRequest`. `onRequest` runs a
 ```ts
 import { anthropic, createChatHandler, UpmadeChatError } from '@upmade/server';
 
-// The tools your app sends, e.g. the canvas tools it uses.
-const tools = new Set(['observe_canvas', 'create_shape', 'create_text', 'move_object', 'delete_objects']);
+// Tools this server doesn't offer, e.g. widgets of model-written HTML and JavaScript.
+const withheld = new Set(['create_iframe']);
 
 const chat = createChatHandler<{ userId: string }>({
   model: anthropic('claude-opus-5-5'),
@@ -364,13 +364,13 @@ const chat = createChatHandler<{ userId: string }>({
     if (wait !== undefined) {
       throw new UpmadeChatError('You have used up the chat for now. Try again later.', 429, { retryAfter: wait });
     }
-    if (request.tools.some(tool => !tools.has(tool.name))) {
-      throw new UpmadeChatError('This tool is not available.', 400);
-    }
-    // To replace the app's instructions or drop tools, return a changed request.
+    // A changed request goes to the model instead, e.g. with fewer tools or other instructions.
+    return { ...request, tools: request.tools.filter(tool => !withheld.has(tool.name)) };
   },
 });
 ```
+
+To accept only known tools instead, list every tool your sessions send: which canvas tools those are depends on the session's options (e.g. `canvasTools: { iframes: true }`, or working as an agent), so log `request.tools.map(tool => tool.name)` for each kind of session first.
 
 Use `onUsage` to count tokens against a budget. Refused, blocked and stopped steps report what the provider counted until then. It may not be called: a step that fails or is stopped before the provider's first count reports nothing, and some providers (some OpenAI-compatible servers) don't report usage. To keep a budget anyway, reserve an estimate in `onRequest`, and settle the difference in `onUsage`. Each step sends the whole conversation again, so scale the estimate with the request's size:
 
@@ -412,7 +412,7 @@ Before the answer starts streaming, an error is answered with a status and a JSO
 { "error": { "message": "The model is busy right now. Try again in a moment.", "retryAfter": 30 } }
 ```
 
-`retryAfter` is only there when it is known. `createHttpTransport()` throws an `UpmadeChatHttpError` with the status, the body, and the message.
+`retryAfter` is only there when it is known. `createHttpTransport()` throws an `UpmadeChatHttpError` with the status, the body, and the message. The session ends the prompt with this error. The chat box doesn't show it, so show it yourself from the session's `end` event.
 
 | Status | When | Message |
 |---|---|---|
@@ -430,7 +430,7 @@ Before the answer starts streaming, an error is answered with a status and a JSO
 | 503 | The `apiKey` option is given but empty. | "The chat is not set up on this server (the apiKey option is empty)." |
 | 500 | `onRequest` threw an error that isn't an `UpmadeChatError`, or the handler failed. | "The server could not handle the request." |
 
-Once the answer has started streaming, an error becomes the last line of the stream, and the session shows its message:
+Once the answer has started streaming, an error becomes the last line of the stream, and the session ends the prompt with an error that has its message:
 
 ```json
 {"type":"error","message":"The answer broke off. Try again."}

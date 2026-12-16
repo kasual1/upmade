@@ -52,6 +52,7 @@ function describe(message: UpmadeChatMessage): string {
           [workspaces]="workspaces()"
           [user]="user"
           [isChatBoxVisible]="true"
+          [isChatBoxAddAgentVisible]="true"
           [chatSession]="session()"
           [isMoreMenuVisible]="false"
           [isWorkspaceManagerVisible]="false"

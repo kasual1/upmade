@@ -13,6 +13,7 @@ export * from './utils/chat';
 // export wins, as two `export *` of the same name are ambiguous to TypeScript.
 export type {
   UpmadeChatBoxAgent,
+  UpmadeChatBoxAgentItem,
   UpmadeChatBoxAgentMentionItem,
   UpmadeChatBoxAgentMentionSelectEvent,
   UpmadeChatChipsChangeEvent,

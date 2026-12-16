@@ -70,6 +70,7 @@ describe('upmade-chat-box', () => {
       expect(findNode(component.render(), isAgentButton)).toBeNull();
 
       component.agentMentionsEnabled = true;
+      component.isAddAgentVisible = true;
       component.agentMentionItems = [];
       expect(findNode(component.render(), isAgentButton)).toBeNull();
 
@@ -80,6 +81,7 @@ describe('upmade-chat-box', () => {
     it('offers "Add agent" above the box instead while no agent is there', () => {
       const component = new UpmadeChatBox();
       component.agentMentionsEnabled = true;
+      component.isAddAgentVisible = true;
       component.agentMentionItems = items;
       component.agents = [];
 
@@ -99,6 +101,7 @@ describe('upmade-chat-box', () => {
     it('shows the first agent as the picker does on "Add agent": its face with hands and no cheeks, hidden from screen readers', () => {
       const component = new UpmadeChatBox();
       component.agentMentionsEnabled = true;
+      component.isAddAgentVisible = true;
       component.agentMentionItems = [{ id: 'board', label: 'Board', icon: 'plus' as const, children: [{ ...items[0], shape: 'squircle' as const }, items[1]] }];
       component.agents = [];
 
@@ -145,6 +148,7 @@ describe('upmade-chat-box', () => {
     it('dims the agents row while the "+" menu is open', () => {
       const component = new UpmadeChatBox();
       component.agentMentionsEnabled = true;
+      component.isAddAgentVisible = true;
       component.agentMentionItems = items;
       component.agents = [];
       const row = () => findNode(component.render(), (node: any) => node?.props?.class?.['chat-agents-row']);
@@ -156,9 +160,45 @@ describe('upmade-chat-box', () => {
       expect(row().props.class['is-menu-open']).toBe(false);
     });
 
+    it('hides "Add agent", the "+" after the agents and their shortcut by default', () => {
+      const component = new UpmadeChatBox();
+      component.agentMentionsEnabled = true;
+      component.agentMentionItems = items;
+      component.agents = [];
+      expect(component.isAddAgentVisible).toBe(false);
+      expect(findNode(component.render(), isAddAgentPill)).toBeNull();
+
+      // Agents already there still show, without the "+".
+      component.agents = added;
+      const tree = component.render();
+      expect(findNode(tree, (node: any) => node?.type === 'upmade-chat-agents')).not.toBeNull();
+      expect(findNode(tree, isAgentButton)).toBeNull();
+
+      // The right Alt key with "+" types as usual and opens nothing.
+      (component as any).agentMenuButtonRef = { id: 'plus' };
+      const pressed = {
+        key: '+',
+        code: 'Equal',
+        shiftKey: false,
+        ctrlKey: false,
+        metaKey: false,
+        altKey: true,
+        repeat: false,
+        isComposing: false,
+        getModifierState: (name: string) => name === 'AltGraph',
+        preventDefault: jest.fn(),
+        stopPropagation: jest.fn(),
+        composedPath: () => [],
+      } as any;
+      component.handleWindowKeyDown(pressed);
+      expect(pressed.preventDefault).not.toHaveBeenCalled();
+      expect(component.agentMenuAnchor).toBeNull();
+    });
+
     it('toggles the menu with the right Alt key and "+", at the visible button, without typing the key', () => {
       const component = new UpmadeChatBox();
       component.agentMentionsEnabled = true;
+      component.isAddAgentVisible = true;
       component.agentMentionItems = items;
       component.agents = [];
       (component as any).addAgentPillRef = { id: 'pill' };
@@ -224,6 +264,7 @@ describe('upmade-chat-box', () => {
     it('gives focus back to where it was when Escape closes the picker, never to the "+" it was opened at', () => {
       const component = new UpmadeChatBox();
       component.agentMentionsEnabled = true;
+      component.isAddAgentVisible = true;
       component.agentMentionItems = items;
       component.agents = added;
       const plus = { id: 'plus', isConnected: true, focus: jest.fn() };
@@ -258,6 +299,7 @@ describe('upmade-chat-box', () => {
     it('closes with Escape wherever focus is, e.g. opened with the pointer while typing, and keeps the key from the rest of the page', () => {
       const component = new UpmadeChatBox();
       component.agentMentionsEnabled = true;
+      component.isAddAgentVisible = true;
       component.agentMentionItems = items;
       component.agents = added;
       const plus = { id: 'plus' };
@@ -284,6 +326,7 @@ describe('upmade-chat-box', () => {
     it('opens a row of agent faces centred over the agents and emits the picked one without changing the text', () => {
       const component = new UpmadeChatBox();
       component.agentMentionsEnabled = true;
+      component.isAddAgentVisible = true;
       component.agentMentionItems = items;
       component.agents = added;
       component.value = 'Hello';
@@ -347,6 +390,7 @@ describe('upmade-chat-box', () => {
     const setUp = (value: string, caret: number, caretEnd = caret) => {
       const component = new UpmadeChatBox();
       component.agentMentionsEnabled = true;
+      component.isAddAgentVisible = true;
       component.agentMentionItems = [{ id: 'pink', label: 'Pink' }];
       // The test DOM's textarea has no selection, so a stand-in with the parts the box uses.
       const textarea = {
@@ -1047,6 +1091,7 @@ describe('upmade-chat-box', () => {
       (component as any).scheduleCaretUpdate = jest.fn();
       (component as any).expandIfOverflowing = jest.fn();
       component.agentMentionsEnabled = true;
+      component.isAddAgentVisible = true;
       component.mentionItems = items as any;
       component.isFocused = true;
       const queries = jest.fn();

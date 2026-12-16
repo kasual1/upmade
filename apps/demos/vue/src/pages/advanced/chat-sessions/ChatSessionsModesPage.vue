@@ -97,6 +97,7 @@ onBeforeUnmount(() => {
         :workspaces="workspaces"
         :user="USER"
         :isChatBoxVisible="true"
+        :isChatBoxAddAgentVisible="true"
         :chatSession="session"
         :isMoreMenuVisible="false"
         :isWorkspaceManagerVisible="false"
