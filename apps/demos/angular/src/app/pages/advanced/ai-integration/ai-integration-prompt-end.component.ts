@@ -38,6 +38,8 @@ import { answerNotesPrompt, SUGGESTED_PROMPT } from './prompt-end-script';
         editorId="ai-integration-prompt-end"
         [theme]="'light'"
         [themes]="themes"
+        [isPanningEnabled]="false"
+        [isZoomingEnabled]="false"
         [isChatBoxVisible]="true"
         [chatSession]="session()"
         [chatBoxValue]="suggestedPrompt"

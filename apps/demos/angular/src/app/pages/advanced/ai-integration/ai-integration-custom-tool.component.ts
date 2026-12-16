@@ -17,6 +17,8 @@ import { addSalesReportTool } from './sales-report-tool';
         editorId="ai-integration-custom-tool"
         [theme]="'light'"
         [themes]="themes"
+        [isPanningEnabled]="false"
+        [isZoomingEnabled]="false"
         [isChatBoxVisible]="true"
         [chatSession]="session"
         [chatBoxValue]="suggestedPrompt"

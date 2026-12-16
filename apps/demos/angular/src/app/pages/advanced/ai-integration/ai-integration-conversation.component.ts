@@ -34,6 +34,8 @@ function loadMessages(): UpmadeChatMessage[] {
         [theme]="'light'"
         [themes]="themes"
         [workspaces]="workspaces()"
+        [isPanningEnabled]="false"
+        [isZoomingEnabled]="false"
         [isChatBoxVisible]="true"
         [chatSession]="session()"
         [chatBoxValue]="suggestedPrompt"

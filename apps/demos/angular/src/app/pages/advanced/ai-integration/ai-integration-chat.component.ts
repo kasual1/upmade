@@ -14,6 +14,8 @@ import { answerDemoPrompt, SUGGESTED_PROMPT } from './chat-script';
         editorId="ai-integration-chat"
         [theme]="'light'"
         [themes]="themes"
+        [isPanningEnabled]="false"
+        [isZoomingEnabled]="false"
         [isChatBoxVisible]="true"
         [chatSession]="session"
         [chatBoxValue]="suggestedPrompt"

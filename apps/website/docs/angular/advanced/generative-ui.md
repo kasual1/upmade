@@ -31,7 +31,7 @@ Set `canvasTools: { iframes: true }` on the [chat session](./ai-chat.md#using-th
 
 In the demo below, we turn on the iframe tools of the session. Send the prompt and watch the timer appear, then select it and press Start. The panel next to the editor lists the tools the model calls.
 
-<MockedLlmNotice serverHref="../ai-chat/#connecting-your-server">A script writes the code of a ready-made timer, whatever you type. The timer runs for real.</MockedLlmNotice>
+<MockedLlmNotice />
 
 <LiveDemo
   repoUrl="https://github.com/kasual1/upmade/tree/main/apps/demos/angular"
@@ -47,7 +47,7 @@ There is no option to set: the placeholder shows whenever the model's tool calls
 
 In the demo below, send the prompt: the placeholder shows where the timer will go, and the timer replaces it once its code is written. Then uncheck "Stream the answer" and send the new prompt: no placeholder shows, and the second timer appears only once it is complete.
 
-<MockedLlmNotice>A script writes the timer's code as in the first demo, either streamed like a model writes it or as a whole answer.</MockedLlmNotice>
+<MockedLlmNotice />
 
 <LiveDemo
   repoUrl="https://github.com/kasual1/upmade/tree/main/apps/demos/angular"
@@ -61,7 +61,7 @@ Set `hasTitlebar` in [`objectConfig`](../fundamentals/objects.md#configuring-obj
 
 In the demo below, we give the widgets a titlebar with a color menu. Send the prompt: the titlebar reads "Pomodoro Timer" while the model is still writing the code. Then pick a color from the palette menu in the titlebar, and the model recolors the timer under the placeholder.
 
-<MockedLlmNotice>A script builds the timer as in the first demo, and recolors it when the titlebar's menu sends a prompt. The menu and the tools run for real.</MockedLlmNotice>
+<MockedLlmNotice />
 
 <LiveDemo
   repoUrl="https://github.com/kasual1/upmade/tree/main/apps/demos/angular"

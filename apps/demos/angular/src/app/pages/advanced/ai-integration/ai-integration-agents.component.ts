@@ -15,6 +15,8 @@ import { answerDemoPrompt, SUGGESTED_PROMPT } from './chat-script';
         chatBoxAgentId="pink"
         [theme]="'light'"
         [themes]="themes"
+        [isPanningEnabled]="false"
+        [isZoomingEnabled]="false"
         [isChatBoxVisible]="true"
         [isChatBoxAddAgentVisible]="true"
         [chatSession]="session"

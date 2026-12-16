@@ -34,7 +34,7 @@ Instead of connecting to a real model, we pass the session `createScriptedTransp
 
 Sending off the prompt in the demo makes the model look at the canvas, add a rectangle at the center of the view, and say that it is done.
 
-<MockedLlmNotice serverHref="#connecting-your-server" />
+<MockedLlmNotice />
 
 
 <LiveDemo
@@ -47,11 +47,11 @@ Sending off the prompt in the demo makes the model look at the canvas, add a rec
 
 Out of the box, the session gives the model default canvas tools. They enable the LLM to look at the canvas, change objects and interact with the viewport. All changes of one prompt are one step of the undo history.
 
-For the full list, see [the canvas tools](../api-reference/agent.md#tools). The `canvasTools` option turns the optional ones on and off, such as `iframes` for [widgets](./generative-ui.md).
+For the full list, please see [LLM Tools](../api-reference/agent.md#tools).
 
 In the demo below, the model looks at the board, draws a flowchart in free space inside the view, and connects its steps. Afterwards, click an empty spot on the board and press Ctrl+Z to remove the whole flowchart at once. The panel next to the editor lists the conversation, including the tools the model calls.
 
-<MockedLlmNotice>A script picks the tool calls a model would make: one box for each step you name in the prompt, such as "Plan -> Do -> Check". The tools themselves run for real.</MockedLlmNotice>
+<MockedLlmNotice />
 
 <LiveDemo
   repoUrl="https://github.com/kasual1/upmade/tree/main/apps/demos/angular"
@@ -64,11 +64,11 @@ Objects on the board can be passed to the LLM as references of a prompt and show
 
 - **Selection**: while [`isSelectionReferenced`](../api-reference/editor.md#ai-chatbox) is on, every selected object becomes a reference.
 - **Mentions**: typing @ lists the agents and objects on the board and allows users to add them as a reference.
-- **Code**: [`addChatReferences()`](../api-reference/editor.md#addchatreferences) adds objects, their IDs or chips of your own, and [`setChatReferences()`](../api-reference/editor.md#setchatreferences) replaces them.
+- **Code**: [`addChatReferences()`](../api-reference/editor.md#addchatreferences) adds objects as a reference programmatically.
 
-The demo below starts with the circle selected. Send the prompt to restyle it, or select other shapes first.
+The demo below starts with the circle selected. Send the prompt to restyle it.
 
-<MockedLlmNotice>A script reads the object IDs that the chips add to your prompt and fills those objects with the color you name.</MockedLlmNotice>
+<MockedLlmNotice />
 
 <LiveDemo
   repoUrl="https://github.com/kasual1/upmade/tree/main/apps/demos/angular"
@@ -82,7 +82,7 @@ The demo below starts with the circle selected. Send the prompt to restyle it, o
 
 In the demo below, send the prompt, then pick another board or house style and send another one. The panel next to the editor shows the `system` and `context` of the newest request, as your server gets them.
 
-<MockedLlmNotice>A script adds a note whatever you type, in the colors named in `system` and labeled with the board from `context`. A real model reads all of `system` and follows it.</MockedLlmNotice>
+<MockedLlmNotice />
 
 <LiveDemo
   repoUrl="https://github.com/kasual1/upmade/tree/main/apps/demos/angular"
@@ -96,7 +96,7 @@ Pass your own tools in `tools`. Each has a `name`, a `description`, an `inputSch
 
 In the demo below, the model calls the app's `add_sales_report` tool, which places a chart on the canvas. Ask for a quarter without data, such as 2025-Q1: the tool throws, and the model gets the error and answers instead.
 
-<MockedLlmNotice>A script finds the quarter in your prompt and calls `add_sales_report` like a model would. The tool runs for real.</MockedLlmNotice>
+<MockedLlmNotice />
 
 <LiveDemo
   repoUrl="https://github.com/kasual1/upmade/tree/main/apps/demos/angular"
@@ -110,7 +110,7 @@ The chat box only takes prompts; it doesn't show the answers. The conversation i
 
 In the demo below, add a note or two and press "Reload chat". The new session continues where the old one stopped.
 
-<MockedLlmNotice>A script numbers each note by counting the notes in the conversation it receives, so after "Reload chat" the numbering carries on.</MockedLlmNotice>
+<MockedLlmNotice />
 
 <LiveDemo
   repoUrl="https://github.com/kasual1/upmade/tree/main/apps/demos/angular"
@@ -124,7 +124,7 @@ Each prompt ends with an `end` event that tells how: completed, stopped with the
 
 In the demo below, set "Steps" to 3 and send the prompt: it stops after three notes, and "continue" goes on. Or check "Fail the next request" before you send.
 
-<MockedLlmNotice>A script adds one note per answer of the model. "Fail the next request" makes the demo's transport throw once.</MockedLlmNotice>
+<MockedLlmNotice />
 
 <LiveDemo
   repoUrl="https://github.com/kasual1/upmade/tree/main/apps/demos/angular"

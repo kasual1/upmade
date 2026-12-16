@@ -36,7 +36,7 @@ Send the prompt in the chat box of the demo below: the model looks at the canvas
   repoFiles={['src/pages/advanced/ai-integration/AiIntegrationChatPage.tsx', 'src/pages/advanced/ai-integration/chat-script.ts']}
 />
 
-<MockedLlmNotice serverHref="#connecting-your-server" />
+<MockedLlmNotice />
 
 Create the session once, for example in a lazy `useState` initializer, and pass it to the editor with `chatSession`, as the demo's code does. The session keeps the conversation, so don't create a new one on every render. The demo sets three props of the editor:
 

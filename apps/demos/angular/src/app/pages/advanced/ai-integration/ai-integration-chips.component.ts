@@ -1,8 +1,17 @@
-import { ChangeDetectionStrategy, Component, signal, viewChild } from '@angular/core';
-import { createScriptedTransport, UpmadeChatSession, UpmadeEditor, UpmadeWorkspace } from '@upmade/angular-editor';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  signal,
+  viewChild,
+} from '@angular/core';
+import {
+  createScriptedTransport,
+  UpmadeChatSession,
+  UpmadeEditor,
+  UpmadeWorkspace,
+} from '@upmade/angular-editor';
 import { ChatTranscriptComponent } from '../../../components/chat-transcript.component';
 import { InfoPanelComponent } from '../../../components/info-panel.component';
-import { ToolbarComponent } from '../../../components/toolbar.component';
 import { angularThemeDark } from '../../../const/angular-theme-dark';
 import { angularThemeLight } from '../../../const/angular-theme-light';
 import { createSeedObjects } from '../../../const/seed-objects';
@@ -10,25 +19,17 @@ import { answerChipsPrompt, SUGGESTED_PROMPT } from './chips-script';
 
 @Component({
   selector: 'app-ai-integration-chips',
-  imports: [UpmadeEditor, ChatTranscriptComponent, InfoPanelComponent, ToolbarComponent],
+  imports: [UpmadeEditor, ChatTranscriptComponent, InfoPanelComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <app-toolbar>
-      <button
-        type="button"
-        [class.active]="isSelectionReferenced()"
-        [attr.aria-pressed]="isSelectionReferenced()"
-        (click)="isSelectionReferenced.set(!isSelectionReferenced())"
-      >
-        Reference selection
-      </button>
-    </app-toolbar>
     <div class="content">
       <upmade-editor
         editorId="ai-integration-chips"
         [theme]="'light'"
         [themes]="themes"
         [workspaces]="workspaces()"
+        [isPanningEnabled]="false"
+        [isZoomingEnabled]="false"
         [isChatBoxVisible]="true"
         [chatSession]="session"
         [isSelectionReferenced]="isSelectionReferenced()"
@@ -42,10 +43,26 @@ import { answerChipsPrompt, SUGGESTED_PROMPT } from './chips-script';
     </div>
   `,
   styles: `
-    :host { display: flex; flex-direction: column; height: 100%; font-family: Roboto, sans-serif; }
-    .content { display: flex; flex: 1; min-height: 0; position: relative; }
-    upmade-editor { flex: 1; min-width: 0; }
-    app-info-panel { --demo-info-panel-width: 260px; --demo-info-panel-body-padding: 0; }
+    :host {
+      display: flex;
+      flex-direction: column;
+      height: 100%;
+      font-family: Roboto, sans-serif;
+    }
+    .content {
+      display: flex;
+      flex: 1;
+      min-height: 0;
+      position: relative;
+    }
+    upmade-editor {
+      flex: 1;
+      min-width: 0;
+    }
+    app-info-panel {
+      --demo-info-panel-width: 260px;
+      --demo-info-panel-body-padding: 0;
+    }
   `,
 })
 export class AiIntegrationChipsComponent {
@@ -53,24 +70,26 @@ export class AiIntegrationChipsComponent {
 
   readonly themes = [angularThemeLight, angularThemeDark];
 
-  readonly workspaces = signal([new UpmadeWorkspace({ objects: createSeedObjects() })]);
+  readonly workspaces = signal([
+    new UpmadeWorkspace({ objects: createSeedObjects() }),
+  ]);
 
-  /**
-   * Whether the selected objects are references of the next prompt. The toolbar button switches it, and so does
-   * "Objects" in the chat box's "+" menu, which reports it with `isSelectionReferencedChange`.
-   */
   readonly isSelectionReferenced = signal(true);
 
   readonly session = new UpmadeChatSession({
-    transport: createScriptedTransport(answerChipsPrompt, { delayMs: 400, stream: { chunkSize: 40, chunkDelayMs: 12 } }),
+    transport: createScriptedTransport(answerChipsPrompt, {
+      delayMs: 400,
+      stream: { chunkSize: 40, chunkDelayMs: 12 },
+    }),
   });
 
   private readonly editor = viewChild.required(UpmadeEditor);
 
-  /** Starts with the circle selected, so the chat box already shows its reference. */
   async selectCircle() {
     const editor = this.editor();
-    const circle = (await editor.getAllObjects()).find(object => object.name === 'Circle');
+    const circle = (await editor.getAllObjects()).find(
+      (object) => object.name === 'Circle',
+    );
     if (circle) {
       await editor.selectObjects([circle]);
     }

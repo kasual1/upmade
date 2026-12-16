@@ -32,7 +32,7 @@ Pass an `agent`, an `UpmadeAgent` with a name and a color, to the chat session, 
 
 In the demo below, we give the session of the flowchart demo from [Using the Canvas Tools](./ai-chat.md#using-the-canvas-tools) an agent named "Assistant". Send the prompt and watch the Assistant draw the flowchart with its own cursor. Afterwards, click an empty spot on the board and press Ctrl+Z: the flowchart stays, because it is in the Assistant's history.
 
-<MockedLlmNotice serverHref="../ai-chat/#connecting-your-server">A script picks the tool calls a model would make: one box for each step you name in the prompt, such as "Plan -> Do -> Check". The tools run for real, through the Assistant's cursor.</MockedLlmNotice>
+<MockedLlmNotice />
 
 <LiveDemo
   repoUrl="https://github.com/kasual1/upmade/tree/main/apps/demos/angular"
@@ -46,7 +46,7 @@ Set `isChatBoxAddAgentVisible`, and users bring agents onto the board with "Add 
 
 In the demo below, send the prompt to Pink. While Pink is still writing, add Green with the "+" next to Pink and give it a prompt of its own, such as "Add notes: Owners, Dates".
 
-<MockedLlmNotice>A script adds a note for each item you list after the colon, one at a time and in a new row for each prompt, whichever agent it goes to. The tools run for real, through that agent's cursor.</MockedLlmNotice>
+<MockedLlmNotice />
 
 <LiveDemo
   repoUrl="https://github.com/kasual1/upmade/tree/main/apps/demos/angular"
@@ -60,7 +60,7 @@ In the demo below, send the prompt to Pink. While Pink is still writing, add Gre
 
 In the demo below, a Helper is on the board from the start. Send the prompt to it, then add a Designer with the "+" next to the Helper and give it a prompt of its own.
 
-<MockedLlmNotice>A script adds notes as in the demo above.</MockedLlmNotice>
+<MockedLlmNotice />
 
 <LiveDemo
   repoUrl="https://github.com/kasual1/upmade/tree/main/apps/demos/angular"
@@ -74,7 +74,7 @@ An agent's cursor label shows its name after a dot in its color, or after its fa
 
 In the demo below, the Assistant has a logo and an Undo button next to its X. Send the prompt, and once the Assistant is done, hover its label: Undo takes back its last box or arrow, and X sends it back behind the chat box.
 
-<MockedLlmNotice>A script draws the flowchart as in the first demo. The label's buttons run for real.</MockedLlmNotice>
+<MockedLlmNotice />
 
 <LiveDemo
   repoUrl="https://github.com/kasual1/upmade/tree/main/apps/demos/angular"
@@ -100,7 +100,7 @@ When the editor shares presence through its [sync provider](./collaboration.md),
 
 In the demo below, open this page in a second tab and send the prompt in one of them: the other tab shows the Assistant drawing. Then, in the tab you sent from, uncheck "Share my agent" and send another prompt: the new boxes still arrive in the other tab, but the Assistant's cursor no longer does.
 
-<MockedLlmNotice>A script draws the flowchart as in the first demo. Presence is shared between your tabs for real.</MockedLlmNotice>
+<MockedLlmNotice />
 
 <LiveDemo
   repoUrl="https://github.com/kasual1/upmade/tree/main/apps/demos/angular"

@@ -36,7 +36,7 @@ Send the prompt in the chat box of the demo below: the model looks at the canvas
   repoFiles={['src/pages/advanced/ai-integration/AiIntegrationChatPage.vue', 'src/pages/advanced/ai-integration/chat-script.ts']}
 />
 
-<MockedLlmNotice serverHref="#connecting-your-server" />
+<MockedLlmNotice />
 
 Create the session once, as a plain constant in `<script setup>`, and pass it to the editor with the `chatSession` prop, as the demo's code does. Sessions opt out of Vue's reactivity, so they never need `ref()`. The demo sets three props of the editor:
 

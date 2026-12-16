@@ -16,6 +16,8 @@ import { answerFlowchartPrompt, SUGGESTED_PROMPT } from './canvas-tools-script';
         editorId="ai-integration-canvas-tools"
         [theme]="'light'"
         [themes]="themes"
+        [isPanningEnabled]="false"
+        [isZoomingEnabled]="false"
         [isChatBoxVisible]="true"
         [chatSession]="session"
         [chatBoxValue]="suggestedPrompt"
