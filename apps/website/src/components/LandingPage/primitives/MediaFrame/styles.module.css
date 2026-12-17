@@ -2,37 +2,33 @@
   min-width: 0;
 }
 
-/* Room for the corner agent (see index.tsx), side by side: sideways, what it hangs past the room already free beside
-   the content column, i.e. the page gutter or, on wide screens, the centred column's margin (100vw counts the
-   scrollbar, so 16px are taken off for it), but at least the design's own padding; below, a fixed amount set from
-   index.tsx. Stacked, see below. */
+/* Room for the corner agent (see index.tsx). Sideways none: every frame spans its column, so all frames of a layout
+   share one width (stacked: the column, the page gutter on both sides). The corner agent moves inward instead
+   (--corner-shift, read by CornerAgent) by what it would hang past the room already free beside the content column,
+   i.e. the page gutter or, on wide screens, the centred column's margin (100vw counts the scrollbar, so 16px are
+   taken off for it): on wide screens it hangs off the frame as in the design. Below, a fixed amount set from
+   index.tsx: side by side (wider than 960px) the agent hangs into the section's padding, as in the design, so only a
+   design minimum is kept (--gutter-bottom-wide); stacked, the copy follows the media closely, so the room the agent
+   hangs past FREE_BELOW is kept too. */
 .gutterLeft,
 .gutterRight {
   --free: max(var(--free-gutter), (100vw - 16px - var(--lp-w-content)) / 2);
-  --gutter-side: max(var(--gutter-min), var(--overhang) - var(--free));
+  --corner-shift: max(0px, var(--overhang) - var(--free));
+  padding-bottom: var(--gutter-bottom-wide);
 }
 
-/* Below: side by side (wider than 960px) the agent hangs into the section's padding, as in the design, so only a
-   design minimum is kept (--gutter-bottom-wide); stacked, the copy follows the media closely, so the room the agent
-   hangs past FREE_BELOW is kept too. */
 .gutterLeft {
   --free-gutter: var(--lp-gutter-left);
-  padding: 0 0 var(--gutter-bottom-wide) var(--gutter-side);
 }
 
 .gutterRight {
   --free-gutter: var(--lp-gutter-right);
-  padding: 0 var(--gutter-side) var(--gutter-bottom-wide) 0;
 }
 
-/* Stacked (960px and below) every frame spans the whole column, so they all share one width and the page gutter on
-   both sides: instead of room beside the frame, the corner agent moves inward (--corner-shift, read by CornerAgent)
-   by what it would hang past the room free beside the column. */
 @media (max-width: 960px) {
   .gutterLeft,
   .gutterRight {
-    --corner-shift: max(0px, var(--overhang) - var(--free));
-    padding: 0 0 var(--gutter-bottom);
+    padding-bottom: var(--gutter-bottom);
   }
 }
 

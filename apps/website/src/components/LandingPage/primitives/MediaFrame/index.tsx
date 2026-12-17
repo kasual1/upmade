@@ -22,11 +22,10 @@ export interface MediaFrameProps {
   /** the corner agent's events (see AgentSlot `onEvent`): a showcase passes its section signal's `emit` */
   onAgentEvent?: (name: string) => void;
   /**
-   * the least room to keep beside (on the corner agent's side, side by side only: stacked, every frame spans the
-   * column) and below the frame, whatever the agent's reach: a design's fixed padding, e.g. the code window's
-   * `0 28px 34px 0` (`0 14px 28px 0` at 620px and below)
+   * the least room to keep below the frame, whatever the agent's reach: a design's fixed padding, e.g. the code
+   * window's 34px (28px at 620px and below). Never beside it: every frame spans its column, so they share one width
    */
-  minGutter?: Partial<FrameGutter>;
+  minGutter?: Pick<Partial<FrameGutter>, "bottom" | "bottomPhone">;
   className?: string;
   frameClassName?: string;
   children: ReactNode;
@@ -74,7 +73,7 @@ export function cornerOverhang(corner: MediaFrameCorner): FrameGutter {
  */
 export function cornerGutterBottom(
   corner: MediaFrameCorner,
-  min?: Partial<FrameGutter>,
+  min?: Pick<Partial<FrameGutter>, "bottom" | "bottomPhone">,
 ): { bottom: number; bottomPhone: number; bottomSmall: number } {
   const o = cornerOverhang(corner);
   return {
@@ -88,13 +87,13 @@ export function cornerGutterBottom(
  * A showcase's media: a frame (aspect ratio, art-style outline, clipping its content) plus an optional corner agent
  * hanging off its bottom corner.
  *
- * The wrapper reserves room for the agent, taken from its reach, so it is never clipped by `main { overflow-x: clip }`
- * at the viewport's edge nor runs into what follows: sideways only what the agent hangs past the room already free
- * beside the content column (the page gutter, or the margin of a centred column on wide screens; the frame is
- * assumed to sit on the column's edge on its agent's side, as in a showcase), so on wide screens the frame keeps its
- * full design width; below, only what it hangs past FREE_BELOW. Once stacked (960px and below) no room is kept beside
- * the frame: every frame spans the whole column (one width, the page gutter on both sides) and the agent moves inward
- * by what it would hang past the page gutter (`--corner-shift`, see styles.module.css), so it stays on screen.
+ * The frame always spans its column, so all frames of a layout share one width (stacked, 960px and below: the whole
+ * column, the page gutter on both sides). The agent, taken from its reach, is never clipped by
+ * `main { overflow-x: clip }` at the viewport's edge: it moves inward by what it would hang past the room already free
+ * beside the content column (the page gutter, or the margin of a centred column on wide screens; the frame is assumed
+ * to sit on the column's edge on its agent's side, as in a showcase; `--corner-shift`, see styles.module.css), so on
+ * wide screens it hangs off the frame as in the design. Below, the wrapper keeps what the agent hangs past
+ * FREE_BELOW, so it never runs into what follows.
  */
 export default function MediaFrame({ aspectRatio, variant = "panel", cornerAgent, onAgentEvent, minGutter, className, frameClassName, children }: MediaFrameProps): ReactNode {
   let style: CSSProperties | undefined;
@@ -104,7 +103,6 @@ export default function MediaFrame({ aspectRatio, variant = "panel", cornerAgent
     style = {
       "--overhang": `${o.side}px`,
       "--overhang-phone": `${o.sidePhone}px`,
-      "--gutter-min": `${minGutter?.side ?? 0}px`,
       "--overhang-small": `${o.sideSmall ?? o.sidePhone}px`,
       // side by side the agent may hang into the section padding below, as in the design: only a design minimum
       "--gutter-bottom-wide": `${minGutter?.bottom ?? 0}px`,

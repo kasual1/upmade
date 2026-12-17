@@ -10,12 +10,12 @@ import type { ShowcaseSection } from "../../types";
 import styles from "./styles.module.css";
 
 /**
- * The Infinite design's fixed padding around its code window (`.code-media`: `0 28px 34px 0`, `0 14px 28px 0` at 620px
- * and below), kept on its corner agent's side whatever the agent's reach (side by side only: stacked, every frame spans
- * the column, so the side padding is dropped). Only the code typer has it: panels and the Agentic design's terminal
+ * The Infinite design's fixed padding below its code window (`.code-media`: 34px, 28px at 620px and below), kept
+ * whatever its corner agent's reach. The design's side padding (28px, 14px) is not kept: every frame spans its column,
+ * so the code window is as wide as the panels. Only the code typer has it: panels and the Agentic design's terminal
  * have none, their agents just hang off.
  */
-const WINDOW_GUTTER: FrameGutter = { side: 28, bottom: 34, sidePhone: 14, bottomPhone: 28 };
+const WINDOW_GUTTER: Pick<FrameGutter, "bottom" | "bottomPhone"> = { bottom: 34, bottomPhone: 28 };
 
 /**
  * A showcase: copy (h2, body, CTA) beside a media in a MediaFrame with an optional corner agent; `reversed` puts the
