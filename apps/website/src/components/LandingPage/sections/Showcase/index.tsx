@@ -11,8 +11,9 @@ import styles from "./styles.module.css";
 
 /**
  * The Infinite design's fixed padding around its code window (`.code-media`: `0 28px 34px 0`, `0 14px 28px 0` at 620px
- * and below), kept on its corner agent's side whatever the agent's reach. Only the code typer has it: panels and the
- * Agentic design's terminal have none, their agents just hang off.
+ * and below), kept on its corner agent's side whatever the agent's reach (side by side only: stacked, every frame spans
+ * the column, so the side padding is dropped). Only the code typer has it: panels and the Agentic design's terminal
+ * have none, their agents just hang off.
  */
 const WINDOW_GUTTER: FrameGutter = { side: 28, bottom: 34, sidePhone: 14, bottomPhone: 28 };
 
