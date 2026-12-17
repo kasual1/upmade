@@ -91,7 +91,8 @@ export function cornerGutterBottom(
  * at the viewport's edge nor runs into what follows: sideways only what the agent hangs past the room already free
  * beside the content column (the page gutter, or the margin of a centred column on wide screens; the frame is
  * assumed to sit on the column's edge on its agent's side, as in a showcase), so on wide screens the frame keeps its
- * full design width; below, only what it hangs past FREE_BELOW.
+ * full design width; below, only what it hangs past FREE_BELOW. Once stacked (960px and below) the same sideways room
+ * is kept on the other side too, so the frame stays centred in the column.
  */
 export default function MediaFrame({ aspectRatio, variant = "panel", cornerAgent, onAgentEvent, minGutter, className, frameClassName, children }: MediaFrameProps): ReactNode {
   let style: CSSProperties | undefined;

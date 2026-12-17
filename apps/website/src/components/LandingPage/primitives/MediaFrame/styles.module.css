@@ -2,9 +2,10 @@
   min-width: 0;
 }
 
-/* Room for the corner agent (see index.tsx): sideways, what it hangs past the room already free beside the content
-   column, i.e. the page gutter or, on wide screens, the centred column's margin (100vw counts the scrollbar, so
-   16px are taken off for it), but at least the design's own padding; below, a fixed amount set from index.tsx. */
+/* Room for the corner agent (see index.tsx): sideways (on both sides once stacked, see below), what it hangs past
+   the room already free beside the content column, i.e. the page gutter or, on wide screens, the centred column's
+   margin (100vw counts the scrollbar, so 16px are taken off for it), but at least the design's own padding; below,
+   a fixed amount set from index.tsx. */
 .gutterLeft,
 .gutterRight {
   --free: max(var(--free-gutter), (100vw - 16px - var(--lp-w-content)) / 2);
@@ -24,13 +25,12 @@
   padding: 0 var(--gutter-side) var(--gutter-bottom-wide) 0;
 }
 
+/* Stacked (960px and below) the media is centred in the column, so the same room is kept on the other side too:
+   otherwise the frame sits off-centre, nearer the page's edge away from its agent. */
 @media (max-width: 960px) {
-  .gutterLeft {
-    padding-bottom: var(--gutter-bottom);
-  }
-
+  .gutterLeft,
   .gutterRight {
-    padding-bottom: var(--gutter-bottom);
+    padding: 0 var(--gutter-side) var(--gutter-bottom);
   }
 }
 
@@ -64,14 +64,7 @@
   .gutterLeft,
   .gutterRight {
     --gutter-side: max(var(--gutter-min-phone), var(--overhang-phone) - var(--free));
-  }
-
-  .gutterLeft {
-    padding: 0 0 var(--gutter-bottom-phone) var(--gutter-side);
-  }
-
-  .gutterRight {
-    padding: 0 var(--gutter-side) var(--gutter-bottom-phone) 0;
+    padding-bottom: var(--gutter-bottom-phone);
   }
 }
 
@@ -80,13 +73,6 @@
   .gutterLeft,
   .gutterRight {
     --gutter-side: max(var(--gutter-min-phone), var(--overhang-small) - var(--free));
-  }
-
-  .gutterLeft {
-    padding: 0 0 var(--gutter-bottom-small) var(--gutter-side);
-  }
-
-  .gutterRight {
-    padding: 0 var(--gutter-side) var(--gutter-bottom-small) 0;
+    padding-bottom: var(--gutter-bottom-small);
   }
 }
