@@ -4,7 +4,8 @@
 //   npm run icons:generate
 //
 // It writes, into static/:
-//   img/favicon.svg        the agent large on a white rounded tile (rx 350 of 1000), so it reads at tab size
+//   img/favicon.svg        the agent without its hands, as large as fits in a circle (search results and other places
+//                          show favicons in round thumbnails), on a transparent ground
 //   favicon.ico            16, 32, 48 and 64 px, rendered from favicon.svg (PNG-encoded layers)
 //   img/logo.svg           the bare agent, cropped to its drawing
 //   img/logo.png           the bare agent, transparent, 512 wide
@@ -13,9 +14,9 @@
 // and, outside the website:
 //   logo.svg (repo root)   the README badge: the agent idling (breathing, glancing about, blinking; animated in
 //                          CSS from Agents/animations/idle.ts) on a white rounded tile with a light grey border
-//   apps/app/client/public/  the demo app's icons, on the same white tile: favicon.svg and favicon.ico (16, 32, 48; the agent
-//                          a little bigger, for the tab), favicon-96x96.png, apple-touch-icon.png (180),
-//                          web-app-manifest-192x192.png and web-app-manifest-512x512.png
+//   apps/app/client/public/  the demo app's icons: favicon.svg, favicon.ico (16, 32, 48), favicon-96x96.png,
+//                          web-app-manifest-192x192.png and web-app-manifest-512x512.png, the same round-fitted agent as
+//                          the website's favicon; apple-touch-icon.png (180) on a white rounded tile
 //
 // and the agent as SVG markup (UPMADE_LOGO_MARKUP, UPMADE_LOGO_VIEWBOX) for the code that draws it inline:
 //   libs/engine/core/src/components/upmade-watermark/upmade-logo.ts   the editor's "upmade.io" watermark
@@ -53,7 +54,7 @@ const GRADIENT = "upmade-logo-pink";
  * The agent in its own 64x64 drawing space; `rim` is the colour of its outlines (ink).
  * `rimClass` marks the outlines with class="rim", so a stylesheet can recolour them (the editor's watermark).
  */
-function agent(rim = INK, { rimClass = false } = {}) {
+function agent(rim = INK, { rimClass = false, hands = true } = {}) {
   const cls = rimClass ? ' class="rim"' : "";
   const hand = ([x, y]) =>
     `<circle${cls} cx="${x}" cy="${y}" r="${HAND_R}" fill="url(#${GRADIENT})" stroke="${rim}" stroke-width="${STROKE.hand}"/>`;
@@ -65,8 +66,7 @@ function agent(rim = INK, { rimClass = false } = {}) {
     `<circle cx="27.2" cy="${EYES_Y + 1.7}" r="1" fill="#FFFFFF"/>`,
     `<circle cx="37.8" cy="${EYES_Y + 1.7}" r="1" fill="#FFFFFF"/>`,
     `</g>`,
-    hand(HANDS.L),
-    hand(HANDS.R),
+    ...(hands ? [hand(HANDS.L), hand(HANDS.R)] : []),
   ].join("");
 }
 
@@ -107,6 +107,21 @@ function tile({ background, rim = INK, rounded, width, border, inner = agent(rim
     `<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="1000" viewBox="0 0 1000 1000">${style}${DEFS}${ground}` +
     `<g transform="translate(${n(tx)} ${n(ty)}) scale(${n(s)})">${inner}</g></svg>`
   );
+}
+
+/**
+ * The favicon: the agent without its hands, as large as it can be while all of it stays inside the circle inscribed in
+ * the icon, since search results (and other places) show favicons in round thumbnails. The viewBox is the square around
+ * the smallest circle that holds the body, rim included: the outline's farthest point from its centre plus half the
+ * rim (the outline is straight segments, so its farthest points are vertices). Transparent around the agent.
+ */
+function favicon() {
+  const pts = [...OUTLINE.matchAll(/(-?[\d.]+)[ ,](-?[\d.]+)/g)].map((m) => [+m[1], +m[2]]);
+  const xs = pts.map((p) => p[0]), ys = pts.map((p) => p[1]);
+  const cx = (Math.min(...xs) + Math.max(...xs)) / 2, cy = (Math.min(...ys) + Math.max(...ys)) / 2;
+  const r = Math.max(...pts.map(([x, y]) => Math.hypot(x - cx, y - cy))) + STROKE.body / 2 + 0.05;
+  const vb = [cx - r, cy - r, 2 * r, 2 * r].map(n).join(" ");
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="1000" viewBox="${vb}">${DEFS}${agent(INK, { hands: false })}</svg>`;
 }
 
 // ---- the editor's watermark: the agent still, with groups its component animates now and then ----
@@ -267,7 +282,7 @@ function opaquePng(svg, width, background) {
 }
 
 const files = {
-  "img/favicon.svg": tile({ background: "#ffffff", rounded: true, width: 820 }),
+  "img/favicon.svg": favicon(),
   "img/logo.svg": bare(INK),
 };
 for (const [name, svg] of Object.entries(files)) writeFileSync(join(STATIC, name), svg + "\n");
@@ -285,20 +300,18 @@ writeFileSync(
 // the README badge: the agent idling, animated
 writeFileSync(join(REPO, "logo.svg"), tile({ background: "#ffffff", width: 700, border: "#ededed", ...idleAgent() }) + "\n");
 
-// the demo app: the same white rounded tile as the website's favicon
-const light = { background: "#ffffff", rounded: true };
-const appTab = tile({ ...light, width: 860 });
-writeFileSync(join(APP, "favicon.svg"), appTab + "\n");
-writeFileSync(join(APP, "favicon.ico"), ico([16, 32, 48].map((size) => ({ size, data: png(appTab, size) }))));
-const appTile = tile({ ...light, width: 760 });
+// the demo app: the website's favicon; the apple-touch-icon (opaque on iOS) on a white rounded tile
+const appIcon = files["img/favicon.svg"];
+writeFileSync(join(APP, "favicon.svg"), appIcon + "\n");
+writeFileSync(join(APP, "favicon.ico"), ico([16, 32, 48].map((size) => ({ size, data: png(appIcon, size) }))));
 for (const [name, size] of [
   ["favicon-96x96.png", 96],
-  ["apple-touch-icon.png", 180],
   ["web-app-manifest-192x192.png", 192],
   ["web-app-manifest-512x512.png", 512],
 ]) {
-  writeFileSync(join(APP, name), png(appTile, size));
+  writeFileSync(join(APP, name), png(appIcon, size));
 }
+writeFileSync(join(APP, "apple-touch-icon.png"), png(tile({ background: "#ffffff", rounded: true, width: 760 }), 180));
 
 // The agent as markup for code that draws it inline: the editor's watermark (libs/engine) and the website footer.
 // Its outlines carry class="rim" and are ink by default; the watermark recolours them with the theme's logoColor.
