@@ -1,11 +1,12 @@
 import { themes as prismThemes } from "prism-react-renderer";
 import fs from "node:fs";
 import nodePath from "node:path";
-import type { Config } from "@docusaurus/types";
+import type { Config, LoadContext } from "@docusaurus/types";
 import type * as Preset from "@docusaurus/preset-classic";
 import type { PluginOptions as LlmsPluginOptions } from "docusaurus-plugin-llms";
 // The origins come from the environment (see site-urls.mjs), so the site can be built for another domain.
 import { APP_URL, SITE_URL } from "./site-urls.mjs";
+import { optimizeCriticalPath } from "./scripts/critical-path.mjs";
 import { REPO_URL, SOCIAL_LINKS } from "./src/components/Brand/links";
 
 const SITE_BASE_URL = process.env.Docusaurus_BASE_URL || "/";
@@ -69,7 +70,10 @@ const config: Config = {
     appUrl: APP_URL,
     copyrightYear: COPYRIGHT_YEAR,
   },
-  clientModules: [require.resolve("./src/clientModules/pageTransition.ts")],
+  clientModules: [
+    require.resolve("./src/clientModules/pageTransition.ts"),
+    require.resolve("./src/clientModules/prefetchSharedChunks.ts"),
+  ],
   themes: ["@docusaurus/theme-mermaid"],
 
   presets: [
@@ -92,6 +96,7 @@ const config: Config = {
         theme: {
           customCss: [
             require.resolve("./src/css/theming.css"),
+            require.resolve("./src/css/fonts.css"),
             require.resolve("./src/css/typography.css"),
             require.resolve("./src/css/header.css"),
             require.resolve("./src/css/navbar.css"),
@@ -191,6 +196,29 @@ const config: Config = {
         },
       };
     },
+    function deferPrism(context: LoadContext) {
+      // theme-classic's client module prism-include-languages imports Prism (prism-react-renderer and its grammars,
+      // about 110 KB minified) only to register themeConfig.prism.additionalLanguages, which put Prism in main.js, the
+      // bundle every page loads. With no additional languages it registers nothing, so it is swapped for an empty
+      // module, and Prism is only loaded with the pages that show code (CodeBlock imports it). Once languages are
+      // added, this does nothing: they are registered as Docusaurus does it.
+      const { prism } = context.siteConfig.themeConfig as Preset.ThemeConfig;
+      const languages = prism?.additionalLanguages?.length ?? 0;
+      return {
+        name: "defer-prism",
+        configureWebpack(_config, _isServer, { currentBundler }) {
+          if (languages > 0) return {};
+          return {
+            plugins: [
+              new currentBundler.instance.NormalModuleReplacementPlugin(
+                /[\\/]@docusaurus[\\/]theme-classic[\\/]lib[\\/]prism-include-languages(\.js)?$/,
+                require.resolve("./src/utils/emptyModule.ts"),
+              ),
+            ],
+          };
+        },
+      };
+    },
     function robotsTxt() {
       // Generated instead of static, so its sitemap URL follows SITE_URL.
       return {
@@ -203,34 +231,44 @@ const config: Config = {
         },
       };
     },
-    function preloadCriticalFonts() {
-      // Fonts are only discovered after styles.css is parsed, so preload the
-      // above-the-fold ones to fetch them in parallel with the stylesheet.
-      // Their hashed file names are only known after bundling.
-      const fontPrefixes = ["inter-latin-wght-normal-", "jetbrains-mono-latin-wght-normal-"];
+    function criticalPath() {
+      // Inlines each page's critical CSS and loads the stylesheet without blocking the first paint, and preloads the
+      // fonts above the fold (scripts/critical-path.mjs). One plugin for both: postBuild hooks run concurrently, so two
+      // that rewrite the same HTML files would race.
       return {
-        name: "preload-critical-fonts",
-        async postBuild({ outDir, baseUrl }) {
-          const fontsDir = nodePath.join(outDir, "assets", "fonts");
-          const fontFiles = fs.readdirSync(fontsDir);
-          const preloadTags = fontPrefixes
-            .map((prefix) => {
-              const file = fontFiles.find((name) => name.startsWith(prefix) && name.endsWith(".woff2"));
-              if (!file) throw new Error(`Missing font to preload: ${prefix}*.woff2`);
-              return `<link rel="preload" href="${baseUrl}assets/fonts/${file}" as="font" type="font/woff2" crossorigin>`;
-            })
-            .join("");
-
-          const htmlFiles = fs
-            .readdirSync(outDir, { recursive: true, encoding: "utf8" })
-            .filter((file) => file.endsWith(".html"));
-          for (const file of htmlFiles) {
-            const filePath = nodePath.join(outDir, file);
-            const html = fs.readFileSync(filePath, "utf8");
-            const stylesheet = html.search(/<link rel="?stylesheet"?/);
-            if (stylesheet === -1) continue;
-            fs.writeFileSync(filePath, html.slice(0, stylesheet) + preloadTags + html.slice(stylesheet));
-          }
+        name: "critical-path",
+        async postBuild({ outDir, baseUrl, siteConfig }) {
+          const { colorMode } = siteConfig.themeConfig as Preset.ThemeConfig;
+          await optimizeCriticalPath({ outDir, baseUrl, colorMode: colorMode?.defaultMode });
+        },
+      };
+    },
+    function landingChunk() {
+      // The two landing pages (/ and /agentic) are built from the same kit and agents (about 190 KB). Docusaurus only
+      // shares modules that half of all pages use, so each page's chunk had its own copy, and / prefetches /agentic's.
+      // They share two chunks instead: the agents (also used by /agent, the agents' preview page) and the kit.
+      // src/clientModules/prefetchSharedChunks.ts prefetches them on the other pages, by these names.
+      const shared = (name: string, test: RegExp) => ({
+        name,
+        test,
+        chunks: "async" as const,
+        minChunks: 2,
+        priority: 30,
+      });
+      return {
+        name: "landing-chunk",
+        configureWebpack(_config, isServer) {
+          if (isServer) return {};
+          return {
+            optimization: {
+              splitChunks: {
+                cacheGroups: {
+                  agents: shared("agents", /[\\/]src[\\/]components[\\/]Agents[\\/].*\.[jt]sx?$/),
+                  landing: shared("landing", /[\\/]src[\\/]components[\\/]LandingPage[\\/].*\.[jt]sx?$/),
+                },
+              },
+            },
+          };
         },
       };
     },

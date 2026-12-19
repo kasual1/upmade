@@ -1,4 +1,4 @@
-import type { AgentAnimation } from "../Agents";
+import type { AgentAnimation } from "../Agents/types";
 
 /**
  * The logo agent's hello, played once as the landing pages' floating navbar slides in (CloudPop): timed from the
