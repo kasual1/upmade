@@ -173,8 +173,8 @@ html.blog-list-page article > footer > .col {
   text-align: left !important;
 }
 
-/* "Read more": the landing pages' light button, with an arrow */
-html.plugin-blog article a[aria-label^="Read more about "] {
+/* "Read more": the landing pages' light button, with an arrow (src/theme/BlogPostItem/Footer/ReadMoreLink) */
+html.plugin-blog article a.blog-read-more {
   display: inline-flex;
   align-items: center;
   gap: 8px;
@@ -189,15 +189,18 @@ html.plugin-blog article a[aria-label^="Read more about "] {
   transition: background-color 0.15s;
 }
 
-html.plugin-blog article a[aria-label^="Read more about "]::after {
+/* The link's text is its accessible name ("Read more about <title>"): the arrow is decoration, with empty alt text,
+   so screen readers don't read it out. Browsers without alt text for generated content keep the first line. */
+html.plugin-blog article a.blog-read-more::after {
   content: "→";
+  content: "→" / "";
 }
 
-html.plugin-blog article a[aria-label^="Read more about "] b {
+html.plugin-blog article a.blog-read-more b {
   font-weight: inherit;
 }
 
-html.plugin-blog article a[aria-label^="Read more about "]:hover {
+html.plugin-blog article a.blog-read-more:hover {
   background: var(--lp-chip-h);
 }
 
@@ -503,7 +506,7 @@ html.blog-post-page .table-of-contents ul .table-of-contents__link--active::befo
 
 @media (prefers-reduced-motion: reduce) {
   html.plugin-blog article header h2 a,
-  html.plugin-blog article a[aria-label^="Read more about "],
+  html.plugin-blog article a.blog-read-more,
   html.plugin-blog .pagination-nav__link,
   html.blog-post-page article .markdown a {
     transition: none;

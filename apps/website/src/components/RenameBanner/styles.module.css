@@ -48,6 +48,19 @@
   opacity: 0.8;
 }
 
+/* The rest of the link text ("about the rename …"): read by search engines and screen readers, not shown. */
+.srOnly {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: 0;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  /* not copied with the visible text around it ("Read moreabout …") */
+  user-select: none;
+}
+
 /* The banner is Docusaurus' announcement bar (src/theme/AnnouncementBar). Its one-line height, so the docs sidebar
    (which reserves the bar's height while the page is scrolled to the top) matches it. `html:root` outranks the
    theme's own 30px default. */

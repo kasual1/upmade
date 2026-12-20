@@ -47,3 +47,6 @@ jobs:
 
       - name: Validate landing chunks
         run: npm run test:chunks -w apps/website
+
+      - name: Validate link text
+        run: npm run test:link-text -w apps/website

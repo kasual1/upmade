@@ -75,6 +75,10 @@ yarn build
 
 This command generates static content into the `build` directory and can be served using any static contents hosting service.
 
+## Link text
+
+Every link's text says where it goes. Lighthouse's SEO audit "Links do not have descriptive text" fails on text such as "Read more", "here" or a bare URL, and it reads the text, not an `aria-label`. Where the design shows only "Read more", the rest of the text follows in a visually hidden span (WCAG technique C7), which is also what screen readers read: the announcement bar (`src/components/RenameBanner`) and the blog list (`src/theme/BlogPostItem/Footer/ReadMoreLink`, styled by its `blog-read-more` class in `src/css/blog.css`). `npm run test:link-text` checks every page of a build with Lighthouse's rule (`tests/support/linkText.ts`, itself tested in `npm test`); CI runs it after the build.
+
 ## Blog thumbnails
 
 Every blog post gets a generated thumbnail (a blurred, squeegee-style painting rendered in resolution steps of dithered pixels). `npm run thumbnails` renders `static/img/blog/<slug>.png` for each post and adds `image: /img/blog/<slug>.png` to its front matter, which Docusaurus uses as the post's `og:image`. It also runs automatically before `npm run build`.
