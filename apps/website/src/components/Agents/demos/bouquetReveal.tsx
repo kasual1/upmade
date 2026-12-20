@@ -1,6 +1,6 @@
 import Agent from "../Agent";
 import Bouquet from "../props/Bouquet";
-import { bouquetReveal } from "../animations";
+import { bouquetReveal } from "../animations/bouquetReveal";
 import type { DemoProps } from "./types";
 
 export const label = "Bouquet";

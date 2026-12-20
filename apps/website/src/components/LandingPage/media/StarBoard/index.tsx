@@ -2,7 +2,7 @@ import { useEffect, useRef, type CSSProperties, type ReactNode } from "react";
 import { useInView } from "../../hooks/useInView";
 import { useReducedMotion } from "../../hooks/useReducedMotion";
 import ScaledStage from "../../primitives/ScaledStage";
-import type { MediaComponentProps } from "../registry";
+import type { MediaComponentProps } from "../manifest";
 import {
   DRIFT_MS,
   GLASSES_ON_MAX_S,

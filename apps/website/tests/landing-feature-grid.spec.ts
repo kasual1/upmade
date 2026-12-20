@@ -7,6 +7,7 @@ import { LANDING_AGENTS } from "../src/components/LandingPage/agents";
 import type { FeatureGridSection } from "../src/components/LandingPage/types";
 import { FEATURES } from "../src/content/landing/features";
 import { AGENTIC_FEATURES } from "../src/content/landing/agentic-features";
+import { withKit } from "./support/landingKit";
 
 // SectionIntro pulls in Button → LinkTo → @docusaurus/* (not resolvable under vitest); the grid only uses its
 // visually hidden h2, so stand in for it with that
@@ -20,7 +21,7 @@ vi.mock("../src/components/LandingPage/primitives/SectionIntro", async () => {
 const config: FeatureGridSection = { type: "featureGrid", id: "features", srHeading: "Features", items: FEATURES };
 
 function render(cfg: FeatureGridSection = config): Document {
-  const html = renderToString(createElement(FeatureGrid, { config: cfg }));
+  const html = renderToString(withKit(createElement(FeatureGrid, { config: cfg })));
   return new DOMParser().parseFromString(html, "text/html");
 }
 

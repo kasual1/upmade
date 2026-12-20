@@ -1,8 +1,8 @@
-import type { ComponentType, ReactNode } from "react";
+import type { ReactNode } from "react";
 import clsx from "clsx";
 import { useSectionSignal } from "../../hooks/useSectionSignal";
-import { MEDIA, type MediaComponentProps, type MediaEntry } from "../../media/registry";
-import type { MediaKey } from "../../media/manifest";
+import { useKitComponent } from "../../kit";
+import { MEDIA_MANIFEST, type MediaManifestEntry } from "../../media/manifest";
 import MediaFrame, { type FrameGutter } from "../../primitives/MediaFrame";
 import SectionIntro from "../../primitives/SectionIntro";
 import SectionShell from "../../primitives/SectionShell";
@@ -30,8 +30,9 @@ const WINDOW_GUTTER: Pick<FrameGutter, "bottom" | "bottomPhone"> = { bottom: 34,
 export default function Showcase({ config }: { config: ShowcaseSection }): ReactNode {
   const { id, heading, body, cta, reversed, media, cornerAgent } = config;
   const signal = useSectionSignal();
-  const entry: MediaEntry<MediaKey> = MEDIA[media.key] as MediaEntry<MediaKey>;
-  const Media = entry.Component as ComponentType<MediaComponentProps<MediaKey>>;
+  // the component from the page's kit (kit.ts), what to frame it in from the manifest
+  const Media = useKitComponent("media", media.key);
+  const entry: MediaManifestEntry = MEDIA_MANIFEST[media.key];
 
   return (
     <SectionShell id={id} type="showcase" innerClassName={clsx(styles.grid, reversed && styles.reversed)}>

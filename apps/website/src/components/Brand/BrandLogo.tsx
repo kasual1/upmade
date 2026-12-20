@@ -1,7 +1,10 @@
 import { useState, type CSSProperties } from "react";
 import clsx from "clsx";
 import Link from "@docusaurus/Link";
-import { Agent, idle } from "../Agents";
+// Imported from their own modules, not the Agents barrel: the logo is in every page's navbar or footer, so whatever
+// it imports lands in the bundle every page loads, and the barrel would bring every animation along.
+import Agent from "../Agents/Agent";
+import { idle } from "../Agents/animations/idle";
 import CloudPop from "./CloudPop";
 import { logoWave } from "./logoWave";
 import styles from "./BrandLogo.module.css";

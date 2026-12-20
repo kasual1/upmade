@@ -13,6 +13,9 @@ import {
   sessionTimes,
 } from "../src/components/LandingPage/media/SkillTerminal/session";
 import { SKILL_INSTALL_COMMAND } from "../src/components/Brand/links";
+import { MEDIA_MANIFEST } from "../src/components/LandingPage/media/manifest";
+import type { LandingKit } from "../src/components/LandingPage/kit";
+import { DEMOS, withKit } from "./support/landingKit";
 
 const N = SKILL_INSTALL_COMMAND.length;
 
@@ -73,7 +76,14 @@ describe("the skill terminal's session (session.ts)", () => {
 });
 
 describe("<SkillTerminal> on the server", () => {
-  const html = renderToString(createElement(SkillTerminal, { props: { command: SKILL_INSTALL_COMMAND }, subscribe: () => () => {} }));
+  // under a kit with just the agents its manifest entry lists: an agent it renders but does not list throws here
+  const kit: LandingKit = {
+    name: "the skill terminal's manifest agents",
+    sections: {},
+    media: {},
+    agents: Object.fromEntries(MEDIA_MANIFEST.skillTerminal.agents.map((key) => [key, DEMOS.get(key)])),
+  };
+  const html = renderToString(withKit(createElement(SkillTerminal, { props: { command: SKILL_INSTALL_COMMAND }, subscribe: () => () => {} }), kit));
 
   it("renders the finished session, decorative, with the command for screen readers", () => {
     expect(html).toContain('aria-hidden="true"');

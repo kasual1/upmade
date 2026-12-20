@@ -48,11 +48,19 @@ function smil(values: string, keyTimes: string, keySplines: string) {
   const vs = values.split(";").map((v) => v.trim().split(/[\s,]+/).map(Number));
   const ts = keyTimes.split(";").map((k) => Number(k) * D);
   const es = keySplines.split(";").map((s) => bezier(...(s.trim().split(/\s+/).map(Number) as [number, number, number, number])));
-  const f = (t: number): number[] => {
+  const value = (t: number): number[] => {
     let n = 1;
     while (n < ts.length - 1 && t > ts[n]) n++;
     const u = es[n - 1](Math.min(1, Math.max(0, (t - ts[n - 1]) / (ts[n] - ts[n - 1]))));
     return vs[n - 1].map((a, k) => a + (vs[n][k] - a) * u);
+  };
+  // the tracks below sample the same channels at the same moments many times over, so each value is worked out once
+  // (and only read after: nothing changes the lists returned)
+  const seen = new Map<number, number[]>();
+  const f = (t: number): number[] => {
+    let v = seen.get(t);
+    if (!v) seen.set(t, (v = value(t)));
+    return v;
   };
   return Object.assign(f, { keys: ts });
 }

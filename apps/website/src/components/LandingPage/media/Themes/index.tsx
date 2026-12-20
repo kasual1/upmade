@@ -2,7 +2,7 @@ import { useEffect, useRef, type CSSProperties, type ReactNode } from "react";
 import { observeInView } from "../../hooks/useInView";
 import { useReducedMotion } from "../../hooks/useReducedMotion";
 import ScaledStage from "../../primitives/ScaledStage";
-import type { MediaComponentProps } from "../registry";
+import type { MediaComponentProps } from "../manifest";
 import { createThemeClock } from "./clock";
 import { STAGE_H, STAGE_W, THEMES, themeVars } from "./themes";
 import styles from "./styles.module.css";

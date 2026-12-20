@@ -1,7 +1,7 @@
 /* The landing footer of the Infinite landing page design (.foot, .foot-card, .foot-brand, .foot-logo, .foot-cols,
    .foot-col, .foot-meta; L517-524 and their CSS). It sits outside <main data-lp-page>, so it resets the site's
-   global type rules itself (typography.css sizes and colours p and h3; Infima colours and underlines links and gives
-   lists margins): every rule here is a class, which beats those element selectors. */
+   global type rules itself (typography.css sizes p, h2 and h3 and colours p; Infima colours and underlines links and
+   gives lists margins): every rule here is a class, which beats those element selectors. */
 
 .foot {
   border-top: 1px solid var(--lp-divider);

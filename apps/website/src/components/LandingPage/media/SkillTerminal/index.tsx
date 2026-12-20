@@ -3,7 +3,7 @@ import clsx from "clsx";
 import AgentSlot from "../../primitives/AgentSlot";
 import { useInView } from "../../hooks/useInView";
 import { useReducedMotion } from "../../hooks/useReducedMotion";
-import type { MediaComponentProps } from "../registry";
+import type { MediaComponentProps } from "../manifest";
 import { finalState, nextChangeAt, sessionAt, sessionScale, sessionTimes, type SessionState } from "./session";
 import styles from "./styles.module.css";
 

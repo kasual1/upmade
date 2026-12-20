@@ -1,6 +1,7 @@
 import { useEffect, useState, type CSSProperties, type ReactNode } from "react";
 import clsx from "clsx";
 import { LANDING_AGENTS, reachPadding, type AgentEventName, type AgentKey } from "../../agents";
+import { useKitComponent } from "../../kit";
 import styles from "./styles.module.css";
 
 export interface AgentSlotProps<K extends AgentKey = AgentKey> {
@@ -37,21 +38,24 @@ export interface AgentSlotProps<K extends AgentKey = AgentKey> {
 const NOSCRIPT_REVEAL = `.${styles.pending}{visibility:visible!important}`;
 
 /**
- * Renders a landing agent by key: the existing /agent demo, as it is, in a `position: relative` box marked with
- * `data-agent-slot` and `data-agent`.
+ * Renders a landing agent by key: the existing /agent demo, as it is (from the page's kit, kit.ts), in a
+ * `position: relative` box marked with `data-agent-slot` and `data-agent`.
  *
  * - The slot gives the demo a class that makes it fill the slot, and the caller sizes the slot. `onEvent`, `start`
  *   and `rate` go to the demo as they are (the demos that pair with a section forward them to their <Agent>).
  * - Composite agents (several stacked <Agent>s, and devices) are hidden until mounted, so the server-rendered layers
  *   never flash misaligned; a <noscript> rule shows them when scripts are off.
- * - `clientOnly` agents (agents.ts) render nothing inside the box until mounted, because their server HTML cannot
- *   hydrate; the box keeps its size, so nothing shifts.
+ * - `clientOnly` agents (agents.ts) render nothing inside the box until mounted; the box keeps its size, so nothing
+ *   shifts.
  * - Decorative unless labelled: `aria-hidden` on the slot, or, with a label, `role="img"` with that label and the
  *   demo itself hidden from assistive technology (the demos set labels of their own, which would otherwise win or
  *   be read twice; the toolCycle demo's changes with every tool).
  */
 export default function AgentSlot<K extends AgentKey>({ agent, label, className, style, reach, onEvent, start, rate }: AgentSlotProps<K>): ReactNode {
   const entry = LANDING_AGENTS[agent];
+  // the demo from the page's kit (kit.ts), looked up before anything else, so a missing one fails the server render
+  // even for a client-only agent
+  const Component = useKitComponent("agents", agent);
   const composite = "composite" in entry && entry.composite === true;
   const [mounted, setMounted] = useState(false);
   useEffect(() => setMounted(true), []);
@@ -60,7 +64,6 @@ export default function AgentSlot<K extends AgentKey>({ agent, label, className,
   const pending = composite && !mounted && !clientOnly;
   const showDemo = mounted || !clientOnly;
   const name = label === true ? entry.label : label;
-  const { Component } = entry;
   return (
     <div
       className={clsx(styles.slot, className)}

@@ -8,7 +8,7 @@
  *   them (`${id}-heading`, the FAQ's `${id}-q-${i}` / `${id}-a-${i}`): no two collide across the page
  * - exactly one visible hero (the page's only h1)
  * - every agent key (hero agent, feature agents, corner agents) is in LandingPage/agents.ts
- * - every media key is in the media registry
+ * - every media key is in media/manifest.ts
  * - every docs link with a path names a page that exists for React, Vue and Angular (with `ctx.docsExists`)
  * - a showcase's corner agent emits at least one event its media `listens` to (media/manifest.ts), when the media
  *   listens to any: the pairing would otherwise never fire (agents.ts AGENT_EVENTS)
@@ -16,6 +16,7 @@
  *   `tool:*` event for: the others could never be selected by the agent, nor jumped to
  */
 import { AGENT_EVENTS, LANDING_AGENTS } from "./agents";
+import { agentRefs } from "./configRefs";
 import { MEDIA_MANIFEST } from "./media/manifest";
 import type { Framework } from "../../utils/frameworkPreference";
 import type { LandingPageConfig, LinkRef, SectionConfig } from "./types";
@@ -44,26 +45,6 @@ export function derivedIds(section: SectionConfig): string[] {
     section.items.forEach((_, i) => ids.push(`${section.id}-q-${i}`, `${section.id}-a-${i}`));
   }
   return ids;
-}
-
-/** The agent keys a section uses, with where (for messages). */
-function agentRefs(section: SectionConfig): Array<{ key: string; where: string }> {
-  switch (section.type) {
-    case "hero":
-      return [{ key: section.agent.key, where: "agent" }];
-    case "agentHero":
-      return [
-        { key: section.crew.center.key, where: "crew.center" },
-        ...section.crew.friends.map((a, i) => ({ key: a.key, where: `crew.friends[${i}]` })),
-        ...section.crew.back.map((a, i) => ({ key: a.key, where: `crew.back[${i}]` })),
-      ];
-    case "featureGrid":
-      return section.items.map((item, i) => ({ key: item.agent.key, where: `items[${i}].agent` }));
-    case "showcase":
-      return section.cornerAgent ? [{ key: section.cornerAgent.key, where: "cornerAgent" }] : [];
-    case "faq":
-      return [];
-  }
 }
 
 const LINK_KINDS = new Set(["docs", "app", "route", "external"]);
@@ -120,7 +101,7 @@ export function validateLandingConfig(config: LandingPageConfig, ctx: ValidateCo
       }
     }
     if (section.type === "showcase" && !mediaKeys.has(section.media.key)) {
-      errors.push(`${owner}: media "${section.media.key}" is not in the media registry`);
+      errors.push(`${owner}: media "${section.media.key}" is not in media/manifest.ts`);
     }
 
     // agent ↔ media pairings (plan §3.5)

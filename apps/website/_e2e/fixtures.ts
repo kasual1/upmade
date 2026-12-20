@@ -15,6 +15,8 @@ export const PAGES = {
   docs: '/docs/react/getting-started/quick-start/',
   docsVue: '/docs/vue/fundamentals/objects/',
   docsAngular: '/docs/angular/customization/themes/',
+  // the preview of every agent demo (not linked from the site); the smoke test catches a demo that breaks hydration
+  agentPreview: '/agent/',
 } as const;
 
 const STUB_BODIES: Record<string, { contentType: string; body: string }> = {

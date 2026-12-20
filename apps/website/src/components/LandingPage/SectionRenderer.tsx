@@ -1,5 +1,5 @@
-import { Component, type ErrorInfo, type ReactNode } from "react";
-import { SECTIONS, type SectionComponent } from "./registry";
+import { Component, useContext, type ErrorInfo, type ReactNode } from "react";
+import { kitComponent, LandingKitContext } from "./kit";
 import type { SectionConfig } from "./types";
 
 /**
@@ -22,14 +22,15 @@ export class SectionErrorBoundary extends Component<{ id: string; children: Reac
   }
 }
 
-/** Renders a page's visible sections in config order, each by its type's component from SECTIONS. */
+/** Renders a page's visible sections in config order, each by its type's component from the page's kit (kit.ts). */
 export default function SectionRenderer({ sections }: { sections: readonly SectionConfig[] }): ReactNode {
+  const kit = useContext(LandingKitContext);
   return (
     <>
       {sections
         .filter((section) => !section.hidden)
         .map((section) => {
-          const C = SECTIONS[section.type] as SectionComponent<typeof section.type>;
+          const C = kitComponent(kit, "sections", section.type);
           return (
             <SectionErrorBoundary key={section.id} id={section.id}>
               <C config={section as never} />

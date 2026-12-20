@@ -44,3 +44,12 @@ jobs:
 
       - name: Validate internal URLs
         run: npm run test:urls -w apps/website
+
+      - name: Validate landing chunks
+        run: npm run test:chunks -w apps/website
+
+      - name: Validate link text
+        run: npm run test:link-text -w apps/website
+
+      - name: Validate heading order
+        run: npm run test:headings -w apps/website
