@@ -1,52 +1,31 @@
-import { readdirSync } from "node:fs";
-import { fileURLToPath } from "node:url";
-import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { createElement } from "react";
 import { renderToString } from "react-dom/server";
 import AgentSlot from "../src/components/LandingPage/primitives/AgentSlot";
 import { AGENT_EVENTS, LANDING_AGENTS, reachInsets, reachPadding, type AgentKey } from "../src/components/LandingPage/agents";
+import { kitNeeds, type LandingKit } from "../src/components/LandingPage/kit";
 import * as animations from "../src/components/Agents/animations";
 import type { AgentAnimation } from "../src/components/Agents/types";
-import type { DemoEntry } from "../src/components/Agents/demos/types";
+import { infinitePage } from "../src/content/landing/infinite";
+import { agenticPage } from "../src/content/landing/agentic";
+import { DEMOS, withKit } from "./support/landingKit";
 
 /**
  * The landing page uses the /agent demos as they are (plan §0); the agents stream owns them. These tests make a
- * rename or removal there fail here, at once, instead of on the page.
+ * rename or removal there fail here, at once, instead of on the page. The pages' kits (LandingPage/kits) map each key
+ * to its demo: tests/landing-kits.spec.ts.
  */
-const DEMOS_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../src/components/Agents/demos");
-
-type DemoModule = { default?: DemoEntry["Demo"]; demos?: DemoEntry[] };
-
-/** Every /agent demo by key, found as src/pages/agent.tsx finds them: each file in demos/ but types.ts. */
-async function loadDemos(): Promise<Map<string, DemoEntry["Demo"]>> {
-  const files = readdirSync(DEMOS_DIR).filter((f) => /^(?!types)[\w-]+\.tsx$/.test(f));
-  const found = new Map<string, DemoEntry["Demo"]>();
-  for (const file of files) {
-    const mod = (await import(path.join(DEMOS_DIR, file))) as DemoModule;
-    if (mod.demos) mod.demos.forEach((d) => found.set(d.key, d.Demo));
-    else if (mod.default) found.set(file.replace(/\.tsx$/, ""), mod.default);
-  }
-  return found;
-}
-
 const KEYS = Object.keys(LANDING_AGENTS) as AgentKey[];
 
 describe("LANDING_AGENTS", () => {
-  it("has a component for every key", () => {
-    for (const key of KEYS) expect(typeof LANDING_AGENTS[key].Component, key).toBe("function");
+  it("names an /agent demo with every key", () => {
+    for (const key of KEYS) expect(DEMOS.has(key), `no /agent demo "${key}" in Agents/demos (renamed or removed?)`).toBe(true);
   });
 
-  it("maps every key to the /agent demo of the same key", async () => {
-    const demos = await loadDemos();
-    for (const key of KEYS) {
-      expect(demos.has(key), `no /agent demo "${key}" in Agents/demos (renamed or removed?)`).toBe(true);
-      expect(LANDING_AGENTS[key].Component, `"${key}" is not the /agent demo of that key`).toBe(demos.get(key));
-    }
-  });
-
-  it("includes every agent the landing page needs", () => {
-    const needed = ["toolCycle", "squircle", "key", "handoff", "shapeShift", "controlPanel", "devices", "book", "juggler", "frameworkSign", "cyclingGlasses"];
+  it("includes every agent the landing pages render", () => {
+    const needed = [infinitePage, agenticPage].flatMap((page) => kitNeeds(page).filter((n) => n.part === "agents").map((n) => n.key));
+    expect(needed).toContain("toolCycle");
+    expect(needed).toContain("squircle");
     for (const key of needed) expect(KEYS, key).toContain(key);
   });
 
@@ -62,6 +41,16 @@ describe("LANDING_AGENTS", () => {
         expect(Number.isFinite(reach[side]) && reach[side] >= 0, `${key}.${side}`).toBe(true);
       }
     }
+  });
+});
+
+describe("/agent demos (server render)", () => {
+  // The build's HTML minifier rewrites the text of a <style> ([data-part="body"] -> [data-part=body]), so a demo that
+  // renders one no longer matches its server HTML, and React fails to hydrate the page (error #418 on /agent). Demos
+  // style themselves with inline styles or a CSS module (Agents/demos/stacked.module.css) instead.
+  it("render no <style> tag", () => {
+    expect(DEMOS.size).toBeGreaterThan(0);
+    for (const [key, Demo] of DEMOS) expect(renderToString(createElement(Demo, { className: "size" })), key).not.toMatch(/<style[\s>]/);
   });
 });
 
@@ -93,7 +82,7 @@ describe("AGENT_EVENTS", () => {
 });
 
 describe("AgentSlot (server render)", () => {
-  const html = (props: Parameters<typeof AgentSlot>[0]) => renderToString(createElement(AgentSlot, props));
+  const html = (props: Parameters<typeof AgentSlot>[0], kit?: LandingKit) => renderToString(withKit(createElement(AgentSlot, props), kit));
 
   it("marks the box and hides a decorative agent from assistive technology", () => {
     const out = html({ agent: "key", className: "size" });
@@ -118,13 +107,12 @@ describe("AgentSlot (server render)", () => {
     }
   });
 
-  it("leaves client-only agents out of the server HTML (their <style> cannot hydrate after minification)", () => {
+  it("leaves client-only agents out of the server HTML", () => {
     for (const agent of ["handoff", "shapeShift"] as const) {
       expect(LANDING_AGENTS[agent].clientOnly, agent).toBe(true);
       const out = html({ agent, className: "size" });
       expect(out, agent).toMatch(/^<div class="[^"]*size[^"]*" data-agent-slot="" data-agent="[^"]+" aria-hidden="true"><div class="[^"]*"><\/div><\/div>$/);
       expect(out, agent).not.toContain("<noscript>");
-      expect(out, agent).not.toContain("<style>");
     }
   });
 
@@ -132,5 +120,18 @@ describe("AgentSlot (server render)", () => {
     const i = reachInsets("juggler", 100);
     expect(html({ agent: "juggler", reach: { size: 100 } })).toContain(`style="padding:${i.top}px ${i.right}px ${i.bottom}px ${i.left}px"`);
     expect(html({ agent: "juggler", reach: { size: 100, as: "margin" } })).toContain(`style="margin:${i.top}px`);
+  });
+
+  it("takes its agent from the page's kit, and names the agent when there is none", () => {
+    const Marker = () => createElement("i", { "data-marker": "" });
+    const kit: LandingKit = { name: "test kit", sections: {}, media: {}, agents: { key: Marker } };
+    expect(html({ agent: "key" }, kit)).toContain('<i data-marker="">');
+    expect(() => html({ agent: "book" }, kit)).toThrow('the landing kit test kit has no agent "book": add it to the kit');
+    expect(() => renderToString(createElement(AgentSlot, { agent: "key" }))).toThrow('landing agent "key" was rendered outside a landing page');
+  });
+
+  it("asks the kit for a client-only agent on the server too, though it renders it only once mounted", () => {
+    const kit: LandingKit = { name: "test kit", sections: {}, media: {}, agents: {} };
+    expect(() => html({ agent: "handoff" }, kit)).toThrow('has no agent "handoff"');
   });
 });

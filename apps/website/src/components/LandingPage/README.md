@@ -1,6 +1,7 @@
 # LandingPage: config-driven landing pages
 
-A landing page is a typed, JSX-free config object (`src/content/landing/*.ts`) rendered by `<LandingPage config={…}/>`.
+A landing page is a typed, JSX-free config object (`src/content/landing/*.ts`) rendered by
+`<LandingPage config={…} kit={…}/>`, where the kit holds the components the config renders (see "Kits").
 The "/" page is `src/content/landing/infinite.ts`, rendered by `src/pages/index.tsx` (until the cutover, M9, it was
 previewed at `/landing-next/`). The "/agentic" page is `src/content/landing/agentic.ts`, rendered by
 `src/pages/agentic.tsx` (an `agentHero` section and the `framesDemo`, `skillTerminal` and `themes` media). The plan is
@@ -9,9 +10,14 @@ previewed at `/landing-next/`). The "/agentic" page is `src/content/landing/agen
 ## Layout
 
 ```
-LandingPage.tsx       HtmlClassNameProvider + LandingPageContext + Layout + Head (meta, JSON-LD) + <main data-lp-page>
-SectionRenderer.tsx   renders visible sections in order, each inside a SectionErrorBoundary
-registry.ts           SECTIONS: section type → component (`satisfies`: a missing type fails the typecheck)
+LandingPage.tsx       HtmlClassNameProvider + LandingPageContext + Layout + Head (meta, JSON-LD) + <main data-lp-page>;
+                      checks the kit and provides it (LandingKitContext)
+SectionRenderer.tsx   renders visible sections in order, each inside a SectionErrorBoundary, from the page's kit
+kit.ts                LandingKit, KitFor<typeof page>, the kit check (kitNeeds, missingFromKit, unusedInKit, kitError),
+                      LandingKitContext, useKitComponent
+kits/                 one kit per page: infinite.ts ("/"), agentic.ts ("/agentic"); family.ts (familyDemo)
+pages.ts              LANDING_PAGE_MODULES: the pages that render <LandingPage> (docusaurus.config.ts landingChunk)
+configRefs.ts         agentRefs(section): the agent keys a section config uses (validate.ts and the kit check)
 types.ts              the config types (LinkRef, Cta, AgentRef, the section types, LandingPageConfig)
 context.tsx           LandingPageContext; useLandingPage() is null outside landing pages (theme/Footer reads it)
 validate.ts           validateLandingConfig(cfg, ctx?): string[] (tests + a dev-only console warning)
@@ -19,24 +25,61 @@ links.ts              pure resolveLink(LinkRef, ctx); components use hooks/useRe
 seo.ts                buildFaqJsonLd, buildSoftwareAppJsonLd, jsonLdText
 tokens.css            --lp-* design tokens on html.landing-page, plus resets inside [data-lp-page] (customCss)
 breakpoints.ts        BP = { stack: 960, nowrap: 700, phone: 620 } (mirrors tokens.css)
-agents.ts             agent key → the existing /agent demo + label, reach, composite, clientOnly (M2)
+agents.ts             agent key → label, reach, composite, clientOnly (M2); the demo components come from the kits
 hooks/                usePreferredDocsPath, useHeroNavObserver, useTimeline, useReducedMotion, useInView,
                       useSectionSignal, useResolveLink
 primitives/           AgentSlot, SectionShell, SectionIntro, Button, LinkTo, MediaFrame, ScaledStage, CornerAgent,
                       SegmentedToggle, Toolbar
-sections/             Hero, FeatureGrid, Showcase, Faq
-media/                manifest.ts (props types, listens, frame), registry.ts (MEDIA), DomCanvas, CodeTyper, StarBoard
+sections/             Hero, AgentHero, FeatureGrid, Showcase, Faq
+media/                manifest.ts (props types, listens, frame, agents), DomCanvas, CodeTyper, StarBoard, FramesDemo,
+                      SkillTerminal, Themes
 chrome/LandingFooter  the design footer (rendered by theme/Footer from M8)
 ```
 
 Rules: one CSS module per component (`styles.module.css`), tokens only (no hex in modules or TSX; data such as
 framework colours lives in content files). Everything renders on the server; browser APIs only in effects. Mono text
 uses `data-font="mono"` on the element that holds the text (the global Inter rule skips only elements with the
-attribute, not their children). `src/components/Agents/` is read-only for this work (plan §0): agents are used by key
-through `agents.ts` and `primitives/AgentSlot`.
+attribute, not their children). `src/components/Agents/` is read-only for this work (plan §0, which lists the few
+exceptions): agents are used by key through `primitives/AgentSlot`, which takes the demo from the page's kit.
 
-Pure modules (`types.ts`, `links.ts`, `seo.ts`, `validate.ts`, `agents.ts`, `media/manifest.ts`, `breakpoints.ts`,
-the content files) must not import `@docusaurus/*` or `@site/*`: the vitest specs import them directly.
+Pure modules (`types.ts`, `links.ts`, `seo.ts`, `validate.ts`, `configRefs.ts`, `agents.ts`, `kit.ts` (React aside),
+`pages.ts`, `media/manifest.ts`, `breakpoints.ts`, the content files) must not import `@docusaurus/*` or `@site/*`: the
+vitest specs and `docusaurus.config.ts` import them directly. Only the kits import section, media and demo components:
+anything else that did would put them on every landing page (`tests/landing-kits.spec.ts` fails on such an import).
+
+## Kits
+
+Each page passes its kit to `<LandingPage>`: `kits/infinite.ts` for "/", `kits/agentic.ts` for "/agentic". A kit lists
+the section, media and agent components its page's config renders, and only those, because a kit's imports are what
+its page loads and runs: "/" does not run the agentic hero, the themes or the painter, and "/agentic" does not run the
+toolbar, the code typer or the juggler. (Each page's toggle links to the other, so Docusaurus prefetches the other
+page's chunk once the page is idle, as for any visible link: it is downloaded then, not run, and the switch is
+instant.) What both pages render goes into one shared chunk, `landing` (`docusaurus.config.ts` `landingChunk`;
+`src/clientModules/prefetchSharedChunks.ts` prefetches it on the other pages). Import animations and props by file
+(`../animations/idle`), not through a barrel (`../animations`): a barrel would take everything it re-exports into the
+shared chunk (`tests/landing-kits.spec.ts` fails on it).
+
+- A kit is `{ name, sections, media, agents } satisfies KitFor<typeof page>`: the typecheck flags an entry the config
+  needs that is missing, and one no section uses. Agents are the /agent demos as they are (`Agents/demos/<key>.tsx`;
+  the five family shapes are entries of one file: `familyDemo("squircle")`).
+- `LandingPage` checks the kit on every render, on the server too: if a visible section needs a component the kit
+  lacks, the build (and `npm start`) fails with a message that names it, where the config uses it and what to import.
+  In development it also warns about entries no section uses. A hidden section's components may stay in the kit.
+- A media that renders an agent of its own (not from the config) lists it in its manifest entry's `agents`
+  (`skillTerminal`: the squircle in its banner), so the check asks the kit for it.
+- Rendering a section, media or AgentSlot outside a landing page (in a spec) needs a kit: `withKit` from
+  `tests/support/landingKit.ts`.
+
+## Adding a landing page
+
+1. Write its config in `src/content/landing/<page>.ts` (`as const satisfies LandingPageConfig`).
+2. Write its kit in `kits/<page>.ts` (`satisfies KitFor<typeof <page>Page>`, `name: "LandingPage/kits/<page>.ts"`).
+3. Render `<LandingPage config={…} kit={…} />` from `src/pages/<page>.tsx`, and add that module to
+   `LANDING_PAGE_MODULES` in `pages.ts` (`tests/landing-kits.spec.ts` checks the list). Then what all landing pages
+   render is in `landing`, and what only some of them share in a chunk named after those pages
+   (`landing-agentic+index`), so no page loads what it does not render. `prefetchSharedChunks.ts` prefetches only
+   `landing`.
+4. Add it to `PAGES` in `tests/landing-kits.spec.ts`, and its checks to `_e2e/`.
 
 ## Editing a page
 
@@ -47,9 +90,10 @@ the content files) must not import `@docusaurus/*` or `@site/*`: the vitest spec
 - **Add a section of an existing type** (e.g. a fourth showcase):
   1. Add a config object with a unique slug `id` (element ids derive from it: `${id}-heading`, `${id}-q-${i}`, …).
   2. If it needs new media: create `media/<Name>/` (index.tsx + styles.module.css), add its props to `MediaPropsMap`
-     and its entry (`listens`, `frame`) in `media/manifest.ts`, then one line in `MEDIA` (media/registry.ts).
+     and its entry (`listens`, `frame`, and `agents` if it renders one itself) in `media/manifest.ts`.
   3. Reference agents by `AgentKey` (`agents.ts`).
-  4. Run `../../node_modules/.bin/tsc -p .` (or `npm run typecheck` once fixed) and `npm test`.
+  4. Add the section type, media and agents the page's kit lacks to `kits/<page>.ts` (the build names them).
+  5. Run `../../node_modules/.bin/tsc -p .` (or `npm run typecheck` once fixed) and `npm test`.
 
 Links in a config are `LinkRef`s: `{ kind: "docs", path? }` (the visitor's preferred framework; the quick start
 without a path), `{ kind: "app", path? }`, `{ kind: "route", to }` (baseUrl-aware), `{ kind: "external", href }`.
@@ -59,7 +103,7 @@ without a path), `{ kind: "app", path? }`, `{ kind: "route", to }` (baseUrl-awar
 1. Add an interface to `SectionConfig` in `types.ts`.
 2. Create `sections/<Name>/index.tsx` + `styles.module.css` from the primitives and tokens. Wrap it in `SectionShell`
    (`<section aria-labelledby="${id}-heading">`) with an h2 of id `${id}-heading`.
-3. Add one line to `SECTIONS` in `registry.ts`; the typecheck fails until you do.
+3. Add it to the kit of each page that uses it (`kits/<page>.ts`); the build fails, naming it, until you do.
 4. Add validation rules to `validate.ts` (e.g. the ids it derives, in `derivedIds`) and a case to
    `tests/landing-config.spec.ts`.
 5. Add a Playwright check/screenshot in `_e2e/`.
@@ -71,17 +115,25 @@ without a path), `{ kind: "app", path? }`, `{ kind: "route", to }` (baseUrl-awar
   each rule has a failing fixture.
 - `tests/landing-utils.spec.ts`: `buildFaqJsonLd`, `buildSoftwareAppJsonLd`, `resolveLink`.
 - `tests/landing-agents.spec.ts`: every agent key is a real /agent demo; AgentSlot's server output.
+- `tests/landing-kits.spec.ts`: each kit has exactly what its page renders, with the /agent demos as they are; each page
+  renders on the server with its kit, and fails naming what a kit lacks; the kit check's messages; every media lists the
+  agents it renders itself; `LANDING_PAGE_MODULES` matches `src/pages`; only the kits import section, media and demo
+  components.
+- `tests/landing-chunks.spec.ts` (`npm run test:chunks`, after `npm run build`): from the chunks' source maps, what
+  only one page renders is in that page's chunk alone, what both render is in the `landing` chunk, and `main.js` holds
+  no kit, section, media or demo.
 - `_e2e/landing.e2e.ts`: "/" loads without errors, server-rendered structure, no horizontal overflow, FAQ and toolbar
-  keyboard flows, navbar after the hero, media frames under a minimum font size, in the sitemap. `_e2e/home-baseline`
+  keyboard flows, navbar after the hero, media frames under a minimum font size, in the sitemap, the page toggle to
+  "/agentic" and back with every agent drawn. `_e2e/home-baseline`
   screenshots "/" (update on purpose with `npm run e2e:website:update -- home-baseline`).
 - `tests/landing-output.spec.ts` (`npm run test:landing`, after `npm run build`): "/" in the built HTML (one h1, every
   FAQ answer, unique ids, meta and JSON-LD, the toggle, one footer; no /landing-next/ left).
 
 ## File ownership for the parallel milestones
 
-Each milestone works only in its own folders. The shared files (`types.ts`, `registry.ts`, `media/manifest.ts`,
-`media/registry.ts`, `content/landing/infinite.ts`, `tokens.css`) were finalized in M3; change them only when there
-is no other way, and say so in the milestone's report.
+Each milestone works only in its own folders. The shared files (`types.ts`, the section and media registries, since
+replaced by `kit.ts` and `kits/`, `media/manifest.ts`, `content/landing/infinite.ts`, `tokens.css`) were finalized in
+M3; change them only when there is no other way, and say so in the milestone's report.
 
 | Milestone | Owns |
 |---|---|

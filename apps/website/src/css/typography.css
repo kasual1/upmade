@@ -1,7 +1,4 @@
-@import "@fontsource-variable/inter";
-@import "@fontsource-variable/inter/wght-italic.css";
-@import "@fontsource-variable/jetbrains-mono";
-@import "@fontsource-variable/caveat";
+/* The @font-face rules of Inter and JetBrains Mono are in fonts.css (loaded before this file). */
 
 /* Inter everywhere, except the editor's own buttons and elements that choose their font with `data-font` (see below).
    The data-font exclusion sits in :where() so the selector keeps the specificity of a bare `*:not(upmade-button)`

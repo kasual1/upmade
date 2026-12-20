@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 
 import { useInView } from "../../hooks/useInView";
 import { useReducedMotion } from "../../hooks/useReducedMotion";
 import ScaledStage from "../../primitives/ScaledStage";
-import type { MediaComponentProps } from "../registry";
+import type { MediaComponentProps } from "../manifest";
 import {
   BUTTON,
   FINAL_STATE,

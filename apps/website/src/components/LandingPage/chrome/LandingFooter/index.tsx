@@ -56,7 +56,9 @@ export default function LandingFooter({ tagline = DEFAULT_TAGLINE }: LandingFoot
           <div className={styles.cols}>
             {columns.map((column) => (
               <nav key={column.title} className={styles.col} aria-label={column.title}>
-                <h3 className={styles.heading}>{column.title}</h3>
+                {/* h2: the footer follows a page's h1 or its content's headings, so a deeper level would skip one
+                    on a page with no h2 (a short blog post), which Lighthouse's heading-order audit fails */}
+                <h2 className={styles.heading}>{column.title}</h2>
                 <ul className={styles.list}>
                   {column.links.map((link) => (
                     <li key={`${link.label} ${link.kind === "internal" ? link.to : link.href}`}>

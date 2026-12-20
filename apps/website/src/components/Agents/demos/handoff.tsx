@@ -3,6 +3,7 @@ import Document from "../props/handoff/Document";
 import Hand from "../props/Hand";
 import { handoff, handoffCircle, handoffTriangle } from "../animations/handoff";
 import type { DemoProps } from "./types";
+import stacked from "./stacked.module.css";
 
 export const label = "Realtime collaboration";
 export const order = 80;
@@ -19,18 +20,16 @@ const stageItems = {
  * size on its usual line, the pair centred and reaching past the box on both sides.
  *
  * An <svg> catches the pointer over the whole of its box, so the circle's box (on top) would hide the triangle from
- * the pointer. So the bodies' <svg>s let the pointer through and only
- * their drawn bodies take it (the same as the shape-shift demo).
+ * the pointer. So the bodies' <svg>s let the pointer through and only their drawn bodies take it (stacked.module.css,
+ * the same as the shape-shift demo).
  */
-const BODY_CLASS = "handoff-body";
 const body = { position: "absolute" as const, inset: 0, width: "100%", height: "100%", pointerEvents: "none" as const };
 
 export default function HandoffDemo({ className }: DemoProps) {
   return (
     <div className={className} style={{ position: "relative" }}>
-      <style>{`.${BODY_CLASS} [data-part="body"]{pointer-events:visiblePainted}`}</style>
-      <Agent className={BODY_CLASS} shape="triangle" colour="green" animation={handoffTriangle} style={body} />
-      <Agent className={BODY_CLASS} shape="circle" colour="blue" animation={handoffCircle} style={body} />
+      <Agent className={stacked.bodyTakesPointer} shape="triangle" colour="green" animation={handoffTriangle} style={body} />
+      <Agent className={stacked.bodyTakesPointer} shape="circle" colour="blue" animation={handoffCircle} style={body} />
       <Agent
         shape="circle"
         colour="blue"

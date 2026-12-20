@@ -23,10 +23,14 @@ Where a later section of this plan disagrees with this revision, this revision w
 
 **Exception for M11 (2026-11-25, on request).** Wiring the hook points needs the demos to report their events. So `Agents/` got one small, additive change: `DemoProps` gained optional `onEvent`, `start` and `rate`, which toolCycle, frameworkSign, cyclingGlasses, hatSwap, bouquetReveal and lovestruck forward (after their own state update), and `<Agent>` gained optional `start` (where the loop starts; changing it restarts there) and `rate` (playback speed). With none of them passed, as on `/agent`, nothing changes. Everything else in `Agents/` stays read-only for this effort.
 
+**Exceptions for the kits and the /agent hydration fix (2026-12, on request).** Keep these when the agents stream merges; they change no behaviour:
+- `demos/handoff.tsx` and `demos/shapeShift.tsx` take the class that lets the stacked bodies take the pointer from `demos/stacked.module.css` instead of a `<style>` tag they rendered: the build's HTML minifier rewrote that tag, so `/agent` failed to hydrate (React error #418). `tests/landing-agents.spec.ts` fails on a demo that renders a `<style>`.
+- `demos/family.tsx`, `demos/hatSwap.tsx` and `demos/bouquetReveal.tsx` import their animations by file (`../animations/idle`), not through the `../animations` barrel, which took every animation into the chunk both landing pages share. `tests/landing-kits.spec.ts` fails on a barrel import reachable from a landing page.
+
 **M11 status (2026-11-25): the hook points are wired on `/`** (and generically for every showcase, so `/agentic`'s themes media gets the hat swap's `putOn` too). No change under `Agents/` beyond the exception above.
 
 - Plumbing: `AgentSlot` passes `onEvent`, `start` and `rate` to the demo; `CornerAgent` and `MediaFrame` (`onAgentEvent`) pass `onEvent` on. `Showcase` gives its section signal's `emit` to the corner agent and `subscribe` to the media; emitting stays imperative (no React state; it runs inside the agent's `flushSync`).
-- Sign → code typer: the sign is the clock. Its `flip` comes as the sign is edge-on, halfway through the 500 ms flip, so **250 ms** (not 500) before the next framework's turn (`FLIP_LEAD_MS`, checked against `frameworkSign.events` in `tests/landing-m11.spec.ts`); the typer starts the next snippet then and has no turn timer of its own while the sign drives it. Both only play on screen, but not always together (the agent hangs below the window, and the typer treats the bottom 15% of the screen as off it), so the typer counts every flip, on screen or not, and always shows the sign's framework (the snippets come in the sign's order, `agents.ts` `SIGN_FRAMEWORKS`, tested); on each visit it runs the documented turns as a fallback clock until the sign's first flip, which takes over. Reduced motion: the full React snippet, still (the sign shows React).
+- Sign → code typer: the sign is the clock. Its `flip` comes as the sign is edge-on, halfway through the 500 ms flip, so **250 ms** (not 500) before the next framework's turn (`FLIP_LEAD_MS`, checked against `frameworkSign.events` in `tests/landing-m11.spec.ts`); the typer starts the next snippet then and has no turn timer of its own while the sign drives it. Both only play on screen, but not always together (the agent hangs below the window, and the typer treats the bottom 15% of the screen as off it), so the typer counts every flip, on screen or not, and always shows the sign's framework (the snippets come in the sign's order, `Agents/props/frameworkSign/Sign.tsx` `FRAMEWORKS`, tested); on each visit it runs the documented turns as a fallback clock until the sign's first flip, which takes over. Reduced motion: the full React snippet, still (the sign shows React).
 - Glasses → star board: `glassesOn` ramps the drift's `playbackRate` to 30x (0.9 s ease-in-out cubic), `glassesOff` coasts back over 1.75 s (`(1-p)^3`), as the design's L1077–1088; if `glassesOff` never comes within 3 s (the agent stopped off screen) the board coasts back by itself. Reduced motion: static.
 - toolCycle ↔ toolbar (`toolbar.syncWithAgent`): `tool:*` events select the tool (the Toolbar's own state via the hero's signal; the pill slides). A click restarts the agent at that tool's turn through `start` (`LandingPage/toolCycle.ts` `TOOL_START`, from the animation's events data, tested). A click during the arrow's turn lets the agent finish the toss at `rate` 4 until its next tool event, then jumps (the toolbar shows the clicked tool meanwhile). A click on the agent's current tool does nothing. Reduced motion: "cursor" stays selected and a click only selects. While focus is inside the toolbar the agent no longer moves the tab stop (roving tabindex and arrow keys keep working).
 - validate.ts: the deferred rules are back: a corner agent must emit an event its media `listens` to (when it listens to any), and a synced hero toolbar's tools must be toolCycle `tool:*` events (`AGENT_EVENTS`, now checked to equal the animations' events exactly).
@@ -38,7 +42,8 @@ Where a later section of this plan disagrees with this revision, this revision w
 - `/agentic` renders `src/content/landing/agentic.ts`, rebuilt to the "Agentic landing page" design on the same kit (this replaces M10's "move /agentic as it is"): a new `agentHero` section (crew of five /agent agents, chat box, mocked canvas with the agent's cursor drawing "Welcome", typing and generating a GitHub card, plus free-text commands), the agentic features (key, cursor, plug, book, wizard, painter) and three new media: `framesDemo` (generative UI) with the bouquet agent, `skillTerminal` (`npx skills add`) with the lovestruck agent and its hearts, and `themes` with the hat-swapping agent (each `putOn` morphs the controls into the next theme). Its title and description are kept.
 - M10 cleanup: `src/components/Landing/*`, `src/components/Agentic/*` and the unused `static/js/hide-navbar-brand.js` are deleted. What was still used moved: MenuButton to `LandingPage/primitives/MenuButton`, the toolbar icons to `primitives/Toolbar/icons.tsx`, Calculator and calculator-state (with its spec) to `media/DomCanvas`; logo paths, icons and the Wordmark are imported from `Brand/`.
 - The §7 decisions were taken at their defaults (landing-only footer; toolbar clicks jump to the tool's turn; footer meta text `#6E6E68`; no install chip or typewriter; titles and descriptions kept).
-- Left: the agents-stream requests (§3.5: blended stow, BrandLogo wink, dropping the demos' injected `<style>` tags), the social card (the site's `og:image` file is missing; `tests/landing-output.spec.ts` marks it `test.fails`), and real-device checks (Android Chrome at the largest font, the Instagram in-app browser, iOS Safari with large Dynamic Type).
+- Each landing page runs only its own sections, media and agents (its kit, `LandingPage/kits`); what both render is in one shared `landing` chunk (`tests/landing-chunks.spec.ts`, `npm run test:chunks` after a build).
+- Left: the agents-stream requests (§3.5: blended stow, BrandLogo wink), the social card (the site's `og:image` file is missing; `tests/landing-output.spec.ts` marks it `test.fails`), and real-device checks (Android Chrome at the largest font, the Instagram in-app browser, iOS Safari with large Dynamic Type).
 
 ## 1. Goals and non-goals
 
@@ -206,6 +211,8 @@ export function SectionRenderer({ sections }: { sections: readonly SectionConfig
 - The registry is a static map. There is no `require.context`, so it is SSR-safe and works on any bundler.
 - The media registry works the same way: `MEDIA = { domCanvas, codeTyper, starBoard }`. Each entry declares `listens: readonly string[]` for the agent events it consumes.
 
+> **Revised (after M11).** The static maps (`SECTIONS`, `MEDIA`, and the agents' components in `agents.ts`) put every section, media and agent into the JavaScript of every landing page. Each page now passes its own kit, `<LandingPage config kit>` (`LandingPage/kit.ts`, `LandingPage/kits/<page>.ts`): the components its config renders, and only those. `LandingPage` checks the kit against the config on every render, server included, so a missing entry fails the build, naming it. `docusaurus.config.ts` (`landingChunk`) puts what both pages render into one shared `landing` chunk. See the LandingPage README, "Kits".
+
 ### 3.4 Design tokens and styling
 
 - `tokens.css` is added to `customCss` after `general.css`. Every token uses the `--lp-` prefix and is scoped to `html.landing-page`, so nothing collides with `--ifm-*` or the legacy `--landing-*` tokens. `/agentic` shares the class but never reads `--lp-*`. Contents:
@@ -238,7 +245,7 @@ export interface DemoProps { className?: string; style?: CSSProperties; label?: 
 - `<AgentSlot agent onEvent agentRef className>` owns:
   - the `position:relative` box and the overflow padding taken from `reach`;
   - the SSR ready gate: `visibility:hidden` until mounted, for composites and devices, with a `<noscript>` reveal;
-  - one global `[data-agent-slot] [data-part=body]{pointer-events:visiblePainted}` rule, which replaces the `<style>` tags that handoff and shapeShift inject.
+  - one global `[data-agent-slot] [data-part=body]{pointer-events:visiblePainted}` rule, which replaces the `<style>` tags that handoff and shapeShift inject. (Done differently: the two demos use the class in `Agents/demos/stacked.module.css`, which also works on `/agent`, where there is no slot. Their tags broke hydration there, React error #418, once the HTML minifier rewrote them.)
 - Sections refer to agents only by key and never build `items` maps. Event wiring stays inside the section, because `onEvent` runs in `flushSync`:
   - `useSectionSignal()` is a ref-based emit/subscribe with no React state.
   - Showcase passes `emit` to the corner AgentSlot and `subscribe` to the media.
@@ -357,6 +364,8 @@ Add a new section type:
 3. Add one line to `SECTIONS`. The compiler fails until you do.
 4. Add validation rules and a test case.
 5. Add a Playwright screenshot.
+
+(Since the kits: a new media, agent or section type also goes into the kit of each page that renders it, `LandingPage/kits/<page>.ts`, in place of `MEDIA` and `SECTIONS`; the LandingPage README has the current steps.)
 
 ## 5. Testing and verification
 

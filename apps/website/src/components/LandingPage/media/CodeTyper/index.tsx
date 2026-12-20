@@ -3,7 +3,7 @@ import clsx from "clsx";
 import { useInView } from "../../hooks/useInView";
 import { useReducedMotion } from "../../hooks/useReducedMotion";
 import type { CodeFramework } from "../manifest";
-import type { MediaComponentProps } from "../registry";
+import type { MediaComponentProps } from "../manifest";
 import { tokenizeLine, type TokenKind } from "./highlight";
 import { codeScale } from "./scale";
 import { FLIP_LEAD_MS, SETTLE_MS, turnMs, typingTimes } from "./typing";
@@ -132,7 +132,8 @@ export default function CodeTyper({ props, subscribe }: MediaComponentProps<"cod
 
   // the sign's framework, from every flip it makes, in view or not (the sign can keep flipping while the window counts
   // as off screen, e.g. cut off at the bottom), so the typer can pick it up again whenever it is back. The sign starts
-  // on the first framework and moves on at each flip, as the snippets do (agents.ts SIGN_FRAMEWORKS)
+  // on the first framework and moves on at each flip, as the snippets do (Agents/props/frameworkSign/Sign.tsx
+  // FRAMEWORKS)
   useEffect(
     () =>
       subscribe((name) => {

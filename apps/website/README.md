@@ -5,10 +5,11 @@ This website is built using [Docusaurus](https://docusaurus.io/), a modern stati
 ## Landing pages
 
 `/` and `/agentic` are config-driven: their sections, copy and meta live in `src/content/landing/infinite.ts` and
-`src/content/landing/agentic.ts`, rendered by the kit in `src/components/LandingPage` (see its README for how to add,
-reorder or hide a section). The animated agents come from `src/components/Agents` (previewed at `/agent`). The plan
-behind it is `landing-overhaul-plan.md` at the repo root. Checks: `npm test`, `npm run test:landing` (after a build)
-and `npm run e2e:website`.
+`src/content/landing/agentic.ts`, rendered by `src/components/LandingPage` (see its README for how to add, reorder or
+hide a section). Each page runs only the sections, media and agents it renders, listed in its kit
+(`src/components/LandingPage/kits`). The animated agents come from `src/components/Agents` (previewed at `/agent`). The
+plan behind it is `landing-overhaul-plan.md` at the repo root. Checks: `npm test`, `npm run test:landing` and
+`npm run test:chunks` (after a build) and `npm run e2e:website`.
 
 ## Blog navigation
 
@@ -73,6 +74,14 @@ yarn build
 ```
 
 This command generates static content into the `build` directory and can be served using any static contents hosting service.
+
+## Link text
+
+Every link's text says where it goes. Lighthouse's SEO audit "Links do not have descriptive text" fails on text such as "Read more", "here" or a bare URL, and it reads the text, not an `aria-label`. Where the design shows only "Read more", the rest of the text follows in a visually hidden span (WCAG technique C7), which is also what screen readers read: the announcement bar (`src/components/RenameBanner`) and the blog list (`src/theme/BlogPostItem/Footer/ReadMoreLink`, styled by its `blog-read-more` class in `src/css/blog.css`). `npm run test:link-text` checks every page of a build with Lighthouse's rule (`tests/support/linkText.ts`, itself tested in `npm test`); CI runs it after the build.
+
+## Heading order
+
+Headings go down one level at a time (h1, h2, h3), as Lighthouse's accessibility audit "Heading elements are not in a sequentially-descending order" requires, counting the site's own: the landing footer's column headings (on the landing pages and the blog) are h2s, so a short post with no h2 of its own is fine. In the API reference, a section's methods (`####`) sit under its `### Methods`. `npm run test:headings` checks every page of a build with the audit's rule (`tests/support/headingOrder.ts`, itself tested in `npm test`); CI runs it after the build.
 
 ## Blog thumbnails
 

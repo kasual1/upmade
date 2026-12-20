@@ -1,5 +1,5 @@
 import Agent, { type GazeStyle } from "../Agent";
-import { idle } from "../animations";
+import { idle } from "../animations/idle";
 import type { Colour, ShapeName } from "../tokens";
 import type { DemoProps } from "./types";
 

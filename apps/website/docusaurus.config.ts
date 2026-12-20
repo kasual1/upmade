@@ -1,12 +1,14 @@
 import { themes as prismThemes } from "prism-react-renderer";
 import fs from "node:fs";
 import nodePath from "node:path";
-import type { Config } from "@docusaurus/types";
+import type { Config, LoadContext } from "@docusaurus/types";
 import type * as Preset from "@docusaurus/preset-classic";
 import type { PluginOptions as LlmsPluginOptions } from "docusaurus-plugin-llms";
 // The origins come from the environment (see site-urls.mjs), so the site can be built for another domain.
 import { APP_URL, SITE_URL } from "./site-urls.mjs";
+import { optimizeCriticalPath } from "./scripts/critical-path.mjs";
 import { REPO_URL, SOCIAL_LINKS } from "./src/components/Brand/links";
+import { LANDING_PAGE_MODULES } from "./src/components/LandingPage/pages";
 
 const SITE_BASE_URL = process.env.Docusaurus_BASE_URL || "/";
 // The footers' copyright year, fixed at build time (customFields.copyrightYear), so the server and client render the
@@ -69,7 +71,10 @@ const config: Config = {
     appUrl: APP_URL,
     copyrightYear: COPYRIGHT_YEAR,
   },
-  clientModules: [require.resolve("./src/clientModules/pageTransition.ts")],
+  clientModules: [
+    require.resolve("./src/clientModules/pageTransition.ts"),
+    require.resolve("./src/clientModules/prefetchSharedChunks.ts"),
+  ],
   themes: ["@docusaurus/theme-mermaid"],
 
   presets: [
@@ -92,6 +97,7 @@ const config: Config = {
         theme: {
           customCss: [
             require.resolve("./src/css/theming.css"),
+            require.resolve("./src/css/fonts.css"),
             require.resolve("./src/css/typography.css"),
             require.resolve("./src/css/header.css"),
             require.resolve("./src/css/navbar.css"),
@@ -191,6 +197,29 @@ const config: Config = {
         },
       };
     },
+    function deferPrism(context: LoadContext) {
+      // theme-classic's client module prism-include-languages imports Prism (prism-react-renderer and its grammars,
+      // about 110 KB minified) only to register themeConfig.prism.additionalLanguages, which put Prism in main.js, the
+      // bundle every page loads. With no additional languages it registers nothing, so it is swapped for an empty
+      // module, and Prism is only loaded with the pages that show code (CodeBlock imports it). Once languages are
+      // added, this does nothing: they are registered as Docusaurus does it.
+      const { prism } = context.siteConfig.themeConfig as Preset.ThemeConfig;
+      const languages = prism?.additionalLanguages?.length ?? 0;
+      return {
+        name: "defer-prism",
+        configureWebpack(_config, _isServer, { currentBundler }) {
+          if (languages > 0) return {};
+          return {
+            plugins: [
+              new currentBundler.instance.NormalModuleReplacementPlugin(
+                /[\\/]@docusaurus[\\/]theme-classic[\\/]lib[\\/]prism-include-languages(\.js)?$/,
+                require.resolve("./src/utils/emptyModule.ts"),
+              ),
+            ],
+          };
+        },
+      };
+    },
     function robotsTxt() {
       // Generated instead of static, so its sitemap URL follows SITE_URL.
       return {
@@ -203,34 +232,70 @@ const config: Config = {
         },
       };
     },
-    function preloadCriticalFonts() {
-      // Fonts are only discovered after styles.css is parsed, so preload the
-      // above-the-fold ones to fetch them in parallel with the stylesheet.
-      // Their hashed file names are only known after bundling.
-      const fontPrefixes = ["inter-latin-wght-normal-", "jetbrains-mono-latin-wght-normal-"];
+    function criticalPath() {
+      // Inlines each page's critical CSS and loads the stylesheet without blocking the first paint, and preloads the
+      // fonts above the fold (scripts/critical-path.mjs). One plugin for both: postBuild hooks run concurrently, so two
+      // that rewrite the same HTML files would race.
       return {
-        name: "preload-critical-fonts",
-        async postBuild({ outDir, baseUrl }) {
-          const fontsDir = nodePath.join(outDir, "assets", "fonts");
-          const fontFiles = fs.readdirSync(fontsDir);
-          const preloadTags = fontPrefixes
-            .map((prefix) => {
-              const file = fontFiles.find((name) => name.startsWith(prefix) && name.endsWith(".woff2"));
-              if (!file) throw new Error(`Missing font to preload: ${prefix}*.woff2`);
-              return `<link rel="preload" href="${baseUrl}assets/fonts/${file}" as="font" type="font/woff2" crossorigin>`;
-            })
-            .join("");
-
-          const htmlFiles = fs
-            .readdirSync(outDir, { recursive: true, encoding: "utf8" })
-            .filter((file) => file.endsWith(".html"));
-          for (const file of htmlFiles) {
-            const filePath = nodePath.join(outDir, file);
-            const html = fs.readFileSync(filePath, "utf8");
-            const stylesheet = html.search(/<link rel="?stylesheet"?/);
-            if (stylesheet === -1) continue;
-            fs.writeFileSync(filePath, html.slice(0, stylesheet) + preloadTags + html.slice(stylesheet));
-          }
+        name: "critical-path",
+        async postBuild({ outDir, baseUrl, siteConfig }) {
+          const { colorMode } = siteConfig.themeConfig as Preset.ThemeConfig;
+          await optimizeCriticalPath({ outDir, baseUrl, colorMode: colorMode?.defaultMode });
+        },
+      };
+    },
+    function landingChunk() {
+      // Each landing page (/ and /agentic) imports its own kit (src/components/LandingPage/kits): the sections, media
+      // and agents its config renders. A page runs its own chunk and what it shares with the other landing pages, not
+      // their own code. (Its page toggle links to the other page, so Docusaurus prefetches that page's chunk once the
+      // page is idle, as for any visible link: it is downloaded then, not run, and the switch is instant.)
+      // What the landing pages share (the LandingPage frame, AgentSlot, the sections and agents they all render) goes
+      // into one chunk, "landing"; Docusaurus alone shares a module only once half of all pages use it, so each page
+      // would carry its own copy. Should there be more landing pages, what only some of them share goes into a chunk
+      // named after those ("landing-agentic+index"), so no page loads what it does not render.
+      // The landing pages are found by the import Docusaurus makes of them (LANDING_PAGE_MODULES, pages.ts). /agent,
+      // the agents' preview page, is not one of them: it keeps a chunk of its own. The class maps of the CSS modules
+      // go with their components (their CSS stays in styles.css, the `styles` group). prefetchSharedChunks.ts
+      // prefetches "landing" by name on the other pages; tests/landing-chunks.spec.ts checks the split after a build.
+      type RouteChunk = {
+        canBeInitial(): boolean;
+        groupsIterable: Iterable<{ origins: readonly { request?: string | null }[] }>;
+      };
+      const landingPages = new Set<string>(LANDING_PAGE_MODULES);
+      /** the landing page module a route chunk was split from ("@site/src/pages/index.tsx"), if any */
+      const landingPageOf = (chunk: RouteChunk) => {
+        if (chunk.canBeInitial()) return undefined;
+        for (const group of chunk.groupsIterable) {
+          const origin = group.origins.find((o) => landingPages.has(o.request ?? ""));
+          if (origin) return origin.request!;
+        }
+        return undefined;
+      };
+      const sharedName = (_module: unknown, chunks: readonly RouteChunk[]) => {
+        const pages = chunks.map((c) => (landingPageOf(c) ?? "").replace(/^@site\/src\/pages\//, "").replace(/\.[jt]sx?$/, "")).sort();
+        return pages.length >= landingPages.size ? "landing" : `landing-${pages.join("+").replace(/\//g, "-")}`;
+      };
+      return {
+        name: "landing-chunk",
+        configureWebpack(_config, isServer) {
+          if (isServer) return {};
+          return {
+            optimization: {
+              splitChunks: {
+                cacheGroups: {
+                  landing: {
+                    name: sharedName,
+                    test: /[\\/]src[\\/]components[\\/](?:LandingPage|Agents)[\\/].*\.(?:[jt]sx?|module\.css)$/,
+                    type: /^javascript\//,
+                    chunks: (chunk: RouteChunk) => landingPageOf(chunk) !== undefined,
+                    minChunks: 2,
+                    minSize: 0,
+                    priority: 30,
+                  },
+                },
+              },
+            },
+          };
         },
       };
     },

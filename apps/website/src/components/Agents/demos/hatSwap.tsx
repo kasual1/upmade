@@ -1,7 +1,7 @@
 import { useState } from "react";
 import Agent from "../Agent";
 import Hat, { HAT_KINDS } from "../props/Hat";
-import { hatSwap } from "../animations";
+import { hatSwap } from "../animations/hatSwap";
 import type { DemoProps } from "./types";
 
 export const label = "Hat swap";

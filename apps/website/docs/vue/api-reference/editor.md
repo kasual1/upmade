@@ -290,6 +290,8 @@ getObjectsInViewport: Promise<UpmadeBaseObject[]>
 
 ## Selection
 
+### Methods
+
 #### getSelectedObjects
 
 Returns the currently selected objects. Returns an empty array if nothing is selected.
@@ -333,6 +335,8 @@ triggerSelectionChange: Promise<void>
 ---
 
 ## Viewport & Navigation
+
+### Methods
 
 #### getViewport
 
@@ -444,6 +448,8 @@ worldToScreen(x: number, y: number): Promise<{ x: number; y: number }>
 
 ## Workspace
 
+### Methods
+
 #### setActiveWorkspace
 
 Switches the active workspace shown in the editor by ID.
@@ -504,6 +510,8 @@ loadSharedWorkspace(workspaceId: string): Promise<void>
 
 ## Tool Management
 
+### Methods
+
 #### registerTool
 
 Registers a new drawing tool with the engine.
@@ -544,6 +552,8 @@ enable: Promise<void>
 
 ## Clipboard & Editing
 
+### Methods
+
 #### copy
 
 Copies the currently selected objects to the internal clipboard.
@@ -579,6 +589,8 @@ delete: Promise<void>
 ---
 
 ## Ordering
+
+### Methods
 
 #### bringForward
 
@@ -616,6 +628,8 @@ sendToBack(object?: UpmadeBaseObject): Promise<void>
 
 ## Alignment
 
+### Methods
+
 #### alignObjects
 
 Aligns the currently selected objects according to the specified alignment.
@@ -629,6 +643,8 @@ Alignment values: `StartHorizontal`, `CenterHorizontal`, `EndHorizontal`, `Start
 ---
 
 ## Grouping
+
+### Methods
 
 #### group
 
@@ -650,6 +666,8 @@ ungroup(groups: UpmadeGroup[]): Promise<UpmadeBaseObject[]>
 
 ## Undo & Redo
 
+### Methods
+
 #### undo
 
 Undoes the last action.
@@ -669,6 +687,8 @@ redo: Promise<void>
 ---
 
 ## Export & Import
+
+### Methods
 
 #### getScreenshot
 

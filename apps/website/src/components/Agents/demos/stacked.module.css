@@ -1,0 +1,12 @@
+/*
+ * For the demos that stack several <Agent>s in one box (handoff, shapeShift). Their <svg>s let the pointer through
+ * (`pointer-events: none`), so a layer on top does not hide the agents below it from the pointer; this class gives it
+ * back to what each agent draws of its body, so whichever agent is under the pointer hops when hovered.
+ *
+ * A stylesheet rule, not a <style> tag in the demo: the build's HTML minifier rewrites a <style>'s text (it drops the
+ * quotes of [data-part="body"]), so the server HTML no longer matched what React renders, and React failed to
+ * hydrate the page (error #418 on /agent).
+ */
+.bodyTakesPointer [data-part="body"] {
+  pointer-events: visiblePainted;
+}
