@@ -2,33 +2,31 @@
   min-width: 0;
 }
 
-/* Room for the corner agent (see index.tsx): sideways, what it hangs past the room already free beside the content
-   column, i.e. the page gutter or, on wide screens, the centred column's margin (100vw counts the scrollbar, so
-   16px are taken off for it), but at least the design's own padding; below, a fixed amount set from index.tsx. */
+/* Room for the corner agent (see index.tsx). Sideways none: every frame spans its column, so all frames of a layout
+   share one width (stacked: the column, the page gutter on both sides). The corner agent moves inward instead
+   (--corner-shift, read by CornerAgent) by what it would hang past the room already free beside the content column,
+   i.e. the page gutter or, on wide screens, the centred column's margin (100vw counts the scrollbar, so 16px are
+   taken off for it): on wide screens it hangs off the frame as in the design. Below, a fixed amount set from
+   index.tsx: side by side (wider than 960px) the agent hangs into the section's padding, as in the design, so only a
+   design minimum is kept (--gutter-bottom-wide); stacked, the copy follows the media closely, so the room the agent
+   hangs past FREE_BELOW is kept too. */
 .gutterLeft,
 .gutterRight {
   --free: max(var(--free-gutter), (100vw - 16px - var(--lp-w-content)) / 2);
-  --gutter-side: max(var(--gutter-min), var(--overhang) - var(--free));
+  --corner-shift: max(0px, var(--overhang) - var(--free));
+  padding-bottom: var(--gutter-bottom-wide);
 }
 
-/* Below: side by side (wider than 960px) the agent hangs into the section's padding, as in the design, so only a
-   design minimum is kept (--gutter-bottom-wide); stacked, the copy follows the media closely, so the room the agent
-   hangs past FREE_BELOW is kept too. */
 .gutterLeft {
   --free-gutter: var(--lp-gutter-left);
-  padding: 0 0 var(--gutter-bottom-wide) var(--gutter-side);
 }
 
 .gutterRight {
   --free-gutter: var(--lp-gutter-right);
-  padding: 0 var(--gutter-side) var(--gutter-bottom-wide) 0;
 }
 
 @media (max-width: 960px) {
-  .gutterLeft {
-    padding-bottom: var(--gutter-bottom);
-  }
-
+  .gutterLeft,
   .gutterRight {
     padding-bottom: var(--gutter-bottom);
   }
@@ -63,30 +61,16 @@
 @media (max-width: 620px) {
   .gutterLeft,
   .gutterRight {
-    --gutter-side: max(var(--gutter-min-phone), var(--overhang-phone) - var(--free));
-  }
-
-  .gutterLeft {
-    padding: 0 0 var(--gutter-bottom-phone) var(--gutter-side);
-  }
-
-  .gutterRight {
-    padding: 0 var(--gutter-side) var(--gutter-bottom-phone) 0;
+    --corner-shift: max(0px, var(--overhang-phone) - var(--free));
+    padding-bottom: var(--gutter-bottom-phone);
   }
 }
 
-/* the smallest phones: corner sizes with a `small` step (CornerAgent) shrink again, and so does their room */
+/* the smallest phones: corner sizes with a `small` step (CornerAgent) shrink again, and so does their shift */
 @media (max-width: 420px) {
   .gutterLeft,
   .gutterRight {
-    --gutter-side: max(var(--gutter-min-phone), var(--overhang-small) - var(--free));
-  }
-
-  .gutterLeft {
-    padding: 0 0 var(--gutter-bottom-small) var(--gutter-side);
-  }
-
-  .gutterRight {
-    padding: 0 var(--gutter-side) var(--gutter-bottom-small) 0;
+    --corner-shift: max(0px, var(--overhang-small) - var(--free));
+    padding-bottom: var(--gutter-bottom-small);
   }
 }
