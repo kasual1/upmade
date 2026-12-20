@@ -1,5 +1,6 @@
 /* Overrides AgentSlot's position:relative (the attribute raises the weight above its .slot class): the corner agent
-   hangs off its frame's corner. */
+   hangs off its frame's corner, moved inward by --corner-shift if its parent sets one (MediaFrame does when stacked,
+   so the agent stays on screen while the frame spans the whole column). */
 .corner[data-agent-slot] {
   position: absolute;
   z-index: 3;
@@ -10,11 +11,11 @@
 }
 
 .bl {
-  left: calc(-1 * var(--corner-dx));
+  left: calc(var(--corner-shift, 0px) - var(--corner-dx));
 }
 
 .br {
-  right: calc(-1 * var(--corner-dx));
+  right: calc(var(--corner-shift, 0px) - var(--corner-dx));
 }
 
 @media (max-width: 620px) {
@@ -25,11 +26,11 @@
   }
 
   .bl {
-    left: calc(-1 * var(--corner-dx-phone));
+    left: calc(var(--corner-shift, 0px) - var(--corner-dx-phone));
   }
 
   .br {
-    right: calc(-1 * var(--corner-dx-phone));
+    right: calc(var(--corner-shift, 0px) - var(--corner-dx-phone));
   }
 }
 
@@ -42,10 +43,10 @@
   }
 
   .bl {
-    left: calc(-1 * var(--corner-dx-small));
+    left: calc(var(--corner-shift, 0px) - var(--corner-dx-small));
   }
 
   .br {
-    right: calc(-1 * var(--corner-dx-small));
+    right: calc(var(--corner-shift, 0px) - var(--corner-dx-small));
   }
 }
