@@ -1,4 +1,4 @@
-import { Component, inject, ViewChild } from '@angular/core';
+import { Component, inject, ViewChild, ChangeDetectionStrategy } from '@angular/core';
 import { ActivatedRoute } from '@angular/router';
 import {
   ActiveWorkspaceChangeEvent,
@@ -22,7 +22,12 @@ import { ConfigService } from '../services/config.service';
 import { UsersService } from '../services/users.service';
 import { IUser } from '../models/user.model';
 import { createAssetStorageConfig } from './asset-storage';
-import { animateWelcomeObject, createWelcomeObject, getWelcomeBoundsUpdate, getWelcomeStyleUpdate } from './welcome-object';
+import {
+  animateWelcomeObject,
+  createWelcomeObject,
+  getWelcomeBoundsUpdate,
+  getWelcomeStyleUpdate,
+} from './welcome-object';
 
 const CHAT_SYSTEM = `You draw on a whiteboard. Look at the canvas before you change it. Build anything interactive or \
 data-like, such as a weather card, a timer or a chart, as a widget with create_iframe.`;
@@ -31,28 +36,39 @@ data-like, such as a weather card, a timer or a chart, as a widget with create_i
   selector: 'app-editor',
   imports: [UpmadeEditor],
   template: `
-      <upmade-editor
-        [user]="user"
-        [activeUsers]="activeUsers"
-        [syncConfig]="syncConfig"
-        [assetStorageConfig]="assetStorageConfig"
-        [loginConfig]="loginConfig"
-        [activeWorkspaceId]="activeWorkspaceId"
-        [isChatBoxVisible]="!!chatSession"
-        [chatSession]="chatSession"
-        [objectConfig]="objectConfig"
-        [objectTitlebar]="objectTitlebar"
-        (isReady)="onIsReady($event)"
-        (login)="onLogin($event)"
-        (logout)="onLogout()"
-        (activeWorkspaceChange)="onActiveWorkspaceChange($event)"
-        (awarenessChange)="onAwarenessChange($event)"
-      ></upmade-editor>
+    <upmade-editor
+      [user]="user"
+      [activeUsers]="activeUsers"
+      [syncConfig]="syncConfig"
+      [assetStorageConfig]="assetStorageConfig"
+      [loginConfig]="loginConfig"
+      [activeWorkspaceId]="activeWorkspaceId"
+      [isChatBoxVisible]="!!chatSession"
+      [chatSession]="chatSession"
+      [objectConfig]="objectConfig"
+      [objectTitlebar]="objectTitlebar"
+      (isReady)="onIsReady($event)"
+      (login)="onLogin($event)"
+      (logout)="onLogout()"
+      (activeWorkspaceChange)="onActiveWorkspaceChange($event)"
+      (awarenessChange)="onAwarenessChange($event)"
+    ></upmade-editor>
   `,
-  styles: [`
-    :host { display: block; width: 100%; height: 100dvh; }
-    upmade-editor { display: block; width: 100%; height: 100%; }
-  `],
+  changeDetection: ChangeDetectionStrategy.Eager,
+  styles: [
+    `
+      :host {
+        display: block;
+        width: 100%;
+        height: 100dvh;
+      }
+      upmade-editor {
+        display: block;
+        width: 100%;
+        height: 100%;
+      }
+    `,
+  ],
 })
 export class Editor {
   @ViewChild(UpmadeEditor) editor!: UpmadeEditor;
@@ -99,9 +115,7 @@ export class Editor {
   }
 
   loginConfig = {
-    providers: [
-      { name: 'google', label: 'Sign in with Google', icon: 'google' }
-    ],
+    providers: [{ name: 'google', label: 'Sign in with Google', icon: 'google' }],
     title: 'Welcome to Upmade',
   };
 
@@ -132,10 +146,13 @@ export class Editor {
 
     this.assetStorageConfig = createAssetStorageConfig(!!this.user.isGuest, apiOrigin);
 
-    if (this.isAgentic && await this.configService.isChatEnabled()) {
+    if (this.isAgentic && (await this.configService.isChatEnabled())) {
       this.chatSession = new UpmadeChatSession({
         // The API holds the model key: it forwards each step to Gemini and streams the answer back.
-        transport: createHttpTransport({ url: `${apiOrigin}/api/chat`, credentials: 'same-origin' }),
+        transport: createHttpTransport({
+          url: `${apiOrigin}/api/chat`,
+          credentials: 'same-origin',
+        }),
         system: CHAT_SYSTEM,
         canvasTools: { iframes: true },
       });
@@ -182,7 +199,7 @@ export class Editor {
       workspaces.length !== 1 ||
       workspaces[0].id !== state.activeWorkspace.id ||
       new Date(workspaces[0].createdAt).getTime() < this.openedAt ||
-      await this.editor.getObjectsTotalCount() !== 0
+      (await this.editor.getObjectsTotalCount()) !== 0
     ) {
       return;
     }
@@ -195,8 +212,8 @@ export class Editor {
     // An object occupies width / scale world units, so a larger scale makes it smaller on screen.
     welcome.scale = Math.max(
       1,
-      welcome.width * viewport.scale / Math.max(viewport.width - 48, 1),
-      welcome.height * viewport.scale / Math.max(viewport.height - 48, 1),
+      (welcome.width * viewport.scale) / Math.max(viewport.width - 48, 1),
+      (welcome.height * viewport.scale) / Math.max(viewport.height - 48, 1),
     );
     await this.editor.addObject(welcome);
     await this.editor.centerObjectInViewport(welcome);
@@ -207,7 +224,7 @@ export class Editor {
     for (const object of objects) {
       if (object instanceof UpmadeDynamicObject) {
         const update = { ...getWelcomeBoundsUpdate(object), ...getWelcomeStyleUpdate(object) };
-        if (Object.keys(update).length > 0 && !await this.editor.updateObject(object, update)) {
+        if (Object.keys(update).length > 0 && !(await this.editor.updateObject(object, update))) {
           throw new Error('Cannot update the saved Welcome object.');
         }
       }
