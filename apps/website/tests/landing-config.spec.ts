@@ -131,7 +131,7 @@ describe('validateLandingConfig rules', () => {
   test('an unknown media key', () => {
     const bad = { ...showcase, media: { key: 'nope' } } as unknown as SectionConfig;
     const errors = validateLandingConfig(withSections(real.map((s) => (s === showcase ? bad : s))), ctx);
-    expect(errors.some((e) => e.includes('media "nope" is not in the media registry'))).toBe(true);
+    expect(errors.some((e) => e.includes('media "nope" is not in media/manifest.ts'))).toBe(true);
     expect(MEDIA_KEYS.sort()).toEqual(['codeTyper', 'domCanvas', 'framesDemo', 'skillTerminal', 'starBoard', 'themes']);
   });
 

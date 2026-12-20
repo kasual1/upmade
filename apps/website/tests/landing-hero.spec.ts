@@ -24,12 +24,13 @@ import Hero from "../src/components/LandingPage/sections/Hero";
 import { TOOL_KEYS, TOOLS } from "../src/components/LandingPage/primitives/Toolbar";
 import type { HeroSection, SectionConfig } from "../src/components/LandingPage/types";
 import { infinitePage } from "../src/content/landing/infinite";
+import { withKit } from "./support/landingKit";
 
 const sections: readonly SectionConfig[] = infinitePage.sections;
 const config = sections.find((s): s is HeroSection => s.type === "hero")!;
 
 describe("Hero (server output)", () => {
-  const html = renderToString(createElement(Hero, { config }));
+  const html = renderToString(withKit(createElement(Hero, { config })));
 
   it("renders the one h1, labelling the section, and the subtitle", () => {
     expect(html.match(/<h1\b/g)).toHaveLength(1);

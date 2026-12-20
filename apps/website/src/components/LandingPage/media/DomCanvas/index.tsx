@@ -10,7 +10,7 @@ import {
   type ReactNode,
 } from "react";
 import ScaledStage from "../../primitives/ScaledStage";
-import type { MediaComponentProps } from "../registry";
+import type { MediaComponentProps } from "../manifest";
 import Calculator from "./Calculator";
 import { calculatorReducer, INITIAL_CALCULATOR_STATE, type CalculatorAction } from "./calculator-state";
 import styles from "./styles.module.css";

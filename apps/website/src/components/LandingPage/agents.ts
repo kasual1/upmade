@@ -1,39 +1,19 @@
 /**
- * The landing pages' view of the agents: every agent a section can show, by key, mapped to the EXISTING demo
- * component of the /agent page (src/components/Agents/demos/*). Sections refer to agents only by these keys and
- * render them through <AgentSlot> (primitives/AgentSlot).
+ * The landing pages' view of the agents: every agent a section can show, by key, with what the landing pages need to
+ * know about it (an accessible label, how far the drawing reaches past its box, whether it stacks several <Agent>s).
+ * Each key's component is the EXISTING demo of the /agent page (src/components/Agents/demos/*), which each page's
+ * kit (LandingPage/kits) imports for the agents it shows; this module holds no components, so the pages share it
+ * without shipping each other's agents. Sections refer to agents only by these keys and render them through
+ * <AgentSlot> (primitives/AgentSlot).
  *
  * The agents are placeholders here (plan §0): they are iterated on in their own stream of work and are read-only
- * for the landing page. This adapter never changes them; it only adds what the landing page needs to know about
- * them (an accessible label, how far the drawing reaches past its box, whether it stacks several <Agent>s).
+ * for the landing page. This adapter never changes them.
  *
  * Keys are the /agent demo keys, computed as src/pages/agent.tsx does: the file name for a file with a default
  * export, or the entry's `key` for a file with a `demos` list (family.tsx gives squircle, circle, triangle, bullet,
  * pill). tests/landing-agents.spec.ts checks every key still matches a demo, so a rename on the agents side fails
  * fast.
  */
-import type { ComponentType } from "react";
-import type { DemoEntry, DemoProps } from "../Agents/demos/types";
-import BookDemo from "../Agents/demos/book";
-import BouquetDemo from "../Agents/demos/bouquetReveal";
-import ControlPanelDemo from "../Agents/demos/controlPanel";
-import CursorDemo from "../Agents/demos/cursor";
-import CyclingGlassesDemo from "../Agents/demos/cyclingGlasses";
-import DevicesDemo from "../Agents/demos/devices";
-import { demos as familyDemos } from "../Agents/demos/family";
-import FrameworkSignDemo from "../Agents/demos/frameworkSign";
-import { FRAMEWORKS as FRAMEWORK_SIGN_ORDER } from "../Agents/props/frameworkSign/Sign";
-import HandoffDemo from "../Agents/demos/handoff";
-import HatSwapDemo from "../Agents/demos/hatSwap";
-import JugglerDemo from "../Agents/demos/juggler";
-import KeyDemo from "../Agents/demos/key";
-import LovestruckDemo from "../Agents/demos/lovestruck";
-import PainterDemo from "../Agents/demos/painter";
-import PlugDemo from "../Agents/demos/plug";
-import ShapeShiftDemo from "../Agents/demos/shapeShift";
-import ToolCycleDemo from "../Agents/demos/toolCycle";
-import WizardDemo from "../Agents/demos/wizard";
-
 /**
  * How far the drawing reaches past the agent's box on each side, as a fraction of the box's size (0.5 on `top` is
  * half the box's height above it). 0 means the drawing stays inside the box on that side.
@@ -46,8 +26,6 @@ export interface AgentReach {
 }
 
 export interface LandingAgentEntry {
-  /** the /agent demo component, used as it is: `className` sets its size; some forward `onEvent`, `start`, `rate` */
-  Component: ComponentType<DemoProps>;
   /** what the agent shows, for screen readers, when a section gives the agent meaning (most are decorative) */
   label: string;
   reach: AgentReach;
@@ -57,10 +35,11 @@ export interface LandingAgentEntry {
    */
   composite?: boolean;
   /**
-   * render the demo only after mounting (an empty box on the server): the demo renders a <style> tag whose text the
-   * build's HTML minifier rewrites (`[data-part="body"]` → `[data-part=body]`), so its server HTML cannot hydrate
-   * (React error #418, which /agent shows too). Drop the flag once the demo stops injecting the tag (plan §3.5: one
-   * global `[data-agent-slot] [data-part=body]` rule)
+   * render the demo only after mounting (an empty box on the server). Set on handoff and shapeShift: composite agents,
+   * hidden until mounted anyway, whose server HTML would add about 25 KB of markup to "/" (about 1.7 KB gzipped,
+   * within the page) that shows only after hydration (shapeShift's own gate keeps it hidden even without scripts).
+   * Their demos no longer inject a <style> tag (it broke hydration once the HTML minifier rewrote it), so the flag can
+   * go if server-rendering them is ever wanted
    */
   clientOnly?: boolean;
   /**
@@ -80,13 +59,6 @@ export interface LandingAgentEntry {
    * side; reserving room for them would make the frame much narrower on phones)
    */
   frameReach?: AgentReach;
-}
-
-/** The entry of family.tsx's `demos` list with this key (the five shapes, idling). */
-function familyDemo(key: string): DemoEntry["Demo"] {
-  const entry = familyDemos.find((d) => d.key === key);
-  if (!entry) throw new Error(`Agents/demos/family.tsx has no demo "${key}"`);
-  return entry.Demo;
 }
 
 /** a reach, side by side as in CSS (top, right, bottom, left) */
@@ -109,28 +81,25 @@ const r = (top: number, right: number, bottom: number, left: number): AgentReach
  */
 export const LANDING_AGENTS = {
   // the five shapes idling (family.tsx); the squircle is the pink logo agent's look
-  squircle: { Component: familyDemo("squircle"), label: "The pink square Upmade agent", reach: r(0, 0, 0, 0) },
-  circle: { Component: familyDemo("circle"), label: "The blue round Upmade agent", reach: r(0, 0, 0, 0) },
-  triangle: { Component: familyDemo("triangle"), label: "The green triangular Upmade agent", reach: r(0, 0, 0, 0) },
-  bullet: { Component: familyDemo("bullet"), label: "The yellow bullet-shaped Upmade agent", reach: r(0, 0, 0, 0) },
-  pill: { Component: familyDemo("pill"), label: "The violet pill-shaped Upmade agent", reach: r(0, 0, 0, 0) },
+  squircle: { label: "The pink square Upmade agent", reach: r(0, 0, 0, 0) },
+  circle: { label: "The blue round Upmade agent", reach: r(0, 0, 0, 0) },
+  triangle: { label: "The green triangular Upmade agent", reach: r(0, 0, 0, 0) },
+  bullet: { label: "The yellow bullet-shaped Upmade agent", reach: r(0, 0, 0, 0) },
+  pill: { label: "The violet pill-shaped Upmade agent", reach: r(0, 0, 0, 0) },
 
   // hero
   toolCycle: {
-    Component: ToolCycleDemo,
     label: "The pink Upmade agent drawing, erasing, juggling shapes, typing and taking a photo in turn",
     reach: r(0.64, 0.36, 0.11, 0.18),
   },
 
   // feature grid
   key: {
-    Component: KeyDemo,
     label: "An agent revealing a golden key from behind its back",
     reach: r(0, 0, 0, 0.08),
     bodyLeft: -0.038,
   },
   handoff: {
-    Component: HandoffDemo,
     label: "Two agents passing a document to each other",
     reach: r(0, 0.18, 0, 0.21),
     // the triangle's outline
@@ -139,7 +108,6 @@ export const LANDING_AGENTS = {
     clientOnly: true,
   },
   shapeShift: {
-    Component: ShapeShiftDemo,
     label: "An agent changing shape from a circle to a triangle to a square",
     reach: r(0, 0, 0, 0),
     // the square's and the triangle's edge (the circle is a little narrower)
@@ -148,36 +116,31 @@ export const LANDING_AGENTS = {
     clientOnly: true,
   },
   controlPanel: {
-    Component: ControlPanelDemo,
     label: "An agent at a control panel, pressing a button that reshapes and repaints it",
     reach: r(0.04, 0.5, 0, 0.65),
     bodyLeft: 0.143,
   },
   devices: {
-    Component: DevicesDemo,
     label: "An agent holding up a phone, then a tablet, then a laptop",
     reach: r(0, 0, 0, 0),
     bodyLeft: 0.013,
     composite: true,
   },
   // its left hand
-  book: { Component: BookDemo, label: "An agent speed-reading a book", reach: r(0, 0, 0, 0), bodyLeft: 0.085 },
+  book: { label: "An agent speed-reading a book", reach: r(0, 0, 0, 0), bodyLeft: 0.085 },
 
   // showcase corners
   juggler: {
-    Component: JugglerDemo,
     label: "An agent juggling a vase, an apple and a calculator",
     reach: r(0.71, 0.1, 0, 0.1),
     body: r(0.181, 0.203, 0.225, 0.203),
   },
   frameworkSign: {
-    Component: FrameworkSignDemo,
     label: "An agent holding up a sign that switches between React, Vue and Angular",
     reach: r(0.58, 0.12, 0, 0.02),
     body: r(0.211, 0.326, 0.227, 0.03),
   },
   cyclingGlasses: {
-    Component: CyclingGlassesDemo,
     label: "An agent putting on cycling glasses and crouching for speed",
     reach: r(0, 0.14, 0, 0),
     body: r(0.26, 0.209, 0.224, 0.204),
@@ -186,13 +149,11 @@ export const LANDING_AGENTS = {
   // the /agentic page's feature agents (cursor, plug, wizard, painter; key and book are above) and corner agents
   // (lovestruck, hatSwap, bouquetReveal; body insets measured on /agent?only=<key> the same way, 2026-11-25)
   cursor: {
-    Component: CursorDemo,
     label: "An agent turning into a cursor arrow and clicking",
     reach: r(0, 0, 0, 0),
     bodyLeft: 0.175,
   },
   plug: {
-    Component: PlugDemo,
     label: "An agent plugging a plug into a socket",
     reach: r(0, 0.03, 0, 0.03),
     // its body: the left hand swings out to about 0 and back while it handles the plug, so its rest spot would leave
@@ -200,13 +161,11 @@ export const LANDING_AGENTS = {
     bodyLeft: 0.148,
   },
   wizard: {
-    Component: WizardDemo,
     label: "An agent conjuring a vase, an apple and a rabbit from a hat",
     reach: r(0.28, 0.13, 0, 0.23),
     bodyLeft: -0.215,
   },
   painter: {
-    Component: PainterDemo,
     label: "An agent in a beret painting at an easel",
     reach: r(0.23, 0.01, 0, 0.31),
     // its hand
@@ -214,16 +173,14 @@ export const LANDING_AGENTS = {
     composite: true,
   },
   lovestruck: {
-    Component: LovestruckDemo,
     label: "A lovestruck agent with hearts bubbling up behind it",
     reach: r(1.7, 0.57, 0.04, 0.57),
     // the agent itself stays in its box; only the hearts' canvas reaches out
     frameReach: r(0, 0, 0.04, 0),
     body: r(0.159, 0.191, 0.222, 0.185),
   },
-  hatSwap: { Component: HatSwapDemo, label: "An agent swapping hats", reach: r(0.51, 0, 0, 0), body: r(0.211, 0.178, 0.227, 0.178) },
+  hatSwap: { label: "An agent swapping hats", reach: r(0.51, 0, 0, 0), body: r(0.211, 0.178, 0.227, 0.178) },
   bouquetReveal: {
-    Component: BouquetDemo,
     label: "An agent pulling a bouquet out from behind its back",
     reach: r(0, 0.2, 0, 0),
     body: r(0.177, 0.203, 0.225, 0.203),
@@ -278,10 +235,3 @@ export function reachPadding(key: AgentKey, sizePx: number, as: "padding" | "mar
   const { top, right, bottom, left } = reachInsets(key, sizePx);
   return { [as]: `${top}px ${right}px ${bottom}px ${left}px` } as { padding?: string; margin?: string };
 }
-
-/**
- * The frameworks the framework sign shows, in its order (it starts on the first, React, and moves on at each
- * `flip`). The code typer's snippets must come in the same order (content/landing/frameworks.ts), so the sign and
- * the snippet always show the same framework; tests/landing-m11.spec.ts checks it.
- */
-export const SIGN_FRAMEWORKS: readonly string[] = FRAMEWORK_SIGN_ORDER;

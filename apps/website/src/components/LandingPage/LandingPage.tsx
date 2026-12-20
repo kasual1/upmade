@@ -4,6 +4,7 @@ import Head from "@docusaurus/Head";
 import { HtmlClassNameProvider } from "@docusaurus/theme-common";
 import useBaseUrl from "@docusaurus/useBaseUrl";
 import { LandingPageProvider } from "./context";
+import { kitError, LandingKitContext, missingFromKit, unusedInKit, type LandingKit } from "./kit";
 import SectionRenderer from "./SectionRenderer";
 import { buildFaqJsonLd, buildSoftwareAppJsonLd, jsonLdText } from "./seo";
 import type { FaqSection, LandingPageConfig } from "./types";
@@ -13,8 +14,11 @@ import styles from "./LandingPage.module.css";
 /**
  * A config-driven landing page (plan §3): the <html> class, the page context (read by theme/Footer), the site
  * Layout, the <Head> built from `config.meta` plus structured data, and `<main data-lp-page>` with the sections.
+ *
+ * `kit` holds the section, media and agent components the config renders (kit.ts, LandingPage/kits): the sections
+ * take them from it. A kit that lacks one throws here, on the server too, so the build fails naming what to add.
  */
-export default function LandingPage({ config }: { config: LandingPageConfig }): ReactNode {
+export default function LandingPage({ config, kit }: { config: LandingPageConfig; kit: LandingKit }): ReactNode {
   const { title, description, ogImage } = config.meta;
   const pageUrl = useBaseUrl("/", { absolute: true });
   const ogImageUrl = useBaseUrl(ogImage ?? "", { absolute: true });
@@ -24,7 +28,12 @@ export default function LandingPage({ config }: { config: LandingPageConfig }): 
     if (process.env.NODE_ENV === "production") return;
     const errors = validateLandingConfig(config);
     if (errors.length) console.warn(`Landing page config has problems:\n- ${errors.join("\n- ")}`);
-  }, [config]);
+    const unused = unusedInKit(config, kit);
+    if (unused.length) console.warn(`The landing kit ${kit.name} ships what the page does not use (remove them): ${unused.join(", ")}`);
+  }, [config, kit]);
+
+  const missing = missingFromKit(config, kit);
+  if (missing.length) throw kitError(kit, config, missing);
 
   return (
     <HtmlClassNameProvider className={config.htmlClassName}>
@@ -41,7 +50,9 @@ export default function LandingPage({ config }: { config: LandingPageConfig }): 
             {faq && <script type="application/ld+json">{jsonLdText(buildFaqJsonLd(faq))}</script>}
           </Head>
           <main className={styles.main} data-lp-page="">
-            <SectionRenderer sections={config.sections} />
+            <LandingKitContext.Provider value={kit}>
+              <SectionRenderer sections={config.sections} />
+            </LandingKitContext.Provider>
           </main>
         </Layout>
       </LandingPageProvider>

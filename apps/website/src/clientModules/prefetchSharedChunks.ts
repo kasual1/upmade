@@ -5,12 +5,12 @@ import ExecutionEnvironment from '@docusaurus/ExecutionEnvironment';
  * page didn't load.
  *
  * Docusaurus prefetches the chunk of each route a page links to, but not the chunks that chunk shares with other
- * routes. Three of those are big: `common` (what the docs and blog pages share, Prism among it), and `landing` and
- * `agents` (the landing pages' kit and agents, see landingChunk in docusaurus.config.ts). Every page links to pages of
- * the other kind (the navbar's logo goes to /, its menu to the docs and the blog), so the first click there would wait
- * for them. Skipped on slow or data-saving connections, as Docusaurus' own prefetching is.
+ * routes. Two of those are big: `common` (what the docs and blog pages share, Prism among it) and `landing` (what the
+ * two landing pages share, see landingChunk in docusaurus.config.ts). Every page links to pages of the other kind (the
+ * navbar's logo goes to /, its menu to the docs and the blog), so the first click there would wait for them. Skipped
+ * on slow or data-saving connections, as Docusaurus' own prefetching is.
  */
-const SHARED_CHUNKS = ['common', 'landing', 'agents'];
+const SHARED_CHUNKS = ['common', 'landing'];
 
 // Docusaurus' runtime function from a chunk's name to its URL (ChunkAssetPlugin in @docusaurus/core).
 declare const __webpack_require__: { gca?: (chunkName: string) => string };

@@ -5,10 +5,11 @@ This website is built using [Docusaurus](https://docusaurus.io/), a modern stati
 ## Landing pages
 
 `/` and `/agentic` are config-driven: their sections, copy and meta live in `src/content/landing/infinite.ts` and
-`src/content/landing/agentic.ts`, rendered by the kit in `src/components/LandingPage` (see its README for how to add,
-reorder or hide a section). The animated agents come from `src/components/Agents` (previewed at `/agent`). The plan
-behind it is `landing-overhaul-plan.md` at the repo root. Checks: `npm test`, `npm run test:landing` (after a build)
-and `npm run e2e:website`.
+`src/content/landing/agentic.ts`, rendered by `src/components/LandingPage` (see its README for how to add, reorder or
+hide a section). Each page runs only the sections, media and agents it renders, listed in its kit
+(`src/components/LandingPage/kits`). The animated agents come from `src/components/Agents` (previewed at `/agent`). The
+plan behind it is `landing-overhaul-plan.md` at the repo root. Checks: `npm test`, `npm run test:landing` and
+`npm run test:chunks` (after a build) and `npm run e2e:website`.
 
 ## Blog navigation
 

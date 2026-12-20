@@ -9,7 +9,8 @@
 //   - one h1, one footer (the landing footer), FAQ answers and unique ids in the served HTML, indexable and in the
 //     sitemap, and the old /landing-next/ preview is gone                                                    (M9)
 //   - with the minimum font size (minFont.ts), each media frame keeps its size and its content in its box
-import { THIRD_PARTY_ANALYTICS, expect, horizontalOverflow, mediaFrames, scrollThrough, settle, test } from './fixtures';
+//   - the page toggle switches to /agentic/ and back in the client, every agent drawn (each page ships its own kit)
+import { PAGES, THIRD_PARTY_ANALYTICS, expect, horizontalOverflow, mediaFrames, scrollThrough, settle, test } from './fixtures';
 import { expect as minFontExpect, test as minFontTest } from './minFont';
 
 const LANDING = '/';
@@ -225,6 +226,34 @@ test.describe('"/" (the landing page)', () => {
     await page.evaluate(() => window.scrollTo(0, 0));
     await expect(html).not.toHaveClass(/landing-nav-visible/);
     await expect(navbar).toBeHidden();
+  });
+
+  test('the page toggle switches to "/agentic/" and back without errors, drawing every agent', async ({ page, pageErrors }) => {
+    // Each landing page runs only its own sections, media and agents (LandingPage/kits); the toggle switches pages
+    // in the client, which loads the other page's chunk then. Both ways, the page must show the agents a direct load
+    // shows, each drawn (more in its slot than the empty wrapper).
+    const slots = () =>
+      page.evaluate(() => Array.from(document.querySelectorAll<HTMLElement>('main [data-agent-slot]'), (s) => ({ agent: s.dataset.agent, nodes: s.querySelectorAll('*').length })));
+    const agentsOf = async (path: string) => {
+      await page.goto(path);
+      await settle(page);
+      return (await slots()).map((s) => s.agent);
+    };
+    const expected = { infinite: await agentsOf(LANDING), agentic: await agentsOf(PAGES.agentic) };
+    expect(expected.infinite.length).toBeGreaterThan(0);
+    expect(expected.agentic.length).toBeGreaterThan(0);
+
+    const switchTo = async (name: string, pathname: string, agents: (string | undefined)[]) => {
+      await page.getByRole('navigation', { name: 'Page version' }).getByRole('link', { name }).click();
+      await expect.poll(() => new URL(page.url()).pathname).toBe(pathname);
+      await expect.poll(async () => (await slots()).map((s) => s.agent)).toEqual(agents);
+      await expect.poll(async () => (await slots()).filter((s) => s.nodes <= 2).map((s) => s.agent), { message: 'agents not drawn' }).toEqual([]);
+    };
+    await page.goto(LANDING);
+    await settle(page);
+    await switchTo('Agentic', PAGES.agentic, expected.agentic);
+    await switchTo('Infinite', LANDING, expected.infinite);
+    expect(pageErrors.filter((error) => !THIRD_PARTY_ANALYTICS.test(error))).toEqual([]);
   });
 });
 

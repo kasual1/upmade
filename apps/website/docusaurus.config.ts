@@ -8,6 +8,7 @@ import type { PluginOptions as LlmsPluginOptions } from "docusaurus-plugin-llms"
 import { APP_URL, SITE_URL } from "./site-urls.mjs";
 import { optimizeCriticalPath } from "./scripts/critical-path.mjs";
 import { REPO_URL, SOCIAL_LINKS } from "./src/components/Brand/links";
+import { LANDING_PAGE_MODULES } from "./src/components/LandingPage/pages";
 
 const SITE_BASE_URL = process.env.Docusaurus_BASE_URL || "/";
 // The footers' copyright year, fixed at build time (customFields.copyrightYear), so the server and client render the
@@ -244,17 +245,36 @@ const config: Config = {
       };
     },
     function landingChunk() {
-      // The two landing pages (/ and /agentic) are built from the same kit and agents (about 190 KB). Docusaurus only
-      // shares modules that half of all pages use, so each page's chunk had its own copy, and / prefetches /agentic's.
-      // They share two chunks instead: the agents (also used by /agent, the agents' preview page) and the kit.
-      // src/clientModules/prefetchSharedChunks.ts prefetches them on the other pages, by these names.
-      const shared = (name: string, test: RegExp) => ({
-        name,
-        test,
-        chunks: "async" as const,
-        minChunks: 2,
-        priority: 30,
-      });
+      // Each landing page (/ and /agentic) imports its own kit (src/components/LandingPage/kits): the sections, media
+      // and agents its config renders. A page runs its own chunk and what it shares with the other landing pages, not
+      // their own code. (Its page toggle links to the other page, so Docusaurus prefetches that page's chunk once the
+      // page is idle, as for any visible link: it is downloaded then, not run, and the switch is instant.)
+      // What the landing pages share (the LandingPage frame, AgentSlot, the sections and agents they all render) goes
+      // into one chunk, "landing"; Docusaurus alone shares a module only once half of all pages use it, so each page
+      // would carry its own copy. Should there be more landing pages, what only some of them share goes into a chunk
+      // named after those ("landing-agentic+index"), so no page loads what it does not render.
+      // The landing pages are found by the import Docusaurus makes of them (LANDING_PAGE_MODULES, pages.ts). /agent,
+      // the agents' preview page, is not one of them: it keeps a chunk of its own. The class maps of the CSS modules
+      // go with their components (their CSS stays in styles.css, the `styles` group). prefetchSharedChunks.ts
+      // prefetches "landing" by name on the other pages; tests/landing-chunks.spec.ts checks the split after a build.
+      type RouteChunk = {
+        canBeInitial(): boolean;
+        groupsIterable: Iterable<{ origins: readonly { request?: string | null }[] }>;
+      };
+      const landingPages = new Set<string>(LANDING_PAGE_MODULES);
+      /** the landing page module a route chunk was split from ("@site/src/pages/index.tsx"), if any */
+      const landingPageOf = (chunk: RouteChunk) => {
+        if (chunk.canBeInitial()) return undefined;
+        for (const group of chunk.groupsIterable) {
+          const origin = group.origins.find((o) => landingPages.has(o.request ?? ""));
+          if (origin) return origin.request!;
+        }
+        return undefined;
+      };
+      const sharedName = (_module: unknown, chunks: readonly RouteChunk[]) => {
+        const pages = chunks.map((c) => (landingPageOf(c) ?? "").replace(/^@site\/src\/pages\//, "").replace(/\.[jt]sx?$/, "")).sort();
+        return pages.length >= landingPages.size ? "landing" : `landing-${pages.join("+").replace(/\//g, "-")}`;
+      };
       return {
         name: "landing-chunk",
         configureWebpack(_config, isServer) {
@@ -263,8 +283,15 @@ const config: Config = {
             optimization: {
               splitChunks: {
                 cacheGroups: {
-                  agents: shared("agents", /[\\/]src[\\/]components[\\/]Agents[\\/].*\.[jt]sx?$/),
-                  landing: shared("landing", /[\\/]src[\\/]components[\\/]LandingPage[\\/].*\.[jt]sx?$/),
+                  landing: {
+                    name: sharedName,
+                    test: /[\\/]src[\\/]components[\\/](?:LandingPage|Agents)[\\/].*\.(?:[jt]sx?|module\.css)$/,
+                    type: /^javascript\//,
+                    chunks: (chunk: RouteChunk) => landingPageOf(chunk) !== undefined,
+                    minChunks: 2,
+                    minSize: 0,
+                    priority: 30,
+                  },
                 },
               },
             },

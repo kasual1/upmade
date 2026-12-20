@@ -32,7 +32,9 @@ vi.mock("../src/components/LandingPage/primitives/AgentSlot", () => ({
 
 import * as animations from "../src/components/Agents/animations";
 import type { AgentAnimation } from "../src/components/Agents/types";
-import { AGENT_EVENTS, SIGN_FRAMEWORKS } from "../src/components/LandingPage/agents";
+import { AGENT_EVENTS } from "../src/components/LandingPage/agents";
+// the frameworks the sign shows, in its order (it starts on the first and moves on at each `flip`)
+import { FRAMEWORKS as SIGN_FRAMEWORKS } from "../src/components/Agents/props/frameworkSign/Sign";
 import { TOOL_START, TOSS_RATE, TOSS_TOOL, toolOfEvent } from "../src/components/LandingPage/toolCycle";
 import { TOOL_KEYS } from "../src/components/LandingPage/primitives/Toolbar/tools";
 import Toolbar from "../src/components/LandingPage/primitives/Toolbar";
