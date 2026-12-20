@@ -15,7 +15,7 @@ The agentic editor (`/agentic`) has a chat box that talks to Claude through the 
 
 1. Create an API key at https://platform.claude.com/settings/keys, in the workspace that should pay for the chat. Every model step is billed to that key, guests' steps too, so set a spend limit for the workspace in the Claude Console.
 2. Copy `.env.example` to `.env.dev` if you haven't, and set `ANTHROPIC_API_KEY` in it. In production, set it in the environment that `docker-compose.prod.yml` reads, which passes it to the API.
-3. Restart the stack from the repository root with `npm run app:stop`, then `npm run app:dev`. Stopping first matters after a dependency change: it gives the API container a fresh `node_modules`. The chat box shows up once the API has a key.
+3. Restart the stack from the repository root with `npm run app:dev`. It rebuilds the containers with fresh `node_modules`, so new dependencies are picked up. The chat box shows up once the API has a key.
 
 Optional settings, also in the env file:
 
