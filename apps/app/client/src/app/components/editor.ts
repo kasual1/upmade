@@ -148,7 +148,7 @@ export class Editor {
 
     if (this.isAgentic && (await this.configService.isChatEnabled())) {
       this.chatSession = new UpmadeChatSession({
-        // The API holds the model key: it forwards each step to Gemini and streams the answer back.
+        // The API holds the model key: it forwards each step to Claude and streams the answer back.
         transport: createHttpTransport({
           url: `${apiOrigin}/api/chat`,
           credentials: 'same-origin',
