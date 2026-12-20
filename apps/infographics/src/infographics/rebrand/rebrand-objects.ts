@@ -1,6 +1,6 @@
 import { UpmadeDynamicObject, UpmadeLine, type UpmadeBaseObject } from '@upmade/react-editor';
 import type { Box } from '../agentic-canvas/hero-scene';
-import { KRITZEL_LOGO_PATH, KRITZEL_LOGO_VIEWBOX, UPMADE_LOGO_PATH, UPMADE_LOGO_VIEWBOX } from './logos';
+import { KRITZEL_LOGO_PATH, KRITZEL_LOGO_VIEWBOX, UPMADE_LOGO_MARKUP, UPMADE_LOGO_VIEWBOX } from './logos';
 
 const LOGO_HEIGHT = 120;
 const GAP = 36;
@@ -28,7 +28,10 @@ export interface RebrandObject {
   box: Box;
 }
 
-/** The old Kritzel logo, an arrow line pointing right and the new Upmade logo, side by side and vertically centered. */
+/**
+ * The old Kritzel logo, an arrow line pointing right and the new Upmade logo (the pink agent), side by side and
+ * vertically centered.
+ */
 export function createRebrandObjects(): { kritzel: RebrandObject; arrow: RebrandObject; upmade: RebrandObject } {
   const kritzelWidth = LOGO_HEIGHT * aspectRatio(KRITZEL_LOGO_VIEWBOX);
   const upmadeWidth = LOGO_HEIGHT * aspectRatio(UPMADE_LOGO_VIEWBOX);
@@ -57,7 +60,7 @@ export function createRebrandObjects(): { kritzel: RebrandObject; arrow: Rebrand
 
   const upmade = svgObject(
     `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${UPMADE_LOGO_VIEWBOX}" width="100%" height="100%" role="img" aria-label="Upmade">
-      <path fill="${COLOR}" d="${UPMADE_LOGO_PATH}" />
+      ${UPMADE_LOGO_MARKUP}
     </svg>`,
     upmadeWidth,
     LOGO_HEIGHT,
