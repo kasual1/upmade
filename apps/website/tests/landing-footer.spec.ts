@@ -123,11 +123,12 @@ describe("LandingFooter (server output)", () => {
     expect(html).toContain("Copyright © 2031 Upmade");
   });
 
-  it("renders a labelled nav with an h3 and a list per column", () => {
+  it("renders a labelled nav with an h2 and a list per column", () => {
     for (const title of ["Documentation", "Frameworks", "Community"]) {
-      expect(html).toMatch(new RegExp(`<nav[^>]*aria-label="${title}"[^>]*><h3[^>]*>${title}</h3><ul`));
+      expect(html).toMatch(new RegExp(`<nav[^>]*aria-label="${title}"[^>]*><h2[^>]*>${title}</h2><ul`));
     }
-    expect(html.match(/<h3\b/g)).toHaveLength(3);
+    expect(html.match(/<h2\b/g)).toHaveLength(3);
+    expect(html).not.toMatch(/<h[13-6]\b/);
     expect(html.match(/<li>/g)).toHaveLength(11);
   });
 

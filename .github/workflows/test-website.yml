@@ -50,3 +50,6 @@ jobs:
 
       - name: Validate link text
         run: npm run test:link-text -w apps/website
+
+      - name: Validate heading order
+        run: npm run test:headings -w apps/website
