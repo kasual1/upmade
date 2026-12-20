@@ -46,8 +46,7 @@
     "@upmade/core": "file:../../../libs/core",
     "@upmade/editor": "file:../../../libs/editor/core",
     "@upmade/engine": "file:../../../libs/engine/core",
-    "piscina": "^5.3.2",
-    "vite": "^7.3.2"
+    "piscina": "^5.3.2"
   },
   "allowScripts": {
     "esbuild@0.28.1": true,
