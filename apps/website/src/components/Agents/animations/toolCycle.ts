@@ -466,7 +466,9 @@ function keys<V extends number | Vec>(values: V[], tol: number): Key<V>[] {
   const round = (v: V) => (typeof v === "number" ? r3(v) : [r3(v[0]), r3(v[1])]) as V;
   const out: Key<V>[] = [[0, round(values[0]), "linear"]];
   let a = 0;   // the sample of the last key
+  let still = 0;   // the first of the samples up to j that all equal sample j (a held value, as most props are)
   for (let j = 1; j < values.length; j++) {
+    if (dist(values[j - 1], values[j]) !== 0) still = j;
     if (dist(values[j - 1], values[j]) > JUMP * tol) {
       if (a < j - 1) out.push([(j - 1) * STEP, round(values[j - 1]), "linear"]);
       out.push([(j - 0.5) * STEP, round(values[j - 1]), "linear"], [(j - 0.5) * STEP, round(values[j]), "linear"]);
@@ -474,8 +476,9 @@ function keys<V extends number | Vec>(values: V[], tol: number): Key<V>[] {
       continue;
     }
     // can the line from a to j stand for every sample between them? (a key at least every 60 samples keeps this quick)
+    // Where every sample from a to j is the same, the line is that value all the way, so it can without checking.
     let ok = j - a <= 60;
-    for (let m = a + 1; ok && m < j; m++) if (dist(lerpV(values[a], values[j], (m - a) / (j - a)), values[m]) > tol) ok = false;
+    if (still > a) for (let m = a + 1; ok && m < j; m++) if (dist(lerpV(values[a], values[j], (m - a) / (j - a)), values[m]) > tol) ok = false;
     if (!ok) {
       a = j - 1;
       out.push([a * STEP, round(values[a]), "linear"]);

@@ -60,8 +60,17 @@ function bezier(x1: number, y1: number, x2: number, y2: number, x: number): numb
   }
   return b(y1, y2, (lo + hi) / 2);
 }
-const smooth = (u: number) => bezier(0.45, 0, 0.55, 1, u);
-const spring = (u: number) => bezier(0.3, 1.5, 0.5, 1, u);
+/** f, remembering what it gave for each input: the tracks below sample the same moments again and again. */
+function remembered(f: (u: number) => number): (u: number) => number {
+  const seen = new Map<number, number>();
+  return (u) => {
+    let v = seen.get(u);
+    if (v === undefined) seen.set(u, (v = f(u)));
+    return v;
+  };
+}
+const smooth = remembered((u) => bezier(0.45, 0, 0.55, 1, u));
+const spring = remembered((u) => bezier(0.3, 1.5, 0.5, 1, u));
 
 /** How far into a flip t is (0..1), or -1 outside the flips. */
 function flipAt(t: number): number {
@@ -99,30 +108,36 @@ const swayAt = (t: number) => {
 // ---- from the original's drawing to the rig ----
 
 /** A point of the body (the original's unshrunk squircle) to where the original draws it at time t. */
-function bodyPoint(p: Vec, t: number): Vec {
-  const b = breatheAt(t);
+const bodyPoint = (p: Vec, t: number): Vec => placeBody(p, breatheAt(t), hopAt(t));
+/** bodyPoint with the breathing `b` and hop `k` at that time already worked out (they are the same for every point). */
+function placeBody(p: Vec, b: Vec, k: number): Vec {
   // breathing about (32 49), then shrunk to .74 with (32 49) set at (25 62.5)
   const placed: Vec = [25 + SHRINK * b[0] * (p[0] - 32), 62.5 + SHRINK * b[1] * (p[1] - 49)];
   // fs-hop: up 2 and scaled (1.02 .97) about (43 47)
-  const k = hopAt(t);
   return [PIVOT[0] + (1 + 0.02 * k) * (placed[0] - PIVOT[0]), PIVOT[1] + (1 - 0.03 * k) * (placed[1] - PIVOT[1]) - 2 * k];
 }
 /** A point of the original's drawing to the rig's coordinates, which the rig's squash and lift put back there. */
 const toRig = (v: Vec): Vec => [FEET[0] + (v[0] + SHIFT - FEET[0]) / SHRINK, FEET[1] + (v[1] - LIFT - FEET[1]) / SHRINK];
 
-const NUM = /-?\d*\.?\d+/g;
+/**
+ * The squircle's outline taken apart once: its text split at every number, so [text, x, text, y, text, x, ...]. Each
+ * x is dropped, and each y becomes the point (x y), as placed below.
+ */
+const OUTLINE = SHAPES.squircle.d.split(/(-?\d*\.?\d+)/);
+const OUTLINE_POINTS: Vec[] = [];
+for (let i = 1; i + 2 < OUTLINE.length; i += 4) OUTLINE_POINTS.push([parseFloat(OUTLINE[i]), parseFloat(OUTLINE[i + 2])]);
 /** The squircle's outline with every point moved to where the original draws it at t. */
 function outlineAt(t: number): string {
-  let n = 0, x = 0;
-  return SHAPES.squircle.d.replace(NUM, (s) => {
-    const v = parseFloat(s);
-    if (n++ % 2 === 0) {
-      x = v;
-      return "";
-    }
-    const q = toRig(bodyPoint([x, v], t));
-    return `${q[0].toFixed(3)} ${q[1].toFixed(3)}`;
-  }).replace(/([ML]) /g, "$1");
+  const b = breatheAt(t), k = hopAt(t);
+  let d = OUTLINE[0];
+  OUTLINE_POINTS.forEach((p, n) => {
+    const q = toRig(placeBody(p, b, k));
+    d += `${OUTLINE[4 * n + 2]}${q[0].toFixed(3)} ${q[1].toFixed(3)}${OUTLINE[4 * n + 4]}`;
+  });
+  // (a last x with no y after it is dropped too, and the text after it kept)
+  const rest = OUTLINE[4 * OUTLINE_POINTS.length + 2];
+  if (rest !== undefined) d += rest;
+  return d.replace(/([ML]) /g, "$1");
 }
 /**
  * The eyes: the original raises them 2.6 in the body, and the breathing and the hop scale them along with the body.
@@ -174,13 +189,17 @@ const frames: number[] = (() => {
 })();
 const track = <V,>(f: (t: number) => V): Track<V> => frames.map((t) => [t, f(t), "linear"] as const);
 
-/** The stick, the signs and the hand all hang off the sway pivot, so they share these tracks. */
-const held = (): PropTrack => ({
+/**
+ * The stick, the signs and the hand all hang off the sway pivot, so they share these tracks: worked out once, as the
+ * page loads, and the same arrays for every prop (nothing changes a track once it is made).
+ */
+const HELD: PropTrack = {
   attach: "world",
   offset: track(pivotAt),
   rotate: track((t) => swayAt(t).angle),
   scale: [[0, 1 / SHRINK]],
-});
+};
+const held = (): PropTrack => ({ ...HELD });
 
 /**
  * The flip: the sign is drawn at fixed widths (sign1 at .01 ... sign13 face-on), and at each moment the one nearest the
@@ -200,21 +219,21 @@ function levelAt(w: number): number {
   });
   return best + 1;
 }
-function signSpans(level: number): Span[] {
-  const spans: Span[] = [];
-  let from = -1;
+/** The spans each `signN` is shown for (index N - 1), from one walk through the loop. */
+const SIGN_SPANS: Span[][] = (() => {
+  const spans: Span[][] = FRAMEWORK_SIGN_WIDTHS.map(() => []);
+  let shown = 0, from = -1;   // the sign shown since `from` (0 for none)
   for (let t = 0; t <= D; t += 2) {
-    const on = t < D && levelAt(widthAt(t)) === level;
-    if (on && from < 0) from = t;
-    if (!on && from >= 0) {
-      spans.push([from, t]);
-      from = -1;
-    }
+    const level = t < D ? levelAt(widthAt(t)) : 0;
+    if (level === shown) continue;
+    if (shown) spans[shown - 1].push([from, t]);
+    shown = level;
+    from = t;
   }
   return spans;
-}
+})();
 const signs: Record<string, PropTrack> = {};
-FRAMEWORK_SIGN_WIDTHS.forEach((_, k) => (signs[`sign${k + 1}`] = { ...held(), visible: signSpans(k + 1) }));
+FRAMEWORK_SIGN_WIDTHS.forEach((_, k) => (signs[`sign${k + 1}`] = { ...held(), visible: SIGN_SPANS[k] }));
 
 /** The original's glints are at 1.1 below the eyes' tops, the rig's at 1.7. */
 const GLINT: Vec = [0, -0.6];
