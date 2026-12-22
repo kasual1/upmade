@@ -1,10 +1,12 @@
 import type { UpmadeChatRequest, UpmadeScriptedAnswer } from '@upmade/angular-editor';
 
 /** The prompt the chat box starts with. */
-export const SUGGESTED_PROMPT = 'Please add a rectangle at the center of the viewport';
+export const SUGGESTED_PROMPT = 'Please add a rectangle';
 
 const WIDTH = 200;
 const HEIGHT = 120;
+/** The colors of the square in the other demos. */
+const STYLE = { fillColor: '#ffd5ea', strokeColor: '#ff6ab5', strokeWidth: 3 };
 
 /** The center of the visible area, from the `observe_canvas` result (world units). */
 function viewportCenter(output: string): { x: number; y: number } {
@@ -32,7 +34,7 @@ export function answerDemoPrompt(request: UpmadeChatRequest): string | UpmadeScr
       toolCalls: [
         {
           tool: 'create_shape',
-          input: { shapeType: 'rectangle', x: center.x - WIDTH / 2, y: center.y - HEIGHT / 2, width: WIDTH, height: HEIGHT },
+          input: { shapeType: 'rectangle', x: center.x - WIDTH / 2, y: center.y - HEIGHT / 2, width: WIDTH, height: HEIGHT, style: STYLE },
         },
       ],
     };

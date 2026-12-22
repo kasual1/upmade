@@ -1,7 +1,7 @@
 import type { UpmadeChatRequest, UpmadeScriptedAnswer } from "@upmade/react-editor";
 
 /** The prompt the chat box starts with. */
-export const SUGGESTED_PROMPT = "Please add a rectangle at the center of the viewport";
+export const SUGGESTED_PROMPT = "Please add a rectangle";
 
 const WIDTH = 200;
 const HEIGHT = 120;

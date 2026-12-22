@@ -9,7 +9,7 @@ type EditorElement = HTMLElement & {
   chatBoxAgentId?: string;
 };
 
-const PROMPT = 'Please add a rectangle at the center of the viewport';
+const PROMPT = 'Please add a rectangle';
 const DESIGNER_ID = 'upmade-chat-box-agent-designer';
 
 /** Who created each rectangle on the canvas. */

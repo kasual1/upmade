@@ -2,7 +2,7 @@
 sidebar_label: Chat
 displayed_sidebar: tutorialSidebar
 title: "Chat | Upmade for Angular"
-description: "Connect the editor's chat box to an LLM with a chat session: canvas tools, chips, instructions, your own tools, and your server."
+description: "Connect the editor's chat box to an LLM with a chat session: canvas tools, your own tools, chips, instructions, and your server."
 ---
 
 import LiveDemo from '@site/src/components/LiveDemo';
@@ -59,6 +59,20 @@ In the demo below, the model looks at the board, draws a flowchart in free space
   repoFiles={['src/app/pages/advanced/ai-integration/ai-integration-canvas-tools.component.ts', 'src/app/pages/advanced/ai-integration/canvas-tools-script.ts']}
 />
 
+## Adding Your Own Tools
+
+Pass your own tools in `tools`. Each has a `name`, a `description`, an `inputSchema` (a JSON Schema), and a `run()` function that returns the result for the model. Check the input in `run()`: the session doesn't check it against `inputSchema`. Make your tool's changes with `actor.perform()`, using the `actor` that `run()` gets, so they undo with the rest of the prompt and stop with the chat box's stop button, like those of the canvas tools. To test your tools without a model, use a scripted transport like these demos do: see [`createScriptedTransport()`](../api-reference/chat-session.md#createscriptedtransport).
+
+In the demo below, the model calls the app's `add_sales_report` tool, which places a chart on the canvas. Ask for a quarter without data, such as 2025-Q1: the tool throws, and the model gets the error and answers instead.
+
+<MockedLlmNotice />
+
+<LiveDemo
+  repoUrl="https://github.com/kasual1/upmade/tree/main/apps/demos/angular"
+  demoPath="/advanced/ai-integration/custom-tool"
+  repoFiles={['src/app/pages/advanced/ai-integration/ai-integration-custom-tool.component.ts', 'src/app/pages/advanced/ai-integration/sales-report-tool.ts', 'src/app/pages/advanced/ai-integration/custom-tool-script.ts']}
+/>
+
 ## Referring to Objects
 Objects on the board can be passed to the LLM as references of a prompt and show up as chips in the chat box. Objects become references in three ways:
 
@@ -88,20 +102,6 @@ In the demo below, send the prompt to get a calculator that follows the picked d
   repoUrl="https://github.com/kasual1/upmade/tree/main/apps/demos/angular"
   demoPath="/advanced/ai-integration/instructions"
   repoFiles={['src/app/pages/advanced/ai-integration/ai-integration-instructions.component.ts', 'src/app/pages/advanced/ai-integration/instructions-script.ts', 'src/app/pages/advanced/ai-integration/calculator.ts']}
-/>
-
-## Adding Your Own Tools
-
-Pass your own tools in `tools`. Each has a `name`, a `description`, an `inputSchema` (a JSON Schema), and a `run()` function that returns the result for the model. Check the input in `run()`: the session doesn't check it against `inputSchema`. Make your tool's changes with `actor.perform()`, using the `actor` that `run()` gets, so they undo with the rest of the prompt and stop with the chat box's stop button, like those of the canvas tools. To test your tools without a model, use a scripted transport like these demos do: see [`createScriptedTransport()`](../api-reference/chat-session.md#createscriptedtransport).
-
-In the demo below, the model calls the app's `add_sales_report` tool, which places a chart on the canvas. Ask for a quarter without data, such as 2025-Q1: the tool throws, and the model gets the error and answers instead.
-
-<MockedLlmNotice />
-
-<LiveDemo
-  repoUrl="https://github.com/kasual1/upmade/tree/main/apps/demos/angular"
-  demoPath="/advanced/ai-integration/custom-tool"
-  repoFiles={['src/app/pages/advanced/ai-integration/ai-integration-custom-tool.component.ts', 'src/app/pages/advanced/ai-integration/sales-report-tool.ts', 'src/app/pages/advanced/ai-integration/custom-tool-script.ts']}
 />
 
 ## Handling the End of a Prompt

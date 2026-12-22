@@ -6,7 +6,7 @@ type EditorElement = HTMLElement & {
   getViewport(): Promise<{ translateX: number; translateY: number; scale: number; width: number; height: number }>;
 };
 
-const PROMPT = 'Please add a rectangle at the center of the viewport';
+const PROMPT = 'Please add a rectangle';
 
 /** The rectangles on the canvas, and how far each one's center is from the viewport's center (world units). */
 const rectangles = (page: Page) =>
