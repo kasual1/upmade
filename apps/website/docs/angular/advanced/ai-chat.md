@@ -2,7 +2,7 @@
 sidebar_label: Chat
 displayed_sidebar: tutorialSidebar
 title: "Chat | Upmade for Angular"
-description: "Connect the editor's chat box to an LLM with a chat session: canvas tools, chips, instructions, your own tools, the conversation, and your server."
+description: "Connect the editor's chat box to an LLM with a chat session: canvas tools, chips, instructions, your own tools, and your server."
 ---
 
 import LiveDemo from '@site/src/components/LiveDemo';
@@ -78,16 +78,16 @@ The demo below starts with the circle selected. Send the prompt to restyle it.
 
 ## Giving Instructions
 
-Use `instructions` to tell the model how to work, such as a house style to follow or the tone of its answers. They are fixed for the session's lifetime, so the demo below creates a new session when you pick another house style.
+Use `instructions` to tell the model how to work, such as a design system to follow or the tone of its answers. They are fixed for the session's lifetime, so the demo below creates a new session when you pick another design system.
 
-In the demo below, send the prompt, then pick another house style and send another one.
+In the demo below, send the prompt to get a calculator that follows the picked design system. Then pick another design system and ask for another calculator.
 
 <MockedLlmNotice />
 
 <LiveDemo
   repoUrl="https://github.com/kasual1/upmade/tree/main/apps/demos/angular"
   demoPath="/advanced/ai-integration/instructions"
-  repoFiles={['src/app/pages/advanced/ai-integration/ai-integration-instructions.component.ts', 'src/app/pages/advanced/ai-integration/instructions-script.ts']}
+  repoFiles={['src/app/pages/advanced/ai-integration/ai-integration-instructions.component.ts', 'src/app/pages/advanced/ai-integration/instructions-script.ts', 'src/app/pages/advanced/ai-integration/calculator.ts']}
 />
 
 ## Adding Your Own Tools
@@ -102,20 +102,6 @@ In the demo below, the model calls the app's `add_sales_report` tool, which plac
   repoUrl="https://github.com/kasual1/upmade/tree/main/apps/demos/angular"
   demoPath="/advanced/ai-integration/custom-tool"
   repoFiles={['src/app/pages/advanced/ai-integration/ai-integration-custom-tool.component.ts', 'src/app/pages/advanced/ai-integration/sales-report-tool.ts', 'src/app/pages/advanced/ai-integration/custom-tool-script.ts']}
-/>
-
-## Showing and Saving the Conversation
-
-The chat box only takes prompts; it doesn't show the answers. The conversation is in `session.messages` as plain JSON, and the `change` event fires whenever it changes, so your app can show it and save it. To continue a saved conversation, pass it to a new session as `messages`. Prompts that the user sends to an [agent](./ai-agents.md) run in that agent's own conversation, see [`forAgent()`](../api-reference/chat-session.md#foragent).
-
-In the demo below, add a note or two and press "Reload chat". The new session continues where the old one stopped.
-
-<MockedLlmNotice />
-
-<LiveDemo
-  repoUrl="https://github.com/kasual1/upmade/tree/main/apps/demos/angular"
-  demoPath="/advanced/ai-integration/conversation"
-  repoFiles={['src/app/pages/advanced/ai-integration/ai-integration-conversation.component.ts', 'src/app/components/chat-transcript.component.ts', 'src/app/pages/advanced/ai-integration/conversation-script.ts']}
 />
 
 ## Handling the End of a Prompt

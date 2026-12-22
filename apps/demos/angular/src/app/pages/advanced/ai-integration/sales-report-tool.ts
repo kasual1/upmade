@@ -10,14 +10,24 @@ const SALES: Record<string, Record<string, number>> = {
 /** The size of a report on the canvas. */
 export const REPORT_SIZE = { width: 420, height: 280 };
 
+/** The report's corners, rounded like the windows on our website. */
+const CORNERS = '18px';
+
+/** The color of each plan's bar. */
+const COLORS: Record<string, string> = { Starter: '#6fc3ff', Pro: '#ff6ab5', Team: '#4ade80', Enterprise: '#ffd60a' };
+
+/** A window like those on our website: an ink outline, a title bar and bold colors. */
 const REPORT_CSS = `
-  body { box-sizing: border-box; display: flex; flex-direction: column; padding: 16px 20px 12px; background: #fff; color: #191919; font: 12px/1.4 Roboto, system-ui, sans-serif; }
-  h1 { margin: 0; font-size: 15px; }
-  p { margin: 0 0 8px; color: #666; }
-  .chart { flex: 1; min-height: 0; display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; grid-template-rows: 1fr auto; }
-  .plot { display: flex; flex-direction: column; justify-content: flex-end; align-items: center; gap: 4px; border-bottom: 1px solid #d9d9d9; }
-  .bar { width: 24px; background: #257de0; border-radius: 4px 4px 0 0; }
-  span { padding-top: 6px; text-align: center; color: #666; }
+  :root { background: transparent; }
+  body { color: #0a0a0a; font: 13px/1.3 Inter, system-ui, sans-serif; }
+  main { box-sizing: border-box; display: flex; flex-direction: column; height: 100%; border: 2.5px solid #0a0a0a; border-radius: ${CORNERS}; background: linear-gradient(#ffffff, #fafaf8); }
+  header { display: flex; align-items: center; justify-content: space-between; padding: 10px 10px 10px 18px; border-bottom: 2.5px solid #0a0a0a; }
+  h1 { margin: 0; font-size: 15px; font-weight: 700; }
+  p { margin: 0; padding: 4px 12px; border-radius: 999px; background: #f4f4f5; font-weight: 650; }
+  .chart { flex: 1; min-height: 0; display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; grid-template-rows: 1fr auto; padding: 14px 18px 12px; }
+  .plot { display: flex; flex-direction: column; justify-content: flex-end; align-items: center; gap: 6px; border-bottom: 2.5px solid #0a0a0a; }
+  .bar { box-sizing: border-box; width: 48px; border: 2.5px solid #0a0a0a; border-bottom: 0; border-radius: 10px 10px 0 0; }
+  span { padding-top: 8px; text-align: center; color: #5c5c5c; font-weight: 600; }
 `;
 
 /** The report's page: one column per plan, scaled to the best one. Plain HTML and CSS, no scripts. */
@@ -28,9 +38,9 @@ function renderReport(quarter: string, sales: Record<string, number>): string {
   const columns = Object.entries(sales).map(([plan, value]) => {
     // The best plan's bar takes 80% of the column, which leaves room for its label.
     const height = Math.round((value / max) * 80);
-    return `<div class="plot"><b>$${value}k</b><div class="bar" style="height: ${height}%"></div></div><span>${plan}</span>`;
+    return `<div class="plot"><b>$${value}k</b><div class="bar" style="height: ${height}%; background: ${COLORS[plan]}"></div></div><span>${plan}</span>`;
   });
-  return `<h1>Revenue by plan, ${quarter}</h1><p>Total: $${total}k</p><div class="chart">${columns.join('')}</div>`;
+  return `<main><header><h1>Revenue by plan, ${quarter}</h1><p>Total: $${total}k</p></header><div class="chart">${columns.join('')}</div></main>`;
 }
 
 /** The tool's input, checked. Throws for input the model got wrong. */
@@ -73,6 +83,8 @@ export const addSalesReportTool: UpmadeChatTool = {
       title: `Sales report ${quarter}`,
       html: renderReport(quarter, sales),
       css: REPORT_CSS,
+      borderRadius: CORNERS,
+      boxShadow: 'none',
       translateX: x,
       translateY: y,
       ...REPORT_SIZE,

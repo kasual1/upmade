@@ -69,7 +69,6 @@ import { AiIntegrationCanvasToolsComponent } from './pages/advanced/ai-integrati
 import { AiIntegrationChipsComponent } from './pages/advanced/ai-integration/ai-integration-chips.component';
 import { AiIntegrationInstructionsComponent } from './pages/advanced/ai-integration/ai-integration-instructions.component';
 import { AiIntegrationCustomToolComponent } from './pages/advanced/ai-integration/ai-integration-custom-tool.component';
-import { AiIntegrationConversationComponent } from './pages/advanced/ai-integration/ai-integration-conversation.component';
 import { AiIntegrationPromptEndComponent } from './pages/advanced/ai-integration/ai-integration-prompt-end.component';
 import { GenerativeUiBuildComponent } from './pages/advanced/generative-ui/generative-ui-build.component';
 import { GenerativeUiPlaceholderComponent } from './pages/advanced/generative-ui/generative-ui-placeholder.component';
@@ -245,7 +244,6 @@ export const routes: Routes = [
           { path: 'chips', component: AiIntegrationChipsComponent },
           { path: 'instructions', component: AiIntegrationInstructionsComponent },
           { path: 'custom-tool', component: AiIntegrationCustomToolComponent },
-          { path: 'conversation', component: AiIntegrationConversationComponent },
           { path: 'prompt-end', component: AiIntegrationPromptEndComponent },
           { path: 'agents', component: AiIntegrationAgentsComponent },
           { path: 'custom-agents', component: AiIntegrationCustomAgentsComponent },

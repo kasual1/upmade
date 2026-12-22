@@ -40,8 +40,6 @@ export class AiIntegrationCustomToolComponent {
 
   readonly themes = [angularThemeLight, angularThemeDark];
 
-  // The app's own tools go in `tools`, next to the canvas tools. A script answers instead of a model; in your app,
-  // use createHttpTransport('/api/chat').
   readonly session = new UpmadeChatSession({
     transport: createScriptedTransport(answerReportPrompt, { delayMs: 400, stream: { chunkSize: 40, chunkDelayMs: 12 } }),
     tools: [addSalesReportTool],
