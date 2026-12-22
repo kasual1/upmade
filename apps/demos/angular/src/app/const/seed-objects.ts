@@ -4,9 +4,11 @@ import {
   ShapeType,
 } from '@upmade/angular-editor';
 
+/** A square, a circle and a triangle, named so that titlebars and chat chips read "Square" and not "Shape". */
 export function createSeedObjects(): UpmadeBaseObject[] {
   return [
     new UpmadeShape({
+      name: 'Square',
       translateX: 20,
       translateY: -150,
       width: 120,
@@ -17,6 +19,7 @@ export function createSeedObjects(): UpmadeBaseObject[] {
       strokeWidth: 3,
     }),
     new UpmadeShape({
+      name: 'Circle',
       translateX: -140,
       translateY: -170,
       width: 120,
@@ -27,6 +30,7 @@ export function createSeedObjects(): UpmadeBaseObject[] {
       strokeWidth: 3,
     }),
     new UpmadeShape({
+      name: 'Triangle',
       translateX: -60,
       translateY: 10,
       width: 120,

@@ -53,9 +53,9 @@ let nextInfoPanelId = 0;
         flex: 0 0 var(--demo-info-panel-width, 200px);
         width: var(--demo-info-panel-width, 200px);
         min-height: 0;
-        background: #fff;
-        border-left: 1px solid #ebebeb;
-        font-size: 13px;
+        background: #fafaf8;
+        border-left: 2px solid #0a0a0a;
+        font-size: 12px;
       }
 
       .info-panel-toggle {
@@ -134,9 +134,9 @@ let nextInfoPanelId = 0;
           height: 100dvh;
           margin: 0;
           padding: 52px 16px 16px;
-          border: 1px solid #ebebeb;
-          border-width: 0 0 0 1px;
-          background: #fff;
+          border: 2px solid #0a0a0a;
+          border-width: 0 0 0 2px;
+          background: #fafaf8;
           box-shadow: 0 8px 24px rgb(0 0 0 / 16%);
           pointer-events: auto;
           transform: translateX(100%);

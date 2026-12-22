@@ -83,11 +83,11 @@ export function getUiTitle(ui: UpmadeIframeObject): string {
 }
 
 /**
- * Selected UIs get chips from the start ("Objects" in the "+" menu turns this off), showing the UI's title.
+ * How the references of selected UIs show as chips: with the UI's title. The editor references the selection from the
+ * start (`isSelectionReferenced`; "Objects" in the "+" menu turns it off).
  * The session tells the model which UIs a prompt sent with them is about.
  */
 export const chatContext: UpmadeChatContextConfig = {
-  fromSelection: true,
   chip: ({ object }) => (isUi(object) ? { label: getUiTitle(object), icon: 'cursor' } : null),
 };
 

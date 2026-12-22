@@ -310,12 +310,13 @@ html.plugin-docs .theme-doc-markdown .theme-admonition-note {
 html.plugin-docs .theme-doc-markdown table:not([data-live-demo] *) {
   /* a block that scrolls: a wide table scrolls inside itself instead of widening the page */
   display: block;
-  overflow-x: auto;
   width: max-content;
   max-width: 100%;
   border-collapse: separate;
   border-spacing: 0;
-  overflow: hidden;
+  /* clips to the rounded border; a later `overflow: hidden` used to cut wide tables off instead of scrolling them */
+  overflow-x: auto;
+  overflow-y: hidden;
   border: var(--lp-stroke-s) solid var(--lp-ink);
   border-radius: 14px;
 }
@@ -340,6 +341,19 @@ html.plugin-docs .theme-doc-markdown table td {
   vertical-align: top;
 }
 
+/* names and types break between words only (not "UpmadeChatTra nsport"); the last column, the description, wraps */
+html.plugin-docs .theme-doc-markdown table td:not(:last-child) {
+  word-break: normal;
+  overflow-wrap: normal;
+}
+
+/* the description gets at least half of a wide table and keeps a readable width; on a narrow screen the table
+   scrolls instead of squeezing it */
+html.plugin-docs .theme-doc-markdown table:not([data-live-demo] *) td:last-child:not(:first-child) {
+  width: 50%;
+  min-width: 14rem;
+}
+
 html.plugin-docs .theme-doc-markdown table th {
   color: var(--lp-ink);
   font-size: 14px;
@@ -355,8 +369,72 @@ html.plugin-docs .theme-doc-markdown table:not([data-live-demo] *) code {
   overflow-wrap: normal !important;
 }
 
+/* ...except in the description, the last column: there a long name may wrap, so it does not widen the table */
+html.plugin-docs .theme-doc-markdown table:not([data-live-demo] *) td:last-child code {
+  white-space: normal !important;
+  overflow-wrap: anywhere !important;
+}
+
 html.plugin-docs .theme-doc-markdown table tr:last-child td {
   border-bottom: 0;
+}
+
+/* ---- diagrams (Mermaid): a window like the code blocks', the boxes in the framework's wash with an ink outline,
+   the arrows in ink and their labels in the framework's text colour. Mermaid puts its own styles in the SVG under
+   an ID selector, hence !important. Font and spacing are set in docusaurus.config.ts (themeConfig.mermaid), so that
+   Mermaid measures the boxes in the font they are drawn in. ---- */
+html.plugin-docs .theme-doc-markdown .docusaurus-mermaid-container {
+  margin-bottom: var(--ifm-leading);
+  padding: 28px 20px;
+  overflow-x: auto;
+  border: var(--lp-stroke-s) solid var(--lp-ink);
+  border-radius: 18px;
+  background: var(--lp-grad-window);
+}
+
+html.plugin-docs .docusaurus-mermaid-container svg {
+  display: block;
+  margin: 0 auto;
+}
+
+html.plugin-docs .docusaurus-mermaid-container .node .label-container {
+  fill: var(--fw-tint) !important;
+  stroke: var(--lp-ink) !important;
+  stroke-width: 2px !important;
+  rx: 12px;
+  ry: 12px;
+  filter: none !important;
+}
+
+html.plugin-docs .docusaurus-mermaid-container .nodeLabel,
+html.plugin-docs .docusaurus-mermaid-container .nodeLabel p {
+  color: var(--lp-ink) !important;
+  font-weight: 600;
+}
+
+/* Mermaid sizes labels at normal weight, so the bolder text would be clipped by a pixel or two. */
+html.plugin-docs .docusaurus-mermaid-container .node foreignObject {
+  overflow: visible;
+}
+
+html.plugin-docs .docusaurus-mermaid-container .flowchart-link {
+  stroke: var(--lp-ink) !important;
+  stroke-width: 1.75px !important;
+}
+
+html.plugin-docs .docusaurus-mermaid-container .marker,
+html.plugin-docs .docusaurus-mermaid-container .arrowMarkerPath {
+  fill: var(--lp-ink) !important;
+  stroke: var(--lp-ink) !important;
+}
+
+html.plugin-docs .docusaurus-mermaid-container .edgeLabel,
+html.plugin-docs .docusaurus-mermaid-container .edgeLabel p,
+html.plugin-docs .docusaurus-mermaid-container .labelBkg {
+  background: #fdfdfc !important;
+  color: var(--fw-text) !important;
+  font-size: 13.5px;
+  font-weight: 500;
 }
 
 /* overview cards (.doc-card, general.css): outlined like the landing cards, the framework's wash on hover */

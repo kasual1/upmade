@@ -49,6 +49,27 @@ export const AGENT_SHAPES: Record<UpmadeAgentShape, { d: string; eyesY: number; 
 const HAND_RADIUS = 4.6;
 const HAND_STROKE = 2.4;
 
+/** The colour of a face drawn as an image when its own can't be used there. */
+const FALLBACK_FACE_COLOR = '#FF6AB5';
+
+/**
+ * The colour a face drawn as markup is filled with: a hex colour as it is, any other CSS colour the browser knows as
+ * written, else the fallback. An image sees none of the page's custom properties, and markup must not be broken out of.
+ */
+function agentFaceFill(color: string): string {
+  if (/^#[0-9a-f]{3,8}$/i.test(color)) {
+    return color;
+  }
+  const value = typeof color === 'string' ? color.trim() : '';
+  if (!value || /[<>"'&]|var\(|currentcolor/i.test(value)) {
+    return FALLBACK_FACE_COLOR;
+  }
+  if (typeof CSS !== 'undefined' && typeof CSS.supports === 'function') {
+    return CSS.supports('color', value) ? value : FALLBACK_FACE_COLOR;
+  }
+  return /^[a-z0-9#(),.%\s/+-]+$/i.test(value) ? value : FALLBACK_FACE_COLOR;
+}
+
 /**
  * An agent's face as standalone SVG markup, e.g. for the `cursorIcon` of its cursor label (which draws it as an
  * image): its body in its colour, lit from the top, with its eyes and round hands, without cheeks, as the picker shows
@@ -56,7 +77,7 @@ const HAND_STROKE = 2.4;
  */
 export function agentFaceMarkup(shape: UpmadeAgentShape, color: string): string {
   const { d, eyesY: y, hands } = AGENT_SHAPES[shape] ?? AGENT_SHAPES.squircle;
-  const fill = /^#[0-9a-f]{3,8}$/i.test(color) ? color : '#FF6AB5';
+  const fill = agentFaceFill(color);
   const hand = ([cx, cy]: [number, number]) =>
     `<circle cx="${cx}" cy="${cy}" r="${HAND_RADIUS}" fill="${fill}"/>` +
     `<circle cx="${cx}" cy="${cy}" r="${HAND_RADIUS}" fill="url(#l)" stroke="#0A0A0A" stroke-width="${HAND_STROKE}"/>`;

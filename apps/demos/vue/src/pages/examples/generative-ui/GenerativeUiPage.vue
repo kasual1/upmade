@@ -128,6 +128,7 @@ async function onTitlebarAction(event: CustomEvent<UpmadeObjectTitlebarActionEve
       :objectTitlebar="objectTitlebar"
       :chatSession="session"
       :chatContext="chatContext"
+      :isSelectionReferenced="true"
       :isChatBoxVisible="mode === 'mock' || credentials !== null"
       :isToolbarVisible="false"
       :isWorkspaceManagerVisible="false"

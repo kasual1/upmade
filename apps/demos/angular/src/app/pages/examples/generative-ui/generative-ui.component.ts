@@ -44,6 +44,7 @@ import { WelcomePanelComponent } from './welcome-panel.component';
       [objectTitlebar]="objectTitlebar"
       [chatSession]="session()"
       [chatContext]="chatContext"
+      [isSelectionReferenced]="true"
       [isChatBoxVisible]="mode() === 'mock' || credentials() !== null"
       [isToolbarVisible]="false"
       [isWorkspaceManagerVisible]="false"

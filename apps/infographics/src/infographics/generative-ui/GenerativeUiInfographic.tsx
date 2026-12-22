@@ -51,7 +51,6 @@ const objectTitlebar: UpmadeObjectTitlebarConfig = {
  * The editor adds them; this only names the page and tells the user how to pick elements.
  */
 const chatContext: UpmadeChatContextConfig = {
-  fromSelection: true,
   chip: ({ object, source, isPicking }) => ({
     label: isIframe(object) ? object.name || object.title : undefined,
     icon: 'cursor',
@@ -191,9 +190,9 @@ export function GenerativeUiInfographic() {
     // The editor keeps a chip for every element it saw picked: drop the chips of those that are gone.
     const gone = new Set(picked.filter((_, index) => !found[index]).map(element => element.selector));
     if (gone.size > 0) {
-      const chips = (await editorRef.current?.getChatChips()) ?? [];
+      const chips = (await editorRef.current?.getChatReferences()) ?? [];
       const ids = chips.filter(chip => chip.objectId === objectId && chip.selector && gone.has(chip.selector)).map(chip => chip.id);
-      await editorRef.current?.removeChatChips(ids);
+      await editorRef.current?.removeChatReferences(ids);
     }
   }
 
@@ -245,6 +244,7 @@ export function GenerativeUiInfographic() {
         isChatBoxVisible
         isChatBoxLoading={isWorking}
         chatContext={chatContext}
+        isSelectionReferenced
         isWorkspaceManagerVisible={false}
         style={{ display: 'block', height: '100%' }}
         onIsReady={() => void onReady()}
@@ -252,7 +252,7 @@ export function GenerativeUiInfographic() {
         onObjectElementPick={event => void onElementPick(event.detail)}
         onChatSubmit={event => void onChatSubmit(event.detail)}
         onChatStop={() => abortRef.current?.abort()}
-        onChatChipRemove={event => void onChipRemove(event)}
+        onChatReferenceRemove={event => void onChipRemove(event)}
       />
     </div>
   );

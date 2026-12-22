@@ -1,0 +1,65 @@
+/* A quiet strip in the framework's wash (--fw-tint, src/css/docs.css). Outside the docs, where there is no framework,
+   it falls back to the landing pages' grey chip. */
+.notice {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-block: 1rem 1.5rem;
+  padding: 10px 16px;
+  border-radius: 14px;
+  background: var(--fw-tint, var(--lp-chip, #f4f4f5));
+  color: var(--lp-soft, #5c5c5c);
+  font-size: 14.5px;
+  line-height: 1.5;
+}
+
+/* right after a live demo, it tucks in under it (the demo's own margin is 1.5rem) */
+:global([data-live-demo]) + .notice {
+  margin-top: -0.75rem;
+}
+
+.notice strong {
+  color: var(--lp-ink, #0a0a0a);
+  font-weight: 600;
+}
+
+/* "Mocked Demo:" on a line of its own, the text starts below it */
+.title {
+  display: block;
+}
+
+/* "Connect a real model", at the bottom right: small capitals in the colour of the sidebar's current page
+   (--fw-text). The docs give links in the text their own look (bold, inherited colour, an underline that sweeps in;
+   src/css/docs.css) with a stronger selector, hence !important. */
+.serverLink {
+  align-self: flex-end;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-top: 12px;
+  color: var(--fw-text, var(--lp-ink, #0a0a0a)) !important;
+  font-size: 12.5px;
+  font-weight: 700 !important;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  text-decoration: none !important;
+  background-image: none !important;
+  padding-bottom: 0 !important;
+}
+
+/* the arrow of the website's buttons (Brand/Icon ArrowIcon), sized to the small capitals */
+.serverLink svg {
+  width: 14px;
+  height: 14px;
+  stroke-width: 2.4;
+  transition: transform 0.15s ease;
+}
+
+.serverLink:hover svg {
+  transform: translateX(2px);
+}
+
+.serverLink:hover {
+  text-decoration: underline !important;
+  text-underline-offset: 3px;
+}

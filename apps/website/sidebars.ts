@@ -43,11 +43,32 @@ const sidebars: SidebarsConfig = {
           },
         },
         {
-          type: 'doc',
-          id: 'advanced/ai-integration',
-          customProps: {
-            badge: 'Preview',
-          },
+          type: 'category',
+          label: 'AI Integration',
+          collapsed: true,
+          items: [
+            {
+              type: 'doc',
+              id: 'advanced/ai-chat',
+              customProps: {
+                badge: 'Preview',
+              },
+            },
+            {
+              type: 'doc',
+              id: 'advanced/ai-agents',
+              customProps: {
+                badge: 'Preview',
+              },
+            },
+            {
+              type: 'doc',
+              id: 'advanced/generative-ui',
+              customProps: {
+                badge: 'Preview',
+              },
+            },
+          ],
         },
       ],
     },
@@ -91,7 +112,7 @@ const sidebars: SidebarsConfig = {
       type: 'category',
       label: 'Api Reference',
       collapsed: true,
-      items: ['api-reference/editor', 'api-reference/engine', 'api-reference/agent', 'api-reference/chat-session', 'api-reference/objects', 'api-reference/tools', 'api-reference/providers', 'api-reference/theming', 'api-reference/icons', 'api-reference/localization-terms'],
+      items: ['api-reference/editor', 'api-reference/engine', 'api-reference/objects', 'api-reference/tools', 'api-reference/providers', 'api-reference/chat-session', 'api-reference/agent', 'api-reference/theming', 'api-reference/icons', 'api-reference/localization-terms'],
     }
   ],
 };

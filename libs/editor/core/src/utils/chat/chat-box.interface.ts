@@ -1,4 +1,4 @@
-import type { IUpmadeMenuItem, UpmadeBaseObject, UpmadeChatBoxChip, UpmadeChatChipSource, UpmadeIconName, UpmadeObjectElementInfo } from '@upmade/core';
+import type { IUpmadeMenuItem, UpmadeBaseObject, UpmadeChatBoxChip, UpmadeChatChipSource, UpmadeIconName, UpmadeObjectElementInfo, UpmadeTermKey } from '@upmade/core';
 
 /** What `UpmadeChatContextConfig.chip` is called with for every chip the editor creates for an object. */
 export interface UpmadeChatChipContext {
@@ -18,19 +18,14 @@ export interface UpmadeChatChipContext {
 export type UpmadeChatChipAppearance = Partial<Pick<UpmadeChatBoxChip, 'label' | 'detail' | 'hint' | 'icon'>>;
 
 /**
- * Configures the chips the editor shows above its chat box. Every option has a default. Which objects can become
- * chips at all is decided by `objectConfig.isReferenceable`.
+ * Configures the references of the next prompt and the chips the editor shows for them above its chat box. Every
+ * option has a default. Whether the selection is referenced is the editor's `isSelectionReferenced`; which objects
+ * can be referenced at all is decided by `objectConfig.isReferenceable`.
  */
 export interface UpmadeChatContextConfig {
   /**
-   * Whether selected objects become chips when the editor starts, or when this value changes. The user turns this on
-   * and off with "Objects" in the chat box's "+" menu (`UPMADE_CHAT_BOX_MENU_SELECTION_ITEM`). Defaults
-   * to `false`.
-   */
-  fromSelection?: boolean;
-  /**
-   * Whether elements picked inside a selected object become chips, one per element, in place of the
-   * object's chip, while selected objects become chips (`fromSelection`). A plain pick replaces the picked elements;
+   * Whether elements picked inside a selected object become references, one per element, in place of the
+   * object's, while the selection is referenced (`isSelectionReferenced`). A plain pick replaces the picked elements;
    * with Cmd, Ctrl or Shift held, a pick adds the element or removes it again. Picks are forgotten when the object is
    * deselected. Defaults to `true`.
    */
@@ -59,12 +54,41 @@ export interface UpmadeChatContextConfig {
 /** The body shapes of the agents, as drawn in the chat box's agent picker. */
 export type UpmadeAgentShape = 'squircle' | 'circle' | 'triangle' | 'bullet' | 'pill';
 
-/** The shapes of the default agents (`UPMADE_CHAT_BOX_MENU_AGENT_ITEMS`), by their ids. */
+/**
+ * The shapes of the default agents (Pink, Green and Yellow), by their ids. Kept for compatibility; the editor does not
+ * read it. It uses the `shape` of the items of its `chatBoxAgentItems`.
+ * @deprecated Use the `shape` of the items in `UPMADE_DEFAULT_CHAT_BOX_AGENT_ITEMS`.
+ */
 export const UPMADE_CHAT_BOX_AGENT_SHAPES: Readonly<Record<string, UpmadeAgentShape>> = Object.freeze({
   pink: 'squircle',
   green: 'circle',
   yellow: 'triangle',
 });
+
+/**
+ * An agent the chat box offers to add, with "Add agent" above it and in its `@` menu (see the editor's
+ * `chatBoxAgentItems`). Each pick adds a new agent of the item to the board.
+ */
+export interface UpmadeChatBoxAgentItem {
+  /** E.g. `'designer'`. Picked agents get the ID `upmade-chat-box-agent-<id>`, then `-2`, `-3` and so on while it is taken. */
+  id: string;
+  /** A term key, translated in the current locale, or plain text shown as written. */
+  label: UpmadeTermKey | (string & NonNullable<unknown>);
+  /** Any CSS colour: the agent's cursor, its dot and its face. */
+  color: string;
+  /** The agent's face in the picker and above the chat box. Defaults to `'squircle'`. */
+  shape?: UpmadeAgentShape;
+}
+
+/**
+ * The agents the chat box offers by default (the editor's `chatBoxAgentItems`): pink, green and yellow, named by their
+ * `label` terms.
+ */
+export const UPMADE_DEFAULT_CHAT_BOX_AGENT_ITEMS: readonly Readonly<UpmadeChatBoxAgentItem>[] = Object.freeze([
+  Object.freeze<UpmadeChatBoxAgentItem>({ id: 'pink', label: 'chatBox.menu.agent.pink', color: '#FF6AB5', shape: 'squircle' }),
+  Object.freeze<UpmadeChatBoxAgentItem>({ id: 'green', label: 'chatBox.menu.agent.green', color: '#4ADE80', shape: 'circle' }),
+  Object.freeze<UpmadeChatBoxAgentItem>({ id: 'yellow', label: 'chatBox.menu.agent.yellow', color: '#FFD60A', shape: 'triangle' }),
+]);
 
 /**
  * An agent the chat box shows above itself, as a circle with a dot in its colour (or its face, with `shape`) that opens
@@ -86,7 +110,7 @@ export interface UpmadeChatBoxAgent {
   isLeaving?: boolean;
 }
 
-/** Emitted by the editor whenever its chat box chips change. */
+/** Emitted by the editor (`chatReferencesChange`) whenever the references of the next prompt, shown as chips, change. */
 export interface UpmadeChatChipsChangeEvent {
   /** All chips, in the order they are shown. */
   chips: UpmadeChatBoxChip[];
@@ -135,10 +159,10 @@ export interface UpmadeChatBoxAgentMentionSelectEvent {
 }
 
 /**
- * Item of the chat box's "+" menu that turns chips for the selected objects on or off: while it is checked, every
- * selected object gets a chip (see `UpmadeChatContextConfig.fromSelection`, which sets whether it starts checked).
- * Shown by default; the editor shows it checked while the mode is on and emits `chatBoxMenuItemSelect` with this item
- * after switching the mode.
+ * Item of the chat box's "+" menu that switches the editor's `isSelectionReferenced`: while it is checked, every
+ * selected object is a reference of the next prompt and gets a chip. Shown by default; the editor shows it checked
+ * while `isSelectionReferenced` is on, and after switching it emits `isSelectionReferencedChange`, then
+ * `chatBoxMenuItemSelect` with this item.
  */
 export const UPMADE_CHAT_BOX_MENU_SELECTION_ITEM: Readonly<IUpmadeMenuItem> = Object.freeze({
   id: 'selection',
@@ -147,10 +171,10 @@ export const UPMADE_CHAT_BOX_MENU_SELECTION_ITEM: Readonly<IUpmadeMenuItem> = Ob
 });
 
 /**
- * The editor's default agents: one per agent, in the agent's colour (`value`), named by its `label` term. The chat box
- * offers them in its agent picker and its `@` menu; picking one makes the editor show an agent for it above the chat box
- * (ID `upmade-chat-box-agent-<color>`, named after the item), and sending a prompt to it adds that agent to the board
- * and, with a `chatSession`, runs the prompt as it.
+ * The default agents (Pink, Green and Yellow) in their old menu-item form: the colour is `value`, the name the `label`
+ * term. Kept for compatibility; the editor does not read it. It offers the items of its `chatBoxAgentItems`, by default
+ * `UPMADE_DEFAULT_CHAT_BOX_AGENT_ITEMS`.
+ * @deprecated Use `UPMADE_DEFAULT_CHAT_BOX_AGENT_ITEMS`, and the editor's `chatBoxAgentItems` to change the agents.
  */
 export const UPMADE_CHAT_BOX_MENU_AGENT_ITEMS: readonly Readonly<IUpmadeMenuItem<string>>[] = Object.freeze([
   Object.freeze({ id: 'pink', label: 'chatBox.menu.agent.pink', icon: 'bot', iconColor: '#FF6AB5', value: '#FF6AB5' }),
