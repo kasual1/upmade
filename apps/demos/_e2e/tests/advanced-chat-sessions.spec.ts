@@ -41,6 +41,58 @@ test.describe('Chat Sessions', () => {
     await expect.poll(() => notesWithText(page, 'Hello board')).toEqual([]);
   });
 
+  test('runs a prompt that is sent right after the session was replaced, before the next render', async ({ page }) => {
+    const editorPage = await openModesPage(page);
+    await editorPage.chatInput.fill('Right after the swap');
+    await expect(editorPage.chatSubmitButton).toBeEnabled();
+    const submit = await editorPage.chatSubmitButton.elementHandle();
+
+    // Both in one task, so nothing renders in between.
+    const result = await page.evaluate(button => {
+      const editor = document.querySelector('upmade-editor') as HTMLElement & { chatSession: any };
+      const previous = editor.chatSession;
+      const next = new previous.constructor(previous._options);
+      const ended = new Promise(resolve => next.on('end', resolve));
+      editor.chatSession = next;
+      (button as HTMLElement).click();
+      return Promise.race([ended, new Promise(resolve => setTimeout(() => resolve('lost'), 10_000))]);
+    }, submit);
+
+    expect(result).toEqual({ status: 'completed' });
+    await expect.poll(async () => (await notesWithText(page, 'Right after the swap')).length).toBe(1);
+  });
+
+  test('runs a prompt that is sent while the replaced session is still stopping', async ({ page }) => {
+    const editorPage = await openModesPage(page);
+    // The replaced session's transport takes a moment to notice the stop.
+    await page.evaluate(() => {
+      const editor = document.querySelector('upmade-editor') as HTMLElement & { chatSession: any };
+      const original = editor.chatSession;
+      const slow = new original.constructor({
+        ...original._options,
+        transport: (_request: unknown, { signal }: { signal: AbortSignal }) =>
+          new Promise((_resolve, reject) => signal.addEventListener('abort', () => setTimeout(() => reject(new Error('Stopped')), 1500))),
+      });
+      Object.assign(window, { __original: original, __slow: slow });
+      editor.chatSession = slow;
+    });
+    await editorPage.sendChatPrompt('Never done');
+    await expect.poll(() => page.evaluate(() => (window as any).__slow.running)).toBe(true);
+
+    await page.evaluate(() => {
+      const { __original: original, __slow: slow } = window as any;
+      slow.stop();
+      (document.querySelector('upmade-editor') as any).chatSession = new original.constructor(original._options);
+    });
+    await editorPage.waitForChatIdle();
+    await editorPage.sendChatPrompt('While it stops');
+    // It really had to wait: the replaced session was still running.
+    expect(await page.evaluate(() => (window as any).__slow.running)).toBe(true);
+
+    await expect.poll(async () => (await notesWithText(page, 'While it stops')).length).toBe(1);
+    await editorPage.waitForChatIdle();
+  });
+
   test('turns the selection into chips and restyles the selected object', async ({ page }) => {
     const editorPage = await openModesPage(page);
     // Selected objects get chips only once "Objects" is on in the "+" menu.

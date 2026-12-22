@@ -622,6 +622,11 @@ export class UpmadeEditor {
   @Prop() chatSession?: UpmadeChatSession | null;
   @Watch("chatSession")
   onChatSessionChange() {
+    // The engine binds the session to the canvas. It gets it now rather than with the next render: a prompt sent
+    // before that render would find the session unbound and be lost.
+    if (this.engineRef) {
+      this.engineRef.chatSession = this.chatSession;
+    }
     this.subscribeChatSession();
   }
   @Prop() isUtilityPanelVisible: boolean = true;
@@ -2675,6 +2680,15 @@ export class UpmadeEditor {
    */
   private chatSessionSubscription: { root: UpmadeChatSession; sessions: Map<UpmadeChatSession, () => void>; unsubscribe: () => void } | null = null;
 
+  /** Sessions whose `chatSession` was replaced while they ran a prompt, until they have finished it. */
+  private readonly replacedChatSessions = new Set<UpmadeChatSession>();
+
+  /**
+   * Prompts that wait for a replaced session to finish, by the ID of the agent that will work on them, or `null` for
+   * the user. Each has its own token, so that a stopped one is told apart from the next.
+   */
+  private readonly waitingChatPrompts = new Map<string | null, symbol>();
+
   private getBoundChatSession(): UpmadeChatSession | null {
     return isUpmadeChatSession(this.chatSession) ? this.chatSession : null;
   }
@@ -2684,6 +2698,12 @@ export class UpmadeEditor {
     const root = this.getBoundChatSession();
     if ((this.chatSessionSubscription?.root ?? null) === root) {
       return;
+    }
+    for (const session of this.getFollowedChatSessions()) {
+      if (session.running) {
+        this.replacedChatSessions.add(session);
+        void session.whenIdle().then(() => this.replacedChatSessions.delete(session));
+      }
     }
     this.unsubscribeChatSession();
     if (root) {
@@ -2735,12 +2755,18 @@ export class UpmadeEditor {
 
   private updateChatSessionRunning(): void {
     const sessions = this.getFollowedChatSessions();
-    this.isChatSessionRunning = this.startingChatBoxAgentIds.size > 0 || sessions.some((session) => session.running);
-    this.isUserChatSessionRunning = !!this.chatSessionSubscription?.root.running;
+    this.isChatSessionRunning = this.startingChatBoxAgentIds.size > 0 || this.waitingChatPrompts.size > 0 || sessions.some((session) => session.running);
+    const root = this.chatSessionSubscription?.root;
+    this.isUserChatSessionRunning = !!root?.running || this.waitingChatPrompts.has(null) || this.waitingChatPrompts.has(root?.agent?.id ?? null);
     const running = new Set(this.startingChatBoxAgentIds);
     for (const session of sessions) {
       if (session.running && session.agent) {
         running.add(session.agent.id);
+      }
+    }
+    for (const agentId of this.waitingChatPrompts.keys()) {
+      if (agentId) {
+        running.add(agentId);
       }
     }
     const ids = [...running];
@@ -2794,7 +2820,32 @@ export class UpmadeEditor {
   /** Sends a prompt with the chips it was submitted with; the chat box follows the session's progress. */
   private sendToChatSession(session: UpmadeChatSession, text: string, chips: UpmadeChatBoxChip[]): void {
     this.followChatSession(session);
-    void session.send({ text, chips });
+    // A replaced session finishes its prompt first. Until then, one that works as the same agent (or as the user, like
+    // it) takes no prompt, so this one waits.
+    const blocking = Array.from(this.replacedChatSessions).filter(
+      (replaced) => replaced !== session && replaced.running && (replaced.agent ?? null) === (session.agent ?? null),
+    );
+    if (blocking.length) {
+      const agent = session === this.getBoundChatSession() ? null : session.agent;
+      const key = session.agent?.id ?? null;
+      const token = Symbol();
+      this.waitingChatPrompts.set(key, token);
+      void Promise.all(blocking.map((replaced) => replaced.whenIdle())).then(() => {
+        // Stopped meanwhile.
+        if (this.waitingChatPrompts.get(key) !== token) {
+          return;
+        }
+        this.waitingChatPrompts.delete(key);
+        // The session can have been replaced again meanwhile: the prompt goes to the one bound now.
+        const root = this.getBoundChatSession();
+        if (root) {
+          this.sendToChatSession(agent ? root.forAgent(agent) : root, text, chips);
+        }
+        this.updateChatSessionRunning();
+      });
+    } else {
+      void session.send({ text, chips });
+    }
     this.updateChatSessionRunning();
   }
 
@@ -2803,9 +2854,14 @@ export class UpmadeEditor {
     this.chatStop.emit();
     const addressed = this.getChatBoxAgentChip();
     const agentId = addressed ? (addressed.agentId ?? addressed.id) : null;
+    this.waitingChatPrompts.delete(agentId);
+    if (!agentId) {
+      this.waitingChatPrompts.delete(this.chatSessionSubscription?.root.agent?.id ?? null);
+    }
     this.getFollowedChatSessions()
       .filter((session) => (agentId ? session.agent?.id === agentId : session === this.chatSessionSubscription?.root))
       .forEach((session) => session.stop());
+    this.updateChatSessionRunning();
   }
 
   /**

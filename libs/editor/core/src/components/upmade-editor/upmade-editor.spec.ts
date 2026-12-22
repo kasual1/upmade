@@ -1425,6 +1425,7 @@ describe('UpmadeEditor', () => {
       const createSession = () => {
         const listeners = new Map<string, Set<(payload?: any) => void>>();
         const emit = (event: string, payload?: any) => listeners.get(event)?.forEach(listener => listener(payload));
+        const idleWaiters: (() => void)[] = [];
         const session: any = {
           [Symbol.for('upmade.chatSession')]: true,
           running: false,
@@ -1444,7 +1445,9 @@ describe('UpmadeEditor', () => {
           finish: () => {
             session.running = false;
             emit('change');
+            idleWaiters.splice(0).forEach(resolve => resolve());
           },
+          whenIdle: () => (session.running ? new Promise<void>(resolve => idleWaiters.push(resolve)) : Promise.resolve()),
           /** Listeners of `'change'`, or of every event with `'all'`. */
           listenerCount: (event = 'change') =>
             event === 'all' ? Array.from(listeners.values()).reduce((sum, set) => sum + set.size, 0) : (listeners.get(event)?.size ?? 0),
@@ -1513,16 +1516,126 @@ describe('UpmadeEditor', () => {
         expect(component.chatChips.map(chip => chip.id)).toEqual(['a']);
       });
 
+      describe('that replaces one still running a prompt', () => {
+        let first: any;
+        let second: any;
+        const settle = () => new Promise(resolve => setTimeout(resolve));
+
+        beforeEach(() => {
+          first = createSession();
+          second = createSession();
+          (component as any).chatSubmit = { emit: jest.fn(() => ({ defaultPrevented: false })) };
+          (component as any).chatStop = { emit: jest.fn() };
+          component.chatSession = first;
+          component.onChatSessionChange();
+          (component as any).handleChatSubmit('One');
+          component.chatSession = second;
+          component.onChatSessionChange();
+        });
+
+        it('holds the next prompt until the old one is done, and shows it as running', async () => {
+          (component as any).handleChatSubmit('Two');
+          expect(second.send).not.toHaveBeenCalled();
+          expect((component as any).isChatBoxBusy()).toBe(true);
+
+          first.finish();
+          await settle();
+          expect(second.send).toHaveBeenCalledTimes(1);
+          expect(second.send).toHaveBeenCalledWith(expect.objectContaining({ text: 'Two' }));
+          second.finish();
+          expect((component as any).isChatBoxBusy()).toBe(false);
+        });
+
+        it('drops the waiting prompt when the user stops it', async () => {
+          (component as any).handleChatSubmit('Two');
+          (component as any).handleChatStop();
+          expect((component as any).isChatBoxBusy()).toBe(false);
+          first.finish();
+          await settle();
+          expect(second.send).not.toHaveBeenCalled();
+        });
+
+        it('sends the newest prompt when an earlier waiting one was stopped', async () => {
+          (component as any).handleChatSubmit('Two');
+          (component as any).handleChatStop();
+          (component as any).handleChatSubmit('Three');
+          first.finish();
+          await settle();
+          expect(second.send).toHaveBeenCalledTimes(1);
+          expect(second.send).toHaveBeenCalledWith(expect.objectContaining({ text: 'Three' }));
+        });
+
+        it('sends the waiting prompt to the session bound by then, when it is replaced again', async () => {
+          (component as any).handleChatSubmit('Two');
+          const third = createSession();
+          component.chatSession = third;
+          component.onChatSessionChange();
+          expect((component as any).isChatBoxBusy()).toBe(true);
+
+          first.finish();
+          await settle();
+          expect(second.send).not.toHaveBeenCalled();
+          expect(third.send).toHaveBeenCalledTimes(1);
+          expect(third.send).toHaveBeenCalledWith(expect.objectContaining({ text: 'Two' }));
+        });
+
+        describe('with both working as the same agent', () => {
+          beforeEach(() => {
+            first.agent = second.agent = { id: 'pink' };
+          });
+
+          it.each([
+            ['addressed', { id: 'pink', name: 'Pink' }],
+            ['not addressed', null],
+          ])('shows the waiting prompt as running and stops it, the agent %s', async (_name, chatBoxAgent) => {
+            (component as any).chatBoxAgent = chatBoxAgent;
+            (component as any).sendToChatSession(second, 'Two', []);
+            expect(second.send).not.toHaveBeenCalled();
+            expect((component as any).isChatBoxBusy()).toBe(true);
+
+            (component as any).handleChatStop();
+            expect((component as any).isChatBoxBusy()).toBe(false);
+            first.finish();
+            await settle();
+            expect(second.send).not.toHaveBeenCalled();
+          });
+        });
+
+        it('forgets the old one once it is done', async () => {
+          first.finish();
+          await settle();
+          // Bound to another editor by now, say.
+          first.running = true;
+          (component as any).handleChatSubmit('Two');
+          expect(second.send).toHaveBeenCalledTimes(1);
+        });
+
+        it('sends right away once the old one is done', () => {
+          first.finish();
+          (component as any).handleChatSubmit('Two');
+          expect(second.send).toHaveBeenCalledTimes(1);
+        });
+
+        it('sends right away when the new session works as an agent', () => {
+          second.agent = { id: 'pink' };
+          (component as any).handleChatSubmit('Two');
+          expect(second.send).toHaveBeenCalledTimes(1);
+        });
+      });
+
       it('subscribes once per session and unsubscribes on swap and disconnect', () => {
         const first = createSession();
         component.chatSession = first;
         component.onChatSessionChange();
+        expect(mockEngine.chatSession).toBe(first);
         component.onChatSessionChange();
         expect(first.on).toHaveBeenCalledTimes(2); // 'change' and 'agent-session'
 
         const second = createSession();
         component.chatSession = second;
         component.onChatSessionChange();
+        // The engine has it before the next render, so a prompt sent right away finds it bound.
+        expect(mockEngine.chatSession).toBe(second);
         expect(first.listenerCount('all')).toBe(0);
         expect(second.listenerCount()).toBe(1);
         expect(second.listenerCount('agent-session')).toBe(1);
