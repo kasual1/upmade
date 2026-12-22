@@ -147,6 +147,8 @@ The request has the headers `Content-Type: application/json` and `Accept: applic
 
 An answer with an error status throws a [`UpmadeChatHttpError`](#upmadechathttperror). Invalid JSON throws an `Error`. Both end the prompt with `status: 'error'`. Stopping the session aborts the request.
 
+On your server, [`@upmade/server`](../advanced/ai-integration.md#your-server) answers these requests: `createChatHandler()` converts them to Claude, OpenAI, or Gemini and streams the answer back as `application/x-ndjson`.
+
 ### createScriptedTransport
 
 Returns a transport that answers from a script instead of a model, for demos and tests. The steps answer the model steps in order, across prompts; once they run out, the last step answers. With a function, the script decides per request. The delays reject with an `AbortError` when the request is aborted.

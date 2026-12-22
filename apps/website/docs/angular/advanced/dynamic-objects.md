@@ -48,7 +48,7 @@ Always unregister the renderer, and detach/destroy any mounted component views, 
 
 ## Rendering iFrames
 
-For user-authored or LLM-authored content, `UpmadeIframeObject` provides a sandboxed space for HTML, CSS, and JavaScript. The iframe keeps its own content and interaction state while Upmade manages it as a canvas object. It stays mounted while it is outside the viewport, so its page keeps running and keeps its state when the canvas moves away from it and back.
+For user-authored or LLM-authored content, `UpmadeIframeObject` provides a sandboxed space for HTML, CSS, and JavaScript. The iframe keeps its own content and interaction state while Upmade manages it as a canvas object. It stays mounted while it is outside the viewport, so its page keeps running and keeps its state when the canvas moves away from it and back. To let a model write iframe objects, see [Generative UI](./generative-ui.md).
 
 This example uses predefined prompts rather than a live LLM. Each prompt replaces the calculator shown in the iframe, with the [loading placeholder](../api-reference/theming.md#loading-placeholder) drawn over it during the change.
 
@@ -62,7 +62,7 @@ This example uses predefined prompts rather than a live LLM. Each prompt replace
 
 Every `UpmadeIframeObject` runs a small bridge inside its page. Through it, your application can see which element the user points at or clicks, let the user pick an element, highlight elements, and look elements up by CSS selector. DOM nodes cannot leave the sandboxed page, so elements are reported as plain [element descriptions](#element-descriptions) and addressed by CSS selectors.
 
-In this example, the panel shows the element under the pointer and the last clicked and picked element of the card. **Pick element** turns on picking: the picked element is highlighted and the cursor of an [agent](./ai-integration.md) moves to it. **Highlight buttons** outlines every button in the card.
+In this example, the panel shows the element under the pointer and the last clicked and picked element of the card. **Pick element** turns on picking: the picked element is highlighted and the cursor of an [agent](./ai-agents.md) moves to it. **Highlight buttons** outlines every button in the card.
 
 <LiveDemo
   repoUrl="https://github.com/kasual1/upmade/tree/main/apps/demos/angular"
@@ -161,7 +161,7 @@ const named = await editor?.queryObjectElements(this.iframeObject.id, '[data-upm
 
 `limit` defaults to 100 and can be at most 500. The object must be mounted, which an iframe object is until it is removed, also outside the viewport. The promise rejects for an invalid selector, and when the page does not answer in time: within 3 seconds, or within 15 seconds while it is still loading.
 
-To point the cursor of an agent at an element with `agent.moveTo({ objectId, selector })`, see [Agents: Driving Agents from Code](./ai-integration.md#driving-agents-from-code).
+To point the cursor of an agent at an element, pass `{ objectId, selector }` to [`agent.moveTo()`](../api-reference/agent.md#moveto).
 
 ### Element Descriptions
 

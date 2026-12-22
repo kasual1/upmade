@@ -307,11 +307,11 @@ worldToScreen(x: number, y: number): Promise<{ x: number; y: number }>
 | activeWorkspaceId | string | Optional workspace ID to load. If provided, the engine automatically loads this workspace by ID. |
 | workspaces | UpmadeWorkspace[] | Optional authoritative workspace catalog for this engine instance. Provider-only workspaces are hidden but not deleted. |
 | syncConfig | UpmadeSyncConfig | Configuration for real-time synchronization providers (for example IndexedDB/WebSocket). |
-| agentHome | HTMLElement | An element on top of the engine that agents come out from behind and go back behind, e.g. a chat box. Added agents without a `position` appear at its center and fly out to just above it, removed agents fly back there before they disappear, and agent cursors are hidden while behind it. The editor sets it to its chat box. Unset, agents appear at the viewport center and disappear where they are. |
+| agentHome | HTMLElement | An element on top of the engine that agents come out from behind and go back behind, e.g. a chat box. Added agents without a `position` wait hidden behind it until their first action, removed agents fly back there before they disappear, and agent cursors are hidden while behind it. The editor sets it to its chat box. Unset, agents appear at the viewport center and disappear where they are. |
 | activeAgentId | string \| null | The ID of the agent the user works with, e.g. the one a chat box addresses: its cursor never fades out, and the cursor of the agent it replaces fades out at once (unless that one is at work). Like a person's cursor, the cursor of any other agent fades out once it has been idle (no action, movement, press or status) for `--upmade-agentic-cursor-fade-delay` (default `3.5s`, `none` never fades), labels, edge indicator and the outlines of its selection included, to `--upmade-agentic-cursor-faded-opacity` (default `0.5`), where it stays visible and clickable; it shows fully again as soon as the agent acts. The fade takes `--upmade-agentic-cursor-fade-duration` (default `600ms`). The editor sets it to the agent selected above its chat box. |
 | user | IUpmadeUser | Current user for awareness broadcasting (name, id, cursor position). |
 | userStatus | string | What the current user is doing, e.g. `'typing…'` or a message they typed. Collaborators see it in place of the user's name on the cursor label, like an agent's status (cut to 200 characters); unset or `''` shows the name. |
-| userCursorActions | UpmadeCursorLabelAction[] | Buttons after the name or status on collaborators' cursor labels, e.g. to follow a user. None by default. A click calls the action's `onClick` and emits `cursorLabelAction`. |
+| userCursorActions | UpmadeCursorLabelAction[] | Buttons after the name or status on collaborators' cursor labels, e.g. to follow a user. None by default. A click calls the action's `onClick` and emits [`cursorLabelAction`](#agents). |
 | isLoading | boolean | External loading state merged with internal workspace loading state. |
 
 ### Events
@@ -892,19 +892,21 @@ endSceneBootstrap(): Promise<void>
 
 ## Agents
 
-Agents are participants on the canvas that are driven by code, for example an AI assistant. Each agent is a [`UpmadeAgent`](./agent.md) with its own cursor, actions, and undo history. See [AI Integration](../advanced/ai-integration.md) for a guide. When the editor shares presence, collaborators see its agents, and it shows theirs; see [Collaboration](../advanced/ai-integration.md#collaboration).
+Agents are participants on the canvas that are driven by code, for example an AI assistant. Each agent is a [`UpmadeAgent`](./agent.md) with its own cursor, actions, and undo history. See [Agents](../advanced/ai-agents.md) for a guide. When the editor shares presence, collaborators see its agents, and it shows theirs; see [Sharing Agents with Collaborators](../advanced/ai-agents.md#sharing-agents-with-collaborators).
 
 ### Props
 
 | Property | Type | Description |
 |----------|------|-------------|
-| chatSession | UpmadeChatSession | A [chat session](./chat-session.md) whose tools act on this canvas. Its agent, if any, is added here. A session that is replaced finishes its running prompt first. See [AI Integration](../advanced/ai-integration.md). |
+| chatSession | UpmadeChatSession | A [chat session](./chat-session.md) whose tools act on this canvas. Its agent, if any, is added here. A session that is replaced finishes its running prompt first. See [AI Chat](../advanced/ai-chat.md). |
 
 ### Events
 
 | Event | Payload Type | Description |
 |-------|--------------|-------------|
 | agentsChange | UpmadeAgentsChangeEvent | Emitted when agents are added or removed, or when their name, color, avatar, status, visibility, or activity changes, in this editor or in the editor of a collaborator. Lists the agents of this editor first, then the agents of collaborators (`isRemote: true`). Never emitted for plain cursor motion. |
+| cursorLabelAction | UpmadeCursorLabelActionEvent | Emitted when a button on a cursor label is clicked, after the button's `onClick`: an agent's `cursorActions`, or `userCursorActions`. The default "X" (`actionId: 'remove'`) sends the agent back behind its chip when the engine has an `agentHome`, and removes it otherwise. `detail` has `actionId`, `cursorKind` (`'agent'` or `'user'`), `agentId` or `userId` and `clientId`, and the button's `anchorRect`. |
+| cursorLabelClick | UpmadeCursorLabelClickEvent | Emitted when the label of a local agent's cursor is clicked (not one of its buttons), with `cursorKind: 'agent'` and the `agentId`. Such labels take the pointer for it. |
 
 ### Methods
 
@@ -956,16 +958,14 @@ getRemoteAgents(): Promise<UpmadeRemoteAgentPresence[]>
 
 | Property | Type | Description |
 |----------|------|-------------|
-| objectTitlebar | UpmadeObjectTitlebarConfig | Content of the titlebar rendered above every object for which `objectConfig.hasTitlebar` is true. The same configuration applies to all objects. Leave unset to disable titlebars. See [Object Titlebar](../fundamentals/controls.md#object-titlebar). |
+| objectTitlebar | UpmadeObjectTitlebarConfig | Content of the titlebar rendered above every object for which `objectConfig.hasTitlebar` is true. The same configuration applies to all objects. Leave unset to disable titlebars. See [`UpmadeObjectTitlebarConfig`](./editor.md#upmadeobjecttitlebarconfig) and [Object Titlebar](../fundamentals/controls.md#object-titlebar). |
 
 ### Events
 
 | Event | Payload Type | Description |
 |-------|--------------|-------------|
-| cursorLabelAction | UpmadeCursorLabelActionEvent | Emitted when a button on a cursor label is clicked, after the button's `onClick`: the "X" that removes an agent (`actionId: 'remove'`), an agent's `cursorActions`, or `userCursorActions`. `detail` has `actionId`, `cursorKind` (`'agent'` or `'user'`), `agentId` or `userId` and `clientId`, and the button's `anchorRect`. |
-| cursorLabelClick | UpmadeCursorLabelClickEvent | Emitted when the label of a local agent's cursor is clicked (not one of its buttons), with `cursorKind: 'agent'` and the `agentId`. Such labels take the pointer for it. |
-| objectTitlebarAction | UpmadeObjectTitlebarActionEvent | Emitted when a button in an object titlebar is clicked or a menu item of a titlebar menu is selected, in addition to calling the optional `action` callback of the button or menu item. |
-| objectTitlebarMenuStateChange | UpmadeObjectTitlebarMenuState | Emitted when a titlebar menu opens or closes. Contains the resolved menu items and the menu button as `anchor`, so that a host can render the menu. `<upmade-editor>` renders titlebar menus itself and does not re-emit this event. |
+| objectTitlebarAction | UpmadeObjectTitlebarActionEvent | Emitted when a button in an object titlebar is clicked or a menu item of a titlebar menu is selected, in addition to calling the optional `action` callback of the button or menu item. See [`UpmadeObjectTitlebarActionEvent`](./editor.md#upmadeobjecttitlebaractionevent). |
+| objectTitlebarMenuStateChange | UpmadeObjectTitlebarMenuState | Emitted when a titlebar menu opens or closes, so that a host can render the menu. `isVisible` tells whether a menu is open; `objectId`, `elementId`, and `section` name it; `items` are its visible items ([`UpmadeTitlebarMenuItem`](./editor.md#upmadetitlebarmenuitem)) with labels translated and `isDisabled` resolved; `anchor` is the menu button and `anchorRect` its client rect when the menu opened. Pick an item with [`selectObjectTitlebarMenuItem`](#selectobjecttitlebarmenuitem). `<upmade-editor>` renders titlebar menus itself and does not re-emit this event. |
 
 ### Methods
 

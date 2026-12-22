@@ -116,6 +116,7 @@ export function GenerativeUiPage() {
         objectTitlebar={objectTitlebar}
         chatSession={session}
         chatContext={chatContext}
+        isSelectionReferenced
         isChatBoxVisible={mode === "mock" || credentials !== null}
         isToolbarVisible={false}
         isWorkspaceManagerVisible={false}

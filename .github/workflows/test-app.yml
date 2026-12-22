@@ -1,5 +1,6 @@
 # Builds the showcase app when app or library files change. The client is built against the
-# local upmade libraries (file: deps), the servers are built standalone.
+# local upmade libraries (file: deps), the servers are built standalone, and the API's tests run against
+# the local @upmade/server.
 name: Test app
 
 on:
@@ -63,3 +64,44 @@ jobs:
 
       - name: Build
         run: npm run build
+
+  # The API installs the published @upmade/server. This job runs its tests against the server package of this
+  # commit instead, so a change in libs/server that would break the API fails before the package is released.
+  test-api:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v5
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v5
+        with:
+          node-version: "24.18.0"
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            apps/app/server/api/package-lock.json
+
+      - name: Install root dependencies
+        run: npm ci --no-audit --no-fund
+
+      - name: Build and pack @upmade/server
+        run: |
+          npm run build -w libs/server
+          mkdir -p "$RUNNER_TEMP/server"
+          npm pack -w libs/server --pack-destination "$RUNNER_TEMP/server"
+
+      - name: Install API dependencies with the packed @upmade/server
+        working-directory: apps/app/server/api
+        run: |
+          npm ci --no-audit --no-fund
+          npm install --no-save --no-audit --no-fund "$RUNNER_TEMP"/server/upmade-server-*.tgz
+
+      - name: Build API
+        working-directory: apps/app/server/api
+        run: npm run build
+
+      - name: Test API
+        working-directory: apps/app/server/api
+        run: npm test

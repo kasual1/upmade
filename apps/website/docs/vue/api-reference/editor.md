@@ -80,12 +80,16 @@ endSceneBootstrap(): Promise<void>
 | chatContext | UpmadeChatContextConfig | Configures the [chips above the chat box](#chat-box-chips). Without it, selected objects get chips only once the user turns on "Objects" in the "+" menu. The editor's own agent chip, picked with "Add agent" above the chat box or with `@`, is shown before them. |
 | chatSession | UpmadeChatSession | A [chat session](./chat-session.md) the chat box sends its prompts to, with the chat box chips as what they refer to. A prompt sent with the agent chip runs in `forAgent(agent)` instead. While the session or one of its `forAgent()` sessions runs, the chat box shows its progress and its stop button stops them. |
 | chatBoxMode | 'collapsed' \| 'expanded' | Initial chat box mode. A collapsed chat box expands automatically when its text overflows one row. |
+| chatBoxValue | string | Text to put in the chat box, e.g. a suggested prompt. It is put there when the chat box appears and whenever this prop changes; the user can edit it, and sending a prompt clears it as usual. |
+| chatBoxAgentId | string | The agent the chat box's prompts start addressed to, selected [above the chat box](#agents-above-the-chat-box). Either the `id` of an item of `chatBoxAgentItems`, e.g. `'pink'`: a new agent of that item joins the board as when it is picked with "Add agent", or the one there already is selected. Or the ID of an agent of this editor on the board, e.g. one of `agents`: it is selected. An ID that matches neither yet waits until it does. Applied once the editor is ready and the chat box shows, and when it changes; the user can pick another agent or let go of it. |
+| chatBoxAgentItems | UpmadeChatBoxAgentItem[] | The agents the chat box offers to add, with ["Add agent"](#agents-above-the-chat-box) and the [`@` menu](#mentioning-agents). Each pick adds a new agent of the item to the board, named after its `label`, in its `color` and with its `shape` as its face. Defaults to Pink, Green and Yellow (`UPMADE_DEFAULT_CHAT_BOX_AGENT_ITEMS`). `[]` offers none: "Add agent" is not shown, and agents on the board can still be addressed. Of items with the same `id`, only the first is used. Pass a new array to change it; changes inside the array are not seen. Agents already on the board keep their name, colour and face. See [Custom agents](#custom-agents). |
 | chatBoxMenuItems | IUpmadeMenuItem[] | Items of the chat box's "+" menu, left of the input. An item with `children` drills down: the menu stays open and slides in its children (any depth) with a back button. Defaults to "Objects", "File" and "Mention" (`UPMADE_DEFAULT_CHAT_BOX_MENU_ITEMS`, IDs `'selection'`, `'file'` and `'mention'`). "Objects" (`UPMADE_CHAT_BOX_MENU_SELECTION_ITEM`) turns [chips for the selected objects](#chat-box-chips) on or off and shows a check mark while they are on. "File" (`UPMADE_CHAT_BOX_MENU_FILE_ITEM`) does nothing of its own: handle it in `chatBoxMenuItemSelect`, e.g. to let the user choose a file. "Mention" (`UPMADE_CHAT_BOX_MENU_MENTION_ITEM`) types `@` at the caret, after a space where the text before it does not end in one, as if the user typed it, which opens the [`@` menu](#mentioning-agents); it is shown only while `@` mentions are on (`chatContext.agentMentions`). Agents are added with ["Add agent" and `@`](#agents-above-the-chat-box), not in this menu. A picked item's `action` runs first, with its parent; `isVisible` hides items at every level, and a parent whose children are all hidden; a label that is a term key is translated. `[]` hides the "+". |
 | cursorTarget | HTMLElement | Element used as cursor target. Defaults to the editor container if omitted. |
 | customSvgIcons | UpmadeSvgIconMap | Custom SVG icon definitions. |
 | globalContextMenuItems | ContextMenuItem[] | Context menu items shown on the canvas background. |
 | isChatBoxLoading | boolean | Shows the chat box progress ring and turns its send button into a stop button. A bound `chatSession` does this by itself while the agent the chat box addresses works (or, without one, while the session's own prompt runs). |
 | isChatBoxVisible | boolean | Shows the chat box instead of the toolbar. |
+| isChatBoxAddAgentVisible | boolean | Shows ["Add agent"](#agents-above-the-chat-box) above the chat box (a small "+" after the agents once there are some) and its right Alt+"+" shortcut. Default `false`. Agents can still be picked with `@` and the labels of their cursors. |
 | isMoreMenuVisible | boolean | Controls visibility of the More menu. |
 | isToolbarVisible | boolean | Controls toolbar visibility. |
 | isUtilityPanelVisible | boolean | Controls utility panel visibility. |
@@ -132,14 +136,53 @@ The agents of this editor on the board show above the chat box, at the top left 
 - Agents work at once: while one works on a prompt, its dot pulses, as on its cursor label, and selecting another agent lets you send that one a prompt right away. While the selected agent works, the chat box shows its progress and the stop button stops that agent only.
 - Clicking an agent selects it: the chat box's prompts go to it ("Message Pink..."), and it stays selected for the next prompts. Clicking it again, or Backspace in the empty input, lets go of it; it stays on the board.
 - Alt+Q (Option+Q on macOS) selects the next agent, and the first after the last; held down, it keeps going. It works anywhere on the page, but not while typing in another text field or in a dialog.
-- The right Alt key with "+" (AltGr+"+" on keyboards with AltGr, the right Option key with "+" on macOS) opens or closes the row of agents' faces of "Add agent", from anywhere on the page but a dialog; the key's own character, e.g. "~", is not typed.
+- With `isChatBoxAddAgentVisible`, the right Alt key with "+" (AltGr+"+" on keyboards with AltGr, the right Option key with "+" on macOS) opens or closes the row of agents' faces of "Add agent", from anywhere on the page but a dialog; the key's own character, e.g. "~", is not typed.
 - The remove button removes the agent from the board, as the "X" on its cursor does. When the selected agent goes, whichever way, the agent after it takes over, or the one before it when it was the last.
-- The "Add agent" button there opens a row of the agents' faces, Pink, Green and Yellow (`UPMADE_CHAT_BOX_MENU_AGENT_ITEMS`, each with its colour as `value`); once agents are there, it is a small "+" after them. Picking one adds a new agent of that kind, numbered while its name is taken ("Pink 2"; ID and `agentId` `upmade-chat-box-agent-<color>`, then `-2`, ...), and addresses the chat box's prompts to it: the placeholder reads "Message Pink...". Picking another agent adds that one too and addresses it instead. Sending a prompt with it adds that agent to the board unless it is there and, with a `chatSession`, runs the prompt as that agent with `chatSession.forAgent(agent)`.
+- With `isChatBoxAddAgentVisible`, the "Add agent" button there opens a row of the faces of the agents of `chatBoxAgentItems`, by default Pink, Green and Yellow (`UPMADE_DEFAULT_CHAT_BOX_AGENT_ITEMS`); once agents are there, it is a small "+" after them. It is not shown when `chatBoxAgentItems` is `[]`. Picking one adds a new agent of that item, numbered while its name is taken ("Pink 2"; ID and `agentId` `upmade-chat-box-agent-<id>`, then `-2`, ...), and addresses the chat box's prompts to it: the placeholder reads "Message Pink...". Picking another agent adds that one too and addresses it instead. Sending a prompt with it adds that agent to the board unless it is there and, with a `chatSession`, runs the prompt as that agent with `chatSession.forAgent(agent)`.
 - Each agent picked with "Add agent" or `@` shows there right away, selected, so several can be lined up before any prompt is sent. Each joins the board with the first prompt sent to it; until then, its remove button just takes it away again.
+
+### Custom agents
+
+`chatBoxAgentItems` sets the agents that "Add agent" and the `@` menu offer, in place of Pink, Green and Yellow. Each `UpmadeChatBoxAgentItem` has:
+
+| Property | Type | Description |
+|----------|------|-------------|
+| id | string | Identifies the item, e.g. `'designer'`. Agents picked from it get the ID `upmade-chat-box-agent-<id>`, then `-2`, `-3` and so on while it is taken. `chatBoxAgentId` can name it. |
+| label | UpmadeTermKey \| string | The agent's name: a term key, translated in the current locale, or plain text shown as written. |
+| color | string | Any CSS colour, for the agent's cursor, its dot and its face. |
+| shape | UpmadeAgentShape (optional) | The agent's face in the picker and above the chat box: `'squircle'`, `'circle'`, `'triangle'`, `'bullet'` or `'pill'`. Defaults to `'squircle'`. |
+
+An agent that should always be there goes in `agents` instead. `agents` only adds: a new array removes the agents it added and now leaves out, but never agents added with `addAgent()` or picked by the user. Pass a new array to change either prop; changes inside an array are not seen.
+
+This example offers a Designer and a Writer, and puts a Helper on the board that the chat box's prompts start addressed to. Agents opt out of Vue's reactivity, so plain constants are enough:
+
+```html
+<script setup lang="ts">
+import { UpmadeAgent, UpmadeEditor, type UpmadeChatBoxAgentItem } from '@upmade/vue-editor'
+
+const agentItems: UpmadeChatBoxAgentItem[] = [
+  { id: 'designer', label: 'Designer', color: '#8B5CF6', shape: 'circle' },
+  { id: 'writer', label: 'Writer', color: 'teal', shape: 'pill' },
+]
+const agents = [new UpmadeAgent({ id: 'helper', name: 'Helper', color: '#0EA5E9' })]
+</script>
+
+<template>
+  <UpmadeEditor
+    :isChatBoxVisible="true"
+    :isChatBoxAddAgentVisible="true"
+    :chatBoxAgentItems="agentItems"
+    :agents="agents"
+    chatBoxAgentId="helper"
+  />
+</template>
+```
+
+`UPMADE_CHAT_BOX_MENU_AGENT_ITEMS` and `UPMADE_CHAT_BOX_AGENT_SHAPES` are deprecated; use `UPMADE_DEFAULT_CHAT_BOX_AGENT_ITEMS`.
 
 ### Mentioning agents
 
-Typing `@` at the start of the text or after a space opens a menu at the `@`, over the chat box like the "+" menu (below the line of the `@` where it fits, above it otherwise), with the agents right away: Pink, Green and Yellow (`UPMADE_CHAT_BOX_MENU_AGENT_ITEMS`), each with its name and colour. Agents already on the board are addressed from the [agents above the chat box](#agents-above-the-chat-box). A full-width `＠`, as Japanese and Chinese input methods type it, opens the menu too.
+Typing `@` at the start of the text or after a space opens a menu at the `@`, over the chat box like the "+" menu (below the line of the `@` where it fits, above it otherwise), with the agents right away: the items of `chatBoxAgentItems`, by default Pink, Green and Yellow (`UPMADE_DEFAULT_CHAT_BOX_AGENT_ITEMS`), each with its name and colour. With `chatBoxAgentItems` set to `[]`, it offers no agents to add. Agents already on the board are addressed from the [agents above the chat box](#agents-above-the-chat-box). A full-width `＠`, as Japanese and Chinese input methods type it, opens the menu too.
 
 - Typing after `@` filters the menu by name ("@gr"). The menu closes when nothing matches, after two spaces in a row, or with Escape, which leaves the text as it is.
 - The input keeps focus all along: ↑ and ↓ move the highlight, and Enter or Tab picks the highlighted agent; a click picks too.
@@ -869,6 +912,7 @@ Agents are participants on the canvas that are driven by code, for example an AI
 
 | Property | Type | Description |
 |----------|------|-------------|
+| agents | UpmadeAgent[] | Agents to put on the board. Each one that is not on the board is added once the editor is ready, as with `addAgent()`, so there is no need to wait for `isReady`. It is additive: when a new array leaves out an agent this prop added, that agent is removed, as with `removeAgent()`. Agents added with `addAgent()` or by the user in the chat box are never removed by it. Pass a new array to change it; changes inside the array are not seen. See [Custom agents](#custom-agents). |
 
 ### Events
 

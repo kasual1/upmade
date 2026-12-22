@@ -21,6 +21,18 @@ jobs:
         with:
           node-version: "24.18.0"
 
+      # The API's Docker build installs @upmade/server from npm (npm ci with its lockfile), so the pinned version
+      # must be published before the API can be built on the server.
+      - name: Check that the API's @upmade/server is published
+        run: |
+          set -eu
+          VERSION=$(jq -r '.dependencies["@upmade/server"]' apps/app/server/api/package.json)
+          if [ -z "$(npm view "@upmade/server@$VERSION" version 2>/dev/null)" ]; then
+            echo "::error::@upmade/server@$VERSION (pinned in apps/app/server/api/package.json) is not published on npm. Publish the libraries first (deploy-libs)."
+            exit 1
+          fi
+          echo "The API uses @upmade/server@$VERSION"
+
       # Locally the client uses the upmade libs from this repo (a file: dep on @upmade/angular-editor,
       # plus overrides pointing its @upmade/editor, @upmade/engine and @upmade/core deps at libs/). Production uses
       # the published npm packages matching the version currently declared in libs/ (step 2 of

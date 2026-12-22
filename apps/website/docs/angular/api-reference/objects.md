@@ -71,19 +71,6 @@ const frame = new UpmadeShape({ translateX: 0, translateY: 0, width: 400, height
 
 See [Object Titlebar](../fundamentals/controls.md#object-titlebar) for details.
 
-### Loading State
-
-While `isLoading` is `true`, the engine draws a grey placeholder with a glare animation over the whole object. It follows the object's size and rotation, and the object can still be selected and moved, but its content can't be used until loading ends. Objects don't render loading content of their own. The look is set through the [Loading Placeholder](./theming.md#loading-placeholder) theme tokens.
-
-```ts
-const card = await this.editor.addObject(
-  new UpmadeShape({ translateX: 0, translateY: 0, width: 320, height: 200, isLoading: true }),
-);
-
-// later, once the content is ready
-card?.setLoading(false);
-```
-
 ### Methods
 
 #### mount
@@ -545,7 +532,7 @@ hasFocusedInputElement()
 
 ## Iframe Object
 
-`UpmadeIframeObject` renders HTML, CSS, and JavaScript in a sandboxed iframe on the canvas. See [Rendering iFrames](../advanced/dynamic-objects.md#rendering-iframes) and [Interacting with iFrame Content](../advanced/dynamic-objects.md#interacting-with-iframe-content). The editor's [object element methods](./editor.md#object-elements) call the element methods below by object ID.
+`UpmadeIframeObject` renders HTML, CSS, and JavaScript in a sandboxed iframe on the canvas. See [Rendering iFrames](../advanced/dynamic-objects.md#rendering-iframes), [Interacting with iFrame Content](../advanced/dynamic-objects.md#interacting-with-iframe-content), and [Generative UI](../advanced/generative-ui.md). The editor's [object element methods](./editor.md#object-elements) call the element methods below by object ID.
 
 ### Properties
 

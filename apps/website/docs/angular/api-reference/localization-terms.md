@@ -163,18 +163,30 @@ customLocales: UpmadeLocale[] = [customEnglish];
 | chatBox.agentWorking | working |
 | chatBox.submit | Send |
 | chatBox.stop | Stop |
+| chatBox.thinking | Thinking... |
+| chatBox.addAgent | Add agent |
+| chatBox.agentMenu.close | Close |
 | chatBox.removeChip | Remove |
 | chatBox.moreChips | more |
 | chatBox.menu | Add |
 | chatBox.menu.selection | Objects |
 | chatBox.menu.file | File |
 | chatBox.menu.mention | Mention |
+| chatBox.mention.empty | Nothing on the board to mention |
+| chatBox.mention.noMatch | No matches |
 | chatBox.menu.agent | Agents |
 | chatBox.menu.agent.pink | Pink |
 | chatBox.menu.agent.green | Green |
 | chatBox.menu.agent.yellow | Yellow |
 | chatBox.menu.back | Back |
 | chatBox.agentMentions | Agents to mention |
+
+### Agent cursor
+
+| Key | Default text |
+|------|--------------|
+| agentCursor.notice.userSelected | Selected by you |
+| agentCursor.notice.userInteraction | In use by you |
 
 ### Utility panel
 
