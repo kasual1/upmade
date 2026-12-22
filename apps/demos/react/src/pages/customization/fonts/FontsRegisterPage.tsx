@@ -1,5 +1,6 @@
 import { useRef } from "react";
-import { UpmadeEditor, UpmadeText, UpmadeWorkspace, type HTMLUpmadeEditorElement, type UpmadeFontMap, type UpmadeTheme } from "@upmade/react-editor";
+import { UpmadeEditor, UpmadeText, UpmadeWorkspace, type HTMLUpmadeEditorElement, type UpmadeFontMap } from "@upmade/react-editor";
+import { reactThemeDark } from "../../../const/react-theme-dark";
 import { reactThemeLight } from "../../../const/react-theme-light";
 import { editorStyle, hostStyle } from "../../shared/demo-shared";
 import { Toolbar } from "../../../components/Toolbar";
@@ -8,7 +9,7 @@ const fonts: UpmadeFontMap = {
   pacifico: { family: "Pacifico", label: "Pacifico Cursive", cssFontFamily: "'Pacifico', cursive", source: "https://fonts.googleapis.com/css2?family=Pacifico&display=swap" },
 };
 
-const themes: UpmadeTheme[] = [{ ...reactThemeLight, name: "custom", global: { ...reactThemeLight.global, fontFamily: "Pacifico" } }];
+const themes = [reactThemeLight, reactThemeDark];
 
 const workspaces = [
   new UpmadeWorkspace({
@@ -51,7 +52,7 @@ export function FontsRegisterPage() {
   return (
     <div style={hostStyle}>
       <Toolbar><button onClick={() => void addPacificoText()}>Add Pacifico Text</button></Toolbar>
-      <UpmadeEditor ref={editorRef} editorId="fonts-register" customFonts={fonts} workspaces={workspaces} theme="custom" themes={themes} isPanningEnabled={false} isZoomingEnabled={false} isMoreMenuVisible style={editorStyle} />
+      <UpmadeEditor ref={editorRef} editorId="fonts-register" customFonts={fonts} workspaces={workspaces} theme="light" themes={themes} isPanningEnabled={false} isZoomingEnabled={false} isMoreMenuVisible style={editorStyle} />
     </div>
   );
 }
