@@ -17,6 +17,8 @@ import { BUILD_PROMPT, createWidgetTransport } from './widget-script';
         [theme]="'light'"
         [themes]="themes"
         [workspaces]="workspaces()"
+        [isPanningEnabled]="false"
+        [isZoomingEnabled]="false"
         [isChatBoxVisible]="true"
         [chatSession]="session"
         [chatBoxValue]="suggestedPrompt"
@@ -36,7 +38,12 @@ import { BUILD_PROMPT, createWidgetTransport } from './widget-script';
 export class GenerativeUiBuildComponent {
   readonly suggestedPrompt = BUILD_PROMPT;
 
-  readonly themes = [angularThemeLight, angularThemeDark];
+  // The timer draws its own outline, so the editor adds no shadow and only rounds the corners to match.
+  readonly themes = [angularThemeLight, angularThemeDark].map(theme => ({
+    ...theme,
+    iframe: { borderRadius: '22px', boxShadow: 'none' },
+    loadingPlaceholder: { ...theme.loadingPlaceholder, boxShadow: 'none' },
+  }));
 
   readonly workspaces = signal([new UpmadeWorkspace()]);
 

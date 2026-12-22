@@ -1,4 +1,9 @@
-import { ChangeDetectionStrategy, Component, signal, viewChild } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  signal,
+  viewChild,
+} from '@angular/core';
 import {
   UpmadeChatSession,
   UpmadeEditor,
@@ -24,6 +29,8 @@ import { BUILD_PROMPT, createWidgetTransport } from './widget-script';
       [workspaces]="workspaces()"
       [objectConfig]="objectConfig"
       [objectTitlebar]="objectTitlebar"
+      [isPanningEnabled]="false"
+      [isZoomingEnabled]="false"
       [isChatBoxVisible]="true"
       [chatSession]="session"
       [chatBoxValue]="suggestedPrompt"
@@ -31,8 +38,16 @@ import { BUILD_PROMPT, createWidgetTransport } from './widget-script';
     ></upmade-editor>
   `,
   styles: `
-    :host { display: flex; flex-direction: column; height: 100%; font-family: Roboto, sans-serif; }
-    upmade-editor { flex: 1; min-height: 0; }
+    :host {
+      display: flex;
+      flex-direction: column;
+      height: 100%;
+      font-family: Roboto, sans-serif;
+    }
+    upmade-editor {
+      flex: 1;
+      min-height: 0;
+    }
   `,
 })
 export class GenerativeUiTitlebarComponent {
@@ -40,13 +55,18 @@ export class GenerativeUiTitlebarComponent {
 
   readonly suggestedPrompt = BUILD_PROMPT;
 
-  readonly themes = [angularThemeLight, angularThemeDark];
+  // The timer draws its own outline, so the editor adds no shadow and only rounds the corners to match.
+  readonly themes = [angularThemeLight, angularThemeDark].map((theme) => ({
+    ...theme,
+    iframe: { borderRadius: '22px', boxShadow: 'none' },
+    loadingPlaceholder: { ...theme.loadingPlaceholder, boxShadow: 'none' },
+  }));
 
   readonly workspaces = signal([new UpmadeWorkspace()]);
 
   // Widgets get a titlebar. It shows the name the model gave the widget, already over its placeholder.
   readonly objectConfig: UpmadeObjectConfig = {
-    hasTitlebar: object => object instanceof UpmadeIframeObject,
+    hasTitlebar: (object) => object instanceof UpmadeIframeObject,
   };
 
   // The title stays on the left (the default); a color menu goes on the right.
@@ -58,7 +78,7 @@ export class GenerativeUiTitlebarComponent {
         icon: 'palette',
         tooltip: 'Color',
         items: [
-          { id: 'red', label: 'Red' },
+          { id: 'pink', label: 'Pink' },
           { id: 'blue', label: 'Blue' },
           { id: 'green', label: 'Green' },
           { id: 'purple', label: 'Purple' },
@@ -68,10 +88,15 @@ export class GenerativeUiTitlebarComponent {
   };
 
   // Answers from a script instead of a model. In your app, use createHttpTransport('/api/chat').
-  readonly session = new UpmadeChatSession({ canvasTools: { iframes: true }, transport: createWidgetTransport() });
+  readonly session = new UpmadeChatSession({
+    canvasTools: { iframes: true },
+    transport: createWidgetTransport(),
+  });
 
   // A menu item sends the model a prompt about its widget: the chip tells the model which one.
-  async onTitlebarAction(event: CustomEvent<UpmadeObjectTitlebarActionEvent>): Promise<void> {
+  async onTitlebarAction(
+    event: CustomEvent<UpmadeObjectTitlebarActionEvent>,
+  ): Promise<void> {
     const { elementId, menuItemId, objectId } = event.detail;
     if (elementId !== 'color' || !menuItemId) {
       return;

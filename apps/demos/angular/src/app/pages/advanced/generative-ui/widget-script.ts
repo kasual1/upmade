@@ -18,18 +18,18 @@ import { POMODORO_TIMER } from './pomodoro-timer';
 /** The prompt the chat box starts with. */
 export const BUILD_PROMPT = 'Build a pomodoro timer';
 
-/** The timer's size: its content (about 260 × 380) with a little room around it, so it shows without clipping. */
-const SIZE = { width: 340, height: 400 };
+/** The timer's size on the canvas. */
+const SIZE = { width: 280, height: 330 };
 
 /** The space between widgets. */
 const GAP = 48;
 
-/** The timer's colors per color word: background, text, track and buttons, accent. Its css uses the red ones. */
+/** The timer's colors per color word: background, accent. Its css uses the pink ones. */
 const PALETTES: Record<string, string[]> = {
-  red: ['#fff7f5', '#3b1d17', '#fbdcd5', '#e5533d'],
-  blue: ['#f5f9ff', '#172a3b', '#d5e6fb', '#3d7be5'],
-  green: ['#f5fbf6', '#17351f', '#d3f0da', '#2f9e55'],
-  purple: ['#f9f5ff', '#2a173b', '#e6d9fb', '#7c4ddb'],
+  pink: ['#ffd5ea', '#ff6ab5'],
+  blue: ['#d7eeff', '#6fc3ff'],
+  green: ['#ccf6db', '#4ade80'],
+  purple: ['#e6dcff', '#a78bfa'],
 };
 
 const COLOR_WORD = new RegExp(`\\b(${Object.keys(PALETTES).join('|')})\\b`);
@@ -46,24 +46,9 @@ const STREAM = { chunkSize: 40, chunkDelayMs: 30 };
 /** What the script reads from a tool's JSON output. */
 type ToolOutput = { completed?: boolean; reason?: string; message?: string; css?: string };
 
-/**
- * The demos' transport: answers from the script, streamed like a model writes them. With `{ stream: false }` each
- * answer arrives whole, once it is all written: it takes as long as the streamed answer, but nothing shows until
- * it is done.
- */
-export function createWidgetTransport({ stream = true }: { stream?: boolean } = {}): UpmadeChatTransport {
-  if (stream) {
-    return createScriptedTransport(answerWidgetPrompt, { delayMs: DELAY_MS, stream: STREAM });
-  }
-  return createScriptedTransport(request => {
-    const answer = answerWidgetPrompt(request);
-    const { text = '', toolCalls = [] } = typeof answer === 'string' ? { text: answer } : answer;
-    // Waits as long as streaming the same answer takes: one chunk delay per chunk.
-    const chunks = [text, ...toolCalls.map(call => JSON.stringify(call.input))]
-      .map(part => Math.ceil(part.length / STREAM.chunkSize))
-      .reduce((sum, count) => sum + count, 0);
-    return { text, toolCalls, delayMs: DELAY_MS + chunks * STREAM.chunkDelayMs };
-  });
+/** The demos' transport: answers from the script, streamed like a model writes them. */
+export function createWidgetTransport(): UpmadeChatTransport {
+  return createScriptedTransport(answerWidgetPrompt, { delayMs: DELAY_MS, stream: STREAM });
 }
 
 /**
@@ -137,7 +122,7 @@ function answerRecolor(
 ): string | UpmadeScriptedAnswer {
   const color = prompt.toLowerCase().match(COLOR_WORD)?.[1];
   if (!color) {
-    return 'This demo knows red, blue, green, and purple.';
+    return 'This demo knows pink, blue, green, and purple.';
   }
   if (!offers('read_iframe') || !offers('update_iframe')) {
     return 'I have no tool to change widgets here.';
@@ -149,8 +134,8 @@ function answerRecolor(
     return { text: 'Reading its code.', toolCalls: [{ tool: 'read_iframe', input: { objectId } }] };
   }
 
-  // 2. Send its css back with the palette swapped. With `edits`, each find must occur exactly once and two of the
-  // colors occur twice, so each would need surrounding code: the whole css is simpler. The widget reloads with it,
+  // 2. Send its css back with the palette swapped. With `edits`, each find must occur exactly once and the
+  // accent occurs twice, so it would need surrounding code: the whole css is simpler. The widget reloads with it,
   // so a running timer starts over.
   if (!results.some(result => result.name === 'update_iframe')) {
     const css = swapPalette(parse(read.output).css ?? '', PALETTES[color]);

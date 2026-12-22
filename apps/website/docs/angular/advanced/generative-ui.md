@@ -2,7 +2,7 @@
 sidebar_label: Generative UI
 displayed_sidebar: tutorialSidebar
 title: "Generative UI | Upmade for Angular"
-description: "Let a model build working widgets of HTML, CSS, and JavaScript on the board, show a placeholder while it writes them, and give them a titlebar with your app's actions."
+description: "Let a model build working widgets of HTML, CSS, and JavaScript on the board, and give them a titlebar with your app's actions."
 ---
 
 import LiveDemo from '@site/src/components/LiveDemo';
@@ -39,25 +39,9 @@ In the demo below, we turn on the iframe tools of the session. Send the prompt a
   repoFiles={['src/app/pages/advanced/generative-ui/generative-ui-build.component.ts', 'src/app/pages/advanced/generative-ui/widget-script.ts']}
 />
 
-## Showing a Placeholder While the Model Writes
-
-While the model writes a widget, the board already shows where it will appear: a [loading placeholder](../api-reference/theming.md#loading-placeholder), a skeleton with a glare sweeping across it, which the widget replaces once its code is written. While the model changes a widget, the placeholder covers the widget until the change is written.
-
-There is no option to set: the placeholder shows whenever the model's tool calls stream in while it writes them. A server built with [`@upmade/server`](./ai-chat.md#connecting-your-server) streams them from Claude and OpenAI models, and [`createHttpTransport()`](../api-reference/chat-session.md#createhttptransport) reads them as they arrive. Gemini sends each tool call in one piece, so, as with an answer that arrives whole, no placeholder shows and the widget appears once it is complete. The placeholder's colors and glare come from the theme.
-
-In the demo below, send the prompt: the placeholder shows where the timer will go, and the timer replaces it once its code is written. Then uncheck "Stream the answer" and send the new prompt: no placeholder shows, and the second timer appears only once it is complete.
-
-<MockedLlmNotice />
-
-<LiveDemo
-  repoUrl="https://github.com/kasual1/upmade/tree/main/apps/demos/angular"
-  demoPath="/advanced/generative-ui/placeholder"
-  repoFiles={['src/app/pages/advanced/generative-ui/generative-ui-placeholder.component.ts', 'src/app/pages/advanced/generative-ui/widget-script.ts']}
-/>
-
 ## Giving Widgets a Titlebar
 
-Set `hasTitlebar` in [`objectConfig`](../fundamentals/objects.md#configuring-objects) for your widgets and describe the bar in `objectTitlebar`, and each widget gets a titlebar with the name the model gave it, already over the placeholder. Buttons and menu items in the titlebar fire `objectTitlebarAction`, so your app can act on that widget, for example by sending the model a prompt about it with [`send()`](../api-reference/chat-session.md#send). For all titlebar options, see [Object Titlebar](../api-reference/editor.md#object-titlebar).
+Set `hasTitlebar` in [`objectConfig`](../fundamentals/objects.md#configuring-objects) for your widgets and describe the bar in `objectTitlebar`, and each widget gets a titlebar with the name the model gave it, already over the [loading placeholder](../api-reference/theming.md#loading-placeholder) that shows while the model writes the code. Buttons and menu items in the titlebar fire `objectTitlebarAction`, so your app can act on that widget, for example by sending the model a prompt about it with [`send()`](../api-reference/chat-session.md#send). For all titlebar options, see [Object Titlebar](../api-reference/editor.md#object-titlebar).
 
 In the demo below, we give the widgets a titlebar with a color menu. Send the prompt: the titlebar reads "Pomodoro Timer" while the model is still writing the code. Then pick a color from the palette menu in the titlebar, and the model recolors the timer under the placeholder.
 

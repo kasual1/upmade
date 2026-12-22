@@ -71,7 +71,6 @@ import { AiIntegrationInstructionsComponent } from './pages/advanced/ai-integrat
 import { AiIntegrationCustomToolComponent } from './pages/advanced/ai-integration/ai-integration-custom-tool.component';
 import { AiIntegrationPromptEndComponent } from './pages/advanced/ai-integration/ai-integration-prompt-end.component';
 import { GenerativeUiBuildComponent } from './pages/advanced/generative-ui/generative-ui-build.component';
-import { GenerativeUiPlaceholderComponent } from './pages/advanced/generative-ui/generative-ui-placeholder.component';
 import { GenerativeUiTitlebarComponent } from './pages/advanced/generative-ui/generative-ui-titlebar.component';
 import { ThemingApplyComponent } from './pages/customization/theming/theming-apply.component';
 import { ThemingCustomComponent } from './pages/customization/theming/theming-custom.component';
@@ -253,7 +252,6 @@ export const routes: Routes = [
         path: 'generative-ui',
         children: [
           { path: 'build', component: GenerativeUiBuildComponent },
-          { path: 'placeholder', component: GenerativeUiPlaceholderComponent },
           { path: 'titlebar', component: GenerativeUiTitlebarComponent },
         ],
       },
