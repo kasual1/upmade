@@ -11,10 +11,10 @@ export type ChatCaller =
   | { kind: 'guest'; ip: string };
 
 /**
- * Limits how many model steps each caller may take per hour, so no one can use up the shared (free-tier) Gemini
- * quota: `CHAT_STEPS_PER_HOUR` per signed-in user, `CHAT_GUEST_STEPS_PER_HOUR` per guest IP address. One prompt
- * takes one step per model turn, up to the session's `maxSteps` (25 by default). `0` turns a limit off. In memory
- * only: it resets when the API restarts and is per API instance.
+ * Limits how many model steps each caller may take per hour, so no one can run up the bill or use up the rate limits
+ * of the shared Claude API key: `CHAT_STEPS_PER_HOUR` per signed-in user, `CHAT_GUEST_STEPS_PER_HOUR` per guest IP
+ * address. One prompt takes one step per model turn, up to the session's `maxSteps` (25 by default). `0` turns a
+ * limit off. In memory only: it resets when the API restarts and is per API instance.
  */
 @Injectable()
 export class ChatRateLimiter {

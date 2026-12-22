@@ -16,7 +16,7 @@ export class ConfigController {
       // keep serving such a build for a while); current clients don't read it.
       assetBaseUrl: base,
       // Whether POST /chat can reach a model, i.e. whether the client shows the chat box.
-      chatEnabled: !!this.config.get<string>('GEMINI_API_KEY'),
+      chatEnabled: !!this.config.get<string>('ANTHROPIC_API_KEY')?.trim(),
     };
   }
 }
