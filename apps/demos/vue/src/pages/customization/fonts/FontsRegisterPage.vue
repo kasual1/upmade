@@ -5,8 +5,8 @@ import {
   UpmadeText,
   UpmadeWorkspace,
   type UpmadeFontMap,
-  type UpmadeTheme,
 } from '@upmade/vue-editor'
+import { vueThemeDark } from '../../../const/vue-theme-dark'
 import { vueThemeLight } from '../../../const/vue-theme-light'
 import { editorStyle, hostStyle } from '../../shared/demo-shared'
 import Toolbar from '../../../components/Toolbar.vue'
@@ -20,14 +20,7 @@ const fonts: UpmadeFontMap = {
     source: 'https://fonts.googleapis.com/css2?family=Pacifico&display=swap',
   },
 }
-const themes: UpmadeTheme[] = [{
-  ...vueThemeLight,
-  name: 'custom',
-  global: {
-    ...vueThemeLight.global,
-    fontFamily: 'Pacifico',
-  },
-}]
+const themes = [vueThemeLight, vueThemeDark]
 const workspaces = [new UpmadeWorkspace({
   id: 'fonts-register',
   name: 'Custom Fonts',
@@ -71,7 +64,7 @@ async function addPacificoText() {
       editorId="fonts-register"
       :customFonts="fonts"
       :workspaces="workspaces"
-      theme="custom"
+      theme="light"
       :themes="themes"
       :isPanningEnabled="false"
       :isZoomingEnabled="false"

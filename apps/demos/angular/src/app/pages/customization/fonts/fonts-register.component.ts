@@ -1,6 +1,7 @@
 import { ChangeDetectionStrategy, Component, signal, ViewChild } from '@angular/core';
-import { UpmadeEditor, UpmadeFontMap, UpmadeTheme, UpmadeText, UpmadeWorkspace } from '@upmade/angular-editor';
+import { UpmadeEditor, UpmadeFontMap, UpmadeText, UpmadeWorkspace } from '@upmade/angular-editor';
 import { ToolbarComponent } from '../../../components/toolbar.component';
+import { angularThemeDark } from '../../../const/angular-theme-dark';
 import { angularThemeLight } from '../../../const/angular-theme-light';
 
 const customFontConfig: UpmadeFontMap = {
@@ -25,7 +26,7 @@ const customFontConfig: UpmadeFontMap = {
         editorId="fonts-register"
         [customFonts]="fonts"
         [workspaces]="workspaces()"
-        [theme]="'custom'"
+        [theme]="'light'"
         [themes]="themes"
         [isPanningEnabled]="false"
         [isZoomingEnabled]="false"
@@ -42,13 +43,7 @@ const customFontConfig: UpmadeFontMap = {
 export class FontsRegisterComponent {
   @ViewChild(UpmadeEditor) editor!: UpmadeEditor;
 
-  themes: UpmadeTheme[] = [{
-    ...angularThemeLight,
-    name: 'custom',
-    global: {
-      fontFamily: 'Pacifico'
-    }
-  }];
+  themes = [angularThemeLight, angularThemeDark];
 
   fonts: UpmadeFontMap = customFontConfig;
 
