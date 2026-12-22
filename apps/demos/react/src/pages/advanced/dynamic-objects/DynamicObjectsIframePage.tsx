@@ -31,8 +31,8 @@ function createRuntimeObject(): UpmadeIframeObject {
     translateY: -200,
     width: 280,
     height: 320,
-    borderRadius: 12,
-    boxShadow: "0 12px 32px rgba(32, 33, 36, 0.12)",
+    borderRadius: 22,
+    boxShadow: "none",
   });
   object.isRotatable = false;
   return object;

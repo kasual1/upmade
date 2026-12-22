@@ -16,9 +16,9 @@ const defaultCalculatorState: CalculatorState = {
 
 export const calculatorOperatorLabels: Record<CalculatorOperator, string> = {
   add: '+',
-  subtract: '-',
-  multiply: 'x',
-  divide: '/',
+  subtract: '−',
+  multiply: '×',
+  divide: '÷',
 }
 
 export function createCalculatorInitialState(): CalculatorState {

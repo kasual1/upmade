@@ -21,7 +21,7 @@ type MountedCalculatorRenderer = {
 function createCalculatorObject(): UpmadeDynamicObject {
   const placeholder = document.createElement("div");
   placeholder.textContent = "Loading Calculator...";
-  const object = new UpmadeDynamicObject({ element: placeholder, rendererKey: CALCULATOR_RENDERER_KEY, rendererData: createCalculatorInitialState(), translateX: -130, translateY: -190, width: 260, height: 320, borderRadius: 12 });
+  const object = new UpmadeDynamicObject({ element: placeholder, rendererKey: CALCULATOR_RENDERER_KEY, rendererData: createCalculatorInitialState(), translateX: -130, translateY: -190, width: 260, height: 320, borderRadius: 22, boxShadow: "none" });
   object.isRotatable = false;
   return object;
 }
