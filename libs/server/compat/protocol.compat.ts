@@ -47,8 +47,7 @@ export type ProtocolChecks = [
   // The server's inputSchema is wider (any JSON Schema object), so only the field names are compared.
   Assert<Same<keyof Core.UpmadeChatToolDefinition, keyof Server.UpmadeChatToolDefinition>>,
   Assert<Same<Required<Core.UpmadeChatResponse>['stopReason'], Required<Server.UpmadeChatResponse>['stopReason']>>,
-  Assert<Same<Required<Core.UpmadeChatRequest>['context'], Required<Server.UpmadeChatRequest>['context']>>,
-  Assert<Same<Required<Core.UpmadeChatRequest>['system'], Required<Server.UpmadeChatRequest>['system']>>,
+  Assert<Same<Required<Core.UpmadeChatRequest>['instructions'], Required<Server.UpmadeChatRequest>['instructions']>>,
   Assert<EventMatches<'text-delta'>>,
   Assert<EventMatches<'tool-call-start'>>,
   Assert<EventMatches<'tool-call-delta'>>,

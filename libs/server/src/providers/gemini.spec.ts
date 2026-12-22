@@ -15,7 +15,7 @@ import {
 } from './shared/test-utils';
 
 const request: UpmadeChatRequest = chatRequest({
-  system: 'Draw things.',
+  instructions: 'Draw things.',
   tools: [{ name: 'create_shape', description: 'Creates a shape', inputSchema: { type: 'object', properties: {} } }],
 });
 
@@ -80,9 +80,9 @@ describe('gemini', () => {
     });
 
     it('leaves out empty instructions and tools', async () => {
-      const body = await bodyFor(chatRequest({ system: '', tools: [] }));
+      const body = await bodyFor(chatRequest({ instructions: '', tools: [] }));
       expect(body).toEqual({ contents: [{ role: 'user', parts: [{ text: 'Draw a box' }] }] });
-      expect(await bodyFor(chatRequest({ system: ' \n ' }))).not.toHaveProperty('systemInstruction');
+      expect(await bodyFor(chatRequest({ instructions: ' \n ' }))).not.toHaveProperty('systemInstruction');
     });
 
     it('sets maxOutputTokens from maxTokens', async () => {

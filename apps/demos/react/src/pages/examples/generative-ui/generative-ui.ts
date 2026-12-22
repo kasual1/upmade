@@ -37,7 +37,7 @@ read_iframe first when you don't know its current code, and prefer edits for sma
  * update_iframe next to the other canvas tools.
  */
 export function createGenerativeUiSession(transport: UpmadeChatTransport): UpmadeChatSession {
-  return new UpmadeChatSession({ transport, system: SYSTEM_PROMPT, canvasTools: { iframes: true } });
+  return new UpmadeChatSession({ transport, instructions: SYSTEM_PROMPT, canvasTools: { iframes: true } });
 }
 
 /** UIs get rounded corners and a soft shadow, like frames in a design tool. */

@@ -22,7 +22,7 @@ export const client = new Anthropic({
 export const MODEL = 'claude-sonnet-5-5';
 
 /** What a real server adds to the app's instructions. */
-export const SERVER_SYSTEM = `You work on an infinite whiteboard through the tools you are given, as the user: your changes \
+export const SERVER_INSTRUCTIONS = `You work on an infinite whiteboard through the tools you are given, as the user: your changes \
 are made with the user's own hands, on their selection, and undo like theirs. When the user's message lists objects \
 (chips), the request is about those objects. Use the object IDs returned by earlier tool calls to refer to what you \
 created. Reply in one short sentence; the canvas shows the result.`;
@@ -38,7 +38,7 @@ export const llmTransport: UpmadeChatTransport = async (request, { signal }) => 
       // On a refusal, the API retries the step on a fallback model.
       betas: ['server-side-fallback-2026-07-01'],
       fallbacks: 'default',
-      system: [request.system, SERVER_SYSTEM].filter(Boolean).join('\n\n'),
+      system: [request.instructions, SERVER_INSTRUCTIONS].filter(Boolean).join('\n\n'),
       tools: request.tools.map(tool => ({ name: tool.name, description: tool.description, input_schema: tool.inputSchema })),
       messages: toAnthropicMessages(request.messages),
     },

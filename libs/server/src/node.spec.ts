@@ -245,10 +245,10 @@ describe('handler.node()', () => {
     it('prefers the body passed in the options', async () => {
       const model = hiModel();
       const res = new FakeResponse();
-      const request = chatRequest({ system: 'From the options.' });
+      const request = chatRequest({ instructions: 'From the options.' });
       await createChatHandler({ model }).node(parsedRequest('not json'), res, undefined, { body: request });
       expect(res.statusCode).toBe(200);
-      expect(model.request?.system).toBe('From the options.');
+      expect(model.request?.instructions).toBe('From the options.');
     });
 
     it('reads the raw body when nothing parsed it', async () => {

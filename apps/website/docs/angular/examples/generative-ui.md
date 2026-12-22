@@ -53,7 +53,7 @@ The session runs the tool loop: it sends the conversation through its transport,
 
 ```ts
 export function createGenerativeUiSession(transport: UpmadeChatTransport): UpmadeChatSession {
-  return new UpmadeChatSession({ transport, system: SYSTEM_PROMPT, canvasTools: { iframes: true } });
+  return new UpmadeChatSession({ transport, instructions: SYSTEM_PROMPT, canvasTools: { iframes: true } });
 }
 ```
 

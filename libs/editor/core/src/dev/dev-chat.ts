@@ -15,11 +15,11 @@ import { UPMADE_DEFAULT_OBJECT_TITLEBAR, UpmadeChatSession, UpmadeIframeObject }
 import { addDevCalculator } from './dev-calculator';
 import { createGeminiTransport } from './gemini-transport';
 
-const SYSTEM = `You draw on a whiteboard. Look at the canvas before you change it. Build anything interactive or \
+const INSTRUCTIONS = `You draw on a whiteboard. Look at the canvas before you change it. Build anything interactive or \
 data-like, such as a weather card, a timer or a chart, as a widget with create_iframe.`;
 
 /** What a real chat server would add to the app's instructions. */
-const SERVER_SYSTEM = `You work on an infinite whiteboard through the tools you are given. When the user's message \
+const SERVER_INSTRUCTIONS = `You work on an infinite whiteboard through the tools you are given. When the user's message \
 lists objects (chips), the request is about those objects. Use the object IDs returned by earlier tool calls to refer \
 to what you created. Reply in one short sentence; the canvas shows the result.`;
 
@@ -41,8 +41,8 @@ export default function setupDevChat() {
   }
 
   const session = new UpmadeChatSession({
-    transport: createGeminiTransport({ apiKey, model, fallbackModels, serverSystem: SERVER_SYSTEM, log: params.get('log') !== '0' }),
-    system: SYSTEM,
+    transport: createGeminiTransport({ apiKey, model, fallbackModels, serverInstructions: SERVER_INSTRUCTIONS, log: params.get('log') !== '0' }),
+    instructions: INSTRUCTIONS,
     canvasTools: { iframes: true },
     instant: params.has('instant'),
   });

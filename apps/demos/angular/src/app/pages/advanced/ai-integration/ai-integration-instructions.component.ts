@@ -1,4 +1,3 @@
-import { JsonPipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, signal } from '@angular/core';
 import {
   createScriptedTransport,
@@ -14,7 +13,7 @@ import { angularThemeLight } from '../../../const/angular-theme-light';
 import { createSeedObjects } from '../../../const/seed-objects';
 import { answerInstructionsPrompt, SUGGESTED_PROMPT } from './instructions-script';
 
-/** The house styles to pick from, as the `system` text the model gets. */
+/** The house styles to pick from, as the `instructions` the model gets. */
 const HOUSE_STYLES = {
   Pink: 'House style: fill #ffd5ea, stroke #ff6ab5. Use it for every shape you create.',
   Blue: 'House style: fill #d7eeff, stroke #6fc3ff. Use it for every shape you create.',
@@ -23,11 +22,9 @@ const HOUSE_STYLES = {
 
 type HouseStyle = keyof typeof HOUSE_STYLES;
 
-const BOARDS = ['Marketing', 'Engineering'];
-
 @Component({
   selector: 'app-ai-integration-instructions',
-  imports: [UpmadeEditor, JsonPipe],
+  imports: [UpmadeEditor],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="control-panel">
@@ -36,14 +33,6 @@ const BOARDS = ['Marketing', 'Engineering'];
         <select (change)="setHouseStyle($event)">
           @for (style of houseStyles; track style) {
             <option [value]="style" [selected]="style === houseStyle()">{{ style }}</option>
-          }
-        </select>
-      </label>
-      <label class="select-control">
-        <span>Board</span>
-        <select (change)="setBoard($event)">
-          @for (name of boards; track name) {
-            <option [value]="name" [selected]="name === board()">{{ name }}</option>
           }
         </select>
       </label>
@@ -64,10 +53,8 @@ const BOARDS = ['Marketing', 'Engineering'];
         <h2>What your server gets</h2>
         <p class="hint">With every request, next to the messages and tools.</p>
         @if (lastRequest(); as request) {
-          <h3>system</h3>
-          <pre>{{ request.system }}</pre>
-          <h3>context</h3>
-          <pre>{{ request.context | json }}</pre>
+          <h3>instructions</h3>
+          <pre>{{ request.instructions }}</pre>
         } @else {
           <p class="hint">Send a prompt to see the newest request.</p>
         }
@@ -97,11 +84,7 @@ export class AiIntegrationInstructionsComponent {
 
   readonly houseStyles = Object.keys(HOUSE_STYLES) as HouseStyle[];
 
-  readonly boards = BOARDS;
-
   readonly houseStyle = signal<HouseStyle>('Pink');
-
-  readonly board = signal(BOARDS[0]);
 
   /** The newest request, as your server gets it. */
   readonly lastRequest = signal<UpmadeChatRequest | null>(null);
@@ -120,23 +103,17 @@ export class AiIntegrationInstructionsComponent {
   setHouseStyle(event: Event): void {
     const style = (event.target as HTMLSelectElement).value as HouseStyle;
     this.houseStyle.set(style);
-    // `system` is fixed for the session's lifetime, so another house style takes a new session. It goes on with the
+    // `instructions` are fixed for the session's lifetime, so another house style takes a new session. It goes on with the
     // conversation.
     const previous = this.session();
     previous.stop();
     this.session.set(this.createSession(style, previous.messages));
   }
 
-  setBoard(event: Event): void {
-    this.board.set((event.target as HTMLSelectElement).value);
-  }
-
   private createSession(style: HouseStyle, messages: readonly UpmadeChatMessage[] = []): UpmadeChatSession {
     return new UpmadeChatSession({
       transport: this.transport,
-      system: HOUSE_STYLES[style],
-      // Called again for each request, so it always names the open board.
-      context: () => ({ board: this.board() }),
+      instructions: HOUSE_STYLES[style],
       messages: [...messages],
     });
   }

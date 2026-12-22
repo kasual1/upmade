@@ -22,7 +22,7 @@ import type {
 const MODEL = 'claude-opus-5-5';
 
 /** What a real server adds to the app's instructions. */
-const SERVER_SYSTEM = `You work on an infinite whiteboard through the tools you are given, as the user: your changes \
+const SERVER_INSTRUCTIONS = `You work on an infinite whiteboard through the tools you are given, as the user: your changes \
 are made with the user's own hands, on their selection, and undo like theirs. When the user's message lists objects \
 (chips), the request is about those objects. Use the object IDs returned by earlier tool calls to refer to what you \
 created. Look at the canvas before you change it. Reply in one short sentence; the canvas shows the result.`;
@@ -139,7 +139,7 @@ async function* streamChat(client: Anthropic, request: UpmadeChatRequest, signal
       // On a refusal, the API retries the step on a fallback model.
       betas: ['server-side-fallback-2026-07-01'],
       fallbacks: 'default',
-      system: [request.system, SERVER_SYSTEM].filter(Boolean).join('\n\n'),
+      system: [request.instructions, SERVER_INSTRUCTIONS].filter(Boolean).join('\n\n'),
       // Tool inputs stream as the model writes them instead of in one piece at the end; the API no longer checks
       // them, so a call can end with invalid JSON.
       tools: request.tools.map(tool => ({

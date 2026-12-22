@@ -201,7 +201,7 @@ export class UpmadeChatSession {
   }
 
   /**
-   * A session in which the model acts as `agent`: it has this session's options (transport, system, context, tools,
+   * A session in which the model acts as `agent`: it has this session's options (transport, instructions, tools,
    * canvas tools, steps, instant, thinking status, eager tool calls) but its own conversation, which starts empty or
    * with `options.messages` (used only when the session is created, e.g. to restore it from `messages`).
    * The same agent always gets the same session, so each agent keeps its conversation; this session's own agent gets
@@ -341,11 +341,10 @@ export class UpmadeChatSession {
       this.throwIfEnded(signal);
       const request: UpmadeChatRequest = {
         version: UPMADE_CHAT_PROTOCOL_VERSION,
-        ...(this._options.system ? { system: this._options.system } : {}),
+        ...(this._options.instructions ? { instructions: this._options.instructions } : {}),
         messages: this._messages.map(cloneMessage),
         tools: definitions,
         mode: this.mode,
-        ...this.resolveContext(),
       };
 
       const answer = new ChatAnswer({
@@ -587,12 +586,6 @@ export class UpmadeChatSession {
       perform: (action, options = {}) => actor.perform(action, { signal, ...(instant ? { instant: true } : {}), ...options }),
       observe: options => actor.observe(options),
     };
-  }
-
-  private resolveContext(): { context?: Record<string, unknown> } {
-    const option = this._options.context;
-    const context = typeof option === 'function' ? option() : option;
-    return context ? { context } : {};
   }
 
   private pushMessage(message: UpmadeChatMessage): void {

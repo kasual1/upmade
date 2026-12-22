@@ -181,7 +181,7 @@ function createCore<C>(options: UpmadeChatHandlerOptions<C>): ChatHandlerCore<C>
       if (signal.aborted) {
         return clientGone();
       }
-      return await answer(withSystem(request, options.system), signal, context);
+      return await answer(withInstructions(request, options.instructions), signal, context);
     } catch (error) {
       report(error, context);
       return errorResponse(SERVER_FAILED, 500);
@@ -351,16 +351,16 @@ function createCore<C>(options: UpmadeChatHandlerOptions<C>): ChatHandlerCore<C>
 }
 
 /** The request with the server's instructions after the client's. */
-function withSystem(request: UpmadeChatRequest, serverSystem: string | undefined): UpmadeChatRequest {
-  const system = [request.system, serverSystem]
+function withInstructions(request: UpmadeChatRequest, serverInstructions: string | undefined): UpmadeChatRequest {
+  const instructions = [request.instructions, serverInstructions]
     .map(text => (typeof text === 'string' ? text.trim() : ''))
     .filter(Boolean)
     .join('\n\n');
   const result = { ...request };
-  if (system) {
-    result.system = system;
+  if (instructions) {
+    result.instructions = instructions;
   } else {
-    delete result.system;
+    delete result.instructions;
   }
   return result;
 }

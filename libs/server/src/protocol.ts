@@ -82,17 +82,12 @@ export interface UpmadeChatToolDefinition {
 export interface UpmadeChatRequest {
   version: typeof UPMADE_CHAT_PROTOCOL_VERSION;
   /** Instructions for the model; your server decides how to use them (and should add its own). */
-  system?: string;
+  instructions?: string;
   /** The whole conversation so far. */
   messages: UpmadeChatMessage[];
   tools: UpmadeChatToolDefinition[];
   /** Whether the tools act as an agent with its own cursor or as the user. */
   mode: 'agent' | 'user';
-  /**
-   * App data from the session's `context` option, e.g. a document or user ID. It comes from the browser, so don't
-   * trust it: pass what you know about the caller as the handler's own context instead.
-   */
-  context?: Record<string, unknown>;
 }
 
 /** Why the model stopped. */

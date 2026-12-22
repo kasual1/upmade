@@ -78,14 +78,12 @@ export interface UpmadeChatToolDefinition {
 export interface UpmadeChatRequest {
   version: typeof UPMADE_CHAT_PROTOCOL_VERSION;
   /** Instructions for the model; your server decides how to use them (and should add its own). */
-  system?: string;
+  instructions?: string;
   /** The whole conversation so far. */
   messages: UpmadeChatMessage[];
   tools: UpmadeChatToolDefinition[];
   /** Whether the tools act as an agent with its own cursor or as the user. */
   mode: 'agent' | 'user';
-  /** App data from the `context` option, e.g. a document or user ID. */
-  context?: Record<string, unknown>;
 }
 
 /** Why the model stopped. */
@@ -211,9 +209,7 @@ export interface UpmadeChatSessionOptions {
   /** App-defined tools added to the canvas tools. Their names must not clash with them. */
   tools?: UpmadeChatTool[];
   /** Instructions sent with every request. */
-  system?: string;
-  /** App data sent with every request, or a function returning it (called per request). */
-  context?: Record<string, unknown> | (() => Record<string, unknown> | undefined);
+  instructions?: string;
   /** Most model steps per prompt. Defaults to 25. */
   maxSteps?: number;
   /** A conversation to continue, e.g. restored from storage. Tool calls without a result get one. */

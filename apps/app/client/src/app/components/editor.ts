@@ -29,7 +29,7 @@ import {
   getWelcomeStyleUpdate,
 } from './welcome-object';
 
-const CHAT_SYSTEM = `You draw on a whiteboard. Look at the canvas before you change it. Build anything interactive or \
+const CHAT_INSTRUCTIONS = `You draw on a whiteboard. Look at the canvas before you change it. Build anything interactive or \
 data-like, such as a weather card, a timer or a chart, as a widget with create_iframe.`;
 
 @Component({
@@ -154,7 +154,7 @@ export class Editor {
           url: `${apiOrigin}/api/chat`,
           credentials: 'same-origin',
         }),
-        system: CHAT_SYSTEM,
+        instructions: CHAT_INSTRUCTIONS,
         canvasTools: { iframes: true },
       });
     }

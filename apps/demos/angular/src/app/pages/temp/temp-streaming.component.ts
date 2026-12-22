@@ -14,7 +14,7 @@ import { angularThemeLight } from '../../const/angular-theme-light';
 import { angularThemeDark } from '../../const/angular-theme-dark';
 import { llmStreamTransport } from './mock-llm-stream-chat-server';
 
-const SYSTEM = `You draw on a whiteboard. Look at the canvas before you change it. Build anything interactive or \
+const INSTRUCTIONS = `You draw on a whiteboard. Look at the canvas before you change it. Build anything interactive or \
 data-like, such as a weather card, a timer or a chart, as a widget with create_iframe.`;
 
 /**
@@ -72,7 +72,7 @@ export class TempStreamingComponent {
 
   readonly session = new UpmadeChatSession({
     transport: llmStreamTransport,
-    system: SYSTEM,
+    instructions: INSTRUCTIONS,
     canvasTools: { iframes: true },
   });
 }

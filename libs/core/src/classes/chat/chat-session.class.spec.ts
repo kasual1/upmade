@@ -199,8 +199,7 @@ describe('UpmadeChatSession', () => {
       const requests: UpmadeChatRequest[] = [];
       const script = createScriptedTransport([{ text: 'Drawing two boxes.', toolCalls: [shapeCall(0, 'A'), shapeCall(300, 'B')] }, 'Done.']);
       const session = new UpmadeChatSession({
-        system: 'Be brief.',
-        context: () => ({ board: 'test' }),
+        instructions: 'Be brief.',
         transport: (request, options) => {
           requests.push(request);
           return script(request, options);
@@ -219,7 +218,7 @@ describe('UpmadeChatSession', () => {
       expect(map.undoManager!.undoStack.length).toBe(userSteps + 1);
 
       expect(requests).toHaveLength(2);
-      expect(requests[0]).toMatchObject({ version: 1, system: 'Be brief.', mode: 'user', context: { board: 'test' } });
+      expect(requests[0]).toMatchObject({ version: 1, instructions: 'Be brief.', mode: 'user' });
       const names = requests[0].tools.map(tool => tool.name);
       expect(names).toContain('create_shape');
       expect(names).not.toContain('undo');
@@ -1811,8 +1810,7 @@ describe('UpmadeChatSession', () => {
       const requests: UpmadeChatRequest[] = [];
       const script = createScriptedTransport(['Hi.', 'Hi again.']);
       const options: UpmadeChatSessionOptions = {
-        system: 'Be brief.',
-        context: { board: 'test' },
+        instructions: 'Be brief.',
         maxSteps: 3,
         instant: true,
         thinkingStatus: false,
@@ -1844,7 +1842,7 @@ describe('UpmadeChatSession', () => {
       await expect(settle(child.send('Hello'))).resolves.toEqual({ status: 'completed' });
       expect(child.messages.map(message => message.role)).toEqual(['user', 'assistant']);
       expect(parent.messages).toHaveLength(1);
-      expect(requests[0]).toMatchObject({ system: 'Be brief.', mode: 'agent', context: { board: 'test' } });
+      expect(requests[0]).toMatchObject({ instructions: 'Be brief.', mode: 'agent' });
       expect(requests[0].messages).toHaveLength(1);
     });
 

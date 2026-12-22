@@ -31,8 +31,7 @@ Throws a `TypeError` when `transport` is not a function or `maxSteps` is not a p
 | transport | UpmadeChatTransport | — | Required. Sends one step of the conversation to your server. See [UpmadeChatTransport](#upmadechattransport). |
 | agent | UpmadeAgent | — | The agent the model acts as. Without one, the model works as the user. The editor adds the agent when the session is bound. |
 | canvasTools | `{ images?: boolean \| { urls?: boolean }; iframes?: boolean; viewport?: boolean }` | — | Which optional canvas tools the model gets. `images` (default `true`, SVG only) offers `create_image`, which places images drawn as SVG markup by the model; `{ urls: true }` also loads images from URLs that the model chooses, fetched by the user's browser. `iframes` (default `false`) offers `create_iframe`, `read_iframe`, and `update_iframe`, which place, read, and change widgets of model-written code. `viewport` (default `true`) offers `set_viewport` and `fit_viewport`, which pan and zoom the local user's view. See [`tools()`](./agent.md#tools). |
-| system | string | — | Instructions sent with every request. |
-| context | `Record<string, unknown> \| () => Record<string, unknown> \| undefined` | — | App data sent with every request. A function is called for each request. |
+| instructions | string | — | Instructions sent with every request. |
 | tools | UpmadeChatTool[] | `[]` | Your own tools, added to the canvas tools. A name that clashes with a canvas tool ends the prompt with `status: 'error'`. `run()` gets the `toolCallId` of the call and the session's `actor` in its context, and an optional `begin()` lets a tool act while the model still writes the call. See [UpmadeChatTool](#upmadechattool). |
 | maxSteps | number | `25` | Most model steps per prompt. |
 | messages | UpmadeChatMessage[] | `[]` | A conversation to continue. Tool calls without a result get an `'aborted'` result. |
@@ -74,7 +73,7 @@ stop(): void
 
 ### forAgent
 
-Returns a session in which the model acts as `agent`: it has this session's options (transport, `system`, `context`, `tools`, `canvasTools`, `maxSteps`, `instant`, `thinkingStatus`, `eagerToolCalls`) but its own conversation, which starts empty or with `options.messages` (used only when the session is created, e.g. to restore a conversation you saved from its `messages`). The same agent always gets the same session, so each agent keeps its conversation; this session's own agent gets this session. Agents are told apart by ID: for a new instance of an agent, for example one added again after it was removed, a new session replaces the earlier one (which is unbound) and continues its conversation. It is bound to the editor this session is bound to and unbound with it. Creating one emits `agent-session`. The editor uses it for prompts sent with the chat box's agent chip.
+Returns a session in which the model acts as `agent`: it has this session's options (transport, `instructions`, `tools`, `canvasTools`, `maxSteps`, `instant`, `thinkingStatus`, `eagerToolCalls`) but its own conversation, which starts empty or with `options.messages` (used only when the session is created, e.g. to restore a conversation you saved from its `messages`). The same agent always gets the same session, so each agent keeps its conversation; this session's own agent gets this session. Agents are told apart by ID: for a new instance of an agent, for example one added again after it was removed, a new session replaces the earlier one (which is unbound) and continues its conversation. It is bound to the editor this session is bound to and unbound with it. Creating one emits `agent-session`. The editor uses it for prompts sent with the chat box's agent chip.
 
 The sessions have their own events: to follow every conversation, for example to render a transcript or save it, subscribe to each one, also to those that `agent-session` reports.
 
@@ -297,11 +296,10 @@ Every part can have `providerData`. A `tool-call` without an `id` gets one.
 | Property | Type | Description |
 |----------|------|-------------|
 | version | 1 | `UPMADE_CHAT_PROTOCOL_VERSION`. |
-| system | string | The `system` option. |
+| instructions | string | The `instructions` option. |
 | messages | UpmadeChatMessage[] | The whole conversation. |
 | tools | UpmadeChatToolDefinition[] | `name`, `description`, and `inputSchema` (JSON Schema) of each tool. |
 | mode | 'agent' \| 'user' | Whether the tools act as an agent or as the user. |
-| context | `Record<string, unknown>` | The `context` option. |
 
 ### UpmadeChatResponse
 

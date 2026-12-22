@@ -93,7 +93,7 @@ const spec: ProviderSpec = {
         ...options.params,
         model,
         stream: true,
-        ...(request.system?.trim() ? { system: request.system } : {}),
+        ...(request.instructions?.trim() ? { system: request.instructions } : {}),
         ...(tools.length
           ? {
               // Streams each tool input while Claude writes it, so the app can show the call early.

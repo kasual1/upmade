@@ -49,7 +49,7 @@ The basics: connecting an LLM to the editor with a chat session, then connecting
    - install, Next.js and Express snippets, choosing a provider;
    - `onRequest` for auth and rate limits, and the trusted context;
    - keep `### Streaming` and `### Servers in Other Languages`, moved over from the old page.
-4. **Session Options**: `system`, `context`, `messages` (saving and continuing a conversation), and the chips of
+4. **Session Options**: `instructions`, `messages` (saving and continuing a conversation), and the chips of
    selected objects (`chatContext`).
 5. **Default Tools**: what the model can do out of the box (the canvas tools), and `canvasTools`.
 6. **Adding Your Own Tools**: moved over from the old page.

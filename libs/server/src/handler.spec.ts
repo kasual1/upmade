@@ -301,16 +301,16 @@ describe('createChatHandler', () => {
       const onRequest = jest.fn((request: UpmadeChatRequest): UpmadeChatRequest => ({
         ...request,
         tools: [],
-        system: 'Replaced.',
+        instructions: 'Replaced.',
       }));
       const handler = createChatHandler<{ userId: string }>({ model, onRequest });
       await (await handler(postRequest(chatRequest()), { userId: 'u1' })).text();
       expect(onRequest).toHaveBeenCalledWith(chatRequest(), { userId: 'u1' });
-      expect(model.request).toMatchObject({ tools: [], system: 'Replaced.' });
+      expect(model.request).toMatchObject({ tools: [], instructions: 'Replaced.' });
     });
   });
 
-  describe('system instructions', () => {
+  describe('instructions', () => {
     it.each([
       ['joins the client’s first', 'Client.', 'Server.', 'Client.\n\nServer.'],
       ['uses the server’s alone', undefined, '  Server. ', 'Server.'],
@@ -320,10 +320,10 @@ describe('createChatHandler', () => {
       ['leaves them out when there are none', undefined, undefined, undefined],
     ])('%s', async (_name, client, server, expected) => {
       const model = hiModel();
-      const handler = createChatHandler({ model, system: server });
-      await (await handler(postRequest(chatRequest({ system: client })))).text();
-      expect(model.request?.system).toBe(expected);
-      expect('system' in model.request!).toBe(expected !== undefined);
+      const handler = createChatHandler({ model, instructions: server });
+      await (await handler(postRequest(chatRequest({ instructions: client })))).text();
+      expect(model.request?.instructions).toBe(expected);
+      expect('instructions' in model.request!).toBe(expected !== undefined);
     });
   });
 

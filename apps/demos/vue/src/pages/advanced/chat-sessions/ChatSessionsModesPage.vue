@@ -17,7 +17,7 @@ import { createDemoTransport, SLOW_PHRASE } from './chat-session-script'
 type Mode = 'user' | 'agent'
 
 const USER = { id: 'demo-user', name: 'Demo User' }
-const SYSTEM = 'You draw on a whiteboard. Keep answers short.'
+const INSTRUCTIONS = 'You draw on a whiteboard. Keep answers short.'
 
 const themes = [vueThemeLight, vueThemeDark]
 const workspaces = [new UpmadeWorkspace({ objects: createSeedObjects() })]
@@ -27,8 +27,8 @@ const workspaces = [new UpmadeWorkspace({ objects: createSeedObjects() })]
 const transport = createDemoTransport()
 const agent = new UpmadeAgent({ id: 'assistant', name: 'Assistant', color: '#7C3AED' })
 const sessions: Record<Mode, UpmadeChatSession> = {
-  user: new UpmadeChatSession({ transport, system: SYSTEM }),
-  agent: new UpmadeChatSession({ transport, system: SYSTEM, agent }),
+  user: new UpmadeChatSession({ transport, instructions: INSTRUCTIONS }),
+  agent: new UpmadeChatSession({ transport, instructions: INSTRUCTIONS, agent }),
 }
 
 const mode = ref<Mode>('user')

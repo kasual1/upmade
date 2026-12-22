@@ -57,10 +57,10 @@ const spec: ProviderSpec = {
   request({ model, request, apiKey, options }) {
     const base = (options.baseURL ?? DEFAULT_BASE_URL).replace(/\/+$/, '');
     const tools = request.tools ?? [];
-    const system: OpenAiMessage[] = request.system?.trim()
+    const system: OpenAiMessage[] = request.instructions?.trim()
       ? // Reasoning models take their instructions as developer messages. OpenAI-compatible servers often don't
         // know that role, so another baseURL gets the classic system message.
-        [{ role: options.baseURL === undefined ? 'developer' : 'system', content: request.system }]
+        [{ role: options.baseURL === undefined ? 'developer' : 'system', content: request.instructions }]
       : [];
     return {
       url: `${base}/chat/completions`,

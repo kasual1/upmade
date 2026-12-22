@@ -37,7 +37,7 @@ export function fakeModel(
 export function chatRequest(overrides: Partial<UpmadeChatRequest> = {}): UpmadeChatRequest {
   return {
     version: 1,
-    system: 'Draw things.',
+    instructions: 'Draw things.',
     mode: 'user',
     messages: [{ role: 'user', parts: [{ type: 'text', text: 'Draw a box' }] }],
     tools: [

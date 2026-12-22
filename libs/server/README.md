@@ -23,7 +23,7 @@ import { anthropic, createChatHandler } from '@upmade/server';
 
 const chat = createChatHandler({
   model: anthropic('claude-opus-5-5'), // reads ANTHROPIC_API_KEY
-  system: 'Keep answers short.', // added after the instructions the app sends
+  instructions: 'Keep answers short.', // added after the instructions the app sends
 });
 ```
 
@@ -191,7 +191,7 @@ import { createHttpTransport, UpmadeChatSession } from '@upmade/react-editor'; /
 
 const session = new UpmadeChatSession({
   transport: createHttpTransport('/api/chat'),
-  system: 'You help the user with their whiteboard. Keep answers short.',
+  instructions: 'You help the user with their whiteboard. Keep answers short.',
 });
 ```
 
@@ -313,7 +313,7 @@ Model-bound data only goes back to the model that wrote it. When a fallback mode
 | Option | Default | Description |
 |---|---|---|
 | `model` | Required | `anthropic(…)`, `openai(…)`, `gemini(…)` or your own [model](#custom-models). |
-| `system` | None | Your server's instructions, added after the ones the app sends (`request.system`), separated by a blank line. |
+| `instructions` | None | Your server's instructions, added after the ones the app sends (`request.instructions`), separated by a blank line. |
 | `limits.maxBodyBytes` | 10 MB | The largest body. Larger ones get 413. Also checked when a body parser already read the body, so set its limit at least as high. Provider data repeats each tool input once more, so a long tool loop with large inputs takes about twice their size. |
 | `limits.maxMessages` | 400 | The most messages in one request. |
 | `limits.maxTools` | 100 | The most tools in one request. |
@@ -344,10 +344,8 @@ Errors thrown by `onUsage`, `onRetry` and `onError` never break the answer; thos
 
 Your endpoint spends your model account. Treat it like any other endpoint that costs money.
 
-There are two kinds of context:
-
 - **The handler's context** is yours, and you can trust it. Pass what you know about the caller, e.g. the user ID from your session cookie: `chat(request, { userId })` or `chat.node(req, res, { userId })`. Every hook gets it.
-- **`request.context`** comes from the browser (the session's `context` option). Anyone can change it. Use it for app data, like a document ID, but check that the caller may use that document.
+- **The request** comes from the browser, including `instructions` and the tools. Anyone can change it.
 
 Check sign-in before you call the handler, or in `onRequest`. `onRequest` runs after the request is validated, so invalid requests don't use up a step. Use it for checks you couldn't do before, rate limits, budgets and tool allow-lists. Throw an `UpmadeChatError` to refuse the request: the user sees its message, and `retryAfter` (in seconds) is sent as the `Retry-After` header and in the body.
 
@@ -489,7 +487,7 @@ To wrap another SDK, convert `request.messages` and `request.tools` to its forma
 
 The chat box doesn't need this package: any server that speaks the protocol works. The [docs](https://upmade.io/docs/react/advanced/agents/#your-server) show an example. The contract:
 
-- The session sends `POST` with a JSON [`UpmadeChatRequest`](https://upmade.io/docs/react/api-reference/chat-session/#upmadechatrequest): `{ version: 1, system?, messages, tools, mode, context? }`.
+- The session sends `POST` with a JSON [`UpmadeChatRequest`](https://upmade.io/docs/react/api-reference/chat-session/#upmadechatrequest): `{ version: 1, instructions?, messages, tools, mode }`.
 - Answer with `application/x-ndjson`, one `UpmadeChatStreamEvent` as JSON per line, ending with `{"type":"finish"}`. Blank lines are allowed. `text/event-stream` with one event per `data:` works too. Or answer with one JSON `UpmadeChatResponse`: `{ message, stopReason? }`.
 - Close every tool call you start (`tool-call-start`) with its `part`.
 - Answer errors with a status and `{ "error": { "message": "…" } }`; the user sees the message. Once the answer has started, send `{"type":"error","message":"…"}` instead.

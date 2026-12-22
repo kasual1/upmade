@@ -49,7 +49,7 @@ Out of the box, the session gives the model default canvas tools. They enable th
 
 For the full list, please see [LLM Tools](../api-reference/agent.md#tools).
 
-In the demo below, the model looks at the board, draws a flowchart in free space inside the view, and connects its steps. Afterwards, click an empty spot on the board and press Ctrl+Z to remove the whole flowchart at once. The panel next to the editor lists the conversation, including the tools the model calls.
+In the demo below, the model looks at the board, draws a flowchart in free space inside the view, and connects its steps.
 
 <MockedLlmNotice />
 
@@ -78,9 +78,9 @@ The demo below starts with the circle selected. Send the prompt to restyle it.
 
 ## Giving Instructions
 
-`system` gives the model instructions, such as a house style or the tone of its answers, and `context` sends data of your app, such as the board that is open. Like all options, they are fixed for the session's lifetime, so the demo below creates a new session when you pick another house style. A `context` function, though, is called again for each request to your server, so the board is always current.
+Use `instructions` to tell the model how to work, such as a house style to follow or the tone of its answers. They are fixed for the session's lifetime, so the demo below creates a new session when you pick another house style.
 
-In the demo below, send the prompt, then pick another board or house style and send another one. The panel next to the editor shows the `system` and `context` of the newest request, as your server gets them.
+In the demo below, send the prompt, then pick another house style and send another one.
 
 <MockedLlmNotice />
 
@@ -169,7 +169,7 @@ export async function POST(request: Request) {
 The [package's README](https://github.com/kasual1/upmade/tree/main/libs/server#readme) covers other frameworks, providers, limits, and streaming. Any server that speaks the [chat protocol](../api-reference/chat-session.md#upmadechatrequest) works, in any language.
 
 :::warning
-Your server is an open door to your model account. Authenticate and rate-limit users, and choose the model and its limits on the server. Anyone can change what the browser sends, such as `context` and the tools.
+Your server is an open door to your model account. Authenticate and rate-limit users, and choose the model and its limits on the server. Anyone can change what the browser sends, such as `instructions` and the tools.
 :::
 
 ## API Details

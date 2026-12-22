@@ -133,10 +133,10 @@ export interface UpmadeChatHandlerOptions<C = undefined> {
   /** The model that answers: `anthropic(…)`, `openai(…)`, `gemini(…)`, or your own `UpmadeChatModel`. */
   model: UpmadeChatModel;
   /**
-   * Your server's instructions for the model, added after the ones the app sends (`request.system`), e.g. what
+   * Your server's instructions for the model, added after the ones the app sends (`request.instructions`), e.g. what
    * your product does. To replace the app's instructions, return a changed request from `onRequest`.
    */
-  system?: string;
+  instructions?: string;
   limits?: UpmadeChatLimits;
   stream?: UpmadeChatStreamTiming;
   /**

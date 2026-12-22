@@ -108,7 +108,7 @@ When the user asks for something interactive, build it as a widget with create_i
 - To change an existing widget, read its code first and update it instead of creating a new one.
 `;
 ```
- You can pass those rules when creating the `UpmadeChatSession` by setting `system: SYSTEM_PROMPT` in the constructors config. While those rules are obviously very general and fitted to the use case, this is a great first step to make the results more consistent and tune generated UI components more to your liking.
+ You can pass those rules when creating the `UpmadeChatSession` by setting `instructions: SYSTEM_PROMPT` in the constructors config. While those rules are obviously very general and fitted to the use case, this is a great first step to make the results more consistent and tune generated UI components more to your liking.
 
 ### Agentic Work
 
@@ -121,7 +121,7 @@ In order to unlock the so called "agent mode" you only have to configure an `Upm
     () =>
       new UpmadeChatSession({
         transport: chatTransport,
-        system: SYSTEM_PROMPT,
+        instructions: SYSTEM_PROMPT,
         canvasTools: { iframes: true },
         agent: new UpmadeAgent({ name: "Assistant", color: "#663399" }),
       }),
