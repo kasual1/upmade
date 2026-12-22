@@ -1,6 +1,6 @@
 import { type ReactNode, useState, useCallback, useEffect, useRef } from 'react';
 import CodeBlock from '@theme/CodeBlock';
-import { ExternalLink } from 'lucide-react';
+import { ExternalLink, RotateCcw } from 'lucide-react';
 import useDocusaurusContext from '@docusaurus/useDocusaurusContext';
 import { useLocation } from '@docusaurus/router';
 import styles from './styles.module.css';
@@ -209,6 +209,8 @@ export default function LiveDemo({
   const { pathname } = useLocation();
   const hasCode = Boolean(children || repoFiles?.length || codeFiles?.length || code);
   const [view, setView] = useState<'preview' | 'code'>('preview');
+  // Counts the resets: each one loads the demo in a new iframe.
+  const [resetCount, setResetCount] = useState(0);
   const [activeTab, setActiveTab] = useState(0);
   const [fetchedFiles, setFetchedFiles] = useState<CodeFile[]>([]);
   const [isFetching, setIsFetching] = useState(false);
@@ -259,6 +261,11 @@ export default function LiveDemo({
       .catch((err: Error) => setFetchError(err.message))
       .finally(() => setIsFetching(false));
   }, [view, rawBase, rawBaseCandidates, repoFiles, resolvedDemoFramework]);
+
+  const resetDemo = () => {
+    setResetCount((count) => count + 1);
+    setView('preview');
+  };
 
   // typography.css sets the font family sitewide with !important, so the buttons set theirs the same way
   const viewToggleRef = useCallback((node: HTMLButtonElement | null) => {
@@ -311,12 +318,15 @@ export default function LiveDemo({
             </button>
           )}
         </div>
+        <button type="button" onClick={resetDemo} className={`${styles.action} ${styles.reset}`} aria-label="Reset demo" title="Reset demo">
+          <RotateCcw size={15} strokeWidth={2.25} aria-hidden="true" />
+        </button>
         {resolvedStackBlitzUrl && (
           <a
             href={resolvedStackBlitzUrl}
             target="_blank"
             rel="noopener noreferrer"
-            className={styles.open}
+            className={styles.action}
             aria-label="Open in StackBlitz"
             title="Open in StackBlitz"
           >
@@ -326,7 +336,7 @@ export default function LiveDemo({
       </div>
       {view === 'preview' && (
         <div className={styles.preview} style={{ height }}>
-          {resolvedIframeUrl && <iframe src={resolvedIframeUrl} title="Live demo preview" />}
+          {resolvedIframeUrl && <iframe key={resetCount} src={resolvedIframeUrl} title="Live demo preview" />}
         </div>
       )}
       {view === 'code' && (
