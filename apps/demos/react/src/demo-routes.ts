@@ -15,6 +15,18 @@ import { ChatSessionsModesPage } from "./pages/advanced/chat-sessions/ChatSessio
 import { AiIntegrationChatPage } from "./pages/advanced/ai-integration/AiIntegrationChatPage";
 import { AiIntegrationAgentsPage } from "./pages/advanced/ai-integration/AiIntegrationAgentsPage";
 import { AiIntegrationCustomAgentsPage } from "./pages/advanced/ai-integration/AiIntegrationCustomAgentsPage";
+import { AgentsAssistantPage } from "./pages/advanced/agents/AgentsAssistantPage";
+import { AgentsChatBoxPage } from "./pages/advanced/agents/AgentsChatBoxPage";
+import { AgentsCustomPage } from "./pages/advanced/agents/AgentsCustomPage";
+import { AgentsCursorLabelPage } from "./pages/advanced/agents/AgentsCursorLabelPage";
+import { AgentsSharingPage } from "./pages/advanced/agents/AgentsSharingPage";
+import { AiIntegrationCanvasToolsPage } from "./pages/advanced/ai-integration/AiIntegrationCanvasToolsPage";
+import { AiIntegrationCustomToolPage } from "./pages/advanced/ai-integration/AiIntegrationCustomToolPage";
+import { AiIntegrationChipsPage } from "./pages/advanced/ai-integration/AiIntegrationChipsPage";
+import { AiIntegrationInstructionsPage } from "./pages/advanced/ai-integration/AiIntegrationInstructionsPage";
+import { AiIntegrationPromptEndPage } from "./pages/advanced/ai-integration/AiIntegrationPromptEndPage";
+import { GenerativeUiBuildPage } from "./pages/advanced/generative-ui/GenerativeUiBuildPage";
+import { GenerativeUiTitlebarPage } from "./pages/advanced/generative-ui/GenerativeUiTitlebarPage";
 import { UserManagementLoginPage } from "./pages/advanced/user-management/UserManagementLoginPage";
 import { UserManagementLogoutPage } from "./pages/advanced/user-management/UserManagementLogoutPage";
 import { UserManagementProvidersPage } from "./pages/advanced/user-management/UserManagementProvidersPage";
@@ -47,6 +59,7 @@ import { TitlebarConfigurationPage } from "./pages/fundamentals/controls/Titleba
 import { TitlebarStylingPage } from "./pages/fundamentals/controls/TitlebarStylingPage";
 import { ToolbarUtilityPanelPage } from "./pages/fundamentals/controls/ToolbarUtilityPanelPage";
 import { WorkspaceManagerOpenPage } from "./pages/fundamentals/controls/WorkspaceManagerOpenPage";
+import { ChatBoxPage } from "./pages/fundamentals/controls/ChatBoxPage";
 import { ZoomPanelTogglePage } from "./pages/fundamentals/controls/ZoomPanelTogglePage";
 import { ObjectsAddPage } from "./pages/fundamentals/objects/ObjectsAddPage";
 import { ObjectsFilterPage } from "./pages/fundamentals/objects/ObjectsFilterPage";
@@ -103,6 +116,7 @@ export const demoRoutes: readonly DemoRoute[] = [
   { path: "/fundamentals/controls/titlebar-configuration", title: "Titlebar Configuration", category: "Fundamentals", context: "Controls", component: TitlebarConfigurationPage },
   { path: "/fundamentals/controls/titlebar-styling", title: "Titlebar Styling", category: "Fundamentals", context: "Controls", component: TitlebarStylingPage },
   { path: "/fundamentals/controls/zoom-panel-toggle", title: "Zoom Panel", category: "Fundamentals", context: "Controls", component: ZoomPanelTogglePage },
+  { path: "/fundamentals/controls/chat-box", title: "Chat Box", category: "Fundamentals", context: "Controls", component: ChatBoxPage },
 
   { path: "/fundamentals/objects/add", title: "Add Objects", category: "Fundamentals", context: "Objects", component: ObjectsAddPage },
   { path: "/fundamentals/objects/remove", title: "Remove Objects", category: "Fundamentals", context: "Objects", component: ObjectsRemovePage },
@@ -152,10 +166,22 @@ export const demoRoutes: readonly DemoRoute[] = [
   { path: "/advanced/agents/basic", title: "Agentic Cursors", category: "Advanced", context: "Agentic Cursors", component: AgentsBasicPage },
   { path: "/advanced/agents/actions", title: "Agentic Actions", category: "Advanced", context: "Agentic Cursors", component: AgentsActionsPage },
   { path: "/advanced/agents/showcase", title: "Agentic Showcase", category: "Advanced", context: "Agentic Cursors", component: AgentsShowcasePage },
+  { path: "/advanced/agents/assistant", title: "Agent Assistant", category: "Advanced", context: "Agentic Cursors", component: AgentsAssistantPage },
+  { path: "/advanced/agents/chat-box", title: "Agents from the Chat Box", category: "Advanced", context: "Agentic Cursors", component: AgentsChatBoxPage },
+  { path: "/advanced/agents/custom", title: "Your Own Agents", category: "Advanced", context: "Agentic Cursors", component: AgentsCustomPage },
+  { path: "/advanced/agents/cursor-label", title: "Cursor Label", category: "Advanced", context: "Agentic Cursors", component: AgentsCursorLabelPage },
+  { path: "/advanced/agents/sharing", title: "Shared Agents", category: "Advanced", context: "Agentic Cursors", component: AgentsSharingPage },
   { path: "/advanced/chat-sessions/modes", title: "Chat Session Modes", category: "Advanced", context: "Chat Sessions", component: ChatSessionsModesPage },
   { path: "/advanced/ai-integration/chat", title: "Connect an LLM", category: "Advanced", context: "AI Integration", component: AiIntegrationChatPage },
+  { path: "/advanced/ai-integration/canvas-tools", title: "Canvas Tools", category: "Advanced", context: "AI Integration", component: AiIntegrationCanvasToolsPage },
+  { path: "/advanced/ai-integration/custom-tool", title: "Custom Tool", category: "Advanced", context: "AI Integration", component: AiIntegrationCustomToolPage },
+  { path: "/advanced/ai-integration/chips", title: "Refer to Objects", category: "Advanced", context: "AI Integration", component: AiIntegrationChipsPage },
+  { path: "/advanced/ai-integration/instructions", title: "Instructions", category: "Advanced", context: "AI Integration", component: AiIntegrationInstructionsPage },
+  { path: "/advanced/ai-integration/prompt-end", title: "End of a Prompt", category: "Advanced", context: "AI Integration", component: AiIntegrationPromptEndPage },
   { path: "/advanced/ai-integration/agents", title: "Connect an LLM to Agents", category: "Advanced", context: "AI Integration", component: AiIntegrationAgentsPage },
   { path: "/advanced/ai-integration/custom-agents", title: "Connect an LLM to Custom Agents", category: "Advanced", context: "AI Integration", component: AiIntegrationCustomAgentsPage },
+  { path: "/advanced/generative-ui/build", title: "Build Widgets", category: "Advanced", context: "Generative UI", component: GenerativeUiBuildPage },
+  { path: "/advanced/generative-ui/titlebar", title: "Widget Titlebar", category: "Advanced", context: "Generative UI", component: GenerativeUiTitlebarPage },
 
   { path: "/customization/theming/apply", title: "Apply Themes", category: "Customization", context: "Theming", component: ThemingApplyPage },
   { path: "/customization/theming/custom", title: "Custom Themes", category: "Customization", context: "Theming", component: ThemingCustomPage },

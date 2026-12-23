@@ -5,7 +5,7 @@ export const SUGGESTED_PROMPT = 'Please add a rectangle';
 
 const WIDTH = 200;
 const HEIGHT = 120;
-/** The colors of the square in the other demos. */
+/** Angular pink, as in the demo's theme. */
 const STYLE = { fillColor: '#ffd5ea', strokeColor: '#ff6ab5', strokeWidth: 3 };
 
 /** The center of the visible area, from the `observe_canvas` result (world units). */

@@ -64,7 +64,7 @@ The options are fixed for the session's lifetime: to change one, create a new se
 
 ### send
 
-Sends a prompt and runs the tool loop until the model answers without tool calls. Never rejects; the result tells how the prompt ended. Throws a `TypeError` for an empty prompt.
+Sends a prompt and runs the tool loop until the model answers without tool calls. The result tells how the prompt ended; failures don't reject. Only a prompt without text, also one with just images or chips, rejects with a `TypeError`.
 
 ```ts
 send(input: UpmadeChatInput): Promise<UpmadeChatSendResult>

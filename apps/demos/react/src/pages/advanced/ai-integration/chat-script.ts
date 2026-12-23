@@ -5,6 +5,8 @@ export const SUGGESTED_PROMPT = "Please add a rectangle";
 
 const WIDTH = 200;
 const HEIGHT = 120;
+/** React blue, as in the demo's theme. */
+const STYLE = { fillColor: "#d7eeff", strokeColor: "#6fc3ff", strokeWidth: 3 };
 
 /** The center of the visible area, from the `observe_canvas` result (world units). */
 function viewportCenter(output: string): { x: number; y: number } {
@@ -20,7 +22,7 @@ function viewportCenter(output: string): { x: number; y: number } {
  * The demo's script: stands in for your server and its model, so the demo works without an API key. The page passes
  * it to `createScriptedTransport()`. A real model gets the same request (the conversation, the system prompt and the
  * canvas tools) and answers the same way: it looks at the canvas, adds the rectangle and says it is done, working as
- * the user or as the agent the prompt is addressed to. A real app uses `createHttpTransport("/api/chat")` instead.
+ * the user or as the agent the prompt is addressed to. A real app uses `createHttpTransport('/api/chat')` instead.
  */
 export function answerDemoPrompt(request: UpmadeChatRequest): string | UpmadeScriptedAnswer {
   const last = request.messages.at(-1);
@@ -32,7 +34,7 @@ export function answerDemoPrompt(request: UpmadeChatRequest): string | UpmadeScr
       toolCalls: [
         {
           tool: "create_shape",
-          input: { shapeType: "rectangle", x: center.x - WIDTH / 2, y: center.y - HEIGHT / 2, width: WIDTH, height: HEIGHT },
+          input: { shapeType: "rectangle", x: center.x - WIDTH / 2, y: center.y - HEIGHT / 2, width: WIDTH, height: HEIGHT, style: STYLE },
         },
       ],
     };

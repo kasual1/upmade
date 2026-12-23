@@ -320,7 +320,7 @@ worldToScreen(x: number, y: number): Promise<{ x: number; y: number }>
 |-------|--------------|-------------|
 | activeWorkspaceChange | UpmadeWorkspace | Emitted when the active workspace changes (for example after import or switching workspaces). |
 | workspacesChange | UpmadeWorkspace[] | Emitted when workspaces are created, updated, or deleted. |
-| awarenessChange | AwarenessStateMap | Emitted when awareness state changes (remote user cursors/presence). |
+| awarenessChange | Map&lt;number, Record&lt;string, any&gt;&gt; | Emitted when awareness state changes (remote user cursors/presence). |
 | syncingChange | boolean | Emitted when remote workspace synchronization status changes. |
 | loadingChange | boolean | Emitted when the combined loading state changes (external isLoading or internal workspace loading). |
 
@@ -741,7 +741,7 @@ importFromFile(): Promise<void>
 | fallbackLocale | LocaleCode | Locale used to resolve terms missing from the active locale. |
 | locale | LocaleCode | Current locale (language) code applied to the editor, for example en, de, fr. |
 | locales | UpmadeLocale[] | Available locale definitions with optional partial term overrides. |
-| theme | ThemeCode | Current theme applied to the editor. |
+| theme | ThemeName | Current theme applied to the editor. |
 | themes | UpmadeTheme[] | Available themes for the editor. |
 
 ### Events

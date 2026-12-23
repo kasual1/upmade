@@ -74,9 +74,9 @@ Throws a `TypeError` when `name` is missing or empty.
 
 The methods from `perform` to `redo` are actions. In an action, the cursor flies to the target, presses, and animates the change. Changes are saved and synced like the user's edits, but they are recorded in the agent's own history, which the user's undo and redo skip. Actions of one agent run one after another, in the order they are called, while different agents work at the same time.
 
-Every action resolves with a [`UpmadeAgenticActionResult`](#upmadeagenticactionresult) when it ends. `completed` is `false` with a `reason` when the action was refused or stopped. The promise rejects for an invalid action (`TypeError`) and when the agent is not added to an editor. An action that starts while a [`task()`](#task) runs belongs to that task: if it does not complete and the task is still running when it ends, it rejects with a [`UpmadeAgentActionError`](#upmadeagentactionerror) instead.
+Every action resolves with a [`UpmadeAgenticActionResult`](#upmadeagenticactionresult) when it ends. `completed` is `false` with a `reason` when the action was refused or stopped. The promise rejects for an invalid action (`TypeError`), when the agent is not added to an editor, and when an added image can't be loaded. An action that starts while a [`task()`](#task) runs belongs to that task: if it does not complete and the task is still running when it ends, it rejects with a [`UpmadeAgentActionError`](#upmadeagentactionerror) instead.
 
-Object IDs must belong to top-level objects. Every action takes [`UpmadeAgenticActionOptions`](#upmadeagenticactionoptions) as its last argument.
+Object IDs must belong to top-level objects, except for `typeText()` and `updateIframe()`, which also work inside groups. Every action takes [`UpmadeAgenticActionOptions`](#upmadeagenticactionoptions) as its last argument.
 
 ### setStatus
 
@@ -168,7 +168,7 @@ The interaction is performed with DOM events, so the content's handlers run as f
 
 ### select
 
-Selects objects for the agent. Agent selections are outlined in the agent's color and never change the user's selection. `additive: true` adds to the agent's selection instead of replacing it.
+Selects objects for the agent. Agent selections are outlined in the agent's color, several objects with one box around them, and never change the user's selection. `additive: true` adds to the agent's selection instead of replacing it.
 
 An agent's selection lasts while the agent works on it, like a person's: an action on objects that are all in the selection keeps it, and an action on anything else clears it when the agent's cursor presses, like a click elsewhere (it comes back if the action keeps no changes). Objects an action creates (shapes, text, paths, lines, added objects, copies, groups) become the agent's selection. Moving the cursor, `undo` and `redo` leave the selection as it is.
 
@@ -565,8 +565,9 @@ try {
 | `observe()` while the agent is not added or no workspace is loaded | Rejects with an `Error`. |
 | `addAgent()` with a value that is not an `UpmadeAgent` | Rejects with a `TypeError`. |
 | `addAgent()` with a second agent that has the same ID, or with an agent of another editor | Rejects with an `Error`. |
+| `addObject()` with an `UpmadeImage`, also as the `content` of a `fill`, whose source can't be loaded | Rejects with an `Error`. |
 
-Runtime conditions, such as a user who has a target selected, never reject. They resolve with `completed: false` and a [failure reason](#upmadeagenticactionfailurereason).
+Other runtime conditions, such as a user who has a target selected, never reject. They resolve with `completed: false` and a [failure reason](#upmadeagenticactionfailurereason).
 
 ---
 
@@ -837,7 +838,10 @@ type UpmadeAgenticAction =
   | { type: 'typeText'; objectId: string; text: string; mode?: 'append' | 'replace' }
   | { type: 'drawPath'; points: UpmadePoint[]; style?: UpmadeAgenticStrokeStyle }
   | { type: 'connect'; from: string; to: string; style?: UpmadeAgenticLineStyle }
+  | { type: 'drawLine'; from: UpmadeAgenticLineEnd; to: UpmadeAgenticLineEnd; through?: UpmadePoint; style?: UpmadeAgenticLineStyle }
+  | { type: 'editLine'; lineId: string; from?: UpmadeAgenticLineEnd; to?: UpmadeAgenticLineEnd; through?: UpmadePoint; straight?: boolean }
   | { type: 'setStyle'; objectIds: string[]; style: UpmadeAgenticObjectStyle }
+  | { type: 'updateIframe'; objectId: string; name?: string; html?: string; css?: string; script?: string; fill?: () => Promise<{ objectId: string; name?: string; html?: string; css?: string; script?: string }> }
   | { type: 'addObject'; object: UpmadeBaseObject; fill?: Promise<UpmadeAgenticFill> }
   | { type: 'deleteObjects'; objectIds: string[] }
   | { type: 'undo' }
@@ -845,12 +849,14 @@ type UpmadeAgenticAction =
 
 type UpmadeAgenticActionType = UpmadeAgenticAction['type'];
 
+type UpmadeAgenticLineEnd = UpmadeAgenticPointTarget | { objectId: string };
+
 type UpmadeAgenticResizeHandle = 'top-left' | 'top-right' | 'bottom-right' | 'bottom-left';
 
 type UpmadeAgenticOrder = 'front' | 'back' | 'forward' | 'backward';
 ```
 
-Each member is also exported as its own interface, for example `UpmadeAgenticMoveObjectAction`, `UpmadeAgenticSetStyleAction`, and `UpmadeAgenticAddObjectAction`.
+Most members are also exported as their own interface, for example `UpmadeAgenticMoveObjectAction`, `UpmadeAgenticSetStyleAction`, and `UpmadeAgenticAddObjectAction`.
 
 ### UpmadeAgenticFill
 
@@ -995,7 +1001,7 @@ type UpmadeAgenticActionFailureReason =
 | `'claimed-by-agent'` | Another agent's running action or selection covers a target, also an agent of a collaborator. |
 | `'workspace-changed'` | The workspace was switched, reloaded, or deleted. |
 | `'not-allowed'` | The object configuration forbids the change, for example resizing or rotating. |
-| `'invalid-target'` | An ID is unknown, belongs to an object inside a group, or has the wrong type. |
+| `'invalid-target'` | An ID is unknown, belongs to an object inside a group where a top-level object is needed, or has the wrong type. |
 | `'conflict'` | A target was changed elsewhere during the action, or the history step of the agent is outdated. |
 | `'nothing-to-undo'`, `'nothing-to-redo'` | The agent has no step to undo or redo. |
 | `'engine-disconnected'` | No workspace is ready, for example while the editor is loading or after it was removed from the page. |

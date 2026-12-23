@@ -16,11 +16,10 @@ The `<upmade-editor>` is the high-level, full-featured whiteboard component. It 
 
 | Property | Type | Description |
 |----------|------|-------------|
-| isLoading | boolean | Whether the editor is currently in a loading state. |
 | assetStorageConfig | UpmadeAssetStorageConfig | Asset storage provider configuration for uploaded/rendered assets. |
 | debugInfo | UpmadeDebugInfo | Debug overlay configuration options. |
 | editorId | string | Optional editor identifier for namespacing storage keys across instances. |
-| lockDrawingScale | boolean | Keeps drawn objects at fixed visual size across zoom levels. |
+| lockDrawingScale | boolean | Draws new objects at the same size on the canvas at every zoom level. With `false`, their size follows the zoom, so they look the same size on screen while drawing. Defaults to `true`. |
 
 ### Events
 
@@ -54,8 +53,8 @@ endSceneBootstrap(): Promise<void>
 
 | Property | Type | Description |
 |----------|------|-------------|
-| cursorTarget | HTMLElement | Element used as cursor target. Defaults to editor container if omitted. |
-| customSvgIcons | string | Custom SVG icon definitions. |
+| cursorTarget | HTMLElement | Element the cursor styles are applied to. Defaults to `document.body`. |
+| customSvgIcons | Record&lt;string, string&gt; | Custom icons: a map from icon names to SVG markup. |
 | globalContextMenuItems | ContextMenuItem[] | Context menu items shown on canvas background. |
 | isMoreMenuVisible | boolean | Controls visibility of the More menu. |
 | isToolbarVisible | boolean | Controls toolbar visibility. |
@@ -70,7 +69,7 @@ endSceneBootstrap(): Promise<void>
 
 #### openContextMenu
 
-Opens a context menu programmatically at the given screen coordinates.
+Opens a context menu programmatically at the given world coordinates. Convert a pointer position with [screenToWorld](#screentoworld).
 
 ```ts
 openContextMenu(options: { x: number; y: number; objectId?: string }): Promise<void>
@@ -227,7 +226,9 @@ No selection-specific props.
 
 ### Events
 
-No selection-specific events.
+| Event | Payload Type | Description |
+|-------|--------------|-------------|
+| objectsSelectionChange | UpmadeBaseObject[] | Emitted when the selected objects change. |
 
 ### Methods
 
@@ -430,7 +431,7 @@ setActiveWorkspace(id: string): Promise<void>
 
 #### createWorkspace
 
-Creates a new workspace and emits a `workspacesChange` event. Accepts an `UpmadeWorkspace` instance.
+Creates a new workspace. Accepts an `UpmadeWorkspace` instance.
 
 ```ts
 createWorkspace(workspace: UpmadeWorkspace): Promise<UpmadeWorkspace | null>
@@ -438,7 +439,7 @@ createWorkspace(workspace: UpmadeWorkspace): Promise<UpmadeWorkspace | null>
 
 #### updateWorkspace
 
-Applies a workspace as declared and emits a `workspacesChange` event. Metadata and viewport are always applied. When `workspace.objects` is set it is treated as the complete desired object set: objects are matched by ID, unknown IDs are added, known IDs are updated, and objects missing from the list are removed. Leave `objects` `undefined` to keep the current objects, or pass `[]` to remove them all. Updating the objects of a workspace that is not currently active requires a configured sync provider.
+Applies a workspace as declared. Metadata and viewport are always applied. When `workspace.objects` is set it is treated as the complete desired object set: objects are matched by ID, unknown IDs are added, known IDs are updated, and objects missing from the list are removed. Leave `objects` `undefined` to keep the current objects, or pass `[]` to remove them all. Updating the objects of a workspace that is not currently active requires a configured sync provider.
 
 ```ts
 updateWorkspace(workspace: UpmadeWorkspace): Promise<void>
@@ -446,7 +447,7 @@ updateWorkspace(workspace: UpmadeWorkspace): Promise<void>
 
 #### deleteWorkspace
 
-Deletes a workspace and emits a `workspacesChange` event.
+Deletes a workspace.
 
 ```ts
 deleteWorkspace(workspace: UpmadeWorkspace): Promise<void>
@@ -722,7 +723,7 @@ No export/import-specific events.
 
 #### getScreenshot
 
-Captures a screenshot of the current viewport as a data URL or blob.
+Captures a screenshot of the current viewport as a data URL.
 
 ```ts
 getScreenshot(format?: "png" | "svg"): Promise<string | null>
@@ -770,7 +771,7 @@ getSelectedObjectSupportedExportFormats(): Promise<UpmadeObjectExportFormat[]>
 
 #### downloadAsJson
 
-Downloads the canvas state as a JSON file. Use the optional filename directly.
+Downloads the canvas state as a JSON file. Pass `filename` without the extension; it defaults to the workspace name and a timestamp.
 
 ```ts
 downloadAsJson(filename?: string): Promise<void>
@@ -778,7 +779,7 @@ downloadAsJson(filename?: string): Promise<void>
 
 #### importFromFile
 
-Triggers a local file selector, parsing the user's selected file to import objects.
+Opens a file picker and imports the chosen JSON file as a new workspace, which becomes active. To add objects to the current workspace, use [loadObjectsFromJson](#loadobjectsfromjson).
 
 ```ts
 importFromFile(): Promise<void>
@@ -801,14 +802,14 @@ loadObjectsFromJson(json: string): Promise<number>
 | Property | Type | Description |
 |----------|------|-------------|
 | customFonts | UpmadeFontMap | Registers fonts for runtime rendering and text-tool usage. |
-| theme | ThemeCode | Current active theme. |
+| theme | ThemeName | Current active theme. |
 | themes | UpmadeTheme[] | Available theme definitions. |
 
 ### Events
 
 | Event | Payload Type | Description |
 |-------|--------------|-------------|
-| themeChange | ThemeCode | Emitted when the active theme changes. |
+| themeChange | ThemeName | Emitted when the active theme changes. |
 
 ### Methods
 
@@ -933,7 +934,7 @@ setLoginLoading(provider: string | null): Promise<void>
 
 | Event | Payload Type | Description |
 |----------|--------------|-------------|
-| awarenessChange | AwarenessStateMap | Emitted when collaborative awareness state changes. |
+| awarenessChange | Map&lt;number, Record&lt;string, any&gt;&gt; | Emitted when collaborative awareness state changes. |
 
 ### Methods
 

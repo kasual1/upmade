@@ -21,7 +21,7 @@ Complete the [Quick Start](../getting-started/quick-start.md) guide to have a wo
 
 This example makes use of the following core concepts. Click on the links below to go into the details:
 
-- [AI Integration](/docs/react/advanced/ai-integration) - connecting the chat box to a model with `UpmadeChatSession`, its canvas tools, and transports
+- [AI Chat](/docs/react/advanced/ai-chat) - connecting the chat box to a model with `UpmadeChatSession`, its canvas tools, and transports
 - [Rendering iFrames](/docs/react/advanced/dynamic-objects#rendering-iframes) - how iframe objects run generated HTML, CSS, and JavaScript in a sandbox
 - [Object Titlebar](/docs/react/fundamentals/controls#object-titlebar) - giving each UI an editable title, its size, and a fullscreen button
 
@@ -31,7 +31,7 @@ This example makes use of the following core concepts. Click on the links below 
 
 Choose whether to use your own API key or mocked requests, then type into the chat box or pick one of the example prompts. The UI appears as a placeholder as soon as the model has written its position and size, and its interface replaces the placeholder once the model has written the code. To change a UI, select it: it shows as a chip above the chat box, and the next prompt is about it. The ▶ button in a titlebar opens the UI in fullscreen.
 
-**Keep API keys off the client in production.** With your own key, the demo calls the provider straight from the browser, and the key only lives in the component's memory. That is fine for trying things out, but anyone can read a key in a web page. A real app sends the requests through [its own server](../advanced/ai-integration.md#your-server) with `createHttpTransport()` instead, and only the transport changes.
+**Keep API keys off the client in production.** With your own key, the demo calls the provider straight from the browser, and the key only lives in the component's memory. That is fine for trying things out, but anyone can read a key in a web page. A real app sends the requests through [its own server](../advanced/ai-chat.md#connecting-your-server) with `createHttpTransport()` instead, and only the transport changes.
 
 <LiveDemo
   repoUrl="https://github.com/kasual1/upmade/tree/main/apps/demos/react"
@@ -71,7 +71,7 @@ const session = mode ? sessions[mode] : null;
 
 ### Connecting the chat box
 
-`chatSession` binds the session to the chat box: the chat box sends its prompts to the session, shows its progress, and its stop button stops it. With `fromSelection: true` in `chatContext`, the editor shows a chip for every selected UI from the start ("Objects" in the chat box's "+" menu turns this off), since `isReferenceable` in `objectConfig` leaves out everything else, and `chatContext` shows each UI's title on its chip. The session tells the model which objects the chips refer to.
+`chatSession` binds the session to the chat box: the chat box sends its prompts to the session, shows its progress, and its stop button stops it. With `isSelectionReferenced`, every selected UI is a reference of the next prompt from the start ("Objects" in the chat box's "+" menu turns this off), since `isReferenceable` in `objectConfig` leaves out everything else, and `chatContext` shows each UI's title on its chip. The session tells the model which objects the prompt refers to.
 
 ```tsx
 <UpmadeEditor
@@ -83,6 +83,7 @@ const session = mode ? sessions[mode] : null;
   objectTitlebar={objectTitlebar}
   chatSession={session}
   chatContext={chatContext}
+  isSelectionReferenced
   isChatBoxVisible={mode === "mock" || credentials !== null}
   onObjectTitlebarAction={(event) => void onTitlebarAction(event.detail)}
 />
@@ -92,7 +93,6 @@ const session = mode ? sessions[mode] : null;
 
 ```ts
 export const chatContext: UpmadeChatContextConfig = {
-  fromSelection: true,
   chip: ({ object }) => (isUi(object) ? { label: getUiTitle(object), icon: "cursor" } : null),
 };
 ```

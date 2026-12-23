@@ -35,6 +35,21 @@ export const editorStyle: CSSProperties = {
   display: "block",
 };
 
+/** A row with the editor and an info panel next to it. */
+export const contentStyle: CSSProperties = {
+  display: "flex",
+  flex: 1,
+  minHeight: 0,
+  position: "relative",
+};
+
+/** The editor in `contentStyle`: takes the width the info panel leaves. */
+export const contentEditorStyle: CSSProperties = {
+  flex: 1,
+  minWidth: 0,
+  display: "block",
+};
+
 export function buttonStyle(active = false): CSSProperties {
   return {
     padding: "6px 12px",

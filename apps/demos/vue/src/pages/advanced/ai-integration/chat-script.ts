@@ -1,18 +1,20 @@
-import type { UpmadeChatRequest, UpmadeScriptedAnswer } from "@upmade/vue-editor";
+import type { UpmadeChatRequest, UpmadeScriptedAnswer } from '@upmade/vue-editor'
 
 /** The prompt the chat box starts with. */
-export const SUGGESTED_PROMPT = "Please add a rectangle";
+export const SUGGESTED_PROMPT = 'Please add a rectangle'
 
-const WIDTH = 200;
-const HEIGHT = 120;
+const WIDTH = 200
+const HEIGHT = 120
+/** Vue green, as in the demo's theme. */
+const STYLE = { fillColor: '#ccf6db', strokeColor: '#4ade80', strokeWidth: 3 }
 
 /** The center of the visible area, from the `observe_canvas` result (world units). */
 function viewportCenter(output: string): { x: number; y: number } {
   try {
-    const { viewport } = JSON.parse(output);
-    return { x: viewport.x + viewport.width / 2, y: viewport.y + viewport.height / 2 };
+    const { viewport } = JSON.parse(output)
+    return { x: viewport.x + viewport.width / 2, y: viewport.y + viewport.height / 2 }
   } catch {
-    return { x: 0, y: 0 };
+    return { x: 0, y: 0 }
   }
 }
 
@@ -23,22 +25,22 @@ function viewportCenter(output: string): { x: number; y: number } {
  * the user or as the agent the prompt is addressed to. A real app uses `createHttpTransport('/api/chat')` instead.
  */
 export function answerDemoPrompt(request: UpmadeChatRequest): string | UpmadeScriptedAnswer {
-  const last = request.messages.at(-1);
-  const result = last?.role === "tool" ? last.parts.find(part => part.type === "tool-result") : undefined;
-  if (result?.name === "observe_canvas") {
-    const center = viewportCenter(result.output);
+  const last = request.messages.at(-1)
+  const result = last?.role === 'tool' ? last.parts.find(part => part.type === 'tool-result') : undefined
+  if (result?.name === 'observe_canvas') {
+    const center = viewportCenter(result.output)
     return {
-      text: "Adding a rectangle at the center.",
+      text: 'Adding a rectangle at the center.',
       toolCalls: [
         {
-          tool: "create_shape",
-          input: { shapeType: "rectangle", x: center.x - WIDTH / 2, y: center.y - HEIGHT / 2, width: WIDTH, height: HEIGHT },
+          tool: 'create_shape',
+          input: { shapeType: 'rectangle', x: center.x - WIDTH / 2, y: center.y - HEIGHT / 2, width: WIDTH, height: HEIGHT, style: STYLE },
         },
       ],
-    };
+    }
   }
   if (result) {
-    return "Done.";
+    return 'Done.'
   }
-  return { text: "Let me look at the canvas.", toolCalls: [{ tool: "observe_canvas", input: { scope: "viewport" } }] };
+  return { text: 'Let me look at the canvas.', toolCalls: [{ tool: 'observe_canvas', input: { scope: 'viewport' } }] }
 }

@@ -599,7 +599,7 @@ Opens a file picker and imports a workspace: `importFromFile(): Promise<void>`.
 | fallbackLocale | LocaleCode | Locale used to resolve terms missing from the active locale. |
 | locale | LocaleCode | Current locale code applied to the engine. |
 | locales | UpmadeLocale[] | Available locale definitions with optional term overrides. |
-| theme | ThemeCode | Current theme applied to the engine. |
+| theme | ThemeName | Current theme applied to the engine. |
 | themes | UpmadeTheme[] | Available themes for the engine. |
 
 ### Methods
@@ -688,13 +688,13 @@ Ends scene bootstrap: `endSceneBootstrap(): Promise<void>`.
 
 ## Agents
 
-Agents are participants on the canvas that are driven by code, for example an AI assistant. Each agent is a [`UpmadeAgent`](./agent.md) with its own cursor, actions, and undo history. See [AI Integration](../advanced/ai-integration.md) for a guide. When the editor shares presence, collaborators see its agents, and it shows theirs; see [Collaboration](../advanced/ai-integration.md#collaboration).
+Agents are participants on the canvas that are driven by code, for example an AI assistant. Each agent is a [`UpmadeAgent`](./agent.md) with its own cursor, actions, and undo history. See [Agents](../advanced/ai-agents.md) for a guide. When the editor shares presence, collaborators see its agents, and it shows theirs; see [Collaboration](../advanced/ai-agents.md#sharing-agents-with-collaborators).
 
 ### Props
 
 | Property | Type | Description |
 |----------|------|-------------|
-| chatSession | UpmadeChatSession | A [chat session](./chat-session.md) whose tools act on this canvas. Its agent, if any, is added here. A session that is replaced finishes its running prompt first. See [AI Integration](../advanced/ai-integration.md). |
+| chatSession | UpmadeChatSession | A [chat session](./chat-session.md) whose tools act on this canvas. Its agent, if any, is added here. A session that is replaced finishes its running prompt first. See [AI Chat](../advanced/ai-chat.md). |
 
 ### Events
 

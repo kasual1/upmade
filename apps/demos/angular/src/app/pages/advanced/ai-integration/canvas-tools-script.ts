@@ -21,6 +21,15 @@ type ToolOutput = { completed?: boolean; objectIds?: string[]; reason?: string; 
  * boxes with the IDs they came back with. A real app uses `createHttpTransport('/api/chat')` instead.
  */
 export function answerFlowchartPrompt(request: UpmadeChatRequest): string | UpmadeScriptedAnswer {
+  return drawFlowchart(request, false);
+}
+
+/** Like `answerFlowchartPrompt()`, but once the boxes are connected, the agent selects everything on the board. */
+export function answerFlowchartPromptAndSelectAll(request: UpmadeChatRequest): string | UpmadeScriptedAnswer {
+  return drawFlowchart(request, true);
+}
+
+function drawFlowchart(request: UpmadeChatRequest, selectAll: boolean): string | UpmadeScriptedAnswer {
   // The current turn: the newest user message and what followed it.
   const lastUser = request.messages.map(message => message.role).lastIndexOf('user');
   const turn = request.messages.slice(lastUser + 1);
@@ -30,7 +39,8 @@ export function answerFlowchartPrompt(request: UpmadeChatRequest): string | Upma
   const steps = named ?? DEFAULT_STEPS;
 
   // A real model would read why a tool failed and maybe try again. This one stops.
-  const failed = results.find(result => result.isError || parse(result.output).completed === false);
+  // The flowchart is done by the time it selects, so a failed selection doesn't matter.
+  const failed = results.find(result => result.name !== 'select' && (result.isError || parse(result.output).completed === false));
   if (failed) {
     const { message, reason } = parse(failed.output);
     return `I had to stop: ${failed.name} failed (${message ?? reason ?? 'no reason given'}).`;
@@ -69,6 +79,13 @@ export function answerFlowchartPrompt(request: UpmadeChatRequest): string | Upma
     };
   }
 
+  // 4. Select everything: what was on the board before, the boxes and the arrows. Only agents have this tool.
+  if (selectAll && offers('select') && !results.some(result => result.name === 'select')) {
+    const before = topLevelIds(results.find(result => result.name === 'observe_canvas')?.output);
+    const arrowIds = results.filter(result => result.name === 'connect').flatMap(result => parse(result.output).objectIds ?? []);
+    return { text: 'Selecting everything.', toolCalls: [{ tool: 'select', input: { objectIds: [...before, ...boxIds, ...arrowIds] } }] };
+  }
+
   const chain = steps.join(' → ');
   const done = named
     ? `Here is your flowchart: ${chain}.`
@@ -100,6 +117,16 @@ function parse(output: string): ToolOutput {
     return JSON.parse(output) ?? {};
   } catch {
     return {};
+  }
+}
+
+/** The IDs of the objects in a snapshot, without those inside a group. */
+function topLevelIds(snapshot: string | undefined): string[] {
+  try {
+    const { objects } = JSON.parse(snapshot ?? '') as UpmadeCanvasSnapshot;
+    return objects.filter(object => !object.parentId).map(object => object.id);
+  } catch {
+    return [];
   }
 }
 

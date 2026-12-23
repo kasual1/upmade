@@ -1,13 +1,13 @@
 import { useState } from "react";
-import { createScriptedTransport, UpmadeChatSession, UpmadeEditor, UpmadeWorkspace } from "@upmade/react-editor";
-import { reactThemeLight } from "../../../const/react-theme-light";
+import { createScriptedTransport, UpmadeChatSession, UpmadeEditor } from "@upmade/react-editor";
 import { reactThemeDark } from "../../../const/react-theme-dark";
+import { reactThemeLight } from "../../../const/react-theme-light";
+import { editorStyle, hostStyle } from "../../shared/demo-shared";
 import { answerDemoPrompt, SUGGESTED_PROMPT } from "./chat-script";
 
-const USER = { id: "demo-user", name: "Demo User" };
+const THEMES = [reactThemeLight, reactThemeDark];
 
 export function AiIntegrationChatPage() {
-  const [workspaces] = useState(() => [new UpmadeWorkspace()]);
   // Created once: the session keeps the conversation and runs the model's tool calls on the canvas.
   const [session] = useState(
     () =>
@@ -20,19 +20,17 @@ export function AiIntegrationChatPage() {
   );
 
   return (
-    <div style={{ display: "flex", flexDirection: "column", height: "100%", fontFamily: "sans-serif" }}>
+    <div style={hostStyle}>
       <UpmadeEditor
         editorId="ai-integration-chat"
         theme="light"
-        themes={[reactThemeLight, reactThemeDark]}
-        workspaces={workspaces}
-        user={USER}
+        themes={THEMES}
+        isPanningEnabled={false}
+        isZoomingEnabled={false}
         isChatBoxVisible={true}
         chatSession={session}
         chatBoxValue={SUGGESTED_PROMPT}
-        isMoreMenuVisible={false}
-        isWorkspaceManagerVisible={false}
-        style={{ flex: 1, minHeight: 0 }}
+        style={editorStyle}
       />
     </div>
   );

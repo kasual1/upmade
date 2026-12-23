@@ -16,7 +16,7 @@ An agent is a participant on the board with its own name, color, and cursor. Use
 
 Agents are usually driven by a model through a [chat session](./ai-chat.md), but you can also [drive them from code](#driving-agents-from-code).
 
-## Letting the Model Work as an Agent
+## Adding Agents Programmatically
 
 Pass an `agent`, an `UpmadeAgent` with a name and a color, to the chat session, and the model works through that agent's cursor instead of as the user. The cursor flies to each object and animates the change, and the changes go into the agent's own undo history, which the user's Ctrl+Z skips.
 

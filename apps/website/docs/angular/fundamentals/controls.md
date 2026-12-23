@@ -17,7 +17,7 @@ The `<upmade-editor>` includes a complete set of whiteboard controls, including 
 
 ## Toolbar and Utility Panel
 
-The toolbar provides the configured drawing and selection tools, while the utility panel exposes undo, redo, and delete actions. Set `isToolbarVisible` or `isUtilityPanelVisible` to `false` independently to replace either control surface without changing the editor's core functionality.
+The toolbar provides the configured drawing and selection tools, while the utility panel exposes undo, redo, and delete actions. Set `isUtilityPanelVisible` to `false` to hide only the utility panel, or `isToolbarVisible` to `false` to hide both, for example to replace them with your own controls.
 
 <LiveDemo
   repoUrl="https://github.com/kasual1/upmade/tree/main/apps/demos/angular"

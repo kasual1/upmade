@@ -111,7 +111,7 @@ const objectConfig: UpmadeObjectConfig = {
 };
 ```
 
-`isReferenceable` decides which objects can be referenced in the chat, such as with a [chip above the chat box](../api-reference/editor.md#chat-box-chips) while they are selected. It defaults to `true`.
+`isReferenceable` decides which objects can be referenced in the chat, such as with a [chip above the chat box](../advanced/ai-chat.md#referring-to-objects) while they are selected. It defaults to `true`.
 
 `isRotatable` and `isResizable` default to `true` and combine with the object's own flags of the same name, so either one can forbid the gesture. Groups and multi-selections can only be rotated or resized when every object inside them allows it. Functions must be synchronous and cheap, and a function that throws resolves to the option's default. Define it at module level or with `useMemo`, and pass a new object to change it at runtime, because the editor only rerenders when it receives a new configuration object.
 
