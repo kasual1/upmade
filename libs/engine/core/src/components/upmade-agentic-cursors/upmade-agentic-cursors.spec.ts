@@ -95,6 +95,8 @@ describe('UpmadeAgenticCursors', () => {
         objects: { findById: (id: string) => objects.get(id) },
       },
       objectConfigManager: { isRotatable },
+      // In the coordinates of the line's element: 10 to 90 of a line 100 long, clipped by the objects it connects.
+      anchorManager: { computeClippedLinePath: (line: UpmadeLine) => (line.controlX === undefined ? 'M 10 2 L 90 2' : 'M 10 2 Q 50 40 90 2') },
       localizationManager: { translate: (key: string) => `t:${key}` },
       agenticCursorManager: {
         getAll: () => cursors,
@@ -131,6 +133,74 @@ describe('UpmadeAgenticCursors', () => {
     expect(byClass(root, 'agentic-selections')).toHaveLength(0);
     expect(byClass(root, 'agentic-cursor-ripple')).toHaveLength(0);
     expect(byClass(root, 'agentic-cursor')).toHaveLength(1);
+  });
+
+  describe('selected lines', () => {
+    const createLine = (config: Partial<NonNullable<ConstructorParameters<typeof UpmadeLine>[0]>> = {}) =>
+      Object.assign(new UpmadeLine({ startX: 0, startY: 0, endX: 100, endY: 0, ...config }), { id: 'line', translateX: 50, translateY: 20 });
+    const outlineOf = (line: UpmadeLine) => {
+      objects.set('line', line);
+      cursors = [createCursor({ selectedObjectIds: ['line'] })];
+      const [outline] = byClass(component.render() as unknown as VNode, 'agentic-selection');
+      return outline;
+    };
+
+    it('shows the line itself instead of its box', () => {
+      const outline = outlineOf(createLine());
+      expect(outline.$tag$).toBe('path');
+      expect(outline.$attrs$!.class).toContain('is-line');
+      expect(outline.$attrs$!.points).toBeUndefined();
+      // World 60,22 to 140,22, at a zoom of 2 and moved by 5.
+      expect(outline.$attrs$!.d).toBe('M 125,44 L 285,44');
+    });
+
+    it('follows curved, scaled and rotated lines', () => {
+      expect(outlineOf(createLine({ controlX: 50, controlY: 50 })).$attrs$!.d).toBe('M 125,44 Q 205,120 285,44');
+      expect(outlineOf(createLine({ scale: 2 })).$attrs$!.d).toBe('M 115,42 L 195,42');
+
+      const line = createLine({ rotation: 180 });
+      const [x, y] = [line.totalWidth, line.totalHeight];
+      const at = (px: number, py: number) => `${(x - px + 50) * 2 + 5},${(y - py + 20) * 2}`;
+      expect(outlineOf(line).$attrs$!.d).toBe(`M ${at(10, 2)} L ${at(90, 2)}`);
+    });
+
+    it('shows no line of its own in a selection of several objects, only the box around them', () => {
+      objects.set('a', createObject('a', 0, 0, 200, 50));
+      objects.set('line', createLine());
+      cursors = [createCursor({ selectedObjectIds: ['a', 'line'] })];
+      const outlines = byClass(component.render() as unknown as VNode, 'agentic-selection');
+      expect(outlines.map(outline => outline.$tag$)).toEqual(['polygon']);
+      expect(outlines[0].$attrs$!.points).toBe('5,0 405,0 405,100 5,100');
+    });
+
+    it('moves the path with the line, without a render', () => {
+      const line = createLine();
+      const outline = outlineOf(line);
+      const element = { setAttribute: jest.fn() };
+      (outline.$attrs$!.ref as (el: unknown) => void)(element);
+      line.translateX += 10;
+      frameListener!();
+      flushWrites();
+      expect(element.setAttribute).toHaveBeenCalledWith('d', 'M 145,44 L 305,44');
+    });
+  });
+
+  it('shows one box around several selected objects, which follows them without a render', () => {
+    objects.set('a', createObject('a', 0, 10, 10, 5));
+    objects.set('b', createObject('b', 20, 0, 10, 5));
+    cursors = [createCursor({ selectedObjectIds: ['a', 'b'] })];
+
+    const outlines = byClass(component.render() as unknown as VNode, 'agentic-selection');
+    expect(outlines).toHaveLength(1);
+    expect(outlines[0].$attrs$!.class).toContain('is-group');
+    expect(outlines[0].$attrs$!.points).toBe('5,0 65,0 65,30 5,30');
+
+    const element = { setAttribute: jest.fn() };
+    (outlines[0].$attrs$!.ref as (el: unknown) => void)(element);
+    objects.set('b', createObject('b', 40, 0, 10, 5));
+    frameListener!();
+    flushWrites();
+    expect(element.setAttribute).toHaveBeenCalledWith('points', '5,0 105,0 105,30 5,30');
   });
 
   it('outlines selected objects in screen coordinates and the cursor color', () => {
@@ -425,7 +495,7 @@ describe('UpmadeAgenticCursors', () => {
 
         cursors = [createCursor({ selectedObjectIds: ['a', 'b'] })];
         expect(handleParts(component.render() as unknown as VNode).groups).toHaveLength(0);
-        expect(byClass(component.render() as unknown as VNode, 'agentic-selection')).toHaveLength(2);
+        expect(byClass(component.render() as unknown as VNode, 'agentic-selection')).toHaveLength(1);
 
         cursors = [createCursor({ selectedObjectIds: ['line'] })];
         expect(handleParts(component.render() as unknown as VNode).groups).toHaveLength(0);
@@ -847,11 +917,11 @@ describe('UpmadeAgenticCursors', () => {
       cursors = [createCursor({ selectedObjectIds: ['note', 'b'], caret: { objectId: 'note', isTyping: false, key: 1 } })];
       const outlined = (root: VNode) => byClass(root, 'agentic-selection').map(node => node.$key$);
 
-      expect(outlined(render())).toEqual(['agentic-selection-agent:b']);
+      expect(outlined(render())).toEqual(['agentic-selection-agent:object:b']);
 
-      // Once the caret fades, the labels and the outline are back on the selection, through a re-render.
+      // Once the caret fades, the labels and the outline are back on the whole selection, through a re-render.
       jest.advanceTimersByTime(3_500);
-      expect(outlined(render())).toEqual(['agentic-selection-agent:note', 'agentic-selection-agent:b']);
+      expect(outlined(render())).toEqual(['agentic-selection-agent:group']);
     });
 
     it('shows the agent at its arrow while its caret is off screen, e.g. at the end of a long text', () => {
