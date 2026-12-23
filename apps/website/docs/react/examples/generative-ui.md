@@ -48,11 +48,11 @@ Choose whether to use your own API key or mocked requests, then type into the ch
 
 ### Creating the session
 
-The session runs the tool loop: it sends the conversation through its transport, runs the tool calls of the answer on the canvas, and sends the results back until the model is done. `canvasTools: { iframes: true }` adds `create_iframe`, `read_iframe`, and `update_iframe` to the canvas tools. The system prompt tells the model where to place new UIs, how to build them, and to change an existing UI instead of adding a new one.
+The session runs the tool loop: it sends the conversation through its transport, runs the tool calls of the answer on the canvas, and sends the results back until the model is done. The canvas tools include `create_iframe`, `read_iframe`, and `update_iframe`, which build, read, and change the UIs. The system prompt tells the model where to place new UIs, how to build them, and to change an existing UI instead of adding a new one.
 
 ```ts
 export function createGenerativeUiSession(transport: UpmadeChatTransport): UpmadeChatSession {
-  return new UpmadeChatSession({ transport, instructions: SYSTEM_PROMPT, canvasTools: { iframes: true } });
+  return new UpmadeChatSession({ transport, instructions: SYSTEM_PROMPT });
 }
 ```
 

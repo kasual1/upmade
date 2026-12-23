@@ -66,7 +66,6 @@ export class TempAgentStreamingComponent {
   readonly session = new UpmadeChatSession({
     transport: llmStreamTransport,
     instructions: INSTRUCTIONS,
-    canvasTools: { iframes: true },
     agent: new UpmadeAgent({ id: 'assistant', name: 'Assistant', color: '#7C3AED' }),
   });
 }

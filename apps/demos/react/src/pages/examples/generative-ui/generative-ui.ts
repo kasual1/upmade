@@ -33,11 +33,11 @@ read_iframe first when you don't know its current code, and prefer edits for sma
 - Answer in one short sentence.`;
 
 /**
- * A chat session that builds UIs. `canvasTools: { iframes: true }` gives the model create_iframe, read_iframe and
- * update_iframe next to the other canvas tools.
+ * A chat session that builds UIs with create_iframe, read_iframe and update_iframe, which are among the canvas tools
+ * every session gives the model.
  */
 export function createGenerativeUiSession(transport: UpmadeChatTransport): UpmadeChatSession {
-  return new UpmadeChatSession({ transport, instructions: SYSTEM_PROMPT, canvasTools: { iframes: true } });
+  return new UpmadeChatSession({ transport, instructions: SYSTEM_PROMPT });
 }
 
 /** UIs get rounded corners and a soft shadow, like frames in a design tool. */

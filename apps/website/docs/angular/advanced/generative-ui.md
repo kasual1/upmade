@@ -12,24 +12,17 @@ import MockedLlmNotice from '@site/src/components/MockedLlmNotice';
 
 ## Overview
 
-Generative UI lets a model build working widgets on the board, such as a timer, a poll, or a small dashboard. Each widget is an [iframe object](./dynamic-objects.md#rendering-iframes): its HTML, CSS, and JavaScript run in a sandbox, while users select, move, and use the widget like any other object.
+Generative UI lets a model build working widgets on the board, such as a timer or a small dashboard. Each widget is an [iframe object](./dynamic-objects.md#rendering-iframes): its HTML, CSS, and JavaScript run in a sandbox, and users can select, move, and use it like any other object.
 
-The model writes widgets with the canvas tools of a [chat session](./ai-chat.md). You can give widgets a titlebar that shows their name and your app's actions.
-
-```mermaid
-flowchart LR
-  chat[Chat box] --> session[Chat session]
-  session -->|iframe tools| widget["Widget (iframe object)"]
-  widget -.-|optional| titlebar[Titlebar]
-```
-
-Each section below shows one thing you can do with widgets. For a complete app that calls a real model with your own API key, see the [Generative UI example](../examples/generative-ui.md).
+For a complete app that calls a real model, see the [Generative UI example](../examples/generative-ui.md).
 
 ## Letting the Model Build Widgets
 
-Set `canvasTools: { iframes: true }` on the [chat session](./ai-chat.md#using-the-canvas-tools), and the model gets the `create_iframe` tool: it writes a widget's HTML, CSS, and JavaScript and places the widget on the board. Widgets can't load anything from the network, such as data, images, or fonts, so the model writes everything they need into their code. The same option lets the model read and change the widgets it built.
+By default, the [canvas tools](./ai-chat.md#using-the-canvas-tools) come with iframe tools that allow a model to create widgets on the board. Each widget lives inside the sandbox of its iframe and hence is encapsulated from the rest of the editor.
 
-In the demo below, we turn on the iframe tools of the session. Send the prompt and watch the timer appear, then select it and press Start. The panel next to the editor lists the tools the model calls.
+Modern LLMs don't need to be told to create a widget: they usually detect on their own when one fits best. For example, the prompt in the demo below only says "Build a pomodoro timer", without mentioning a widget.
+
+Send the prompt and watch the timer appear, then select it and press Start. The panel lists the tools the model calls.
 
 <MockedLlmNotice />
 
@@ -41,9 +34,11 @@ In the demo below, we turn on the iframe tools of the session. Send the prompt a
 
 ## Giving Widgets a Titlebar
 
-Set `hasTitlebar` in [`objectConfig`](../fundamentals/objects.md#configuring-objects) for your widgets and describe the bar in `objectTitlebar`, and each widget gets a titlebar with the name the model gave it, already over the [loading placeholder](../api-reference/theming.md#loading-placeholder) that shows while the model writes the code. Buttons and menu items in the titlebar fire `objectTitlebarAction`, so your app can act on that widget, for example by sending the model a prompt about it with [`send()`](../api-reference/chat-session.md#send). For all titlebar options, see [Object Titlebar](../api-reference/editor.md#object-titlebar).
+Widgets commonly have a titlebar, as it makes them easier to drag around, and its menu can offer additional functionality. Use `hasTitlebar` of [`objectConfig`](../fundamentals/objects.md#configuring-objects) to give all [iframe objects](./dynamic-objects.md#rendering-iframes) a titlebar. Use [`objectTitlebar`](../api-reference/editor.md#object-titlebar) to add your own buttons and menus. 
 
-In the demo below, we give the widgets a titlebar with a color menu. Send the prompt: the titlebar reads "Pomodoro Timer" while the model is still writing the code. Then pick a color from the palette menu in the titlebar, and the model recolors the timer under the placeholder.
+Read more about how to configure the titlebar under: [Object Titlebar](../fundamentals/controls.md#object-titlebar).
+
+In the demo below, the titlebar has a color menu. Send the prompt, then pick a color, and the model recolors the timer.
 
 <MockedLlmNotice />
 
@@ -60,5 +55,4 @@ For the full list of related APIs, see the following reference sections.
 - [Chat Session](../api-reference/chat-session.md)
 - [LLM Tools](../api-reference/agent.md#llm-tools)
 - [Iframe Object](../api-reference/objects.md#iframe-object)
-- [Editor: Object Titlebar](../api-reference/editor.md#object-titlebar)
-- [Theming: Loading Placeholder](../api-reference/theming.md#loading-placeholder)
+- [Object Titlebar](../api-reference/editor.md#object-titlebar)

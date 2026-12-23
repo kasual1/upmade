@@ -397,7 +397,7 @@ tools(options?: UpmadeAgentToolsOptions): UpmadeAgentTool[]
 | maxTextLength | number | Maximum `text` length for `create_shape`, `create_text`, and `type_text`; longer text resolves with `'invalid-input'`. Defaults to `2000`. |
 | instant | boolean | Runs the actions without animation. Defaults to `false`. |
 | images | `boolean \| { urls?: boolean }` | Offers `create_image` for SVG markup; `{ urls: true }` also accepts image URLs. Defaults to `true`. |
-| iframes | boolean | Offers `create_iframe`, `read_iframe`, and `update_iframe`. Defaults to `false`. |
+| iframes | boolean | Offers `create_iframe`, `read_iframe`, and `update_iframe`. Defaults to `true`. |
 | viewport | boolean | Offers `set_viewport` and `fit_viewport`, which change the local user's view. Defaults to `true`. |
 
 | Tool | Input | Runs |
@@ -1077,7 +1077,7 @@ interface UpmadeAgentToolsOptions {
   instant?: boolean;
   /** Offers create_image (SVG); { urls: true } also loads images from URLs. Defaults to true. */
   images?: boolean | { urls?: boolean };
-  /** Offers create_iframe, read_iframe and update_iframe. Defaults to false. */
+  /** Offers create_iframe, read_iframe and update_iframe. Defaults to true. */
   iframes?: boolean;
   /** Offers set_viewport and fit_viewport, which change the local user's view. Defaults to true. */
   viewport?: boolean;

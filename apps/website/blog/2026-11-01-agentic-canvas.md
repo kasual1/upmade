@@ -90,7 +90,7 @@ Now the chatbox is hooked up to the server and can interact with all tools on th
 
 ### Generative UI
 
-While the setup above gives you a pretty cool way to interact with Upmade already, it gets even more powerful if you enable the LLM to generate arbitrary UI components on the canvas. In order to do so, just set `canvasTools: { iframes: true }` when configuring the `UpmadeChatSession`.
+While the setup above gives you a pretty cool way to interact with Upmade already, it gets even more powerful when the LLM generates arbitrary UI components on the canvas. The tools for this are part of every `UpmadeChatSession`, so there is nothing to configure.
 
 As you now type: "Please generate a modern looking recording widget that helps me to record my new Jazz album called: 'Full Control'", you should get a similar output to the one depicted below.
 
@@ -122,7 +122,6 @@ In order to unlock the so called "agent mode" you only have to configure an `Upm
       new UpmadeChatSession({
         transport: chatTransport,
         instructions: SYSTEM_PROMPT,
-        canvasTools: { iframes: true },
         agent: new UpmadeAgent({ name: "Assistant", color: "#663399" }),
       }),
   );

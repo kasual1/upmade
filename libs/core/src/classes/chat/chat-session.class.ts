@@ -525,17 +525,11 @@ export class UpmadeChatSession {
 
   private buildTools(): UpmadeAgentTool[] {
     const instant = !!this._options.instant;
-    const { images, iframes, viewport } = this._options.canvasTools ?? {};
-    const optional = {
-      ...(images !== undefined ? { images } : {}),
-      ...(iframes !== undefined ? { iframes } : {}),
-      ...(viewport !== undefined ? { viewport } : {}),
-    };
     const canvas = this._options.agent
-      ? this._options.agent.tools({ ...optional, instant })
+      ? this._options.agent.tools({ instant })
       : this._userActor
-        ? this._userActor.tools(optional)
-        : new UpmadeUserActor('unbound').tools(optional);
+        ? this._userActor.tools()
+        : new UpmadeUserActor('unbound').tools();
     const canvasNames = new Set(canvas.map(tool => tool.name));
     const appNames = new Set<string>();
     for (const tool of this._options.tools ?? []) {

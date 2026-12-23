@@ -106,17 +106,19 @@ In the demo below, send the prompt to get a calculator that follows the picked d
 
 ## Handling the End of a Prompt
 
-Each prompt ends with an `end` event that tells how: completed, stopped with the chat box's stop button, cut off after the session's `maxSteps` answers of the model, or failed, for example because your server answered with an error. For all statuses, see [`UpmadeChatSendResult`](../api-reference/chat-session.md#upmadechatsendresult). The editor shows that the model is working, but not why a prompt was cut off or failed, so tell the user yourself with [`triggerNotification()`](../api-reference/editor.md#triggernotification).
+A prompt can fail, for example because your server is busy. The editor doesn't tell the user why a prompt ended, so your app has to. Listen for the session's `end` event and check its `status`: with `'error'`, show a message with [`triggerNotification()`](../api-reference/editor.md#triggernotification).
 
-In the demo below, set "Steps" to 3 and send the prompt: it stops after three notes, and "continue" goes on. Or check "Fail the next request" before you send.
+In the demo below, the server is busy at first. Send the prompt: a notification tells you that it failed, and the prompt is back in the chat box. Send it again, and the model adds the rectangle.
 
 <MockedLlmNotice />
 
 <LiveDemo
   repoUrl="https://github.com/kasual1/upmade/tree/main/apps/demos/angular"
   demoPath="/advanced/ai-integration/prompt-end"
-  repoFiles={['src/app/pages/advanced/ai-integration/ai-integration-prompt-end.component.ts', 'src/app/pages/advanced/ai-integration/prompt-end-script.ts']}
+  repoFiles={['src/app/pages/advanced/ai-integration/ai-integration-prompt-end.component.ts', 'src/app/pages/advanced/ai-integration/chat-script.ts']}
 />
+
+The `end` event also fires when a prompt completes (`'completed'`), when the user stops it (`'stopped'`), and when the model needs more answers than the session's `maxSteps` allows (`'step-limit'`). For all statuses, see [`UpmadeChatSendResult`](../api-reference/chat-session.md#upmadechatsendresult).
 
 ## Connecting Your Server
 
@@ -154,15 +156,11 @@ export async function POST(request: Request) {
 
 The [package's README](https://github.com/kasual1/upmade/tree/main/libs/server#readme) covers other frameworks, providers, limits, and streaming. Any server that speaks the [chat protocol](../api-reference/chat-session.md#upmadechatrequest) works, in any language.
 
-:::warning
-Your server is an open door to your model account. Authenticate and rate-limit users, and choose the model and its limits on the server. Anyone can change what the browser sends, such as `instructions` and the tools.
-:::
-
 ## API Details
 
 For the full list of related APIs, see the following reference sections.
 
 - [Chat Session](../api-reference/chat-session.md)
-- [Editor: AI Chatbox](../api-reference/editor.md#ai-chatbox)
+- [AI Chatbox](../api-reference/editor.md#ai-chatbox)
 - [LLM Tools](../api-reference/agent.md#llm-tools)
-- [`@upmade/server`](https://github.com/kasual1/upmade/tree/main/libs/server#readme)
+- [Server](https://github.com/kasual1/upmade/tree/main/libs/server#readme)

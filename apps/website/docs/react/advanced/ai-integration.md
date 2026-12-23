@@ -39,7 +39,7 @@ export function ChatBoard() {
 }
 ```
 
-The chat box now sends its prompts to the session, shows its progress, and stops it with its stop button. The model can look at the canvas, create and change shapes, texts, strokes, and connectors, draw images, and pan and zoom the view. The editor shows a chip for every selected object, which tells it which objects a prompt is about.
+The chat box now sends its prompts to the session, shows its progress, and stops it with its stop button. The model can look at the canvas, create and change shapes, texts, strokes, and connectors, draw images, build widgets of HTML, CSS, and JavaScript, and pan and zoom the view. The editor shows a chip for every selected object, which tells it which objects a prompt is about.
 
 The "Add agent" button above the chat box (shown with `isChatBoxAddAgentVisible`) and the chat box's `@` menu offer three agents by default (pink, green, yellow). Picking one shows an agent chip in its colour before the other chips. A prompt sent with it adds that agent to the board unless it is there, flying out of the chat box, and runs as it in [`session.forAgent(agent)`](../api-reference/chat-session.md#foragent): a session with the same options but its own conversation, one per agent. Those prompts are not in `session.messages`, and the session's events don't report them: subscribe to the sessions that `agent-session` reports. The chat box shows their progress too, and its stop button stops them.
 
@@ -48,7 +48,6 @@ The "Add agent" button above the chat box (shown with `isChatBoxAddAgentVisible`
 | transport | Required. Sends one step to your server. Pass `{ url, headers }` to `createHttpTransport()`, for example to add an auth token. |
 | agent | The [agent](#working-as-an-agent) the model acts as. Without one, the model works as the user. |
 | instructions | Instructions sent with every request. |
-| canvasTools | `{ iframes: true }` lets the model build widgets of HTML, CSS, and JavaScript, and read, change, and use them later. |
 | tools | [Your own tools](#adding-your-own-tools), next to the canvas tools. |
 
 `session.messages` holds the conversation as plain JSON, which you can store and pass back in the `messages` option to continue later. See [Chat Session](../api-reference/chat-session.md) for all options, methods, and events.
@@ -135,10 +134,6 @@ const chat = createChatHandler<{ userId: string }>({
 ```
 
 The [package's README](https://github.com/kasual1/upmade/tree/main/libs/server#readme) has the snippets for the other frameworks, all options, the error statuses, and how to plug in another provider.
-
-:::warning
-Your server is an open door to your model account. Authenticate and rate-limit users, and choose the model, `maxTokens`, and your instructions on the server. If your app sends a fixed set of tools, refuse requests with other tool names in `onRequest`. On a public endpoint, set `limits.allowImageUrls` to `false`, so that the provider doesn't download URLs a client names.
-:::
 
 ### Streaming
 

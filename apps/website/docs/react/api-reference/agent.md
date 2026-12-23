@@ -456,7 +456,7 @@ tools(options?: UpmadeAgentToolsOptions): UpmadeAgentTool[]
 | maxTextLength | number | `2000` | Longest `text` that `create_shape`, `create_text`, or `type_text` may type. Longer input is rejected with `'invalid-input'`. |
 | instant | boolean | `false` | Skips all animation in the actions of these tools: the changes appear at once. Placed objects still play the theme's appear animation. |
 | images | `boolean \| { urls?: boolean }` | `true` | Offers `create_image`, which places images drawn as SVG markup by the model. `{ urls: true }` also loads images from URLs that the model chooses, fetched by the user's browser. |
-| iframes | boolean | `false` | Offers `create_iframe`, `read_iframe`, and `update_iframe`, which place, read, and change widgets of model-written code. |
+| iframes | boolean | `true` | Offers `create_iframe`, `read_iframe`, and `update_iframe`, which place, read, and change widgets of model-written code. |
 | viewport | boolean | `true` | Offers `set_viewport` and `fit_viewport`, which pan and zoom the local user's view. |
 
 | Tool | Runs | Input |

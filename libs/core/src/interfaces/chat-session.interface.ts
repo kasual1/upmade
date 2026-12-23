@@ -1,5 +1,5 @@
 import type { UpmadeAgent } from '../classes/agent/agent.class';
-import type { UpmadeAgentTool, UpmadeAgentToolCall, UpmadeAgentToolContext, UpmadeAgentToolSchema, UpmadeAgentToolsOptions, UpmadeCanvasSnapshot, UpmadeObserveOptions } from './agent.interface';
+import type { UpmadeAgentTool, UpmadeAgentToolCall, UpmadeAgentToolContext, UpmadeAgentToolSchema, UpmadeCanvasSnapshot, UpmadeObserveOptions } from './agent.interface';
 import type { UpmadeAgenticAction, UpmadeAgenticActionOptions, UpmadeAgenticActionResult } from './agentic-action.interface';
 import type { UpmadeChatBoxChip } from './chat-box.interface';
 import type { UpmadeChatSession } from '../classes/chat/chat-session.class';
@@ -199,14 +199,7 @@ export interface UpmadeChatSessionOptions {
    * the user: instantly, on the user's selection, and its changes undo like the user's own (one step per prompt).
    */
   agent?: UpmadeAgent;
-  /**
-   * Which optional canvas tools the model gets: `create_image` (on by default, SVG only; `{ urls: true }` also
-   * loads images from URLs), `create_iframe` with `read_iframe` and `update_iframe` (off by default; place, read and
-   * change widgets of model-written code) and
-   * `set_viewport` / `fit_viewport` (on by default; pan and zoom the local user's view).
-   */
-  canvasTools?: Pick<UpmadeAgentToolsOptions, 'images' | 'iframes' | 'viewport'>;
-  /** App-defined tools added to the canvas tools. Their names must not clash with them. */
+  /** App-defined tools added to the canvas tools, which the model always gets. Their names must not clash with them. */
   tools?: UpmadeChatTool[];
   /** Instructions sent with every request. */
   instructions?: string;

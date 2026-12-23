@@ -368,7 +368,7 @@ const chat = createChatHandler<{ userId: string }>({
 });
 ```
 
-To accept only known tools instead, list every tool your sessions send: which canvas tools those are depends on the session's options (e.g. `canvasTools: { iframes: true }`, or working as an agent), so log `request.tools.map(tool => tool.name)` for each kind of session first.
+To accept only known tools instead, list every tool your sessions send: which canvas tools those are depends on whether the model works as an agent, so log `request.tools.map(tool => tool.name)` for each kind of session first.
 
 Use `onUsage` to count tokens against a budget. Refused, blocked and stopped steps report what the provider counted until then. It may not be called: a step that fails or is stopped before the provider's first count reports nothing, and some providers (some OpenAI-compatible servers) don't report usage. To keep a budget anyway, reserve an estimate in `onRequest`, and settle the difference in `onUsage`. Each step sends the whole conversation again, so scale the estimate with the request's size:
 

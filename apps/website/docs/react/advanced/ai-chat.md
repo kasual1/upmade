@@ -46,7 +46,7 @@ Create the session once, for example in a lazy `useState` initializer, and pass 
 
 ## Configuring a Session
 
-Besides `transport`, the session takes options for every prompt: `instructions` for the model, the optional `canvasTools` and your own `tools` the model may use, and `maxSteps` (default `25`).
+Besides `transport`, the session takes options for every prompt: `instructions` for the model, your own `tools` the model may use, and `maxSteps` (default `25`).
 
 To continue a conversation after a reload, save `session.messages`, which is plain JSON, and pass it back as `messages`:
 
@@ -156,10 +156,6 @@ const chat = createChatHandler<{ userId: string }>({
 
 The [package's README](https://github.com/kasual1/upmade/tree/main/libs/server#readme) has the snippets for the other frameworks, all options, the error statuses, and how to plug in another provider.
 
-:::warning
-Your server is an open door to your model account. Authenticate and rate-limit users, and choose the model, `maxTokens`, and your instructions on the server. If your app sends a fixed set of tools, refuse requests with other tool names in `onRequest`. On a public endpoint, set `limits.allowImageUrls` to `false`, so that the provider doesn't download URLs a client names.
-:::
-
 ### Streaming
 
 `@upmade/server` streams [`UpmadeChatStreamEvent`](../api-reference/chat-session.md#upmadechatstreamevent)s as newline-delimited JSON. The session runs each tool call as soon as the model has written it, and shows widgets and images as placeholders while the model still writes them. Before the model's first event, errors are answered with a status, for example 429 for a busy model. While the model is quiet, the handler sends a blank line every 15 seconds, so that proxies keep the connection open. When the user stops the answer or leaves, the model call is stopped too.
@@ -184,9 +180,10 @@ Out of the box, the model gets the **canvas tools**. With them it can:
 - look at the canvas (`observe_canvas`) and at the elements inside an object (`inspect_elements`);
 - create shapes, texts, strokes, connectors, and images drawn as SVG;
 - move, resize, rotate, copy, group, order, restyle, and delete objects, and select them;
+- build [widgets](./generative-ui.md) of HTML, CSS, and JavaScript, and read and change them;
 - pan and zoom the user's view.
 
-The full list is under [LLM Tools](../api-reference/agent.md#tools). `canvasTools` turns the optional ones on or off, for example `{ iframes: true }` for [widgets](./generative-ui.md). All changes of one prompt are one step of the user's undo history.
+The full list is under [LLM Tools](../api-reference/agent.md#tools). All changes of one prompt are one step of the user's undo history.
 
 ## Adding Your Own Tools
 
@@ -238,4 +235,4 @@ For the full list of related APIs, see the following reference sections.
 - [Chat Session](../api-reference/chat-session.md)
 - [Editor: UI Elements](../api-reference/editor.md#ui-elements)
 - [Agent: LLM Tools](../api-reference/agent.md#llm-tools)
-- [`@upmade/server`](https://github.com/kasual1/upmade/tree/main/libs/server#readme)
+- [Server](https://github.com/kasual1/upmade/tree/main/libs/server#readme)

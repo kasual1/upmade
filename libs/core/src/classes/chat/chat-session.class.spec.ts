@@ -373,8 +373,6 @@ describe('UpmadeChatSession', () => {
       expect(() => clash.tools).toThrow('The chat tool "create_shape" clashes with a canvas tool.');
       const twice = new UpmadeChatSession({ tools: [appTool('lookup'), appTool('lookup')], transport: createScriptedTransport(['x']) });
       expect(() => twice.tools).toThrow('The chat tool "lookup" is defined twice.');
-      // A canvas tool that is off (create_iframe by default) leaves its name free.
-      expect(() => new UpmadeChatSession({ tools: [appTool('create_iframe')], transport: createScriptedTransport(['x']) }).tools).not.toThrow();
     });
 
     it('lets app tools act as the user: their objects undo with the rest of the prompt', async () => {
@@ -405,26 +403,22 @@ describe('UpmadeChatSession', () => {
       expect(map.allObjects()).toHaveLength(0);
     });
 
-    it('offers the optional canvas tools chosen with canvasTools, as the user and as an agent', () => {
+    it('offers images, widgets and the viewport tools, as the user and as an agent', () => {
+      const optional = ['create_image', 'create_iframe', 'read_iframe', 'update_iframe', 'set_viewport', 'fit_viewport'];
       const names = (session: UpmadeChatSession) => session.tools.map(tool => tool.name);
-      const plain = new UpmadeChatSession({ transport: createScriptedTransport(['x']) });
-      expect(names(plain)).toContain('create_image');
-      expect(names(plain)).not.toContain('create_iframe');
-
-      const user = new UpmadeChatSession({ transport: createScriptedTransport(['x']), canvasTools: { images: false, iframes: true } });
+      const user = new UpmadeChatSession({ transport: createScriptedTransport(['x']) });
+      expect(names(user)).toEqual(expect.arrayContaining(optional));
       user._attach(core);
-      expect(names(user)).toContain('create_iframe');
-      expect(names(user)).not.toContain('create_image');
+      expect(names(user)).toEqual(expect.arrayContaining(optional));
 
       const agent = core.agentManager.add(new UpmadeAgent({ id: 'claude', name: 'Claude' }));
-      const agentSession = new UpmadeChatSession({ agent, transport: createScriptedTransport(['x']), canvasTools: { iframes: true } });
-      expect(names(agentSession)).toEqual(expect.arrayContaining(['create_image', 'create_iframe']));
+      const agentSession = new UpmadeChatSession({ agent, transport: createScriptedTransport(['x']) });
+      expect(names(agentSession)).toEqual(expect.arrayContaining(optional));
 
-      expect(names(plain)).toEqual(expect.arrayContaining(['set_viewport', 'fit_viewport']));
-      expect(names(agentSession)).toEqual(expect.arrayContaining(['set_viewport', 'fit_viewport']));
-      const noViewport = new UpmadeChatSession({ agent, transport: createScriptedTransport(['x']), canvasTools: { viewport: false } });
-      expect(names(noViewport)).not.toContain('set_viewport');
-      expect(names(noViewport)).not.toContain('fit_viewport');
+      // Images from URLs the model chooses stay off: the user's browser would request them.
+      for (const session of [user, agentSession]) {
+        expect(session.tools.find(tool => tool.name === 'create_image')!.inputSchema.properties).not.toHaveProperty('url');
+      }
     });
 
     it('fails app tools that act while the session is not bound to an editor', async () => {
@@ -1077,7 +1071,6 @@ describe('UpmadeChatSession', () => {
       it('shows a loading placeholder once position and size are written, and fills it in', async () => {
         const rest = gate();
         const session = new UpmadeChatSession({
-          canvasTools: { iframes: true },
           transport: streams(async function* () {
             yield* writeWidget('w1', widget(), rest.promise);
             yield { type: 'finish', stopReason: 'tool-calls' };
@@ -1135,7 +1128,7 @@ describe('UpmadeChatSession', () => {
         ];
         for (const scenario of scenarios) {
           const rest = gate();
-          const session = new UpmadeChatSession({ canvasTools: { iframes: true }, transport: streams(signal => scenario.stream(signal, rest.promise)) });
+          const session = new UpmadeChatSession({ transport: streams(signal => scenario.stream(signal, rest.promise)) });
           session._attach(core);
           const running = session.send('A counter');
           await until(() => iframes().length === 1);
@@ -1154,7 +1147,6 @@ describe('UpmadeChatSession', () => {
         const first = gate();
         const second = gate();
         const session = new UpmadeChatSession({
-          canvasTools: { iframes: true },
           transport: streams(async function* () {
             yield* writeWidget('w1', widget(0), first.promise);
             yield* writeWidget('w2', widget(400), second.promise);
@@ -1268,7 +1260,6 @@ describe('UpmadeChatSession', () => {
 
       it('runs the calls of a message event in the order they started, so a begun call never waits for a later one', async () => {
         const session = new UpmadeChatSession({
-          canvasTools: { iframes: true },
           transport: streams(async function* () {
             yield* writeWidget('w1', widget(), Promise.resolve(), false);
             yield {
@@ -1372,7 +1363,6 @@ describe('UpmadeChatSession', () => {
         const log: string[] = [];
         const input = { ...widget(), html: `<p>${'x'.repeat(6000)}</p>` };
         const session = new UpmadeChatSession({
-          canvasTools: { iframes: true },
           tools: [holdTool(release.promise, log)],
           transport: streams(async function* () {
             yield { type: 'part', part: { type: 'tool-call', id: 'h', name: 'hold', input: {} } };
@@ -1403,7 +1393,6 @@ describe('UpmadeChatSession', () => {
         const rest = gate();
         const session = new UpmadeChatSession({
           agent,
-          canvasTools: { iframes: true },
           transport: streams(async function* () {
             yield* writeWidget('w1', widget(), rest.promise);
             yield { type: 'finish' };
@@ -1815,7 +1804,6 @@ describe('UpmadeChatSession', () => {
         instant: true,
         thinkingStatus: false,
         eagerToolCalls: false,
-        canvasTools: { images: false },
         tools: [placeBoxTool({})],
         messages: [{ role: 'user', parts: [{ type: 'text', text: 'Earlier' }] }],
         transport: (request, transportOptions) => {

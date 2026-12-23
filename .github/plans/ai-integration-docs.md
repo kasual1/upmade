@@ -51,7 +51,7 @@ The basics: connecting an LLM to the editor with a chat session, then connecting
    - keep `### Streaming` and `### Servers in Other Languages`, moved over from the old page.
 4. **Session Options**: `instructions`, `messages` (saving and continuing a conversation), and the chips of
    selected objects (`chatContext`).
-5. **Default Tools**: what the model can do out of the box (the canvas tools), and `canvasTools`.
+5. **Default Tools**: what the model can do out of the box (the canvas tools).
 6. **Adding Your Own Tools**: moved over from the old page.
 7. **Testing Without a Model**: `createScriptedTransport()`, with a fixed script and a pointer to the demo's script.
 8. **API Details**: links to Chat Session, Editor and `@upmade/server`.
@@ -79,7 +79,7 @@ Who works on the canvas, and how many at once.
 The model builds widgets (iframe objects), then reads and uses them.
 
 1. **Overview**: what a widget is, and why it runs in a sandbox.
-2. **Turning It On**: `canvasTools: { iframes: true }` and the tools this adds. Possibly a small mocked demo in the
+2. **The Widget Tools**: `create_iframe`, `read_iframe`, and `update_iframe`, which every session offers. Possibly a small mocked demo in the
    style of the other two, prefilled with e.g. "Build a counter widget".
 3. **How the Model Builds a Widget**: streaming placeholder, then the finished HTML/CSS/JS; updating a widget later.
 4. **Users and Agents Using Widgets**: `interactWithElement`, and element chips (picking elements inside a widget for

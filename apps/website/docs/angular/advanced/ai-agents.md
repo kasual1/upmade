@@ -12,19 +12,9 @@ import MockedLlmNotice from '@site/src/components/MockedLlmNotice';
 
 ## Overview
 
-An agent is a participant on the board with its own name, color, cursor, selection, and undo history. Users watch it work and keep working beside it, and it leaves alone whatever they have selected.
+An agent is a participant on the board with its own name, color, and cursor. Users can watch it work and keep working beside it: an agent leaves the objects they have selected alone and has an undo history of its own.
 
-A model drives an agent through a [chat session](./ai-chat.md), or your code drives it directly.
-
-```mermaid
-flowchart LR
-  chat[Chat box] --> session[Chat session]
-  session -->|tool calls| agent[Agent]
-  code[Your code] -->|actions| agent
-  agent -->|cursor and changes| canvas[Canvas]
-```
-
-Each section below shows one thing you can do with agents.
+Agents are usually driven by a model through a [chat session](./ai-chat.md), but you can also [drive them from code](#driving-agents-from-code).
 
 ## Letting the Model Work as an Agent
 
@@ -114,6 +104,6 @@ For the full list of related APIs, see the following reference sections.
 
 - [Agent](../api-reference/agent.md)
 - [Chat Session](../api-reference/chat-session.md)
-- [Editor: AI Chatbox](../api-reference/editor.md#ai-chatbox)
+- [AI Chatbox](../api-reference/editor.md#ai-chatbox)
 - [Editor: Agents](../api-reference/editor.md#agents)
 - [Theming: Global](../api-reference/theming.md#global)

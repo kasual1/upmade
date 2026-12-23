@@ -43,7 +43,6 @@ export default function setupDevChat() {
   const session = new UpmadeChatSession({
     transport: createGeminiTransport({ apiKey, model, fallbackModels, serverInstructions: SERVER_INSTRUCTIONS, log: params.get('log') !== '0' }),
     instructions: INSTRUCTIONS,
-    canvasTools: { iframes: true },
     instant: params.has('instant'),
   });
   // Logs the main session and the sessions of the chat box's agent chip (forAgent), which have their own events.

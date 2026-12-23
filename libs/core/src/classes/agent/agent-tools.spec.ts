@@ -167,14 +167,14 @@ describe('agent tools', () => {
     const placed = () => agent.perform.mock.calls[0][0].object;
     const SVG = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"><circle cx="5" cy="5" r="4"/></svg>';
 
-    it('offers create_image (SVG only) by default and create_iframe only when asked', () => {
+    it('offers create_image (SVG only) and create_iframe by default', () => {
       expect(names()).toContain('create_image');
-      expect(names()).not.toContain('create_iframe');
+      expect(names()).toContain('create_iframe');
       expect((tool(agent, 'create_image').inputSchema.properties as any).url).toBeUndefined();
       expect((tool(agent, 'create_image', { images: { urls: true } }).inputSchema.properties as any).url).toBeDefined();
       expect(names({ images: false })).not.toContain('create_image');
-      expect(names({ iframes: true })).toContain('create_iframe');
-      expect(names({ iframes: true, only: ['create_iframe'], prefix: 'k_' })).toEqual(['k_create_iframe']);
+      expect(names({ iframes: false })).not.toContain('create_iframe');
+      expect(names({ only: ['create_iframe'], prefix: 'k_' })).toEqual(['k_create_iframe']);
     });
 
     it('places SVG markup as an image with the addObject action', async () => {

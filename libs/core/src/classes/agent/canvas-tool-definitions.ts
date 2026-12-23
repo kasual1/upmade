@@ -198,6 +198,11 @@ function actionTools(): UpmadeCanvasToolDefinition[] {
 /** SVG markup: an `<svg>` root, optionally after an XML declaration, a doctype or comments. */
 const SVG_MARKUP = /^(<\?xml[^>]*>\s*)?(<!DOCTYPE[^>]*>\s*)?(<!--[\s\S]*?-->\s*)*<svg[\s>]/i;
 
+function iframeToolsEnabled(options: UpmadeCanvasToolEnv['options']): boolean {
+  // `null` counts as absent (the default), as in `images`.
+  return options.iframes ?? true;
+}
+
 function imageUrlsAllowed(env: UpmadeCanvasToolEnv): boolean {
   // `null` counts as absent (the default), as in `enabled`.
   const images = env.options.images ?? true;
@@ -284,7 +289,7 @@ export const createImageTool = defineCanvasTool<Partial<UpmadeCreateImageToolInp
 /** Builds an iframe of model-written code (see `createModelIframe`) and places it with the addObject action. */
 export const createIframeTool = defineCanvasTool<Partial<UpmadeCreateIframeToolInput>, UpmadeIframeObject>({
   name: CREATE_IFRAME_TOOL_NAME,
-  enabled: options => !!options.iframes,
+  enabled: iframeToolsEnabled,
   description: CREATE_IFRAME_TOOL_DESCRIPTION,
   inputSchema: CREATE_IFRAME_TOOL_SCHEMA,
   example: { name: 'Counter', html: '<button>+</button>', script: 'let n = 0;', x: 0, y: 0, width: 200, height: 100 },
@@ -391,7 +396,7 @@ function applyCodeEdits(code: { html: string; css: string; script: string }, edi
 /** Reads the code of a widget placed by create_iframe. */
 export const readIframeTool = defineCanvasTool<{ objectId: string }>({
   name: READ_IFRAME_TOOL_NAME,
-  enabled: options => !!options.iframes,
+  enabled: iframeToolsEnabled,
   description: READ_IFRAME_TOOL_DESCRIPTION,
   inputSchema: READ_IFRAME_TOOL_SCHEMA,
   removedFirst: true,
@@ -421,7 +426,7 @@ export const readIframeTool = defineCanvasTool<{ objectId: string }>({
 /** Changes the code or name of a widget placed by create_iframe, with the updateIframe action. */
 export const updateIframeTool = defineCanvasTool<UpmadeUpdateIframeToolInput>({
   name: UPDATE_IFRAME_TOOL_NAME,
-  enabled: options => !!options.iframes,
+  enabled: iframeToolsEnabled,
   description: UPDATE_IFRAME_TOOL_DESCRIPTION,
   inputSchema: UPDATE_IFRAME_TOOL_SCHEMA,
   example: { objectId: 'a', name: 'Counter', css: 'button { color: red; }', edits: [{ part: 'html', find: '+', replace: 'Add' }] },

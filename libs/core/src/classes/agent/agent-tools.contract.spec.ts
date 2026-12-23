@@ -32,8 +32,8 @@ const OPTION_SETS: [string, UpmadeAgentToolsOptions][] = [
   ['default', {}],
   ['no images', { images: false }],
   ['image urls', { images: { urls: true } }],
-  ['iframes', { iframes: true }],
-  ['prefix', { prefix: 'k_', iframes: true }],
+  ['no iframes', { iframes: false }],
+  ['prefix', { prefix: 'k_' }],
   ['only, prefixed and plain', { prefix: 'k_', only: ['k_observe_canvas', 'create_shape', 'undo', 'create_image'] }],
 ];
 

@@ -139,7 +139,6 @@ export class AiIntegrationInstructionsComponent {
   private createSession(name: DesignSystemName, messages: readonly UpmadeChatMessage[] = []): UpmadeChatSession {
     return new UpmadeChatSession({
       transport: this.transport,
-      canvasTools: { iframes: true },
       instructions: DESIGN_SYSTEMS[name],
       messages: [...messages],
     });

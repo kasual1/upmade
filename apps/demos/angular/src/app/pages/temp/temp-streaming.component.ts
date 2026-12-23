@@ -73,6 +73,5 @@ export class TempStreamingComponent {
   readonly session = new UpmadeChatSession({
     transport: llmStreamTransport,
     instructions: INSTRUCTIONS,
-    canvasTools: { iframes: true },
   });
 }

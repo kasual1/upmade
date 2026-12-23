@@ -51,5 +51,5 @@ export class TempCommandModeComponent {
   };
   readonly objectTitlebar = UPMADE_DEFAULT_OBJECT_TITLEBAR;
 
-  readonly session = new UpmadeChatSession({ transport: llmTransport, instructions: INSTRUCTIONS, canvasTools: { iframes: true } });
+  readonly session = new UpmadeChatSession({ transport: llmTransport, instructions: INSTRUCTIONS });
 }

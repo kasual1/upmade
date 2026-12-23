@@ -155,7 +155,6 @@ export class Editor {
           credentials: 'same-origin',
         }),
         instructions: CHAT_INSTRUCTIONS,
-        canvasTools: { iframes: true },
       });
     }
   }
