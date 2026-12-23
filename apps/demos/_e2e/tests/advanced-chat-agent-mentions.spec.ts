@@ -147,19 +147,19 @@ test.describe('Chat mentions', () => {
     const editorPage = await openModesPage(page);
 
     await editorPage.typeInChat('Make @');
-    await expect(editorPage.chatMentionOptions).toHaveText(['Shape', 'Shape', 'Shape']);
-    await expect(editorPage.activeChatMentionOption).toHaveText('Shape');
+    await expect(editorPage.chatMentionOptions).toHaveText(['Square', 'Circle', 'Triangle']);
+    await expect(editorPage.activeChatMentionOption).toHaveText('Square');
     await expect(editorPage.chatInput).toHaveAttribute('aria-expanded', 'true');
 
     await editorPage.chatInput.press('Enter');
-    await expect(editorPage.chatInput).toHaveValue('Make @Shape ');
+    await expect(editorPage.chatInput).toHaveValue('Make @Square ');
     await expect(editorPage.chatMentionOptions).toHaveCount(0);
     await expect(editorPage.chatChips).toHaveCount(1);
-    await expect(editorPage.chatChips).toContainText('Shape');
+    await expect(editorPage.chatChips).toContainText('Square');
 
     // The first Backspace takes the space after the mention; the next one takes the whole mention, and its chip with it.
     await editorPage.chatInput.press('Backspace');
-    await expect(editorPage.chatInput).toHaveValue('Make @Shape');
+    await expect(editorPage.chatInput).toHaveValue('Make @Square');
     await expect(editorPage.chatChips).toHaveCount(1);
     await editorPage.chatInput.press('Backspace');
     await expect(editorPage.chatInput).toHaveValue('Make ');
@@ -173,7 +173,7 @@ test.describe('Chat mentions', () => {
     await expect(editorPage.chatAgent).toHaveText('Green');
 
     await editorPage.typeInChat('@');
-    await expect(editorPage.chatMentionOptions).toHaveText(['Pink', 'Green', 'Shape', 'Shape', 'Shape']);
+    await expect(editorPage.chatMentionOptions).toHaveText(['Pink', 'Green', 'Square', 'Circle', 'Triangle']);
     await editorPage.chatInput.pressSequentially('pi');
     await expect(editorPage.chatMentionOptions).toHaveText(['Pink']);
     await editorPage.chatInput.press('Enter');
@@ -187,27 +187,27 @@ test.describe('Chat mentions', () => {
   test('a query filters the menu, a query without matches shows a notice, and an @ inside a word is no mention', async ({ page }) => {
     const editorPage = await openModesPage(page);
 
-    await editorPage.typeInChat('@sh');
-    await expect(editorPage.chatMentionOptions).toHaveText(['Shape', 'Shape', 'Shape']);
+    await editorPage.typeInChat('@ci');
+    await expect(editorPage.chatMentionOptions).toHaveText(['Circle']);
     await editorPage.chatInput.pressSequentially('xyz');
     await expect(editorPage.chatMentionOptions).toHaveText(['No matches']);
 
     // An @ inside a word, as in an e-mail address, is no mention.
     await editorPage.chatInput.fill('');
-    await editorPage.typeInChat('me@sh');
+    await editorPage.typeInChat('me@ci');
     await expect(editorPage.chatMentionOptions).toHaveCount(0);
   });
 
   test('Escape closes only the menu; the box keeps focus and the text', async ({ page }) => {
     const editorPage = await openModesPage(page);
 
-    await editorPage.typeInChat('@sh');
-    await expect(editorPage.chatMentionOptions).toHaveCount(3);
+    await editorPage.typeInChat('@sq');
+    await expect(editorPage.chatMentionOptions).toHaveCount(1);
     await editorPage.chatInput.press('Escape');
 
     await expect(editorPage.chatMentionOptions).toHaveCount(0);
     await expect(editorPage.chatInput).toBeFocused();
-    await expect(editorPage.chatInput).toHaveValue('@sh');
+    await expect(editorPage.chatInput).toHaveValue('@sq');
     await expect(editorPage.chatChips).toHaveCount(0);
   });
 
@@ -240,6 +240,6 @@ test.describe('Chat mentions', () => {
     const first = await editorPage.chatMentionOptions.first().boundingBox();
     expect(editor && first).toBeTruthy();
     expect(first!.y).toBeGreaterThanOrEqual(Math.max(0, editor!.y));
-    await expect(editorPage.activeChatMentionOption).toHaveText('Shape');
+    await expect(editorPage.activeChatMentionOption).toHaveText('Square');
   });
 });
