@@ -60,7 +60,6 @@ import { AgentsAssistantComponent } from './pages/advanced/agents/agents-assista
 import { AgentsChatBoxComponent } from './pages/advanced/agents/agents-chat-box.component';
 import { AgentsCustomComponent } from './pages/advanced/agents/agents-custom.component';
 import { AgentsCursorLabelComponent } from './pages/advanced/agents/agents-cursor-label.component';
-import { AgentsSharingComponent } from './pages/advanced/agents/agents-sharing.component';
 import { ChatSessionsModesComponent } from './pages/advanced/chat-sessions/chat-sessions-modes.component';
 import { AiIntegrationChatComponent } from './pages/advanced/ai-integration/ai-integration-chat.component';
 import { AiIntegrationAgentsComponent } from './pages/advanced/ai-integration/ai-integration-agents.component';
@@ -228,7 +227,6 @@ export const routes: Routes = [
           { path: 'chat-box', component: AgentsChatBoxComponent },
           { path: 'custom', component: AgentsCustomComponent },
           { path: 'cursor-label', component: AgentsCursorLabelComponent },
-          { path: 'sharing', component: AgentsSharingComponent },
         ],
       },
       {

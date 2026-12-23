@@ -2,7 +2,7 @@
 sidebar_label: Agents
 displayed_sidebar: tutorialSidebar
 title: "Agents | Upmade for Vue"
-description: "Put AI agents on the board: let a model work through an agent's cursor, let users add agents from the chat box, brand their cursor labels, script agents without a model, and share them with collaborators."
+description: "Put AI agents on the board: let a model work through an agent's cursor, let users add agents from the chat box, brand their cursor labels, and script agents without a model."
 ---
 
 import LiveDemo from '@site/src/components/LiveDemo';
@@ -82,20 +82,6 @@ In the demo below, press "Run Script" and watch each step on the agent's label. 
   repoUrl="https://github.com/kasual1/upmade/tree/main/apps/demos/vue"
   demoPath="/advanced/agents/actions"
   repoFiles={['src/pages/advanced/agents/AgentsActionsPage.vue']}
-/>
-
-## Sharing Agents with Collaborators
-
-When the editor shares presence through its [sync provider](./collaboration.md), such as [`BroadcastSyncProvider.with({ awareness: true })`](../api-reference/providers.md#broadcast-provider) between tabs, collaborators see this editor's agents at work: their cursors, labels, and selections. Their own agents keep off the objects yours are working on. Set an agent's `broadcast` to `false` to keep it to this editor; its changes still sync.
-
-In the demo below, open this page in a second tab and send the prompt in one of them: the other tab shows the Assistant drawing. Then, in the tab you sent from, uncheck "Share my agent" and send another prompt: the new boxes still arrive in the other tab, but the Assistant's cursor no longer does.
-
-<MockedLlmNotice />
-
-<LiveDemo
-  repoUrl="https://github.com/kasual1/upmade/tree/main/apps/demos/vue"
-  demoPath="/advanced/agents/sharing"
-  repoFiles={['src/pages/advanced/agents/AgentsSharingPage.vue', 'src/pages/advanced/ai-integration/canvas-tools-script.ts']}
 />
 
 ## API Details

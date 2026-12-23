@@ -19,7 +19,6 @@ import { AgentsAssistantPage } from "./pages/advanced/agents/AgentsAssistantPage
 import { AgentsChatBoxPage } from "./pages/advanced/agents/AgentsChatBoxPage";
 import { AgentsCustomPage } from "./pages/advanced/agents/AgentsCustomPage";
 import { AgentsCursorLabelPage } from "./pages/advanced/agents/AgentsCursorLabelPage";
-import { AgentsSharingPage } from "./pages/advanced/agents/AgentsSharingPage";
 import { AiIntegrationCanvasToolsPage } from "./pages/advanced/ai-integration/AiIntegrationCanvasToolsPage";
 import { AiIntegrationCustomToolPage } from "./pages/advanced/ai-integration/AiIntegrationCustomToolPage";
 import { AiIntegrationChipsPage } from "./pages/advanced/ai-integration/AiIntegrationChipsPage";
@@ -170,7 +169,6 @@ export const demoRoutes: readonly DemoRoute[] = [
   { path: "/advanced/agents/chat-box", title: "Agents from the Chat Box", category: "Advanced", context: "Agentic Cursors", component: AgentsChatBoxPage },
   { path: "/advanced/agents/custom", title: "Your Own Agents", category: "Advanced", context: "Agentic Cursors", component: AgentsCustomPage },
   { path: "/advanced/agents/cursor-label", title: "Cursor Label", category: "Advanced", context: "Agentic Cursors", component: AgentsCursorLabelPage },
-  { path: "/advanced/agents/sharing", title: "Shared Agents", category: "Advanced", context: "Agentic Cursors", component: AgentsSharingPage },
   { path: "/advanced/chat-sessions/modes", title: "Chat Session Modes", category: "Advanced", context: "Chat Sessions", component: ChatSessionsModesPage },
   { path: "/advanced/ai-integration/chat", title: "Connect an LLM", category: "Advanced", context: "AI Integration", component: AiIntegrationChatPage },
   { path: "/advanced/ai-integration/canvas-tools", title: "Canvas Tools", category: "Advanced", context: "AI Integration", component: AiIntegrationCanvasToolsPage },

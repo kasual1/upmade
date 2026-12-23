@@ -1071,7 +1071,7 @@ An agent "Add agent" offers, set with the `chatBoxAgentItems` prop. The default,
 
 ## Agents
 
-Agents are participants on the canvas that are driven by code, for example an AI assistant. Each agent is a [`UpmadeAgent`](./agent.md) with its own cursor, actions, and undo history. See [Agents](../advanced/ai-agents.md) for a guide. When the editor shares presence, collaborators see its agents, and it shows theirs; see [Sharing Agents with Collaborators](../advanced/ai-agents.md#sharing-agents-with-collaborators).
+Agents are participants on the canvas that are driven by code, for example an AI assistant. Each agent is a [`UpmadeAgent`](./agent.md) with its own cursor, actions, and undo history. See [Agents](../advanced/ai-agents.md) for a guide. When the editor shares presence, collaborators see its agents, and it shows theirs; see [Presence](./agent.md#presence).
 
 ### Props
 

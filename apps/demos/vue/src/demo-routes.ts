@@ -460,13 +460,6 @@ export const demoRoutes = [
     component: () => import('./pages/advanced/agents/AgentsCursorLabelPage.vue'),
   },
   {
-    path: '/advanced/agents/sharing',
-    title: 'Shared Agents',
-    category: 'advanced',
-    context: 'Agentic Cursors',
-    component: () => import('./pages/advanced/agents/AgentsSharingPage.vue'),
-  },
-  {
     path: '/advanced/chat-sessions/modes',
     title: 'Chat Session Modes',
     category: 'advanced',
