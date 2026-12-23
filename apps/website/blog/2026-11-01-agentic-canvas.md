@@ -90,7 +90,7 @@ Now the chatbox is hooked up to the server and can interact with all tools on th
 
 ### Generative UI
 
-While the setup above gives you a pretty cool way to interact with Upmade already, it gets even more powerful if you enable the LLM to generate arbitrary UI components on the canvas. In order to do so, just set `canvasTools: { iframes: true }` when configuring the `UpmadeChatSession`.
+While the setup above gives you a pretty cool way to interact with Upmade already, it gets even more powerful when the LLM generates arbitrary UI components on the canvas. The tools for this are part of every `UpmadeChatSession`, so there is nothing to configure.
 
 As you now type: "Please generate a modern looking recording widget that helps me to record my new Jazz album called: 'Full Control'", you should get a similar output to the one depicted below.
 
@@ -108,7 +108,7 @@ When the user asks for something interactive, build it as a widget with create_i
 - To change an existing widget, read its code first and update it instead of creating a new one.
 `;
 ```
- You can pass those rules when creating the `UpmadeChatSession` by setting `system: SYSTEM_PROMPT` in the constructors config. While those rules are obviously very general and fitted to the use case, this is a great first step to make the results more consistent and tune generated UI components more to your liking.
+ You can pass those rules when creating the `UpmadeChatSession` by setting `instructions: SYSTEM_PROMPT` in the constructors config. While those rules are obviously very general and fitted to the use case, this is a great first step to make the results more consistent and tune generated UI components more to your liking.
 
 ### Agentic Work
 
@@ -121,8 +121,7 @@ In order to unlock the so called "agent mode" you only have to configure an `Upm
     () =>
       new UpmadeChatSession({
         transport: chatTransport,
-        system: SYSTEM_PROMPT,
-        canvasTools: { iframes: true },
+        instructions: SYSTEM_PROMPT,
         agent: new UpmadeAgent({ name: "Assistant", color: "#663399" }),
       }),
   );

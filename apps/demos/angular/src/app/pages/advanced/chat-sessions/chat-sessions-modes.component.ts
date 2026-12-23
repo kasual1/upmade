@@ -14,7 +14,7 @@ import { createDemoTransport, SLOW_PHRASE } from './chat-session-script';
 
 type Mode = 'user' | 'agent';
 
-const SYSTEM = 'You draw on a whiteboard. Keep answers short.';
+const INSTRUCTIONS = 'You draw on a whiteboard. Keep answers short.';
 
 /** One line of the transcript: who wrote it and what. */
 function describe(message: UpmadeChatMessage): string {
@@ -52,6 +52,7 @@ function describe(message: UpmadeChatMessage): string {
           [workspaces]="workspaces()"
           [user]="user"
           [isChatBoxVisible]="true"
+          [isChatBoxAddAgentVisible]="true"
           [chatSession]="session()"
           [isMoreMenuVisible]="false"
           [isWorkspaceManagerVisible]="false"
@@ -111,8 +112,8 @@ export class ChatSessionsModesComponent implements OnDestroy {
     const transport = createDemoTransport();
     const agent = new UpmadeAgent({ id: 'assistant', name: 'Assistant', color: '#7C3AED' });
     return {
-      user: new UpmadeChatSession({ transport, system: SYSTEM }),
-      agent: new UpmadeChatSession({ transport, system: SYSTEM, agent }),
+      user: new UpmadeChatSession({ transport, instructions: INSTRUCTIONS }),
+      agent: new UpmadeChatSession({ transport, instructions: INSTRUCTIONS, agent }),
     };
   })();
 

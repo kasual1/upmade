@@ -224,7 +224,7 @@ const models: UpmadeChatModel[] = [
 
 const chat: UpmadeChatHandler<{ userId: string }> = createChatHandler<{ userId: string }>({
   model: models[0],
-  system: 'Keep answers short.',
+  instructions: 'Keep answers short.',
   limits: { maxBodyBytes: 512_000, maxMessages: 120, maxTools: 40, allowImageUrls: false },
   stream: { commitAfterMs: 45_000, heartbeatMs: 0 },
   onRequest(request, { userId }) {

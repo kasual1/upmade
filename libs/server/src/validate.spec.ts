@@ -24,8 +24,7 @@ describe('validateChatRequest', () => {
     expect(
       validateChatRequest(
         chatRequest({
-          system: undefined,
-          context: { documentId: 'doc-1' },
+          instructions: undefined,
           messages: [
             {
               role: 'user',
@@ -105,17 +104,10 @@ describe('validateChatRequest', () => {
       'The request has an invalid tool.',
     ],
     [
-      'system instructions that are not text',
-      { ...chatRequest(), system: ['a'] },
-      'The system instructions must be text.',
+      'instructions that are not text',
+      { ...chatRequest(), instructions: ['a'] },
+      'The instructions must be text.',
     ],
-    [
-      'a context that is not an object',
-      { ...chatRequest(), context: 'doc-1' },
-      'The request context must be an object.',
-    ],
-    ['a context that is an array', { ...chatRequest(), context: [] }, 'The request context must be an object.'],
-    ['a null context', { ...chatRequest(), context: null }, 'The request context must be an object.'],
   ])('rejects %s', (_name, body, message) => {
     expect(validateChatRequest(body)).toBe(message);
   });

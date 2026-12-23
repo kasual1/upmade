@@ -50,6 +50,12 @@
   stroke-linejoin: round;
 }
 
+/* A selected line shows the selection along itself, not around its box. */
+.agentic-selection.is-line {
+  fill: none;
+  stroke-linecap: round;
+}
+
 /* Rotation handle of an agent's selection, drawn like the engine's: a stem from the top edge and a round knob. */
 .agentic-rotation-handle-stem {
   stroke: var(--agentic-cursor-color);

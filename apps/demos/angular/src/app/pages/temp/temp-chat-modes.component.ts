@@ -14,7 +14,7 @@ import { mockTransport } from './mock-chat-server';
 
 type Mode = 'command' | 'agent';
 
-const SYSTEM = 'You draw on a whiteboard. Look at the canvas before you change it. Keep answers short.';
+const INSTRUCTIONS = 'You draw on a whiteboard. Look at the canvas before you change it. Keep answers short.';
 
 @Component({
   selector: 'app-temp-chat-modes',
@@ -89,10 +89,10 @@ export class TempChatModesComponent {
 
   // One session per mode, created once; the toggle binds the other one.
   readonly sessions: Record<Mode, UpmadeChatSession> = {
-    command: new UpmadeChatSession({ transport: mockTransport, system: SYSTEM }),
+    command: new UpmadeChatSession({ transport: mockTransport, instructions: INSTRUCTIONS }),
     agent: new UpmadeChatSession({
       transport: mockTransport,
-      system: SYSTEM,
+      instructions: INSTRUCTIONS,
       agent: new UpmadeAgent({ id: 'assistant', name: 'Assistant', color: '#7C3AED' }),
     }),
   };

@@ -147,7 +147,7 @@ async function* streamAnthropic(provider: Provider, apiKey: string, request: Upm
       stream: true,
       // Every step of the tool loop sends the whole conversation again: the part that was sent before is cached.
       cache_control: { type: "ephemeral" },
-      system: request.system,
+      system: request.instructions,
       // A safety net: tool input that was cut off goes back as {}, which can invalidate the thinking after it.
       // That thinking is dropped instead of failing the conversation.
       thinking: { type: "adaptive", block_binding: { prefix_mismatch_behavior: "drop_block" } },
@@ -289,7 +289,7 @@ async function* streamOpenAi(provider: Provider, apiKey: string, request: Upmade
       model: provider.model,
       stream: true,
       // Reasoning models take their instructions as developer messages.
-      messages: [...(request.system ? [{ role: "developer", content: request.system }] : []), ...toOpenAiMessages(request.messages)],
+      messages: [...(request.instructions ? [{ role: "developer", content: request.instructions }] : []), ...toOpenAiMessages(request.messages)],
       tools: request.tools.map((tool) => ({ type: "function", function: { name: tool.name, description: tool.description, parameters: tool.inputSchema } })),
     },
   });
@@ -406,7 +406,7 @@ async function* streamGemini(provider: Provider, apiKey: string, request: Upmade
   const response = await post(provider, url, signal, {
     headers: { "x-goog-api-key": apiKey },
     body: {
-      ...(request.system ? { systemInstruction: { parts: [{ text: request.system }] } } : {}),
+      ...(request.instructions ? { systemInstruction: { parts: [{ text: request.instructions }] } } : {}),
       contents: toGeminiContents(request.messages),
       tools: [{ functionDeclarations: request.tools.map((tool) => ({ name: tool.name, description: tool.description, parametersJsonSchema: tool.inputSchema })) }],
     },

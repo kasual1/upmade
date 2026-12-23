@@ -1,5 +1,5 @@
 import type { UpmadeAgent } from '../classes/agent/agent.class';
-import type { UpmadeAgentTool, UpmadeAgentToolCall, UpmadeAgentToolContext, UpmadeAgentToolSchema, UpmadeAgentToolsOptions, UpmadeCanvasSnapshot, UpmadeObserveOptions } from './agent.interface';
+import type { UpmadeAgentTool, UpmadeAgentToolCall, UpmadeAgentToolContext, UpmadeAgentToolSchema, UpmadeCanvasSnapshot, UpmadeObserveOptions } from './agent.interface';
 import type { UpmadeAgenticAction, UpmadeAgenticActionOptions, UpmadeAgenticActionResult } from './agentic-action.interface';
 import type { UpmadeChatBoxChip } from './chat-box.interface';
 import type { UpmadeChatSession } from '../classes/chat/chat-session.class';
@@ -78,14 +78,12 @@ export interface UpmadeChatToolDefinition {
 export interface UpmadeChatRequest {
   version: typeof UPMADE_CHAT_PROTOCOL_VERSION;
   /** Instructions for the model; your server decides how to use them (and should add its own). */
-  system?: string;
+  instructions?: string;
   /** The whole conversation so far. */
   messages: UpmadeChatMessage[];
   tools: UpmadeChatToolDefinition[];
   /** Whether the tools act as an agent with its own cursor or as the user. */
   mode: 'agent' | 'user';
-  /** App data from the `context` option, e.g. a document or user ID. */
-  context?: Record<string, unknown>;
 }
 
 /** Why the model stopped. */
@@ -201,19 +199,10 @@ export interface UpmadeChatSessionOptions {
    * the user: instantly, on the user's selection, and its changes undo like the user's own (one step per prompt).
    */
   agent?: UpmadeAgent;
-  /**
-   * Which optional canvas tools the model gets: `create_image` (on by default, SVG only; `{ urls: true }` also
-   * loads images from URLs), `create_iframe` with `read_iframe` and `update_iframe` (off by default; place, read and
-   * change widgets of model-written code) and
-   * `set_viewport` / `fit_viewport` (on by default; pan and zoom the local user's view).
-   */
-  canvasTools?: Pick<UpmadeAgentToolsOptions, 'images' | 'iframes' | 'viewport'>;
-  /** App-defined tools added to the canvas tools. Their names must not clash with them. */
+  /** App-defined tools added to the canvas tools, which the model always gets. Their names must not clash with them. */
   tools?: UpmadeChatTool[];
   /** Instructions sent with every request. */
-  system?: string;
-  /** App data sent with every request, or a function returning it (called per request). */
-  context?: Record<string, unknown> | (() => Record<string, unknown> | undefined);
+  instructions?: string;
   /** Most model steps per prompt. Defaults to 25. */
   maxSteps?: number;
   /** A conversation to continue, e.g. restored from storage. Tool calls without a result get one. */
@@ -244,8 +233,9 @@ export type UpmadeChatInput =
 export interface UpmadeChatSendResult {
   /**
    * `'completed'`: the model answered without more tool calls. `'stopped'`: `stop()` was called. `'step-limit'`:
-   * `maxSteps` was reached. `'error'`: the transport or a tool threw (see `error`). `'busy'`: this session, its
-   * agent or (working as the user) another session of the editor was already running. `'detached'`: the session
+   * `maxSteps` was reached. `'error'`: the transport threw, or a tool's name clashed (see `error`); a tool that throws
+   * does not end the prompt, the model gets its error. `'busy'`: this session, its agent or (working as the user)
+   * another session of the editor was already running. `'detached'`: the session
    * is not bound to an editor, or its agent was removed, or the workspace changed while it ran. `'blocked'`: working
    * as an agent, an action met objects the user has selected or is working on (`'user-selected'`,
    * `'user-interaction'`); the prompt ended there, and the agent's cursor label tells the user why.

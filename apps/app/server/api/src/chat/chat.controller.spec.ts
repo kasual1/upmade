@@ -12,7 +12,7 @@ import { ClaudeService, toClaudeMessages } from './claude.service';
 
 const chatRequest = {
   version: 1,
-  system: 'Draw things.',
+  instructions: 'Draw things.',
   mode: 'user',
   messages: [{ role: 'user', parts: [{ type: 'text', text: 'Draw a box' }] }],
   tools: [

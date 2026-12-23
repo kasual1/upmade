@@ -14,7 +14,7 @@ export { UpmadeTitlebarElementClickHandler, UpmadeTitlebarTitleEditHandlers } fr
 export namespace Components {
     /**
      * Renders the cursors of the local agents (`UpmadeAgenticCursorManager`) and of collaborators' agents
-     * (`UpmadeRemoteAgentManager`), the outlines of the objects each agent has selected and, while an agent rotates an
+     * (`UpmadeRemoteAgentManager`), the outline of each agent's selection (one box around several objects) and, while an agent rotates an
      * object, its rotation handle (with `showRotationHandles`, like a person's selection of one object, always). While an agent has objects selected, its labels sit above
      * the top-left corner of the selection, while the arrow stays at the cursor until the agent is idle (no action,
      * movement or press); on deselect the labels return to the arrow, which shows again. Everything is keyed by the cursor key, so the same agent ID
@@ -770,7 +770,7 @@ export interface UpmadeEngineCustomEvent<T> extends CustomEvent<T> {
 declare global {
     /**
      * Renders the cursors of the local agents (`UpmadeAgenticCursorManager`) and of collaborators' agents
-     * (`UpmadeRemoteAgentManager`), the outlines of the objects each agent has selected and, while an agent rotates an
+     * (`UpmadeRemoteAgentManager`), the outline of each agent's selection (one box around several objects) and, while an agent rotates an
      * object, its rotation handle (with `showRotationHandles`, like a person's selection of one object, always). While an agent has objects selected, its labels sit above
      * the top-left corner of the selection, while the arrow stays at the cursor until the agent is idle (no action,
      * movement or press); on deselect the labels return to the arrow, which shows again. Everything is keyed by the cursor key, so the same agent ID
@@ -899,7 +899,7 @@ declare global {
 declare namespace LocalJSX {
     /**
      * Renders the cursors of the local agents (`UpmadeAgenticCursorManager`) and of collaborators' agents
-     * (`UpmadeRemoteAgentManager`), the outlines of the objects each agent has selected and, while an agent rotates an
+     * (`UpmadeRemoteAgentManager`), the outline of each agent's selection (one box around several objects) and, while an agent rotates an
      * object, its rotation handle (with `showRotationHandles`, like a person's selection of one object, always). While an agent has objects selected, its labels sit above
      * the top-left corner of the selection, while the arrow stays at the cursor until the agent is idle (no action,
      * movement or press); on deselect the labels return to the arrow, which shows again. Everything is keyed by the cursor key, so the same agent ID
@@ -1324,7 +1324,7 @@ declare module "@stencil/core" {
         interface IntrinsicElements {
             /**
              * Renders the cursors of the local agents (`UpmadeAgenticCursorManager`) and of collaborators' agents
-             * (`UpmadeRemoteAgentManager`), the outlines of the objects each agent has selected and, while an agent rotates an
+             * (`UpmadeRemoteAgentManager`), the outline of each agent's selection (one box around several objects) and, while an agent rotates an
              * object, its rotation handle (with `showRotationHandles`, like a person's selection of one object, always). While an agent has objects selected, its labels sit above
              * the top-left corner of the selection, while the arrow stays at the cursor until the agent is idle (no action,
              * movement or press); on deselect the labels return to the arrow, which shows again. Everything is keyed by the cursor key, so the same agent ID

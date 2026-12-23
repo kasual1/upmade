@@ -41,9 +41,9 @@ const DEFAULT_HTML_CALCULATOR_STATE: HtmlCalculatorState = {
 
 const HTML_CALCULATOR_OPERATOR_LABELS: Record<HtmlCalculatorOperator, string> = {
   add: '+',
-  subtract: '-',
-  multiply: 'x',
-  divide: '/',
+  subtract: '−',
+  multiply: '×',
+  divide: '÷',
 };
 
 function createHtmlCalculatorInitialState(): HtmlCalculatorState {
@@ -82,20 +82,22 @@ function createHtmlCalculatorElement(initialState: HtmlCalculatorState): HtmlCal
 
   const styles = document.createElement('style');
   styles.textContent = `
-    .html-calculator-root { display: block; height: 100%; min-height: 0; box-sizing: border-box; overflow: visible; container-type: size; }
-    .html-calculator-card { display: grid; grid-template-rows: auto minmax(0, 42px) minmax(0, 1fr); gap: clamp(4px, 2cqh, 10px); height: 100%; min-height: 0; padding: clamp(8px, 4cqh, 16px) clamp(6px, 3cqw, 12px); border: 1px solid #e5e7eb; border-radius: 12px; box-sizing: border-box; overflow: hidden; font-family: Roboto, sans-serif; background: #ffffff; }
-    .html-calculator-header { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 0; }
-    .html-calculator-heading { margin: 0; font-size: clamp(12px, 5cqh, 16px); line-height: 1.2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-    .html-calculator-operator-label { color: #ff6ab5; font-size: 13px; font-weight: 700; }
-    .html-calculator-display { display: flex; align-items: center; justify-content: flex-end; min-height: 0; padding: 0 12px; border: 1px solid #e0e0e0; border-radius: 6px; background: #fafafa; color: #202124; font-size: clamp(16px, 8cqh, 24px); font-weight: 700; line-height: 1; text-align: right; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-    .html-calculator-keypad { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); grid-template-rows: repeat(5, minmax(0, 1fr)); gap: clamp(4px, 1.5cqh, 6px); min-height: 0; overflow: hidden; }
-    .html-calculator-button { min-width: 0; min-height: 0; height: auto; border: 1px solid #dadce0; border-radius: 6px; background: #ffffff; color: #202124; cursor: var(--upmade-global-pointer-cursor, pointer); font-size: clamp(11px, 5cqh, 15px); font-weight: 600; line-height: 1; }
-    .html-calculator-button:hover { background: #f8f9fa; }
-    .html-calculator-button--operator { border-color: #ff6ab5; color: #ff6ab5; }
-    .html-calculator-button--muted { color: #5f6368; }
-    .html-calculator-button--equals { grid-row: span 2; height: auto; background: #ff6ab5; border-color: #ff6ab5; color: #ffffff; }
-    .html-calculator-button--equals:hover { background: #e65fa3; }
+    .html-calculator-root { display: block; height: 100%; min-height: 0; box-sizing: border-box; container-type: size; }
+    .html-calculator-card { display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 48px) minmax(0, 1fr); gap: clamp(4px, 3cqh, 10px); height: 100%; min-height: 0; padding: clamp(6px, 4cqh, 13px); border: 3px solid #0a0a0a; border-radius: 22px; box-sizing: border-box; overflow: hidden; background: linear-gradient(#ffffff, #f1f1ee); color: #0a0a0a; font-family: Inter, system-ui, sans-serif; }
+    .html-calculator-header { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 0; padding: 0 4px; }
+    .html-calculator-heading { margin: 0; font-size: clamp(12px, 5cqh, 16px); font-weight: 800; line-height: 1.2; letter-spacing: -0.01em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .html-calculator-pending { display: grid; flex: none; place-items: center; min-width: 36px; height: clamp(18px, 9cqh, 30px); padding: 0 8px; border: 2.5px solid #0a0a0a; border-radius: 11px; box-sizing: border-box; background: linear-gradient(#ff8bc5, #ff6ab5 65%); font-size: clamp(12px, 5cqh, 17px); font-weight: 800; line-height: 1; }
+    .html-calculator-pending:empty { visibility: hidden; }
+    .html-calculator-display { display: block; align-content: center; min-width: 0; min-height: 0; padding: 0 16px; border: 3px solid #0a0a0a; border-radius: 18px; box-sizing: border-box; background: linear-gradient(#e9f5ff, #cdebff); font-size: clamp(14px, 8cqh, 26px); font-weight: 800; line-height: 1.2; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; text-align: right; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .html-calculator-keypad { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); grid-template-rows: repeat(5, minmax(0, 1fr)); gap: clamp(3px, 2cqh, 7px); min-height: 0; }
+    .html-calculator-button { min-width: 0; min-height: 0; padding: 0; border: 2.5px solid #0a0a0a; border-radius: 13px; box-sizing: border-box; background: linear-gradient(#ffffff, #f1f1ee 65%); box-shadow: inset 0 -3px 0 rgba(10, 10, 10, 0.08); color: #0a0a0a; cursor: var(--upmade-global-pointer-cursor, pointer); font-family: inherit; font-size: clamp(11px, 5cqh, 16px); font-weight: 700; line-height: 1; transform-origin: 50% 100%; transition: transform 0.32s cubic-bezier(0.3, 1.6, 0.5, 1), box-shadow 0.2s; }
+    .html-calculator-button:hover { transform: translateY(-1px); }
+    .html-calculator-button:focus-visible { outline: 2.5px solid #4a7dff; outline-offset: 1px; }
+    .html-calculator-button:active { transform: scale(1.04, 0.9); box-shadow: inset 0 -1px 0 rgba(10, 10, 10, 0.08); transition-duration: 0.06s; }
+    .html-calculator-button--accent { background: linear-gradient(#ff8bc5, #ff6ab5 65%); }
+    .html-calculator-button--equals { grid-row: span 2; font-size: 20px; }
     .html-calculator-button--zero { grid-column: span 2; }
+    @media (prefers-reduced-motion: reduce) { .html-calculator-button { transition: none; } }
   `;
 
   const card = document.createElement('section');
@@ -110,7 +112,7 @@ function createHtmlCalculatorElement(initialState: HtmlCalculatorState): HtmlCal
   heading.textContent = 'HTML Calculator';
 
   const operatorLabel = document.createElement('span');
-  operatorLabel.className = 'html-calculator-operator-label';
+  operatorLabel.className = 'html-calculator-pending';
 
   header.appendChild(heading);
   header.appendChild(operatorLabel);
@@ -213,37 +215,40 @@ function createHtmlCalculatorElement(initialState: HtmlCalculatorState): HtmlCal
     render();
   };
 
-  const appendButton = (label: string, onClick: () => void, modifierClass?: string) => {
+  const appendButton = (label: string, onClick: () => void, modifierClass?: string, name?: string) => {
     const button = document.createElement('button');
     button.type = 'button';
     button.textContent = label;
     button.className = ['html-calculator-button', modifierClass].filter(Boolean).join(' ');
+    if (name) {
+      button.setAttribute('aria-label', name);
+    }
     button.addEventListener('click', onClick);
     cleanupCallbacks.push(() => button.removeEventListener('click', onClick));
     keypad.appendChild(button);
   };
 
-  appendButton('C', clear, 'html-calculator-button--muted');
-  appendButton('/', () => chooseOperator('divide'), 'html-calculator-button--operator');
-  appendButton('x', () => chooseOperator('multiply'), 'html-calculator-button--operator');
-  appendButton('-', () => chooseOperator('subtract'), 'html-calculator-button--operator');
+  appendButton('C', clear, 'html-calculator-button--accent', 'Clear');
+  appendButton('÷', () => chooseOperator('divide'), 'html-calculator-button--accent', 'Divide');
+  appendButton('×', () => chooseOperator('multiply'), 'html-calculator-button--accent', 'Multiply');
+  appendButton('−', () => chooseOperator('subtract'), 'html-calculator-button--accent', 'Subtract');
 
   appendButton('7', () => appendDigit('7'));
   appendButton('8', () => appendDigit('8'));
   appendButton('9', () => appendDigit('9'));
-  appendButton('+', () => chooseOperator('add'), 'html-calculator-button--operator');
+  appendButton('+', () => chooseOperator('add'), 'html-calculator-button--accent', 'Add');
 
   appendButton('4', () => appendDigit('4'));
   appendButton('5', () => appendDigit('5'));
   appendButton('6', () => appendDigit('6'));
-  appendButton('=', calculate, 'html-calculator-button--equals');
+  appendButton('=', calculate, 'html-calculator-button--accent html-calculator-button--equals', 'Equals');
 
   appendButton('1', () => appendDigit('1'));
   appendButton('2', () => appendDigit('2'));
   appendButton('3', () => appendDigit('3'));
 
   appendButton('0', () => appendDigit('0'), 'html-calculator-button--zero');
-  appendButton('.', appendDecimal);
+  appendButton('.', appendDecimal, undefined, 'Decimal point');
 
   render();
 
@@ -341,7 +346,8 @@ export class DynamicObjectsHtmlComponent implements OnDestroy {
       translateY: -190,
       width: 260,
       height: 320,
-      borderRadius: 12,
+      borderRadius: 22,
+      boxShadow: 'none',
     });
 
     dynamicObject.isRotatable = false;

@@ -1,7 +1,7 @@
 ---
 sidebar_label: Theming
 title: "Theming | Upmade for React"
-description: "Reference for the UpmadeTheme properties available to Upmade React applications."
+description: "Reference for the theme groups of the UpmadeTheme interface and their light and dark default values."
 toc_max_heading_level: 2
 ---
 
@@ -34,78 +34,113 @@ export function BrandedEditor() {
 
 | Property | Light default | Dark default |
 |----------|---------------|--------------|
-| borderColor | #ebebeb | #3a3a3a |
-| dividerColor | #e0e0e0 | #3a3a3a |
-| focusColor | #333333 | #ffffff |
-| focusRingColor | #333333 | #ffffff |
+| agenticCursorFontFamily | (`global.fontFamily`) | (`global.fontFamily`) |
+| agenticCursorLabelActionColor | #71717a | #a1a1aa |
+| agenticCursorLabelActionHoverBackgroundColor | #f4f4f5 | #2a2a2f |
+| agenticCursorLabelBackgroundColor | #ffffff | #1c1c1f |
+| agenticCursorLabelBorderColor | #e4e4e7 | #2e2e33 |
+| agenticCursorLabelBorderRadius | (unset: `999px`) | (unset: `999px`) |
+| agenticCursorLabelBoxShadow | 0 1px 2px rgba(16, 16, 24, 0.05), 0 6px 16px rgba(16, 16, 24, 0.07) | 0 1px 2px rgba(0, 0, 0, 0.4), 0 6px 16px rgba(0, 0, 0, 0.45) |
+| agenticCursorLabelFontSize | (unset: `12px`) | (unset: `12px`) |
+| agenticCursorLabelIconSize | (unset: `18px`) | (unset: `18px`) |
+| agenticCursorLabelTextColor | #0a0a0a | #fafafa |
+| agenticCursorRippleSize | (unset: `28px`) | (unset: `28px`) |
+| agenticCursorSelectionBorderWidth | (unset: `1.5px`) | (unset: `1.5px`) |
+| agenticCursorSelectionFillOpacity | (unset: `0`) | (unset: `0`) |
+| agenticCursorStatusMaxWidth | (unset: `240px`) | (unset: `240px`) |
+| borderColor | #ebebeb | #2e2e33 |
+| dividerColor | #e0e0e0 | #2e2e33 |
+| focusColor | #333333 | #FF6AB5 |
+| focusRingColor | #333333 | #FF6AB5 |
+| fontFamily | sans-serif | sans-serif |
 | iconColor | currentColor | currentColor |
-| scrollbarThumbColor | #ebebeb | #555555 |
-| textPrimary | #000000 | #ffffff |
-| textSecondary | #333333 | #e0e0e0 |
+| scrollbarThumbColor | #ebebeb | #3a3a40 |
+| textPrimary | #000000 | #fafafa |
+| textSecondary | #333333 | #d4d4d8 |
+
+Agents' cursors also read these CSS variables, which have no token, each also as `--upmade-global-agentic-cursor-*`: `--upmade-agentic-cursor-fade-delay` (`3.5s`), `--upmade-agentic-cursor-fade-duration` (`600ms`), `--upmade-agentic-cursor-faded-opacity` (`0.5`), `--upmade-agentic-cursor-idle-hide-delay` (`400ms`), `--upmade-agentic-cursor-label-dot-size` (`8px`), `--upmade-agentic-cursor-selection-label-offset` (`4px`), `--upmade-agentic-cursor-rotation-handle-border-width` (`2px`), and `--upmade-agentic-cursor-rotation-handle-fill` (`selection.handleColor`). An idle agent's cursor and caret fade after the fade delay, except the cursor of the agent selected above the chat box or of one with a status; `none` turns the fade off.
+
+## Awareness
+
+Applies to collaborators' cursors and their labels. The cursors of agents, collaborators' agents included, use the `agenticCursor*` tokens in [Global](#global).
+
+| Property | Light default | Dark default |
+|----------|---------------|--------------|
+| cursorLabelActionColor | #71717a | #a1a1aa |
+| cursorLabelActionHoverBackgroundColor | #f4f4f5 | #2a2a2f |
+| cursorLabelBackgroundColor | #ffffff | #1c1c1f |
+| cursorLabelBorderColor | #e4e4e7 | #2e2e33 |
+| cursorLabelBorderRadius | (unset: `999px`) | (unset: `999px`) |
+| cursorLabelBoxShadow | 0 1px 2px rgba(16, 16, 24, 0.05), 0 6px 16px rgba(16, 16, 24, 0.07) | 0 1px 2px rgba(0, 0, 0, 0.4), 0 6px 16px rgba(0, 0, 0, 0.45) |
+| cursorLabelFontSize | (unset: `12px`) | (unset: `12px`) |
+| cursorLabelIconSize | (unset: `18px`) | (unset: `18px`) |
+| cursorLabelTextColor | #0a0a0a | #fafafa |
+| cursorTransitionDuration | (unset: `100ms`) | (unset: `100ms`) |
+| fontFamily | (`global.fontFamily`) | (`global.fontFamily`) |
 
 ## Back To Content
 
 | Property | Light default | Dark default |
 |----------|---------------|--------------|
-| activeBackgroundColor | hsl(0, 0%, 0%, 8.6%) | hsl(0, 0%, 100%, 12%) |
-| backgroundColor | #ffffff | #2a2a2a |
-| border | 1px solid #ebebeb | 1px solid #3a3a3a |
-| boxShadow | 0 0 3px rgba(0, 0, 0, 0.08) | 0 0 6px rgba(0, 0, 0, 0.3) |
-| color | #000000 | #ffffff |
-| hoverBackgroundColor | hsl(0, 0%, 0%, 4.3%) | hsl(0, 0%, 100%, 8%) |
+| activeBackgroundColor | hsl(0, 0%, 0%, 8.6%) | hsl(0, 0%, 100%, 10%) |
+| backgroundColor | #ffffff | #1c1c1f |
+| border | 1px solid #ebebeb | 1px solid #2e2e33 |
+| boxShadow | 0 1px 2px rgba(16, 16, 24, 0.04), 0 8px 24px rgba(16, 16, 24, 0.07) | 0 1px 2px rgba(0, 0, 0, 0.4), 0 8px 24px rgba(0, 0, 0, 0.45) |
+| color | #000000 | #fafafa |
+| hoverBackgroundColor | hsl(0, 0%, 0%, 4.3%) | hsl(0, 0%, 100%, 6%) |
 
 ## Checkerboard
 
 | Property | Light default | Dark default |
 |----------|---------------|--------------|
-| colorDark | #cccccc | #4a4a4a |
-| colorLight | #ffffff | #3a3a3a |
+| colorDark | #cccccc | #2a2a2f |
+| colorLight | #ffffff | #3a3a40 |
 
 ## Color Palette
 
 | Property | Light default | Dark default |
 |----------|---------------|--------------|
-| circleBorderColor | #dddcdc | #4a4a4a |
-| hoverBackgroundColor | #ebebeb | #3a3a3a |
-| selectedBackgroundColor | #ebebeb | #3a3a3a |
+| circleBorderColor | #dddcdc | #3f3f46 |
+| hoverBackgroundColor | #ebebeb | #2a2a2f |
+| selectedBackgroundColor | #ebebeb | #2a2a2f |
 
 ## Context Menu
 
 | Property | Light default | Dark default |
 |----------|---------------|--------------|
-| backgroundColor | #ffffff | #2a2a2a |
-| border | 1px solid #ebebeb | 1px solid #3a3a3a |
-| boxShadow | 0 1px 6px rgba(0, 0, 0, 0.12) | 0 1px 8px rgba(0, 0, 0, 0.4) |
-| dividerColor | rgba(0, 0, 0, 0.1) | rgba(255, 255, 255, 0.1) |
-| itemActiveBackgroundColor | hsl(0, 0%, 0%, 8.6%) | hsl(0, 0%, 100%, 12%) |
-| itemColor | #333333 | #e0e0e0 |
-| itemDisabledColor | #aaaaaa | #666666 |
-| itemHoverBackgroundColor | hsl(0, 0%, 0%, 4.3%) | hsl(0, 0%, 100%, 8%) |
+| backgroundColor | #ffffff | #1c1c1f |
+| border | 1px solid #ebebeb | 1px solid #2e2e33 |
+| boxShadow | 0 1px 2px rgba(16, 16, 24, 0.05), 0 6px 16px rgba(16, 16, 24, 0.07) | 0 1px 2px rgba(0, 0, 0, 0.4), 0 6px 16px rgba(0, 0, 0, 0.45) |
+| dividerColor | rgba(0, 0, 0, 0.1) | rgba(255, 255, 255, 0.08) |
+| itemActiveBackgroundColor | hsl(0, 0%, 0%, 8.6%) | hsl(0, 0%, 100%, 10%) |
+| itemColor | #333333 | #e4e4e7 |
+| itemDisabledColor | #aaaaaa | #5c5c63 |
+| itemHoverBackgroundColor | hsl(0, 0%, 0%, 4.3%) | hsl(0, 0%, 100%, 6%) |
 
 ## Current User Dialog
 
 | Property | Light default | Dark default |
 |----------|---------------|--------------|
-| emailColor | #666666 | #999999 |
-| nameColor | #333333 | #ffffff |
+| emailColor | #666666 | #a1a1aa |
+| nameColor | #333333 | #fafafa |
 
 ## Dialog
 
 | Property | Light default | Dark default |
 |----------|---------------|--------------|
 | backdropColor | rgba(0, 0, 0, 0.4) | rgba(0, 0, 0, 0.6) |
-| backgroundColor | #ffffff | #2a2a2a |
-| border | 1px solid #ebebeb | 1px solid #3a3a3a |
-| boxShadow | 0 4px 24px rgba(0, 0, 0, 0.15) | 0 4px 24px rgba(0, 0, 0, 0.5) |
-| closeButtonActiveBackground | hsl(0, 0%, 0%, 8.6%) | hsl(0, 0%, 100%, 12%) |
+| backgroundColor | #ffffff | #1c1c1f |
+| border | 1px solid #ebebeb | 1px solid #2e2e33 |
+| boxShadow | 0 1px 2px rgba(16, 16, 24, 0.04), 0 14px 36px rgba(16, 16, 24, 0.12) | 0 1px 2px rgba(0, 0, 0, 0.4), 0 14px 36px rgba(0, 0, 0, 0.55) |
+| closeButtonActiveBackground | hsl(0, 0%, 0%, 8.6%) | hsl(0, 0%, 100%, 10%) |
 | closeButtonBackground | transparent | transparent |
-| closeButtonColor | #333333 | #e0e0e0 |
-| closeButtonHoverBackground | hsl(0, 0%, 0%, 4.3%) | hsl(0, 0%, 100%, 8%) |
-| closeButtonHoverColor | #000000 | #ffffff |
+| closeButtonColor | #333333 | #d4d4d8 |
+| closeButtonHoverBackground | hsl(0, 0%, 0%, 4.3%) | hsl(0, 0%, 100%, 6%) |
+| closeButtonHoverColor | #000000 | #fafafa |
 | fontFamily | inherit | - |
-| footerBorder | 1px solid #ebebeb | 1px solid #3a3a3a |
-| headerBorder | 1px solid #ebebeb | 1px solid #3a3a3a |
-| titleColor | #000000 | #ffffff |
+| footerBorder | 1px solid #ebebeb | 1px solid #2e2e33 |
+| headerBorder | 1px solid #ebebeb | 1px solid #2e2e33 |
+| titleColor | #000000 | #fafafa |
 
 ## Dynamic Object
 
@@ -120,25 +155,34 @@ Overrides the [Object](#object) corner radius and shadow for dynamic objects, as
 
 | Property | Light default | Dark default |
 |----------|---------------|--------------|
-| accentColor | #4A7DFF | #5B8CFF |
-| background | #ffffff | #1a1a1a |
-| borderColor | #dbdbdb | #4a4a4a |
+| accentColor | #0a0a0a | #FF6AB5 |
+| background | #ffffff | #141416 |
+| borderColor | #dbdbdb | #34343a |
 | borderRadius | 6px | 6px |
-| hoverBackgroundColor | #f0f0f0 | #3a3a3a |
-| hoverBorderColor | #cccccc | #5a5a5a |
+| hoverBackgroundColor | #f0f0f0 | #2a2a2f |
+| hoverBorderColor | #cccccc | #45454c |
 | menuBorderRadius | 6px | 6px |
-| selectedBackgroundColor | #4A7DFF1A | rgba(91, 140, 255, 0.2) |
-| textColor | #333333 | #e0e0e0 |
+| selectedBackgroundColor | rgba(0, 0, 0, 0.06) | rgba(255, 106, 181, 0.14) |
+| textColor | #333333 | #e4e4e7 |
 
 ## Editor
 
 | Property | Light default | Dark default |
 |----------|---------------|--------------|
-| syncIndicatorBackground | rgba(255, 255, 255, 0.92) | rgba(30, 30, 30, 0.95) |
-| syncIndicatorColor | #334155 | #e0e0e0 |
-| syncIndicatorSpinnerColor | #4A7DFF | #5B8CFF |
-| syncIndicatorSpinnerTrack | rgba(148, 163, 184, 0.35) | rgba(160, 160, 160, 0.3) |
-| syncIndicatorZIndex | 10001 | 10001 |
+| notificationAnimationDuration | (unset: `220ms`) | (unset: `220ms`) |
+| notificationAnimationEasing | (unset: `cubic-bezier(0.22, 1, 0.36, 1)`) | (unset: `cubic-bezier(0.22, 1, 0.36, 1)`) |
+| notificationDismissAnimationDuration | (unset: `180ms`) | (unset: `180ms`) |
+| notificationDismissAnimationEasing | (unset: `ease-in`) | (unset: `ease-in`) |
+| toolbarBottom | (unset: `14px`) | (unset: `14px`) |
+| toolbarTransform | (unset: `translateY(300%)`) | (unset: `translateY(300%)`) |
+| toolbarTransition | (unset: `ease-in-out`) | (unset: `ease-in-out`) |
+| toolbarTransitionDuration | (unset: `0.1s`) | (unset: `0.1s`) |
+| topCenterNotificationTop | (unset: `14px`) | (unset: `14px`) |
+| topCenterNotificationZIndex | (unset: `10001`) | (unset: `10001`) |
+| topLeftButtonsLeft | (unset: `14px`) | (unset: `14px`) |
+| topLeftButtonsTop | (unset: `14px`) | (unset: `14px`) |
+| topRightButtonsRight | (unset: `14px`) | (unset: `14px`) |
+| topRightButtonsTop | (unset: `14px`) | (unset: `14px`) |
 
 ## Element Highlight
 
@@ -146,23 +190,23 @@ Applies to the highlights and the picking highlight drawn inside the pages of if
 
 | Property | Light default | Dark default |
 |----------|---------------|--------------|
-| backgroundColor | rgba(0, 122, 255, 0.12) | rgba(10, 132, 255, 0.18) |
-| color | #007AFF | #0A84FF |
+| backgroundColor | rgba(255, 106, 181, 0.12) | rgba(255, 106, 181, 0.14) |
+| color | #FF6AB5 | #FF6AB5 |
 | labelTextColor | #ffffff | #ffffff |
 
 ## Engine
 
 | Property | Light default | Dark default |
 |----------|---------------|--------------|
-| backgroundColor | #ffffff | #1a1a1a |
+| backgroundColor | #ffffff | #121214 |
 
 ## Font Size
 
 | Property | Light default | Dark default |
 |----------|---------------|--------------|
-| hoverBackgroundColor | #ebebeb | #3a3a3a |
-| selectedBackgroundColor | #ebebeb | #3a3a3a |
-| textColor | #333333 | #e0e0e0 |
+| hoverBackgroundColor | #ebebeb | #2a2a2f |
+| selectedBackgroundColor | #ebebeb | #2a2a2f |
+| textColor | #333333 | #e4e4e7 |
 
 ## Iframe
 
@@ -186,19 +230,19 @@ The corner radius and shadow of images, as the CSS variables `--upmade-image-bor
 
 | Property | Light default | Dark default |
 |----------|---------------|--------------|
-| hoverBackgroundColor | #ebebeb | #3a3a3a |
-| labelColor | #666666 | #999999 |
-| optionBackground | #ffffff | #2a2a2a |
-| selectedBackgroundColor | #ebebeb | #3a3a3a |
+| hoverBackgroundColor | #ebebeb | #2a2a2f |
+| labelColor | #666666 | #a1a1aa |
+| optionBackground | #ffffff | #1c1c1f |
+| selectedBackgroundColor | #ebebeb | #2a2a2f |
 
 ## Loading Placeholder
 
-Applies to the placeholder the engine draws over an object while its [`isLoading`](./objects.md#loading-state) is `true`: a grey surface with rounded corners and a glare that sweeps across it. The values are applied as the CSS variables `--upmade-loading-placeholder-background-color`, `--upmade-loading-placeholder-border-radius`, `--upmade-loading-placeholder-glare-color`, `--upmade-loading-placeholder-box-shadow`, and `--upmade-loading-placeholder-animation-duration`. `borderRadius` and `boxShadow` are unset by default, so the placeholder takes the corner radius of the object it covers and `object.boxShadow` (no shadow over images, which have none by default), and content keeps its corners and shadow when it replaces the placeholder. The glare stops when the user prefers reduced motion.
+Applies to the placeholder the engine draws over an object while its [`isLoading`](./objects.md#loading-state) is `true`: a grey surface with rounded corners and a glare that sweeps across it. It also shows where a widget will appear while the model writes it, when its tool call streams in. The values are applied as the CSS variables `--upmade-loading-placeholder-background-color`, `--upmade-loading-placeholder-border-radius`, `--upmade-loading-placeholder-glare-color`, `--upmade-loading-placeholder-box-shadow`, and `--upmade-loading-placeholder-animation-duration`. `borderRadius` and `boxShadow` are unset by default, so the placeholder takes the corner radius of the object it covers and `object.boxShadow` (no shadow over images, which have none by default), and content keeps its corners and shadow when it replaces the placeholder. The glare stops when the user prefers reduced motion.
 
 | Property | Light default | Dark default |
 |----------|---------------|--------------|
 | animationDuration | 1.6s | 1.6s |
-| backgroundColor | #e5e7eb | #2a2a2a |
+| backgroundColor | #e5e7eb | #232327 |
 | borderRadius | (the object's radius) | (the object's radius) |
 | boxShadow | (`object.boxShadow`) | (`object.boxShadow`) |
 | glareColor | rgba(255, 255, 255, 0.6) | rgba(255, 255, 255, 0.06) |
@@ -207,130 +251,130 @@ Applies to the placeholder the engine draws over an object while its [`isLoading
 
 | Property | Light default | Dark default |
 |----------|---------------|--------------|
-| buttonActiveBackground | #ebebeb | #444444 |
-| buttonBackground | #ffffff | #2a2a2a |
-| buttonBorderColor | #e0e0e0 | #4a4a4a |
-| buttonHoverBackground | #f5f5f5 | #3a3a3a |
-| buttonHoverBorderColor | #cccccc | #5a5a5a |
-| buttonTextColor | #333333 | #e0e0e0 |
-| spinnerActiveColor | #333333 | #ffffff |
-| spinnerColor | #cccccc | #555555 |
-| subtitleColor | #666666 | #999999 |
+| buttonActiveBackground | #ebebeb | #2e2e33 |
+| buttonBackground | #ffffff | #1c1c1f |
+| buttonBorderColor | #e0e0e0 | #34343a |
+| buttonHoverBackground | #f5f5f5 | #232327 |
+| buttonHoverBorderColor | #cccccc | #45454c |
+| buttonTextColor | #333333 | #e4e4e7 |
+| spinnerActiveColor | #333333 | #FF6AB5 |
+| spinnerColor | #cccccc | #3f3f46 |
+| subtitleColor | #666666 | #a1a1aa |
 
 ## Master Detail
 
 | Property | Light default | Dark default |
 |----------|---------------|--------------|
-| backButtonColor | #333333 | #e0e0e0 |
-| backgroundColor | #ffffff | #2a2a2a |
-| detailBackgroundColor | #ffffff | #2a2a2a |
-| detailFocusOutline | 2px solid #333333 | 2px solid #ffffff |
-| menuBackgroundColor | #ffffff | #2a2a2a |
-| menuBorderRight | 1px solid #ebebeb | 1px solid #3a3a3a |
-| menuItemActiveBackgroundColor | hsl(0, 0%, 0%, 8.6%) | hsl(0, 0%, 100%, 12%) |
+| backButtonColor | #333333 | #d4d4d8 |
+| backgroundColor | #ffffff | #1c1c1f |
+| detailBackgroundColor | #ffffff | #1c1c1f |
+| detailFocusOutline | 2px solid #333333 | 2px solid #FF6AB5 |
+| menuBackgroundColor | #ffffff | #1c1c1f |
+| menuBorderRight | 1px solid #ebebeb | 1px solid #2e2e33 |
+| menuItemActiveBackgroundColor | hsl(0, 0%, 0%, 8.6%) | hsl(0, 0%, 100%, 10%) |
 | menuItemBackgroundColor | transparent | transparent |
-| menuItemChevronColor | #aaaaaa | #666666 |
-| menuItemColor | #333333 | #e0e0e0 |
-| menuItemDisabledColor | #aaaaaa | #666666 |
-| menuItemFocusOutline | 2px solid #333333 | 2px solid #ffffff |
-| menuItemHoverBackgroundColor | hsl(0, 0%, 0%, 4.3%) | hsl(0, 0%, 100%, 8%) |
-| menuItemSelectedBackgroundColor | #4A7DFF | #5B8CFF |
+| menuItemChevronColor | #aaaaaa | #71717a |
+| menuItemColor | #333333 | #e4e4e7 |
+| menuItemDisabledColor | #aaaaaa | #5c5c63 |
+| menuItemFocusOutline | 2px solid #333333 | 2px solid #FF6AB5 |
+| menuItemHoverBackgroundColor | hsl(0, 0%, 0%, 4.3%) | hsl(0, 0%, 100%, 6%) |
+| menuItemSelectedBackgroundColor | #0a0a0a | #FF6AB5 |
 | menuItemSelectedColor | #ffffff | #ffffff |
-| menuItemSelectedHoverBackgroundColor | #4A7DFF | #5B8CFF |
+| menuItemSelectedHoverBackgroundColor | #0a0a0a | #FF6AB5 |
 
 ## Menu
 
 | Property | Light default | Dark default |
 |----------|---------------|--------------|
-| backgroundColor | #ffffff | #2a2a2a |
-| border | 1px solid #ebebeb | 1px solid #3a3a3a |
-| boxShadow | 0 0 3px rgba(0, 0, 0, 0.08) | 0 0 6px rgba(0, 0, 0, 0.3) |
-| itemButtonHoverBackgroundColor | hsl(0, 0%, 0%, 4.3%) | hsl(0, 0%, 100%, 8%) |
-| itemChildOpenBackgroundColor | hsl(0, 0%, 0%, 3%) | hsl(0, 0%, 100%, 6%) |
-| itemColor | #333333 | #e0e0e0 |
-| itemEditingBackgroundColor | #f0f0f0 | #3a3a3a |
-| itemInputBorder | 1px solid #333333 | 1px solid #ffffff |
+| backgroundColor | #ffffff | #1c1c1f |
+| border | 1px solid #ebebeb | 1px solid #2e2e33 |
+| boxShadow | 0 1px 2px rgba(16, 16, 24, 0.04), 0 8px 24px rgba(16, 16, 24, 0.07) | 0 1px 2px rgba(0, 0, 0, 0.4), 0 8px 24px rgba(0, 0, 0, 0.45) |
+| itemButtonHoverBackgroundColor | hsl(0, 0%, 0%, 4.3%) | hsl(0, 0%, 100%, 6%) |
+| itemChildOpenBackgroundColor | hsl(0, 0%, 0%, 3%) | hsl(0, 0%, 100%, 4%) |
+| itemColor | #333333 | #e4e4e7 |
+| itemEditingBackgroundColor | #f0f0f0 | #2a2a2f |
+| itemInputBorder | 1px solid #333333 | 1px solid #FF6AB5 |
 | itemInputBorderColorOnSelected | #ffffff | #ffffff |
-| itemInputCaretColor | #333333 | #e0e0e0 |
+| itemInputCaretColor | #333333 | #e4e4e7 |
 | itemInputCaretColorOnSelected | #ffffff | #ffffff |
-| itemInputSelectionColor | #4A7DFF | #b0b0b0 |
-| itemInputSelectionColorOnSelected | rgba(255, 255, 255, 0.55) | rgba(255, 255, 255, 0.35) |
+| itemInputSelectionColor | #FF6AB5 | #FF6AB5 |
+| itemInputSelectionColorOnSelected | rgba(255, 255, 255, 0.55) | rgba(255, 255, 255, 0.45) |
 | itemInputSelectionTextColor | #ffffff | #ffffff |
 | itemInputSelectionTextColorOnSelected | #ffffff | #ffffff |
-| itemOverlayBackgroundColor | hsl(0, 0%, 0%, 4.3%) | hsl(0, 0%, 100%, 8%) |
-| itemSelectedBackgroundColor | #4A7DFF | #5B8CFF |
+| itemOverlayBackgroundColor | hsl(0, 0%, 0%, 4.3%) | hsl(0, 0%, 100%, 6%) |
+| itemSelectedBackgroundColor | #0a0a0a | #FF6AB5 |
 | itemSelectedColor | #ffffff | #ffffff |
 
 ## More Menu
 
 | Property | Light default | Dark default |
 |----------|---------------|--------------|
-| backgroundColor | #ffffff | #2a2a2a |
-| border | 1px solid #ebebeb | 1px solid #3a3a3a |
+| backgroundColor | #ffffff | #1c1c1f |
+| border | 1px solid #ebebeb | 1px solid #2e2e33 |
 | borderRadius | 12px | 12px |
-| boxShadow | 0 0 3px rgba(0, 0, 0, 0.08) | 0 0 6px rgba(0, 0, 0, 0.3) |
-| buttonActiveBackgroundColor | hsl(0, 0%, 0%, 8.6%) | hsl(0, 0%, 100%, 12%) |
-| buttonColor | #000000 | #ffffff |
-| buttonHoverBackgroundColor | hsl(0, 0%, 0%, 4.3%) | hsl(0, 0%, 100%, 8%) |
+| boxShadow | 0 1px 2px rgba(16, 16, 24, 0.04), 0 8px 24px rgba(16, 16, 24, 0.07) | 0 1px 2px rgba(0, 0, 0, 0.4), 0 8px 24px rgba(0, 0, 0, 0.45) |
+| buttonActiveBackgroundColor | hsl(0, 0%, 0%, 8.6%) | hsl(0, 0%, 100%, 10%) |
+| buttonColor | #000000 | #fafafa |
+| buttonHoverBackgroundColor | hsl(0, 0%, 0%, 4.3%) | hsl(0, 0%, 100%, 6%) |
 | innerBorderRadius | 12px | 12px |
 
 ## Notification Card
 
 | Property | Light default | Dark default |
 |----------|---------------|--------------|
-| backgroundColor | #ffffff | #2a2a2a |
-| border | 1px solid #e5e7eb | 1px solid #3a3a3a |
+| backgroundColor | #ffffff | #1c1c1f |
+| border | 1px solid #e5e7eb | 1px solid #2e2e33 |
 | borderRadius | 12px | 12px |
-| boxShadow | 0 8px 20px rgba(15, 23, 42, 0.08) | 0 8px 20px rgba(0, 0, 0, 0.35) |
-| color | #111827 | #e0e0e0 |
-| dismissButtonActiveBackgroundColor | #e5e7eb | hsl(0, 0%, 100%, 12%) |
+| boxShadow | 0 1px 2px rgba(16, 16, 24, 0.05), 0 6px 16px rgba(16, 16, 24, 0.07) | 0 1px 2px rgba(0, 0, 0, 0.4), 0 6px 16px rgba(0, 0, 0, 0.45) |
+| color | #111827 | #e4e4e7 |
+| dismissButtonActiveBackgroundColor | #e5e7eb | hsl(0, 0%, 100%, 10%) |
 | dismissButtonBackgroundColor | transparent | transparent |
 | dismissButtonBorderRadius | 6px | 6px |
-| dismissButtonColor | #4b5563 | #c7c7c7 |
-| dismissButtonHoverBackgroundColor | #f3f4f6 | hsl(0, 0%, 100%, 8%) |
+| dismissButtonColor | #4b5563 | #a1a1aa |
+| dismissButtonHoverBackgroundColor | #f3f4f6 | hsl(0, 0%, 100%, 6%) |
 | dismissButtonSize | 24px | 24px |
-| errorPillBackgroundColor | #fef2f2 | #4d1f24 |
-| errorPillColor | #b91c1c | #ff9aa2 |
+| errorPillBackgroundColor | #fef2f2 | rgba(239, 68, 68, 0.16) |
+| errorPillColor | #b91c1c | #fca5a5 |
 | headerGap | 8px | 8px |
 | headerMarginBottom | 8px | 8px |
 | headerRightGap | 6px | 6px |
-| infoPillBackgroundColor | #eff6ff | #1f2f4a |
-| infoPillColor | #1d4ed8 | #8bb7ff |
+| infoPillBackgroundColor | #eff6ff | rgba(255, 106, 181, 0.16) |
+| infoPillColor | #1d4ed8 | #ff9fcf |
 | maxWidth | 360px | 360px |
 | messageColor | inherit | inherit |
 | messageFontSize | 14px | 14px |
 | messageLineHeight | 1.45 | 1.45 |
 | padding | 12px 14px | 12px 14px |
-| pillBackgroundColor | #eff6ff | #1f2f4a |
+| pillBackgroundColor | #eff6ff | rgba(255, 106, 181, 0.16) |
 | pillBorderRadius | 999px | 999px |
-| pillColor | #1d4ed8 | #8bb7ff |
+| pillColor | #1d4ed8 | #ff9fcf |
 | pillFontSize | 12px | 12px |
 | pillFontWeight | 600 | 600 |
 | pillHeight | 22px | 22px |
 | pillPadding | 0 8px | 0 8px |
-| timestampColor | #6b7280 | #a0a0a0 |
+| timestampColor | #6b7280 | #71717a |
 | timestampFontSize | 12px | 12px |
-| warningPillBackgroundColor | #fff7ed | #4a341f |
-| warningPillColor | #b45309 | #ffd29a |
+| warningPillBackgroundColor | #fff7ed | rgba(245, 158, 11, 0.16) |
+| warningPillColor | #b45309 | #fcd34d |
 
 ## Numeric Input
 
 | Property | Light default | Dark default |
 |----------|---------------|--------------|
-| borderColor | #dbdbdb | #4a4a4a |
+| borderColor | #dbdbdb | #34343a |
 | borderRadius | 6px | 6px |
-| focusBorderColor | #333333 | #ffffff |
-| hoverBorderColor | #cccccc | #5a5a5a |
-| inputBackground | #ffffff | #1a1a1a |
-| labelColor | #666666 | #999999 |
-| selectionBackground | #4A7DFF | #5B8CFF |
+| focusBorderColor | #333333 | #FF6AB5 |
+| hoverBorderColor | #cccccc | #45454c |
+| inputBackground | #ffffff | #141416 |
+| labelColor | #666666 | #a1a1aa |
+| selectionBackground | #FF6AB5 | #FF6AB5 |
 | selectionColor | #ffffff | #ffffff |
-| spinnerActiveBackground | hsl(0, 0%, 0%, 8.6%) | hsl(0, 0%, 100%, 12%) |
+| spinnerActiveBackground | hsl(0, 0%, 0%, 8.6%) | hsl(0, 0%, 100%, 10%) |
 | spinnerBackground | transparent | transparent |
 | spinnerBorderRadius | 5px | 5px |
-| spinnerColor | #333333 | #e0e0e0 |
-| spinnerHoverBackground | hsl(0, 0%, 0%, 4.3%) | hsl(0, 0%, 100%, 8%) |
-| textColor | #333333 | #e0e0e0 |
+| spinnerColor | #333333 | #d4d4d8 |
+| spinnerHoverBackground | hsl(0, 0%, 0%, 4.3%) | hsl(0, 0%, 100%, 6%) |
+| textColor | #333333 | #e4e4e7 |
 
 ## Object
 
@@ -341,7 +385,7 @@ An iframe's document is always clipped to its rounded corners. A dynamic object 
 | Property | Light default | Dark default |
 |----------|---------------|--------------|
 | borderRadius | 12px | 12px |
-| boxShadow | 0 1px 2px rgba(20, 18, 31, 0.06), 0 12px 32px -12px rgba(20, 18, 31, 0.22) | 0 1px 2px rgba(0, 0, 0, 0.32), 0 12px 32px -12px rgba(0, 0, 0, 0.64) |
+| boxShadow | 0 1px 2px rgba(16, 16, 24, 0.04), 0 14px 36px rgba(16, 16, 24, 0.12) | 0 1px 2px rgba(0, 0, 0, 0.4), 0 14px 36px rgba(0, 0, 0, 0.5) |
 
 ## Object Appear
 
@@ -360,118 +404,119 @@ The animation is purely visual: the object is at its place, with its opacity, fr
 
 | Property | Light default | Dark default |
 |----------|---------------|--------------|
-| activeColor | #4A7DFF | #5B8CFF |
-| thumbBorderColor | #4A7DFF | #5B8CFF |
+| activeColor | #0a0a0a | #FF6AB5 |
+| thumbBorderColor | #0a0a0a | #FF6AB5 |
 | thumbColor | #ffffff | #ffffff |
-| trackColor | #e0e0e0 | #4a4a4a |
+| trackColor | #e0e0e0 | #34343a |
 
 ## Pill Tabs
 
 | Property | Light default | Dark default |
 |----------|---------------|--------------|
-| background | #f0f0f0 | #3a3a3a |
+| background | #f0f0f0 | #141416 |
 | tabBackground | transparent | transparent |
-| tabBackgroundHover | rgba(0, 0, 0, 0.05) | rgba(255, 255, 255, 0.08) |
-| tabBackgroundSelected | #ffffff | #2a2a2a |
+| tabBackgroundHover | rgba(0, 0, 0, 0.05) | rgba(255, 255, 255, 0.05) |
+| tabBackgroundSelected | #ffffff | #2a2a2f |
 | tabLabelMaxWidth | 10rem | 10rem |
-| tabShadowSelected | 0 1px 3px rgba(0, 0, 0, 0.1) | 0 1px 3px rgba(0, 0, 0, 0.3) |
-| tabTextColor | #666666 | #999999 |
-| tabTextColorSelected | #000000 | #ffffff |
+| tabShadowSelected | 0 1px 2px rgba(16, 16, 24, 0.08), 0 2px 6px rgba(16, 16, 24, 0.06) | 0 1px 2px rgba(0, 0, 0, 0.4), 0 2px 6px rgba(0, 0, 0, 0.3) |
+| tabTextColor | #666666 | #a1a1aa |
+| tabTextColorSelected | #000000 | #fafafa |
+
 
 ## Selection
 
 | Property | Light default | Dark default |
 |----------|---------------|--------------|
-| borderColor | #4A7DFF | #5B8CFF |
-| boxBackgroundColor | rgba(74, 125, 255, 0.2) | rgba(91, 140, 255, 0.2) |
-| boxBorderColor | rgba(74, 125, 255, 0.5) | rgba(91, 140, 255, 0.5) |
-| handleColor | #ffffff | #1a1a1a |
-| handleStrokeColor | #4A7DFF | #5B8CFF |
+| borderColor | #FF6AB5 | #FF6AB5 |
+| boxBackgroundColor | rgba(255, 106, 181, 0.2) | rgba(255, 106, 181, 0.16) |
+| boxBorderColor | rgba(255, 106, 181, 0.5) | rgba(255, 106, 181, 0.5) |
+| handleColor | #ffffff | #1c1c1f |
+| handleStrokeColor | #FF6AB5 | #FF6AB5 |
 
 ## Settings
 
 | Property | Light default | Dark default |
 |----------|---------------|--------------|
-| contentHeadingColor | #000000 | #ffffff |
-| contentTextColor | #333333 | #e0e0e0 |
-| descriptionColor | #666666 | #999999 |
-| labelColor | #333333 | #e0e0e0 |
-| shortcutItemBg | #f8f8f8 | #3a3a3a |
-| shortcutKeyBg | #ffffff | #2a2a2a |
-| shortcutKeyBorder | #e0e0e0 | #4a4a4a |
-| shortcutKeyColor | #555555 | #e0e0e0 |
+| contentHeadingColor | #000000 | #fafafa |
+| contentTextColor | #333333 | #d4d4d8 |
+| descriptionColor | #666666 | #a1a1aa |
+| labelColor | #333333 | #e4e4e7 |
+| shortcutItemBg | #f8f8f8 | #232327 |
+| shortcutKeyBg | #ffffff | #1c1c1f |
+| shortcutKeyBorder | #e0e0e0 | #34343a |
+| shortcutKeyColor | #555555 | #d4d4d8 |
 
 ## Shape Fill
 
 | Property | Light default | Dark default |
 |----------|---------------|--------------|
-| hoverBackgroundColor | #ebebeb | #3a3a3a |
-| optionBackground | #ffffff | #2a2a2a |
-| selectedBackgroundColor | #ebebeb | #3a3a3a |
+| hoverBackgroundColor | #ebebeb | #2a2a2f |
+| optionBackground | #ffffff | #1c1c1f |
+| selectedBackgroundColor | #ebebeb | #2a2a2f |
 
 ## Share Dialog
 
 | Property | Light default | Dark default |
 |----------|---------------|--------------|
-| borderColor | #e5e5e5 | - |
-| copyButtonBackground | #ffffff | #2a2a2a |
-| copyButtonColor | #666666 | #e0e0e0 |
-| copyButtonHoverBackground | #e8e8e8 | #3a3a3a |
-| copyButtonHoverColor | #333333 | #ffffff |
-| copySuccessBackground | #d4edda | #28a745 |
-| copySuccessColor | #28a745 | #ffffff |
-| descriptionColor | #666666 | #e0e0e0 |
-| inputBackground | #f5f5f5 | #1a1a1a |
-| inputBorderColor | #e0e0e0 | #4a4a4a |
-| inputTextColor | #333333 | #e0e0e0 |
-| labelColor | #333333 | #e0e0e0 |
-| revokeButtonBorderColor | #dc3545 | - |
-| revokeButtonColor | #dc3545 | - |
-| revokeButtonHoverBackground | #dc3545 | - |
-| revokeButtonHoverColor | #ffffff | - |
-| selectionColor | #cce5ff | #5B8CFF |
+| borderColor | #e5e5e5 | #2e2e33 |
+| copyButtonBackground | #ffffff | #1c1c1f |
+| copyButtonColor | #666666 | #d4d4d8 |
+| copyButtonHoverBackground | #e8e8e8 | #2a2a2f |
+| copyButtonHoverColor | #333333 | #fafafa |
+| copySuccessBackground | #d4edda | rgba(34, 197, 94, 0.18) |
+| copySuccessColor | #28a745 | #86efac |
+| descriptionColor | #666666 | #a1a1aa |
+| inputBackground | #f5f5f5 | #141416 |
+| inputBorderColor | #e0e0e0 | #34343a |
+| inputTextColor | #333333 | #e4e4e7 |
+| labelColor | #333333 | #e4e4e7 |
+| revokeButtonBorderColor | #dc3545 | #f87171 |
+| revokeButtonColor | #dc3545 | #f87171 |
+| revokeButtonHoverBackground | #dc3545 | #ef4444 |
+| revokeButtonHoverColor | #ffffff | #ffffff |
+| selectionColor | #ffd6eb | rgba(255, 106, 181, 0.4) |
 
 ## Slide Toggle
 
 | Property | Light default | Dark default |
 |----------|---------------|--------------|
 | thumbColor | #fff | #ffffff |
-| thumbSize | 18px | - |
-| trackCheckedColor | #4A7DFF | #5B8CFF |
-| trackColor | #ccc | #4a4a4a |
+| thumbSize | 18px | 18px |
+| trackCheckedColor | #0a0a0a | #FF6AB5 |
+| trackColor | #ccc | #3f3f46 |
 | transitionDuration | - | 0.2s |
 
 ## Snap
 
 | Property | Light default | Dark default |
 |----------|---------------|--------------|
-| indicatorFill | rgba(74, 125, 255, 0.3) | rgba(91, 140, 255, 0.35) |
-| indicatorFillInactive | rgba(74, 125, 255, 0.18) | rgba(91, 140, 255, 0.2) |
-| indicatorStroke | #4A7DFF | #5B8CFF |
-| indicatorStrokeInactive | rgba(74, 125, 255, 0.5) | rgba(255, 255, 255, 0.45) |
-| lineStroke | rgba(0, 0, 0, 0.2) | rgba(255, 255, 255, 0.35) |
+| indicatorFill | rgba(255, 106, 181, 0.3) | rgba(255, 106, 181, 0.3) |
+| indicatorFillInactive | rgba(255, 106, 181, 0.18) | rgba(255, 106, 181, 0.18) |
+| indicatorStroke | #FF6AB5 | #FF6AB5 |
+| indicatorStrokeInactive | rgba(255, 106, 181, 0.5) | rgba(255, 106, 181, 0.5) |
+| lineStroke | rgba(0, 0, 0, 0.2) | rgba(255, 255, 255, 0.25) |
 
 ## Split Button
 
 | Property | Light default | Dark default |
 |----------|---------------|--------------|
-| backgroundColor | #ffffff | #2a2a2a |
-| border | 1px solid #ebebeb | 1px solid #3a3a3a |
-| boxShadow | 0 0 3px rgba(0, 0, 0, 0.08) | 0 0 6px rgba(0, 0, 0, 0.3) |
-| color | #000000 | #ffffff |
-| dividerBackgroundColor | #ebebeb | #3a3a3a |
-| hoverBackgroundColor | hsl(0, 0%, 0%, 4.3%) | hsl(0, 0%, 100%, 8%) |
+| backgroundColor | #ffffff | #1c1c1f |
+| border | 1px solid #ebebeb | 1px solid #2e2e33 |
+| boxShadow | 0 1px 2px rgba(16, 16, 24, 0.04), 0 8px 24px rgba(16, 16, 24, 0.07) | 0 1px 2px rgba(0, 0, 0, 0.4), 0 8px 24px rgba(0, 0, 0, 0.45) |
+| color | #000000 | #fafafa |
+| dividerBackgroundColor | #ebebeb | #2e2e33 |
+| hoverBackgroundColor | hsl(0, 0%, 0%, 4.3%) | hsl(0, 0%, 100%, 6%) |
 
 ## Stroke Size
 
 | Property | Light default | Dark default |
 |----------|---------------|--------------|
-| hoverBackgroundColor | #ebebeb | #3a3a3a |
-| selectedBackgroundColor | #ebebeb | #3a3a3a |
+| hoverBackgroundColor | #ebebeb | #2a2a2f |
+| selectedBackgroundColor | #ebebeb | #2a2a2f |
 
 ## Text
 
-Applies to text objects and the text inside shapes, as the CSS variables `--upmade-text-caret-color`, `--upmade-text-caret-width`, `--upmade-text-selection-background-color`, and `--upmade-text-selection-color`. The caret is drawn over the text while it is edited: `caretWidth` wide on screen at every zoom level, blinking, and solid while the user types. `caretColor` is unset by default, so the caret takes the color of the text. An agent that types into a text or a shape draws its caret in its own `color` instead, see [Cursor Label](./agent.md#cursor-label), and so does a collaborator who edits one, in their user `color`, see [Carets](../advanced/collaboration.md#carets). The browser's own caret, in `caretColor`, shows instead on phones and tablets, during IME composition, while text is selected, in forced-colors mode, in a line with right-to-left text, and at a line wrap, where the browser may show it at the end of one line or at the start of the next.
+Applies to text objects and the text inside shapes, as the CSS variables `--upmade-text-caret-color`, `--upmade-text-caret-width`, `--upmade-text-selection-background-color`, and `--upmade-text-selection-color`. The caret is drawn over the text while it is edited: `caretWidth` wide on screen at every zoom level, blinking, and solid while the user types. `caretColor` is unset by default, so the caret takes the color of the text. An agent that types into a text or a shape draws its caret in its own `color` instead, see [`typeText`](./agent.md#typetext), and so does a collaborator who edits one, in their user `color`, see [Carets](../advanced/collaboration.md#carets). The browser's own caret, in `caretColor`, shows instead on phones and tablets, during IME composition, while text is selected, in forced-colors mode, in a line with right-to-left text, and at a line wrap, where the browser may show it at the end of one line or at the start of the next.
 
 | Property | Light default | Dark default |
 |----------|---------------|--------------|
@@ -484,18 +529,18 @@ Applies to text objects and the text inside shapes, as the CSS variables `--upma
 
 | Property | Light default | Dark default |
 |----------|---------------|--------------|
-| background | #ffffff | #1a1a1a |
-| borderColor | #dbdbdb | #4a4a4a |
+| background | #ffffff | #141416 |
+| borderColor | #dbdbdb | #34343a |
 | borderRadius | 6px | 6px |
-| focusBorderColor | #333333 | #ffffff |
-| hoverBorderColor | #cccccc | #5a5a5a |
-| labelColor | #333333 | #e0e0e0 |
-| placeholderColor | #999999 | #777777 |
-| selectionBackground | #4A7DFF | #5B8CFF |
+| focusBorderColor | #333333 | #FF6AB5 |
+| hoverBorderColor | #cccccc | #45454c |
+| labelColor | #333333 | #d4d4d8 |
+| placeholderColor | #999999 | #71717a |
+| selectionBackground | #FF6AB5 | #FF6AB5 |
 | selectionColor | #ffffff | #ffffff |
-| suffixBackground | #f5f5f5 | #3a3a3a |
-| suffixColor | #666666 | #aaaaaa |
-| textColor | #333333 | #e0e0e0 |
+| suffixBackground | #f5f5f5 | #232327 |
+| suffixColor | #666666 | #a1a1aa |
+| textColor | #333333 | #e4e4e7 |
 
 ## Titlebar
 
@@ -503,41 +548,41 @@ Applies to [object titlebars](../fundamentals/controls.md#object-titlebar). `hei
 
 | Property | Light default | Dark default |
 |----------|---------------|--------------|
-| activeBackgroundColor | #e0efff | #16314c |
+| activeBackgroundColor | #ffe8f4 | #3a1f2e |
 | activeBorder | none | none |
 | activeBoxShadow | none | none |
-| activeButtonFilledBackgroundColor | #007aff | #0a84ff |
-| activeIconColor | #007aff | #4da3ff |
-| activeMutedTextColor | rgba(0, 122, 255, 0.6) | rgba(77, 163, 255, 0.6) |
-| activeTextColor | #007aff | #4da3ff |
-| backgroundColor | #f2f2f2 | #282828 |
+| activeButtonFilledBackgroundColor | #FF6AB5 | #FF6AB5 |
+| activeIconColor | #FF6AB5 | #FF6AB5 |
+| activeMutedTextColor | rgba(255, 106, 181, 0.6) | rgba(255, 106, 181, 0.6) |
+| activeTextColor | #FF6AB5 | #FF6AB5 |
+| backgroundColor | #f2f2f2 | #1f1f22 |
 | border | none | none |
 | borderRadius | 8px | 8px |
 | boxShadow | none | none |
 | buttonBorderRadius | 6px | 6px |
-| buttonFilledBackgroundColor | #8e8e93 | #636366 |
+| buttonFilledBackgroundColor | #8e8e93 | #52525b |
 | buttonFilledColor | #ffffff | #ffffff |
-| buttonHoverBackgroundColor | rgba(0, 0, 0, 0.06) | rgba(255, 255, 255, 0.08) |
+| buttonHoverBackgroundColor | rgba(0, 0, 0, 0.06) | rgba(255, 255, 255, 0.06) |
 | buttonOutlineColor | currentColor | currentColor |
-| buttonPressedBackgroundColor | rgba(0, 0, 0, 0.1) | rgba(255, 255, 255, 0.14) |
+| buttonPressedBackgroundColor | rgba(0, 0, 0, 0.1) | rgba(255, 255, 255, 0.1) |
 | buttonSize | 22px | 22px |
-| focusRing | 2px solid #007aff | 2px solid #4da3ff |
+| focusRing | 2px solid #FF6AB5 | 2px solid #FF6AB5 |
 | fontFamily | var(--upmade-global-font-family, sans-serif) | var(--upmade-global-font-family, sans-serif) |
 | fontSize | 12px | 12px |
 | fontWeight | 400 | 400 |
 | gap | 4px | 4px |
 | height | 28px | 28px |
-| hoverBackgroundColor | #ededed | #2f2f2f |
-| iconColor | #6b6b6b | #a0a0a0 |
-| inputBackgroundColor | rgba(255, 255, 255, 0.9) | rgba(255, 255, 255, 0.12) |
+| hoverBackgroundColor | #ededed | #26262a |
+| iconColor | #6b6b6b | #a1a1aa |
+| inputBackgroundColor | rgba(255, 255, 255, 0.9) | rgba(255, 255, 255, 0.08) |
 | inputPadding | 3px 6px | 3px 6px |
 | iconSize | 16px | 16px |
-| mutedTextColor | #9a9a9a | #7a7a7a |
+| mutedTextColor | #9a9a9a | #71717a |
 | offset | 6px | 6px |
 | paddingX | 6px | 6px |
-| selectionBackgroundColor | #007aff | #007aff |
+| selectionBackgroundColor | #FF6AB5 | #FF6AB5 |
 | selectionColor | #ffffff | #ffffff |
-| textColor | #5f5f5f | #b0b0b0 |
+| textColor | #5f5f5f | #a1a1aa |
 | titleFontWeight | 600 | 600 |
 | transition | background-color 120ms ease, color 120ms ease | background-color 120ms ease, color 120ms ease |
 
@@ -547,17 +592,17 @@ Applies to the menu that the editor opens from a titlebar `menu` element, see [O
 
 | Property | Light default | Dark default |
 |----------|---------------|--------------|
-| backgroundColor | #ffffff | #2a2a2a |
-| border | 1px solid #ebebeb | 1px solid #3a3a3a |
+| backgroundColor | #ffffff | #1c1c1f |
+| border | 1px solid #ebebeb | 1px solid #2e2e33 |
 | borderRadius | 12px | 12px |
-| boxShadow | 0 1px 6px rgba(0, 0, 0, 0.12) | 0 1px 8px rgba(0, 0, 0, 0.4) |
+| boxShadow | 0 1px 2px rgba(16, 16, 24, 0.05), 0 6px 16px rgba(16, 16, 24, 0.07) | 0 1px 2px rgba(0, 0, 0, 0.4), 0 6px 16px rgba(0, 0, 0, 0.45) |
 | fontFamily | var(--upmade-global-font-family, sans-serif) | var(--upmade-global-font-family, sans-serif) |
 | gap | 2px | 2px |
 | itemBorderRadius | 12px | 12px |
-| itemColor | #333333 | #e0e0e0 |
+| itemColor | #333333 | #e4e4e7 |
 | itemFontSize | 14px | 14px |
 | itemHeight | 32px | 32px |
-| itemHoverBackgroundColor | hsl(0, 0%, 0%, 4.3%) | hsl(0, 0%, 100%, 8%) |
+| itemHoverBackgroundColor | hsl(0, 0%, 0%, 4.3%) | hsl(0, 0%, 100%, 6%) |
 | itemPadding | 8px | 8px |
 | maxWidth | 280px | 280px |
 | minWidth | 140px | 140px |
@@ -567,42 +612,42 @@ Applies to the menu that the editor opens from a titlebar `menu` element, see [O
 
 | Property | Light default | Dark default |
 |----------|---------------|--------------|
-| backgroundColor | #ffffff | #2a2a2a |
-| border | 1px solid #ebebeb | 1px solid #3a3a3a |
-| boxShadow | 0 0 3px rgba(0, 0, 0, 0.08) | 0 0 6px rgba(0, 0, 0, 0.3) |
-| controlActiveBackgroundColor | hsl(0, 0%, 0%, 8.6%) | hsl(0, 0%, 100%, 12%) |
-| controlColor | #000000 | #ffffff |
-| controlHoverBackgroundColor | hsl(0, 0%, 0%, 4.3%) | hsl(0, 0%, 100%, 8%) |
-| controlSelectedBackgroundColor | #4A7DFF | #5B8CFF |
+| backgroundColor | #ffffff | #1c1c1f |
+| border | 1px solid #ebebeb | 1px solid #2e2e33 |
+| boxShadow | 0 1px 2px rgba(16, 16, 24, 0.04), 0 8px 24px rgba(16, 16, 24, 0.07) | 0 1px 2px rgba(0, 0, 0, 0.4), 0 8px 24px rgba(0, 0, 0, 0.45) |
+| controlActiveBackgroundColor | hsl(0, 0%, 0%, 8.6%) | hsl(0, 0%, 100%, 10%) |
+| controlColor | #000000 | #fafafa |
+| controlHoverBackgroundColor | hsl(0, 0%, 0%, 4.3%) | hsl(0, 0%, 100%, 6%) |
+| controlSelectedBackgroundColor | #0a0a0a | #FF6AB5 |
 | controlSelectedColor | #ffffff | #ffffff |
-| separatorColor | #ebebeb | #3a3a3a |
+| separatorColor | #ebebeb | #2e2e33 |
 
 ## Tooltip
 
 | Property | Light default | Dark default |
 |----------|---------------|--------------|
-| backgroundColor | #ffffff | #2a2a2a |
-| border | 1px solid #ebebeb | 1px solid #3a3a3a |
-| boxShadow | 0 1px 6px rgba(0, 0, 0, 0.12) | 0 1px 8px rgba(0, 0, 0, 0.4) |
-| color | #000000 | #ffffff |
+| backgroundColor | #ffffff | #1c1c1f |
+| border | 1px solid #ebebeb | 1px solid #2e2e33 |
+| boxShadow | 0 1px 2px rgba(16, 16, 24, 0.05), 0 6px 16px rgba(16, 16, 24, 0.07) | 0 1px 2px rgba(0, 0, 0, 0.4), 0 6px 16px rgba(0, 0, 0, 0.45) |
+| color | #000000 | #fafafa |
 
 ## Utility Panel
 
 | Property | Light default | Dark default |
 |----------|---------------|--------------|
-| backgroundColor | #e2e2e2 | #3a3a3a |
-| buttonColor | #333333 | #e0e0e0 |
-| buttonHoverBackgroundColor | hsl(0, 0%, 0%, 4.3%) | hsl(0, 0%, 100%, 8%) |
-| separatorColor | hsl(0, 0%, 0%, 8%) | hsl(0, 0%, 100%, 12%) |
+| backgroundColor | #e2e2e2 | #2a2a2f |
+| buttonColor | #333333 | #d4d4d8 |
+| buttonHoverBackgroundColor | hsl(0, 0%, 0%, 4.3%) | hsl(0, 0%, 100%, 6%) |
+| separatorColor | hsl(0, 0%, 0%, 8%) | hsl(0, 0%, 100%, 10%) |
 
 ## Watermark
 
 | Property | Light default | Dark default |
 |----------|---------------|--------------|
-| background | rgba(255, 255, 255, 0.9) | rgba(40, 40, 40, 0.9) |
-| boxShadow | 0 1px 3px rgba(0, 0, 0, 0.12) | 0 1px 3px rgba(0, 0, 0, 0.35) |
-| color | #52525b | #d4d4d8 |
-| logoColor | #000000 | #ffffff |
+| background | rgba(255, 255, 255, 0.9) | rgba(28, 28, 31, 0.9) |
+| boxShadow | 0 1px 2px rgba(16, 16, 24, 0.05), 0 6px 16px rgba(16, 16, 24, 0.07) | 0 1px 2px rgba(0, 0, 0, 0.4), 0 6px 16px rgba(0, 0, 0, 0.45) |
+| color | #52525b | #a1a1aa |
+| logoColor | #000000 | #0a0a0a |
 
 `logoColor` is the colour of the Upmade mark in the badge. A theme that leaves it out gets a mark in the badge's `color`.
 
@@ -610,14 +655,14 @@ Applies to the menu that the editor opens from a titlebar `menu` element, see [O
 
 | Property | Light default | Dark default |
 |----------|---------------|--------------|
-| backgroundColor | #ffffff | #2a2a2a |
-| border | 1px solid #ebebeb | 1px solid #3a3a3a |
+| backgroundColor | #ffffff | #1c1c1f |
+| border | 1px solid #ebebeb | 1px solid #2e2e33 |
 | borderRadius | 12px | 12px |
-| boxShadow | 0 0 3px rgba(0, 0, 0, 0.08) | 0 0 3px rgba(0, 0, 0, 0.4) |
-| buttonActiveBackgroundColor | hsl(0, 0%, 0%, 8.6%) | hsl(0, 0%, 100%, 12%) |
+| boxShadow | 0 1px 2px rgba(16, 16, 24, 0.04), 0 8px 24px rgba(16, 16, 24, 0.07) | 0 1px 2px rgba(0, 0, 0, 0.4), 0 8px 24px rgba(0, 0, 0, 0.45) |
+| buttonActiveBackgroundColor | hsl(0, 0%, 0%, 8.6%) | hsl(0, 0%, 100%, 10%) |
 | buttonBorderRadius | 8px | 8px |
-| buttonHoverBackgroundColor | hsl(0, 0%, 0%, 4.3%) | hsl(0, 0%, 100%, 8%) |
+| buttonHoverBackgroundColor | hsl(0, 0%, 0%, 4.3%) | hsl(0, 0%, 100%, 6%) |
 | buttonSize | 32px | 32px |
 | gap | 4px | 4px |
-| iconColor | #000000 | #e0e0e0 |
+| iconColor | #000000 | #fafafa |
 | padding | 4px | 4px |

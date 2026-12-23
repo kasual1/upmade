@@ -92,7 +92,7 @@ const PRESERVED_THINKING_MODELS = new Set([
 const BOUND_ELSEWHERE = 'The block is bound to a different conversation';
 
 /** What the server adds to the instructions the app sends. */
-const SERVER_SYSTEM = `You work on an infinite whiteboard through the tools you are given. When the user's message \
+const SERVER_INSTRUCTIONS = `You work on an infinite whiteboard through the tools you are given. When the user's message \
 lists objects (chips), the request is about those objects. Use the object IDs returned by earlier tool calls to refer \
 to what you created. Reply in one short sentence; the canvas shows the result.`;
 
@@ -200,7 +200,7 @@ export class ClaudeService {
       ...(fallbacks ? [FALLBACK_BETA] : []),
       ...(binding ? [THINKING_BINDING_BETA] : []),
     ];
-    const system = [request.system?.trim(), SERVER_SYSTEM]
+    const system = [request.instructions?.trim(), SERVER_INSTRUCTIONS]
       .filter(Boolean)
       .join('\n\n');
     return {

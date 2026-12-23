@@ -45,7 +45,8 @@ function createCalculatorObject(): UpmadeDynamicObject {
     translateY: -190,
     width: 260,
     height: 320,
-    borderRadius: 12,
+    borderRadius: 22,
+    boxShadow: 'none',
   })
   object.isRotatable = false
   return object

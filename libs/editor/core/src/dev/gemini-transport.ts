@@ -18,7 +18,7 @@ export interface GeminiTransportOptions {
   /** Models tried in order when `model` stays overloaded (503) or rate-limited (429). */
   fallbackModels?: string[];
   /** What a real server adds to the app's instructions. */
-  serverSystem?: string;
+  serverInstructions?: string;
   /** Logs each request and answer to the console. */
   log?: boolean;
 }
@@ -69,10 +69,10 @@ async function* streamGemini(
   signal: AbortSignal,
   step: number,
 ): AsyncGenerator<UpmadeChatStreamEvent> {
-  const system = [request.system, options.serverSystem].filter(Boolean).join('\n\n');
+  const instructions = [request.instructions, options.serverInstructions].filter(Boolean).join('\n\n');
   // The body depends on the model: thought signatures only go back to the model that wrote them.
   const bodyFor = (model: string) => ({
-    ...(system ? { systemInstruction: { parts: [{ text: system }] } } : {}),
+    ...(instructions ? { systemInstruction: { parts: [{ text: instructions }] } } : {}),
     contents: toGeminiContents(request.messages, model),
     tools: [
       {

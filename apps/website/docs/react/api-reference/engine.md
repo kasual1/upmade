@@ -320,7 +320,7 @@ worldToScreen(x: number, y: number): Promise<{ x: number; y: number }>
 |-------|--------------|-------------|
 | activeWorkspaceChange | UpmadeWorkspace | Emitted when the active workspace changes. |
 | workspacesChange | UpmadeWorkspace[] | Emitted when workspaces are created, updated, or deleted. |
-| awarenessChange | AwarenessStateMap | Emitted when awareness state changes. |
+| awarenessChange | Map&lt;number, Record&lt;string, any&gt;&gt; | Emitted when awareness state changes. |
 | syncingChange | boolean | Emitted when remote workspace synchronization status changes. |
 | loadingChange | boolean | Emitted when the combined loading state changes. |
 
@@ -741,7 +741,7 @@ importFromFile(): Promise<void>
 | fallbackLocale | LocaleCode | Locale used to resolve terms missing from the active locale. |
 | locale | LocaleCode | Current locale code. |
 | locales | UpmadeLocale[] | Available locale definitions. |
-| theme | ThemeCode | Current theme. |
+| theme | ThemeName | Current theme. |
 | themes | UpmadeTheme[] | Available themes. |
 
 ### Events
@@ -868,13 +868,13 @@ endSceneBootstrap(): Promise<void>
 
 ## Agents
 
-Agents are participants on the canvas that are driven by code, for example an AI assistant. Each agent is a [`UpmadeAgent`](./agent.md) with its own cursor, actions, and undo history. See [AI Integration](../advanced/ai-integration.md) for a guide. When the editor shares presence, collaborators see its agents, and it shows theirs; see [Collaboration](../advanced/ai-integration.md#collaboration).
+Agents are participants on the canvas that are driven by code, for example an AI assistant. Each agent is a [`UpmadeAgent`](./agent.md) with its own cursor, actions, and undo history. See [Agents](../advanced/ai-agents.md) for a guide. When the editor shares presence, collaborators see its agents, and it shows theirs; see [Presence](./agent.md#presence).
 
 ### Props
 
 | Property | Type | Description |
 |----------|------|-------------|
-| chatSession | UpmadeChatSession | A [chat session](./chat-session.md) whose tools act on this canvas. Its agent, if any, is added here. A session that is replaced finishes its running prompt first. See [AI Integration](../advanced/ai-integration.md). |
+| chatSession | UpmadeChatSession | A [chat session](./chat-session.md) whose tools act on this canvas. Its agent, if any, is added here. A session that is replaced finishes its running prompt first. See [AI Chat](../advanced/ai-chat.md). |
 
 ### Events
 

@@ -15,7 +15,7 @@ import { createDemoTransport, SLOW_PHRASE } from "./chat-session-script";
 type Mode = "user" | "agent";
 
 const USER = { id: "demo-user", name: "Demo User" };
-const SYSTEM = "You draw on a whiteboard. Keep answers short.";
+const INSTRUCTIONS = "You draw on a whiteboard. Keep answers short.";
 
 /** One line of the transcript: who wrote it and what. */
 function describe(message: UpmadeChatMessage): string {
@@ -36,8 +36,8 @@ export function ChatSessionsModesPage() {
     const transport = createDemoTransport();
     const agent = new UpmadeAgent({ id: "assistant", name: "Assistant", color: "#7C3AED" });
     return {
-      user: new UpmadeChatSession({ transport, system: SYSTEM }),
-      agent: new UpmadeChatSession({ transport, system: SYSTEM, agent }),
+      user: new UpmadeChatSession({ transport, instructions: INSTRUCTIONS }),
+      agent: new UpmadeChatSession({ transport, instructions: INSTRUCTIONS, agent }),
     };
   }, []);
   const [mode, setMode] = useState<Mode>("user");
@@ -69,6 +69,7 @@ export function ChatSessionsModesPage() {
           workspaces={workspaces}
           user={USER}
           isChatBoxVisible={true}
+          isChatBoxAddAgentVisible={true}
           chatSession={session}
           isMoreMenuVisible={false}
           isWorkspaceManagerVisible={false}

@@ -16,7 +16,7 @@ import {
 } from './shared/test-utils';
 
 const request: UpmadeChatRequest = chatRequest({
-  system: 'Draw things.',
+  instructions: 'Draw things.',
   tools: [{ name: 'create_shape', description: 'Creates a shape', inputSchema: { type: 'object', properties: {} } }],
 });
 
@@ -127,14 +127,14 @@ describe('openai', () => {
     });
 
     it('leaves out empty instructions and tools', async () => {
-      const body = await bodyFor(chatRequest({ system: '', tools: [] }));
+      const body = await bodyFor(chatRequest({ instructions: '', tools: [] }));
       expect(body).toEqual({
         model: 'model-a',
         stream: true,
         stream_options: { include_usage: true },
         messages: [{ role: 'user', content: 'Draw a box' }],
       });
-      expect((await bodyFor(chatRequest({ system: ' \n ' }))).messages).toEqual([
+      expect((await bodyFor(chatRequest({ instructions: ' \n ' }))).messages).toEqual([
         { role: 'user', content: 'Draw a box' },
       ]);
     });

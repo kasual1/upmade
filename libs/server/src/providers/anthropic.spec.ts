@@ -15,7 +15,7 @@ import {
 } from './shared/test-utils';
 
 const request: UpmadeChatRequest = chatRequest({
-  system: 'Draw things.',
+  instructions: 'Draw things.',
   tools: [{ name: 'create_shape', description: 'Creates a shape', inputSchema: { type: 'object', properties: {} } }],
 });
 
@@ -145,14 +145,14 @@ describe('anthropic', () => {
     });
 
     it('leaves out empty instructions and tools', async () => {
-      expect(await bodyFor(chatRequest({ system: '', tools: [] }))).toEqual({
+      expect(await bodyFor(chatRequest({ instructions: '', tools: [] }))).toEqual({
         max_tokens: 32000,
         cache_control: { type: 'ephemeral' },
         model: 'model-a',
         stream: true,
         messages: [{ role: 'user', content: [{ type: 'text', text: 'Draw a box' }] }],
       });
-      expect(await bodyFor(chatRequest({ system: ' \n ' }))).not.toHaveProperty('system');
+      expect(await bodyFor(chatRequest({ instructions: ' \n ' }))).not.toHaveProperty('system');
     });
 
     it('sets max_tokens from maxTokens', async () => {

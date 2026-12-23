@@ -64,7 +64,7 @@ const spec: ProviderSpec = {
     const base = (options.baseURL ?? DEFAULT_BASE_URL).replace(/\/+$/, '');
     const tools = request.tools ?? [];
     const defaults: Record<string, unknown> = {
-      ...(request.system?.trim() ? { systemInstruction: { parts: [{ text: request.system }] } } : {}),
+      ...(request.instructions?.trim() ? { systemInstruction: { parts: [{ text: request.instructions }] } } : {}),
       // Depends on the model: thought signatures only go back to the model that wrote them.
       contents: toGeminiContents(request.messages, model),
       ...(tools.length

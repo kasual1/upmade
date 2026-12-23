@@ -23,7 +23,7 @@ import { anthropic, createChatHandler } from '@upmade/server';
 
 const chat = createChatHandler({
   model: anthropic('claude-opus-5-5'), // reads ANTHROPIC_API_KEY
-  system: 'Keep answers short.', // added after the instructions the app sends
+  instructions: 'Keep answers short.', // added after the instructions the app sends
 });
 ```
 
@@ -191,7 +191,7 @@ import { createHttpTransport, UpmadeChatSession } from '@upmade/react-editor'; /
 
 const session = new UpmadeChatSession({
   transport: createHttpTransport('/api/chat'),
-  system: 'You help the user with their whiteboard. Keep answers short.',
+  instructions: 'You help the user with their whiteboard. Keep answers short.',
 });
 ```
 
@@ -313,7 +313,7 @@ Model-bound data only goes back to the model that wrote it. When a fallback mode
 | Option | Default | Description |
 |---|---|---|
 | `model` | Required | `anthropic(…)`, `openai(…)`, `gemini(…)` or your own [model](#custom-models). |
-| `system` | None | Your server's instructions, added after the ones the app sends (`request.system`), separated by a blank line. |
+| `instructions` | None | Your server's instructions, added after the ones the app sends (`request.instructions`), separated by a blank line. |
 | `limits.maxBodyBytes` | 10 MB | The largest body. Larger ones get 413. Also checked when a body parser already read the body, so set its limit at least as high. Provider data repeats each tool input once more, so a long tool loop with large inputs takes about twice their size. |
 | `limits.maxMessages` | 400 | The most messages in one request. |
 | `limits.maxTools` | 100 | The most tools in one request. |
@@ -344,18 +344,16 @@ Errors thrown by `onUsage`, `onRetry` and `onError` never break the answer; thos
 
 Your endpoint spends your model account. Treat it like any other endpoint that costs money.
 
-There are two kinds of context:
-
 - **The handler's context** is yours, and you can trust it. Pass what you know about the caller, e.g. the user ID from your session cookie: `chat(request, { userId })` or `chat.node(req, res, { userId })`. Every hook gets it.
-- **`request.context`** comes from the browser (the session's `context` option). Anyone can change it. Use it for app data, like a document ID, but check that the caller may use that document.
+- **The request** comes from the browser, including `instructions` and the tools. Anyone can change it.
 
 Check sign-in before you call the handler, or in `onRequest`. `onRequest` runs after the request is validated, so invalid requests don't use up a step. Use it for checks you couldn't do before, rate limits, budgets and tool allow-lists. Throw an `UpmadeChatError` to refuse the request: the user sees its message, and `retryAfter` (in seconds) is sent as the `Retry-After` header and in the body.
 
 ```ts
 import { anthropic, createChatHandler, UpmadeChatError } from '@upmade/server';
 
-// The tools your app sends, e.g. the canvas tools it uses.
-const tools = new Set(['observe_canvas', 'create_shape', 'create_text', 'move_object', 'delete_objects']);
+// Tools this server doesn't offer, e.g. widgets of model-written HTML and JavaScript.
+const withheld = new Set(['create_iframe']);
 
 const chat = createChatHandler<{ userId: string }>({
   model: anthropic('claude-opus-5-5'),
@@ -364,13 +362,13 @@ const chat = createChatHandler<{ userId: string }>({
     if (wait !== undefined) {
       throw new UpmadeChatError('You have used up the chat for now. Try again later.', 429, { retryAfter: wait });
     }
-    if (request.tools.some(tool => !tools.has(tool.name))) {
-      throw new UpmadeChatError('This tool is not available.', 400);
-    }
-    // To replace the app's instructions or drop tools, return a changed request.
+    // A changed request goes to the model instead, e.g. with fewer tools or other instructions.
+    return { ...request, tools: request.tools.filter(tool => !withheld.has(tool.name)) };
   },
 });
 ```
+
+To accept only known tools instead, list every tool your sessions send: which canvas tools those are depends on whether the model works as an agent, so log `request.tools.map(tool => tool.name)` for each kind of session first.
 
 Use `onUsage` to count tokens against a budget. Refused, blocked and stopped steps report what the provider counted until then. It may not be called: a step that fails or is stopped before the provider's first count reports nothing, and some providers (some OpenAI-compatible servers) don't report usage. To keep a budget anyway, reserve an estimate in `onRequest`, and settle the difference in `onUsage`. Each step sends the whole conversation again, so scale the estimate with the request's size:
 
@@ -412,7 +410,7 @@ Before the answer starts streaming, an error is answered with a status and a JSO
 { "error": { "message": "The model is busy right now. Try again in a moment.", "retryAfter": 30 } }
 ```
 
-`retryAfter` is only there when it is known. `createHttpTransport()` throws an `UpmadeChatHttpError` with the status, the body, and the message.
+`retryAfter` is only there when it is known. `createHttpTransport()` throws an `UpmadeChatHttpError` with the status, the body, and the message. The session ends the prompt with this error. The chat box doesn't show it, so show it yourself from the session's `end` event.
 
 | Status | When | Message |
 |---|---|---|
@@ -430,7 +428,7 @@ Before the answer starts streaming, an error is answered with a status and a JSO
 | 503 | The `apiKey` option is given but empty. | "The chat is not set up on this server (the apiKey option is empty)." |
 | 500 | `onRequest` threw an error that isn't an `UpmadeChatError`, or the handler failed. | "The server could not handle the request." |
 
-Once the answer has started streaming, an error becomes the last line of the stream, and the session shows its message:
+Once the answer has started streaming, an error becomes the last line of the stream, and the session ends the prompt with an error that has its message:
 
 ```json
 {"type":"error","message":"The answer broke off. Try again."}
@@ -489,7 +487,7 @@ To wrap another SDK, convert `request.messages` and `request.tools` to its forma
 
 The chat box doesn't need this package: any server that speaks the protocol works. The [docs](https://upmade.io/docs/react/advanced/agents/#your-server) show an example. The contract:
 
-- The session sends `POST` with a JSON [`UpmadeChatRequest`](https://upmade.io/docs/react/api-reference/chat-session/#upmadechatrequest): `{ version: 1, system?, messages, tools, mode, context? }`.
+- The session sends `POST` with a JSON [`UpmadeChatRequest`](https://upmade.io/docs/react/api-reference/chat-session/#upmadechatrequest): `{ version: 1, instructions?, messages, tools, mode }`.
 - Answer with `application/x-ndjson`, one `UpmadeChatStreamEvent` as JSON per line, ending with `{"type":"finish"}`. Blank lines are allowed. `text/event-stream` with one event per `data:` works too. Or answer with one JSON `UpmadeChatResponse`: `{ message, stopReason? }`.
 - Close every tool call you start (`tool-call-start`) with its `part`.
 - Answer errors with a status and `{ "error": { "message": "…" } }`; the user sees the message. Once the answer has started, send `{"type":"error","message":"…"}` instead.

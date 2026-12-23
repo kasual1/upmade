@@ -1,0 +1,46 @@
+/* Shown inside an InfoPanel, which draws the frame and scrolls. */
+.chat-transcript {
+  list-style: none;
+  margin: 0;
+  padding: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 12px;
+}
+
+.chat-transcript li {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 6px 8px;
+  border: 1px solid #e5e5e0;
+  border-radius: 6px;
+  background: #fff;
+}
+
+.chat-transcript li[data-role="user"] {
+  border-color: #b3ddfd;
+  background: #e8f5ff;
+}
+
+.chat-transcript .role {
+  color: #333;
+  font-weight: 600;
+}
+
+.chat-transcript .text {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  color: #333;
+}
+
+.chat-transcript li[data-role="tool"] .text {
+  color: #666;
+}
+
+.chat-transcript li.empty {
+  border: none;
+  background: none;
+  color: #888;
+}

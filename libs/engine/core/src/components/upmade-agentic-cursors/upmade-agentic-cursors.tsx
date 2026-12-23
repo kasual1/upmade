@@ -71,7 +71,7 @@ const DEFAULT_HANDLE_SIZE_PX = 6;
 
 /**
  * Renders the cursors of the local agents (`UpmadeAgenticCursorManager`) and of collaborators' agents
- * (`UpmadeRemoteAgentManager`), the outlines of the objects each agent has selected and, while an agent rotates an
+ * (`UpmadeRemoteAgentManager`), the outline of each agent's selection (one box around several objects) and, while an agent rotates an
  * object, its rotation handle (with `showRotationHandles`, like a person's selection of one object, always). While an agent has objects selected, its labels sit above
  * the top-left corner of the selection, while the arrow stays at the cursor until the agent is idle (no action,
  * movement or press); on deselect the labels return to the arrow, which shows again. Everything is keyed by the cursor key, so the same agent ID
@@ -133,10 +133,10 @@ export class UpmadeAgenticCursors {
   private readonly labelElements = new Map<string, HTMLElement>();
   /** Where each rendered label sits, by cursor key; absent when the labels are at the arrow. */
   private readonly renderedLabelPlacements = new Map<string, LabelPlacement>();
-  private readonly selectionElements = new Map<string, SVGPolygonElement>();
+  private readonly selectionElements = new Map<string, SVGPolygonElement | SVGPathElement>();
   /** Press count whose ripple has played per cursor, so re-created cursor elements don't replay it. */
   private readonly playedPressCounts = new Map<string, number>();
-  private readonly renderedSelectionPoints = new Map<string, string>();
+  private readonly renderedSelectionGeometry = new Map<string, string>();
   private readonly handleElements = new Map<string, { stem?: SVGLineElement; knob?: SVGCircleElement }>();
   private readonly renderedHandleGeometry = new Map<string, string>();
   /** Keys of the rendered outlines and handles; a change re-renders. */
@@ -247,11 +247,11 @@ export class UpmadeAgenticCursors {
       needsRender = true;
     } else {
       for (const selection of selections) {
-        if (this.renderedSelectionPoints.get(selection.key) === selection.points) continue;
+        if (this.renderedSelectionGeometry.get(selection.key) === selection.geometry) continue;
         const element = this.selectionElements.get(selection.key);
         if (element) {
-          element.setAttribute('points', selection.points);
-          this.renderedSelectionPoints.set(selection.key, selection.points);
+          element.setAttribute(selection.isLine ? 'd' : 'points', selection.geometry);
+          this.renderedSelectionGeometry.set(selection.key, selection.geometry);
         } else {
           needsRender = true;
         }
@@ -400,8 +400,8 @@ export class UpmadeAgenticCursors {
     const selections = this.collectSelections(cursors, presentations);
     const handles = this.collectRotationHandles(cursors);
     this.renderedSelectionKeys = this.getSelectionKeys(selections, handles);
-    this.renderedSelectionPoints.clear();
-    selections.forEach(selection => this.renderedSelectionPoints.set(selection.key, selection.points));
+    this.renderedSelectionGeometry.clear();
+    selections.forEach(selection => this.renderedSelectionGeometry.set(selection.key, selection.geometry));
     this.renderedHandleGeometry.clear();
     handles.forEach(handle => this.renderedHandleGeometry.set(handle.key, handle.geometry));
     const handleRadius = handles.length > 0 ? this.getHandleRadius() : 0;
@@ -410,23 +410,28 @@ export class UpmadeAgenticCursors {
       <Host>
         {(selections.length > 0 || handles.length > 0) && (
           <svg class="agentic-selections" aria-hidden="true">
-            {selections.map(selection => (
-              <polygon
-                key={`agentic-selection-${selection.key}`}
-                class={{
-                  'agentic-selection': true,
-                  'is-remote': selection.isRemote,
-                  'is-faded': fadedKeys.has(selection.cursorKey),
-                  'is-home': homeKeys.has(selection.cursorKey),
-                  'is-returning': returningKeys.has(selection.cursorKey),
-                }}
-                data-cursor-id={selection.cursorId}
-                data-object-id={selection.objectId}
-                points={selection.points}
-                style={{ '--agentic-cursor-color': selection.color, ...returnStyle(selection.cursorKey) }}
-                ref={el => this.setSelectionElement(selection.key, el as SVGPolygonElement | undefined)}
-              />
-            ))}
+            {selections.map(selection => {
+              const Outline = selection.isLine ? 'path' : 'polygon';
+              return (
+                <Outline
+                  key={`agentic-selection-${selection.key}`}
+                  class={{
+                    'agentic-selection': true,
+                    'is-line': selection.isLine,
+                    'is-group': selection.isGroup,
+                    'is-remote': selection.isRemote,
+                    'is-faded': fadedKeys.has(selection.cursorKey),
+                    'is-home': homeKeys.has(selection.cursorKey),
+                    'is-returning': returningKeys.has(selection.cursorKey),
+                  }}
+                  data-cursor-id={selection.cursorId}
+                  data-object-id={selection.objectId}
+                  {...(selection.isLine ? { d: selection.geometry } : { points: selection.geometry })}
+                  style={{ '--agentic-cursor-color': selection.color, ...returnStyle(selection.cursorKey) }}
+                  ref={(el?: SVGPolygonElement | SVGPathElement) => this.setSelectionElement(selection.key, el)}
+                />
+              );
+            })}
             {/* After the outlines, so a handle is never hidden behind another agent's outline. */}
             {handles.map(handle => (
               <g
@@ -901,7 +906,7 @@ export class UpmadeAgenticCursors {
     }
   }
 
-  private setSelectionElement(key: string, element: SVGPolygonElement | undefined) {
+  private setSelectionElement(key: string, element: SVGPolygonElement | SVGPathElement | undefined) {
     if (element) {
       this.selectionElements.set(key, element);
     } else {
@@ -1000,9 +1005,9 @@ export class UpmadeAgenticCursors {
     return { x: base.x + (dx / length) * along, y: base.y + (dy / length) * along };
   }
 
-  /** Outlines of the objects visible cursors have selected, in screen coordinates. */
   /**
-   * The outlines of the agents' selections. Not of the text an agent's caret shows its labels in: there the caret and
+   * The outlines of the visible cursors' selections, in screen coordinates, like those of a person's: the box of a
+   * single object, or the line itself for a line, and one box around several objects. Without the text an agent's caret shows its labels in: there the caret and
    * labels show the agent, and a text's outline runs right along the caret at its end. It comes back once the caret fades.
    */
   private collectSelections(cursors: DrawnCursor[], presentations: Map<string, CursorPresentation>): RenderedSelection[] {
@@ -1014,22 +1019,63 @@ export class UpmadeAgenticCursors {
     for (const cursor of cursors) {
       if (!cursor.visible || cursor.selectedObjectIds.length === 0) continue;
       const caretObjectId = presentations.get(cursor.key)?.atCaret ? cursor.caret?.objectId : undefined;
-      for (const objectId of cursor.selectedObjectIds) {
-        if (objectId === caretObjectId) continue;
-        const object = objects.findById(objectId);
-        if (!object) continue;
-        const polygon = object.rotatedPolygon;
-        const points = [polygon.topLeft, polygon.topRight, polygon.bottomRight, polygon.bottomLeft]
-          .map(corner => {
-            const screen = UpmadeViewportOverlayHelper.worldToScreen(state, corner.x, corner.y);
-            return `${Math.round(screen.x * 100) / 100},${Math.round(screen.y * 100) / 100}`;
-          })
-          .join(' ');
-        selections.push({ key: `${cursor.key}:${objectId}`, cursorKey: cursor.key, cursorId: cursor.id, objectId, color: cursor.color, points, isRemote: !!cursor.isRemote });
+      const selected = cursor.selectedObjectIds.filter(id => id !== caretObjectId).flatMap(id => objects.findById(id) ?? []);
+      if (selected.length === 0) continue;
+
+      const shared = { cursorKey: cursor.key, cursorId: cursor.id, color: cursor.color, isRemote: !!cursor.isRemote };
+      const toPoints = (corners: UpmadePoint[]) => corners.map(corner => toScreenPoint(state, corner)).join(' ');
+      const corners = selected.flatMap(({ rotatedPolygon: { topLeft, topRight, bottomRight, bottomLeft } }) => [topLeft, topRight, bottomRight, bottomLeft]);
+      if (selected.length > 1) {
+        const [xs, ys] = [corners.map(corner => corner.x), corners.map(corner => corner.y)];
+        const [left, top, right, bottom] = [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)];
+        const box = [{ x: left, y: top }, { x: right, y: top }, { x: right, y: bottom }, { x: left, y: bottom }];
+        selections.push({ ...shared, key: `${cursor.key}:group`, geometry: toPoints(box), isLine: false, isGroup: true });
+        continue;
       }
+      const [object] = selected;
+      const isLine = object instanceof UpmadeLine;
+      const geometry = isLine ? this.getLinePath(object) : toPoints(corners);
+      selections.push({ ...shared, key: `${cursor.key}:object:${object.id}`, objectId: object.id, geometry, isLine, isGroup: false });
     }
     return selections;
   }
+
+  /**
+   * SVG path along a line, in screen coordinates: the path the engine draws for a person's selected line, which ends at
+   * the edges of the objects the line is anchored to instead of at their centers.
+   */
+  private getLinePath(line: UpmadeLine): string {
+    const state = this.core.store.state;
+    const centerX = line.totalWidth / 2;
+    const centerY = line.totalHeight / 2;
+    const cos = Math.cos(line.rotation);
+    const sin = Math.sin(line.rotation);
+    // "M x y L x y" or "M x y Q x y x y", in the coordinates of the line's element, which is rotated around its center,
+    // then scaled and moved.
+    const tokens = this.core.anchorManager.computeClippedLinePath(line, true).split(' ');
+    const path: string[] = [];
+    for (let i = 0; i < tokens.length; i++) {
+      if (/^[A-Z]$/.test(tokens[i])) {
+        path.push(tokens[i]);
+        continue;
+      }
+      const dx = Number(tokens[i]) - centerX;
+      const dy = Number(tokens[++i]) - centerY;
+      path.push(
+        toScreenPoint(state, {
+          x: (dx * cos - dy * sin + centerX) / line.scale + line.translateX,
+          y: (dx * sin + dy * cos + centerY) / line.scale + line.translateY,
+        }),
+      );
+    }
+    return path.join(' ');
+  }
+}
+
+/** The screen point of a world point as `"x,y"`, for SVG attributes. */
+function toScreenPoint(state: UpmadeCore['store']['state'], point: UpmadePoint): string {
+  const screen = UpmadeViewportOverlayHelper.worldToScreen(state, point.x, point.y);
+  return `${Math.round(screen.x * 100) / 100},${Math.round(screen.y * 100) / 100}`;
 }
 
 interface RenderedSelection {
@@ -1037,9 +1083,14 @@ interface RenderedSelection {
   /** The key of the cursor whose selection it is. */
   cursorKey: string;
   cursorId: string;
-  objectId: string;
+  /** The selected object; unset for the box around several. */
+  objectId?: string;
   color: string;
-  points: string;
+  /** The `points` of the box, or the `d` of the path along a line. */
+  geometry: string;
+  isLine: boolean;
+  /** Whether it is the box around several objects. */
+  isGroup: boolean;
   isRemote: boolean;
 }
 

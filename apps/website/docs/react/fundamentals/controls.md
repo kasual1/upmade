@@ -17,7 +17,7 @@ The `<UpmadeEditor>` includes a complete set of whiteboard controls, including t
 
 ## Toolbar and Utility Panel
 
-The toolbar provides the configured drawing and selection tools, while the utility panel exposes undo, redo, and delete actions. Set `isToolbarVisible` or `isUtilityPanelVisible` to `false` independently to replace either control surface without changing the editor's core functionality.
+The toolbar provides the configured drawing and selection tools, while the utility panel exposes undo, redo, and delete actions. Set `isUtilityPanelVisible` to `false` to hide only the utility panel, or `isToolbarVisible` to `false` to hide both, for example to replace them with your own controls.
 
 <LiveDemo
   repoUrl="https://github.com/kasual1/upmade/tree/main/apps/demos/react"
@@ -44,6 +44,8 @@ Titlebars are styled through the `titlebar` and `titlebarMenu` sections of `Upma
   demoPath="/fundamentals/controls/titlebar-styling"
   repoFiles={['src/pages/fundamentals/controls/TitlebarStylingPage.tsx']}
 />
+
+For titlebars on widgets that a model builds, see [Giving Widgets a Titlebar](../advanced/generative-ui.md#giving-widgets-a-titlebar).
 
 ## Workspace Manager
 
@@ -129,6 +131,22 @@ The zoom panel shows the current zoom level and provides zoom-in and zoom-out bu
   repoFiles={['src/pages/fundamentals/controls/ZoomPanelTogglePage.tsx']}
 />
 
+## AI Chatbox
+
+The chat box is a prompt input at the bottom of the editor. It is hidden by default. Set `isChatBoxVisible` to `true` to show it in place of the toolbar.
+
+Use `chatBoxValue` to prefill the input with a suggested prompt, and `chatBoxMode` to start it `collapsed` or `expanded`. A collapsed chat box expands automatically when its text overflows one row. The "+" menu left of the input is configured with `chatBoxMenuItems`; pass `[]` to hide it.
+
+The chat box in the example below is not connected to a real LLM and only demonstrates its visual configuration.
+
+Please read [AI Chat](../advanced/ai-chat.md) to learn how to connect the chat box to a real LLM or go to [Agents](../advanced/ai-agents.md#adding-agents-from-the-chat-box) in order to become familiar with setting up the chatbox for multiple simultaneous agents on the board.
+
+<LiveDemo
+  repoUrl="https://github.com/kasual1/upmade/tree/main/apps/demos/react"
+  demoPath="/fundamentals/controls/chat-box"
+  repoFiles={['src/pages/fundamentals/controls/ChatBoxPage.tsx', 'src/pages/advanced/ai-integration/chat-script.ts']}
+/>
+
 ## Notifications
 
 Call `triggerNotification()` to display a transient message in the editor. Notifications have `info`, `warning`, and `error` types, allowing your application to provide feedback without building a separate notification surface.
@@ -149,3 +167,5 @@ For the full list of related APIs, see the following reference sections.
 - [Configuring Objects](./objects.md#configuring-objects)
 - [Titlebar Theming](../api-reference/theming.md#titlebar)
 - [Object Titlebar Types](../api-reference/types.md#object-titlebar-types)
+- [Editor AI Chatbox](../api-reference/editor.md#ai-chatbox)
+- [Chat Session](../api-reference/chat-session.md)

@@ -43,38 +43,45 @@ const IDLE_IFRAME_DEFINITION: RuntimeIframeDefinition = {
 };
 
 const CALCULATOR_BASE_CSS = `
-  :root { color: #202124; background: transparent; }
-  body { display: flex; margin: 0; padding: 0; box-sizing: border-box; font-family: Roboto, sans-serif; }
-  .calculator-card { display: grid; grid-template-rows: auto 46px minmax(0, 1fr); gap: 10px; width: 100%; height: 100%; min-height: 0; padding: 14px; border: 1px solid #e5e7eb; border-radius: 12px; box-sizing: border-box; overflow: hidden; background: #ffffff; }
-  .calculator-card.has-toggle { grid-template-rows: auto auto 46px minmax(0, 1fr); }
-  .header { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-  h2 { margin: 0; font-size: 17px; line-height: 1.2; }
-  .mode-label { color: #ff6ab5; font-size: 12px; font-weight: 800; text-transform: uppercase; }
-  .display { display: flex; align-items: center; justify-content: flex-end; min-width: 0; padding: 0 12px; border: 1px solid #e0e0e0; border-radius: 7px; background: #f8fafc; font-size: 24px; font-weight: 800; line-height: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  :root { color: #0a0a0a; background: transparent; }
+  body { display: flex; margin: 0; padding: 0; box-sizing: border-box; font-family: Inter, system-ui, sans-serif; }
+  .calculator-card { display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 48px) minmax(0, 1fr); gap: 9px; width: 100%; height: 100%; min-height: 0; padding: 13px; border: 3px solid #0a0a0a; border-radius: 22px; box-sizing: border-box; overflow: hidden; background: linear-gradient(#ffffff, #f1f1ee); }
+  .calculator-card.has-toggle { grid-template-rows: auto auto minmax(0, 42px) minmax(0, 1fr); gap: 7px; }
+  .header { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 0 4px; }
+  h2 { margin: 0; font-size: 16px; font-weight: 800; line-height: 1.2; letter-spacing: -0.01em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .pending { display: grid; flex: none; place-items: center; min-width: 36px; height: 28px; padding: 0 8px; border: 2.5px solid #0a0a0a; border-radius: 11px; box-sizing: border-box; background: linear-gradient(#ff8bc5, #ff6ab5 65%); font-size: 16px; font-weight: 800; line-height: 1; }
+  .pending:empty { visibility: hidden; }
+  .display { display: block; align-content: center; min-width: 0; min-height: 0; padding: 0 16px; border: 3px solid #0a0a0a; border-radius: 18px; box-sizing: border-box; background: linear-gradient(#e9f5ff, #cdebff); font-size: 25px; font-weight: 800; line-height: 1.2; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; text-align: right; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .keypad { display: grid; gap: 6px; min-height: 0; }
   .simple-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); grid-template-rows: repeat(5, minmax(0, 1fr)); }
   .scientific-grid { grid-template-columns: repeat(5, minmax(0, 1fr)); grid-template-rows: repeat(5, minmax(0, 1fr)); }
-  button { min-width: 0; min-height: 0; border: 1px solid #dadce0; border-radius: 7px; background: #ffffff; color: #202124; cursor: var(--upmade-iframe-pointer-cursor, pointer); font: inherit; font-size: 14px; font-weight: 700; line-height: 1; }
-  button:hover { background: #f3f4f6; }
-  .operator { border-color: #ff6ab5; color: #ff6ab5; }
-  .muted { color: #5f6368; }
-  .equals { grid-row: span 2; background: #ff6ab5; border-color: #ff6ab5; color: #ffffff; }
-  .equals:hover { background: #e65fa3; }
+  button { min-width: 0; min-height: 0; padding: 0; border: 2.5px solid #0a0a0a; border-radius: 13px; box-sizing: border-box; background: linear-gradient(#ffffff, #f1f1ee 65%); box-shadow: inset 0 -3px 0 rgba(10, 10, 10, 0.08); color: #0a0a0a; cursor: var(--upmade-iframe-pointer-cursor, pointer); font-family: inherit; font-size: 15px; font-weight: 700; line-height: 1; transform-origin: 50% 100%; transition: transform 0.32s cubic-bezier(0.3, 1.6, 0.5, 1), box-shadow 0.2s; }
+  button:hover { transform: translateY(-1px); }
+  button:focus-visible { outline: 2.5px solid #4a7dff; outline-offset: 1px; }
+  button:active { transform: scale(1.04, 0.9); box-shadow: inset 0 -1px 0 rgba(10, 10, 10, 0.08); transition-duration: 0.06s; }
+  .accent { background: linear-gradient(#ff8bc5, #ff6ab5 65%); }
+  .equals { grid-row: span 2; font-size: 20px; }
   .zero { grid-column: span 2; }
-  .toggle { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; padding: 3px; border-radius: 9px; background: #f3f4f6; }
-  .toggle button { height: 28px; border: 0; border-radius: 7px; background: transparent; color: #5f6368; font-size: 12px; }
-  .toggle button.active { background: #ffffff; color: #ff6ab5; box-shadow: 0 1px 4px rgba(32, 33, 36, 0.12); }
+  .has-toggle .keypad { gap: 5px; }
+  .has-toggle .keypad button { border-radius: 10px; font-size: 14px; }
+  .has-toggle .keypad .equals { font-size: 20px; }
+  .toggle { display: grid; grid-template-columns: 1fr 1fr; border: 2.5px solid #0a0a0a; border-radius: 12px; background: #ffffff; overflow: hidden; }
+  .toggle button { height: 24px; border: 0; border-radius: 0; background: transparent; box-shadow: none; font-size: 12px; transform: none; }
+  .toggle button.active { background: linear-gradient(#ff8bc5, #ff6ab5 65%); }
+  .toggle button:focus-visible { outline-offset: -4px; }
   .is-simple .scientific-only { display: none; }
   .is-simple .scientific-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .has-toggle.is-simple [data-operator='add'] { grid-column: 4; grid-row: 2; }
   .has-toggle.is-simple .equals { grid-column: 4; grid-row: 3 / span 2; }
+  @media (prefers-reduced-motion: reduce) { button { transition: none; } }
 `;
 
 const CALCULATOR_SCRIPT = `
   const root = document.querySelector('.calculator-card');
   const display = document.querySelector('#display');
-  const modeLabel = document.querySelector('#mode-label');
+  const pending = document.querySelector('#pending');
   const toggleButtons = Array.from(document.querySelectorAll('[data-mode]'));
-  const operatorLabels = { add: '+', subtract: '-', multiply: 'x', divide: '/' };
+  const operatorLabels = { add: '+', subtract: '−', multiply: '×', divide: '÷' };
 
   const getState = () => ({
     displayValue: String(upmade.state.displayValue ?? '0'),
@@ -105,9 +112,13 @@ const CALCULATOR_SCRIPT = `
   const render = () => {
     const state = getState();
     display.textContent = state.displayValue;
-    if (modeLabel) modeLabel.textContent = state.pendingOperator ? operatorLabels[state.pendingOperator] : state.mode;
+    pending.textContent = state.pendingOperator ? operatorLabels[state.pendingOperator] : '';
     if (root) root.classList.toggle('is-simple', state.mode !== 'scientific');
-    toggleButtons.forEach((button) => button.classList.toggle('active', button.dataset.mode === state.mode));
+    toggleButtons.forEach((button) => {
+      const isActive = button.dataset.mode === state.mode;
+      button.classList.toggle('active', isActive);
+      button.setAttribute('aria-pressed', String(isActive));
+    });
   };
 
   const appendDigit = (digit) => {
@@ -173,17 +184,17 @@ const MOCK_COMPONENT_DEFINITIONS: RuntimeIframeDefinition[] = [
     content: {
       html: `
         <main class="calculator-card is-simple">
-          <div class="header"><h2>Simple Calculator</h2><span id="mode-label" class="mode-label">simple</span></div>
+          <div class="header"><h2>Simple Calculator</h2><span id="pending" class="pending"></span></div>
           <output id="display" class="display" aria-live="polite">0</output>
           <div class="keypad simple-grid">
-            <button class="muted" type="button" data-action="clear">C</button>
-            <button class="operator" type="button" data-operator="divide">/</button>
-            <button class="operator" type="button" data-operator="multiply">x</button>
-            <button class="operator" type="button" data-operator="subtract">-</button>
-            <button type="button" data-digit="7">7</button><button type="button" data-digit="8">8</button><button type="button" data-digit="9">9</button><button class="operator" type="button" data-operator="add">+</button>
-            <button type="button" data-digit="4">4</button><button type="button" data-digit="5">5</button><button type="button" data-digit="6">6</button><button class="equals" type="button" data-action="equals">=</button>
+            <button class="accent" type="button" data-action="clear" aria-label="Clear">C</button>
+            <button class="accent" type="button" data-operator="divide" aria-label="Divide">÷</button>
+            <button class="accent" type="button" data-operator="multiply" aria-label="Multiply">×</button>
+            <button class="accent" type="button" data-operator="subtract" aria-label="Subtract">−</button>
+            <button type="button" data-digit="7">7</button><button type="button" data-digit="8">8</button><button type="button" data-digit="9">9</button><button class="accent" type="button" data-operator="add" aria-label="Add">+</button>
+            <button type="button" data-digit="4">4</button><button type="button" data-digit="5">5</button><button type="button" data-digit="6">6</button><button class="accent equals" type="button" data-action="equals" aria-label="Equals">=</button>
             <button type="button" data-digit="1">1</button><button type="button" data-digit="2">2</button><button type="button" data-digit="3">3</button>
-            <button class="zero" type="button" data-digit="0">0</button><button type="button" data-action="decimal">.</button>
+            <button class="zero" type="button" data-digit="0">0</button><button type="button" data-action="decimal" aria-label="Decimal point">.</button>
           </div>
         </main>
       `,
@@ -197,14 +208,14 @@ const MOCK_COMPONENT_DEFINITIONS: RuntimeIframeDefinition[] = [
     content: {
       html: `
         <main class="calculator-card">
-          <div class="header"><h2>Scientific Calculator</h2><span id="mode-label" class="mode-label">scientific</span></div>
+          <div class="header"><h2>Scientific Calculator</h2><span id="pending" class="pending"></span></div>
           <output id="display" class="display" aria-live="polite">0</output>
           <div class="keypad scientific-grid">
-            <button class="muted" type="button" data-action="clear">C</button><button type="button" data-action="sqrt">√</button><button type="button" data-action="square">x²</button><button type="button" data-action="sin">sin</button><button type="button" data-action="cos">cos</button>
-            <button type="button" data-action="pi">π</button><button class="operator" type="button" data-operator="divide">/</button><button class="operator" type="button" data-operator="multiply">x</button><button class="operator" type="button" data-operator="subtract">-</button><button class="operator" type="button" data-operator="add">+</button>
+            <button class="accent" type="button" data-action="clear" aria-label="Clear">C</button><button type="button" data-action="sqrt">√</button><button type="button" data-action="square">x²</button><button type="button" data-action="sin">sin</button><button type="button" data-action="cos">cos</button>
+            <button type="button" data-action="pi">π</button><button class="accent" type="button" data-operator="divide" aria-label="Divide">÷</button><button class="accent" type="button" data-operator="multiply" aria-label="Multiply">×</button><button class="accent" type="button" data-operator="subtract" aria-label="Subtract">−</button><button class="accent" type="button" data-operator="add" aria-label="Add">+</button>
             <button type="button" data-digit="7">7</button><button type="button" data-digit="8">8</button><button type="button" data-digit="9">9</button><button type="button" data-digit="4">4</button><button type="button" data-digit="5">5</button>
-            <button type="button" data-digit="6">6</button><button type="button" data-digit="1">1</button><button type="button" data-digit="2">2</button><button type="button" data-digit="3">3</button><button class="equals" type="button" data-action="equals">=</button>
-            <button class="zero" type="button" data-digit="0">0</button><button type="button" data-action="decimal">.</button>
+            <button type="button" data-digit="6">6</button><button type="button" data-digit="1">1</button><button type="button" data-digit="2">2</button><button type="button" data-digit="3">3</button><button class="accent equals" type="button" data-action="equals" aria-label="Equals">=</button>
+            <button class="zero" type="button" data-digit="0">0</button><button type="button" data-action="decimal" aria-label="Decimal point">.</button>
           </div>
         </main>
       `,
@@ -218,15 +229,15 @@ const MOCK_COMPONENT_DEFINITIONS: RuntimeIframeDefinition[] = [
     content: {
       html: `
         <main class="calculator-card has-toggle is-simple">
-          <div class="header"><h2>Adaptive Calculator</h2><span id="mode-label" class="mode-label">simple</span></div>
+          <div class="header"><h2>Adaptive Calculator</h2><span id="pending" class="pending"></span></div>
           <div class="toggle" aria-label="Calculator mode"><button type="button" data-mode="simple">Simple</button><button type="button" data-mode="scientific">Scientific</button></div>
           <output id="display" class="display" aria-live="polite">0</output>
           <div class="keypad scientific-grid">
-            <button class="muted" type="button" data-action="clear">C</button><button class="scientific-only" type="button" data-action="sqrt">√</button><button class="scientific-only" type="button" data-action="square">x²</button><button class="scientific-only" type="button" data-action="sin">sin</button><button class="scientific-only" type="button" data-action="cos">cos</button>
-            <button class="scientific-only" type="button" data-action="pi">π</button><button class="operator" type="button" data-operator="divide">/</button><button class="operator" type="button" data-operator="multiply">x</button><button class="operator" type="button" data-operator="subtract">-</button><button class="operator" type="button" data-operator="add">+</button>
+            <button class="accent" type="button" data-action="clear" aria-label="Clear">C</button><button class="scientific-only" type="button" data-action="sqrt">√</button><button class="scientific-only" type="button" data-action="square">x²</button><button class="scientific-only" type="button" data-action="sin">sin</button><button class="scientific-only" type="button" data-action="cos">cos</button>
+            <button class="scientific-only" type="button" data-action="pi">π</button><button class="accent" type="button" data-operator="divide" aria-label="Divide">÷</button><button class="accent" type="button" data-operator="multiply" aria-label="Multiply">×</button><button class="accent" type="button" data-operator="subtract" aria-label="Subtract">−</button><button class="accent" type="button" data-operator="add" aria-label="Add">+</button>
             <button type="button" data-digit="7">7</button><button type="button" data-digit="8">8</button><button type="button" data-digit="9">9</button><button type="button" data-digit="4">4</button><button type="button" data-digit="5">5</button>
-            <button type="button" data-digit="6">6</button><button type="button" data-digit="1">1</button><button type="button" data-digit="2">2</button><button type="button" data-digit="3">3</button><button class="equals" type="button" data-action="equals">=</button>
-            <button class="zero" type="button" data-digit="0">0</button><button type="button" data-action="decimal">.</button>
+            <button type="button" data-digit="6">6</button><button type="button" data-digit="1">1</button><button type="button" data-digit="2">2</button><button type="button" data-digit="3">3</button><button class="accent equals" type="button" data-action="equals" aria-label="Equals">=</button>
+            <button class="zero" type="button" data-digit="0">0</button><button type="button" data-action="decimal" aria-label="Decimal point">.</button>
           </div>
         </main>
       `,
@@ -360,8 +371,8 @@ export class DynamicObjectsIframeComponent implements OnDestroy {
       translateY: -200,
       width: 280,
       height: 320,
-      borderRadius: 12,
-      boxShadow: '0 12px 32px rgba(32, 33, 36, 0.12)',
+      borderRadius: 22,
+      boxShadow: 'none',
     });
 
     iframeObject.isRotatable = false;

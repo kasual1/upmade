@@ -1,7 +1,7 @@
 // TEMP: mock of a streaming chat backend that answers with a real model, for the temp streaming demo; delete with pages/temp/.
 import Anthropic from '@anthropic-ai/sdk';
 import type { UpmadeChatStreamEvent, UpmadeChatTransport } from '@upmade/angular-editor';
-import { MODEL, SERVER_SYSTEM, STOP_REASONS, client, parseJson, toAnthropicMessages } from './mock-llm-chat-server';
+import { MODEL, SERVER_INSTRUCTIONS, STOP_REASONS, client, parseJson, toAnthropicMessages } from './mock-llm-chat-server';
 
 /**
  * Stands in for a streaming `fetch('/api/chat')` (server-sent events): the same model step as `llmTransport`, streamed
@@ -20,7 +20,7 @@ export const llmStreamTransport: UpmadeChatTransport = async function* (
       output_config: { effort: 'low' },
       betas: ['server-side-fallback-2026-07-01'],
       fallbacks: 'default',
-      system: [request.system, SERVER_SYSTEM].filter(Boolean).join('\n\n'),
+      system: [request.instructions, SERVER_INSTRUCTIONS].filter(Boolean).join('\n\n'),
       // Tool inputs stream as the model writes them instead of in one piece at the end; the API no longer checks
       // them, so a call can end with invalid JSON.
       tools: request.tools.map(tool => ({

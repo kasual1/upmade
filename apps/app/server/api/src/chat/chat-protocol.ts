@@ -44,11 +44,10 @@ export interface ChatToolDefinition {
 
 export interface ChatRequest {
   version: typeof UPMADE_CHAT_PROTOCOL_VERSION;
-  system?: string;
+  instructions?: string;
   messages: ChatMessage[];
   tools: ChatToolDefinition[];
   mode: 'agent' | 'user';
-  context?: Record<string, unknown>;
 }
 
 export type ChatStopReason =
@@ -112,8 +111,8 @@ export function validateChatRequest(body: unknown): string | undefined {
       return 'The request has an invalid tool.';
     }
   }
-  if (request.system !== undefined && typeof request.system !== 'string') {
-    return 'The system instructions must be text.';
+  if (request.instructions !== undefined && typeof request.instructions !== 'string') {
+    return 'The instructions must be text.';
   }
   return undefined;
 }

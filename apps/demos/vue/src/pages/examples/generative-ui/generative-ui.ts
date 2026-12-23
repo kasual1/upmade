@@ -33,11 +33,11 @@ read_iframe first when you don't know its current code, and prefer edits for sma
 - Answer in one short sentence.`
 
 /**
- * A chat session that builds UIs. `canvasTools: { iframes: true }` gives the model create_iframe, read_iframe and
- * update_iframe next to the other canvas tools.
+ * A chat session that builds UIs with create_iframe, read_iframe and update_iframe, which are among the canvas tools
+ * every session gives the model.
  */
 export function createGenerativeUiSession(transport: UpmadeChatTransport): UpmadeChatSession {
-  return new UpmadeChatSession({ transport, system: SYSTEM_PROMPT, canvasTools: { iframes: true } })
+  return new UpmadeChatSession({ transport, instructions: SYSTEM_PROMPT })
 }
 
 /** UIs get rounded corners and a soft shadow, like frames in a design tool. */
@@ -83,11 +83,11 @@ export function getUiTitle(ui: UpmadeIframeObject): string {
 }
 
 /**
- * Selected UIs get chips from the start ("Objects" in the "+" menu turns this off), showing the UI's title.
+ * How the references of selected UIs show as chips: with the UI's title. The editor references the selection from the
+ * start (`isSelectionReferenced`; "Objects" in the "+" menu turns it off).
  * The session tells the model which UIs a prompt sent with them is about.
  */
 export const chatContext: UpmadeChatContextConfig = {
-  fromSelection: true,
   chip: ({ object }) => (isUi(object) ? { label: getUiTitle(object), icon: 'cursor' } : null),
 };
 

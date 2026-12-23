@@ -1,5 +1,5 @@
 /* The live demo as one of the docs' windows (like the code blocks in src/css/docs.css): an ink outline, round
-   corners, a title bar with the Preview/Code toggle and the StackBlitz link, and file tabs above the code. */
+   corners, a title bar with the Preview/Code toggle, the reset button and the StackBlitz link, and file tabs above the code. */
 .demo {
   margin-block: 1.5rem;
   overflow: hidden;
@@ -52,23 +52,29 @@
   cursor: default;
 }
 
-/* open in StackBlitz: a round outlined icon button */
-.open {
+/* reset the demo, open it in StackBlitz: round outlined icon buttons */
+.action {
   display: inline-flex;
   align-items: center;
   justify-content: center;
   flex: none;
   width: 34px;
   height: 34px;
-  margin-left: auto;
+  padding: 0;
   border: var(--lp-stroke-s) solid var(--lp-ink);
   border-radius: 50%;
   background: var(--lp-paper);
   color: var(--lp-ink);
+  cursor: pointer;
   transition: background-color 0.15s;
 }
 
-.open:hover {
+/* the first of them: both sit at the end of the bar */
+.reset {
+  margin-left: auto;
+}
+
+.action:hover {
   background: var(--lp-chip-h);
   color: var(--lp-ink);
 }
@@ -161,7 +167,7 @@
 
 @media (prefers-reduced-motion: reduce) {
   .tab,
-  .open,
+  .action,
   .file {
     transition: none;
   }

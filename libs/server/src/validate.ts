@@ -65,11 +65,8 @@ export function validateChatRequest(body: unknown, limits: UpmadeChatLimits = {}
       return 'The request has an invalid tool.';
     }
   }
-  if (request.system !== undefined && typeof request.system !== 'string') {
-    return 'The system instructions must be text.';
-  }
-  if (request.context !== undefined && !isPlainObject(request.context)) {
-    return 'The request context must be an object.';
+  if (request.instructions !== undefined && typeof request.instructions !== 'string') {
+    return 'The instructions must be text.';
   }
   return undefined;
 }

@@ -265,11 +265,11 @@ enum ShapeType {
 
 ## Agent Types
 
-Types used by [`UpmadeAgent`](./agent.md) and the [agent methods](./editor.md#agents) of the editor. The [Agent API Reference](./agent.md#related-types) lists their full definitions.
+Types used by [`UpmadeAgent`](./agent.md) and the [agent methods](./editor.md#agents) of the editor. The [Agent API Reference](./agent.md#types) lists their full definitions.
 
 | Type | Description |
 |------|-------------|
-| [`UpmadeAgentOptions`](./agent.md#upmadeagentoptions) | Options of `new UpmadeAgent()`: `name` (required), `id`, `color`, `avatarUrl`, `speed`, `broadcast`, `status`, `visible`, and `position`. |
+| [`UpmadeAgentOptions`](./agent.md#upmadeagentoptions) | Options of `new UpmadeAgent()`: `name` (required), `id`, `color`, `avatarUrl`, `cursorIcon`, `speed`, `broadcast`, `status`, `cursorActions`, `visible`, and `position`. |
 | [`UpmadeAgentState`](./agent.md#upmadeagentstate) | Snapshot returned by `agent.state`: position, attachment, status, visibility, selection, activity, and `canUndo` / `canRedo`. |
 | [`UpmadeAgentPresence`](./agent.md#upmadeagentpresence) | An agent of this editor as reported by `agentsChange` and `agent.toPresence()`, with `isRemote: false`. |
 | [`UpmadeAgentsChangeEvent`](./agent.md#upmadeagentschangeevent) | Detail of the `agentsChange` event: `{ agents: (UpmadeAgentPresence \| UpmadeRemoteAgentPresence)[] }`, the agents of the editor first, then those of collaborators. `isRemote` tells them apart. |
@@ -284,8 +284,8 @@ Types used by [`UpmadeAgent`](./agent.md) and the [agent methods](./editor.md#ag
 | [`UpmadeAgentActionError`](./agent.md#upmadeagentactionerror) | Thrown when an action that belongs to a running `agent.task()` does not complete. |
 | [`UpmadeAgentTool`](./agent.md#upmadeagenttool) | A provider-neutral LLM tool from `agent.tools()`: `name`, `description`, `inputSchema`, `run(input, context?)` with an `UpmadeAgentToolContext` (`signal`, `toolCallId`), and the optional `begin(context)`, which begins a call while the model writes it and returns an `UpmadeAgentToolCall` (`update`, `finish`, and `cancel`). |
 | [`UpmadeAgentToolSchema`](./agent.md#upmadeagenttoolschema) | The JSON Schema of a tool's input. |
-| [`UpmadeAgentToolsOptions`](./agent.md#upmadeagenttoolsoptions) | `only`, `prefix`, and `maxTextLength` of `agent.tools()`. |
-| [`UpmadeAgentToolResult`](./agent.md#upmadeagenttoolresult) | What a tool's `run()` resolves with as JSON: `completed`, `reason`, `objectIds`, `message`, `hint`, and `objects`. |
+| [`UpmadeAgentToolsOptions`](./agent.md#upmadeagenttoolsoptions) | `only`, `prefix`, `maxTextLength`, `instant`, `images`, `iframes`, and `viewport` of `agent.tools()`. |
+| [`UpmadeAgentToolResult`](./agent.md#upmadeagenttoolresult) | What a tool's `run()` resolves with as JSON: `completed`, `reason`, `objectIds`, `message`, `hint`, `objects`, `viewport`, `element`, `elements`, and `truncated`. |
 | [`UpmadeObserveOptions`](./agent.md#upmadeobserveoptions) | `scope`, `objectIds`, `maxObjects`, and `maxTextLength` of `agent.observe()`. |
 | [`UpmadeCanvasSnapshot`](./agent.md#upmadecanvassnapshot) | What `agent.observe()` returns: the viewport, the user's selection, the agent, and the objects. |
 | [`UpmadeCanvasObject`](./agent.md#upmadecanvasobject) | One object of a snapshot: ID, type, box, rotation, text, group and line relations, style, `busy`, and `createdBy`. |
@@ -416,7 +416,7 @@ interface UpmadeObjectConfig {
 }
 ```
 
-`isReferenceable` decides which objects can be referenced in the chat, such as with a [chip above the chat box](./editor.md#chat-box-chips) while they are selected. Objects inside a group are not referenced on their own; the group is passed in instead.
+`isReferenceable` decides which objects can be referenced in the chat, such as with a [chip above the chat box](../advanced/ai-chat.md#referring-to-objects) while they are selected. Objects inside a group are not referenced on their own; the group is passed in instead.
 
 `hasTitlebar` also requires the `objectTitlebar` prop. It is called for every visible top-level object on every render. Objects inside a group never get their own titlebar; the group is passed in instead.
 
