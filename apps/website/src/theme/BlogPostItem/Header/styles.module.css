@@ -1,5 +1,5 @@
 /* The post's media above its title, in the landing pages' art style: an ink-outlined frame with the media's corners
-   clipped (instead of a soft shadow), on the blog list linked to the post. Recordings are 16:9, generated thumbnails
+   clipped (instead of a soft shadow), on the blog list linked to the post. Recordings are 16:9, share images
    1200×630: the frame takes the media's own aspect ratio. */
 .link {
   display: block;
