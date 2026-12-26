@@ -77,10 +77,7 @@ describe('"/" in the built HTML', () => {
     }
   });
 
-  // Known gap: the site's default social image (themeConfig.image, img/docusaurus-social-card.jpg) does not exist.
-  // The social card is plan decision 6, outside this effort. When the card is added this starts failing: then
-  // change `test.fails` to `test`.
-  test.fails('the og:image file exists in the build', () => {
+  test('the og:image file exists in the build', () => {
     const url = new URL($('meta[property="og:image"]').attr('content') ?? '');
     expect(fs.existsSync(path.join(buildRoot, decodeURIComponent(url.pathname)))).toBe(true);
   });

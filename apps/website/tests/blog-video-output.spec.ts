@@ -9,7 +9,7 @@ import { describe, expect, test } from 'vitest';
 const websiteRoot = fileURLToPath(new URL('../', import.meta.url));
 const buildRoot = path.join(websiteRoot, 'build');
 const blogRoot = path.join(buildRoot, 'blog');
-const DEFAULT_SOCIAL_CARD = 'docusaurus-social-card.jpg';
+const DEFAULT_SOCIAL_CARD = 'social-card.png';
 
 function htmlFiles(directory: string): string[] {
   if (!fs.existsSync(directory)) {

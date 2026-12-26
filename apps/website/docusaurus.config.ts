@@ -338,7 +338,8 @@ const config: Config = {
         groupByYear: false,
       },
     },
-    image: "img/docusaurus-social-card.jpg",
+    // the default share image (npm run social-card:generate); blog posts have their own
+    image: "img/social-card.png",
     // Shown above the navbar on every page. src/theme/AnnouncementBar renders it as the RenameBanner component
     // (the names with their logos); `content` is only the plain-text fallback.
     announcementBar: {

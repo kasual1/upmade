@@ -2,8 +2,7 @@
 title: "Upmade is now open source"
 description: "Upmade is now fully open source under the MIT license, free for everyone to use, modify, and build infinite canvas apps with."
 date: 2026-10-22
-thumbnailSeed: "c182b01d"
-image: /img/blog/upmade-is-now-open-source.png
+image: /videos/2026_10_22_Upmade_Open_Source.thumbnail.jpg
 thumbnail: /videos/2026_10_22_Upmade_Open_Source.mp4
 ---
 

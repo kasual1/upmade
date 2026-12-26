@@ -85,7 +85,7 @@ Headings go down one level at a time (h1, h2, h3), as Lighthouse's accessibility
 
 ## Blog thumbnails
 
-Every blog post gets a generated thumbnail (a blurred, squeegee-style painting rendered in resolution steps of dithered pixels). `npm run thumbnails` renders `static/img/blog/<slug>.png` for each post and adds `image: /img/blog/<slug>.png` to its front matter, which Docusaurus uses as the post's `og:image`. It also runs automatically before `npm run build`.
+A post with a video uses the video's thumbnail frame as its share image: `image: /videos/<name>.thumbnail.jpg`, as all current posts do. A post without an `image` gets a generated thumbnail (a blurred, squeegee-style painting rendered in resolution steps of dithered pixels). `npm run thumbnails` renders `static/img/blog/<slug>.png` for each such post and adds `image: /img/blog/<slug>.png` to its front matter, which Docusaurus uses as the post's `og:image`. It also runs automatically before `npm run build`.
 
 Each image is fully determined by its seed, an arbitrary string of up to 32 characters (`5b1192ef`, `hello upmade`, …). Eight hex digits are used as the seed number directly, any other text is hashed; the seed also picks the color family (Angular, React or Vue). The seed is printed in the image's bottom right corner and stored in the post's `thumbnailSeed` front matter; posts without one get a stable hex seed from their slug. Edit `thumbnailSeed` to re-roll a thumbnail: the PNG stores its seed, so the next run re-renders it. `--force` regenerates everything and `--slug <slug>` targets one post. Commit the generated PNGs.
 
