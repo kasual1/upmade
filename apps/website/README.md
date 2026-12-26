@@ -85,7 +85,7 @@ Headings go down one level at a time (h1, h2, h3), as Lighthouse's accessibility
 
 ## Share images
 
-Link previews (`og:image`) show `static/img/social-card.png` by default. `npm run social-card:generate` renders it from the landing page's headline and the pink agent, with Playwright's Chromium (`CHROMIUM_PATH` picks another one).
+Link previews (`og:image`) show `static/img/social-card.png` by default. `npm run social-card:generate` renders it from the /agentic page's headline and the pink agent, with Playwright's Chromium (`CHROMIUM_PATH` picks another one).
 
 A blog post sets its own in its front matter. A post with a video uses the video's thumbnail frame: `image: /videos/<name>.thumbnail.jpg`, which `npm run videos:optimize` in the repo root writes (see `tools/blog-videos/README.md`).
 

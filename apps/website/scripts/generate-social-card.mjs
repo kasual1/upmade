@@ -3,7 +3,7 @@
 //
 //   npm run social-card:generate
 //
-// The landing page's headline next to the whole pink agent, waving, selected like an object on the canvas. The agent
+// The /agentic page's headline next to the whole pink agent, waving, selected like an object on the canvas. The agent
 // comes from the agents' tokens and the type is the site's Inter, so it matches the site. Rendered with Playwright's
 // Chromium; CHROMIUM_PATH points it at another Chromium.
 import { readFileSync } from "node:fs";
@@ -60,7 +60,7 @@ const html = `<!doctype html><style>
 </style>
 <div class="copy">
   <div class="word"><b>upmade</b>.io</div>
-  <h1>Infinite Canvas<br>Development Kit</h1>
+  <h1>Agentic Canvas<br>Development Kit</h1>
   <p>For React, Vue and Angular.<br>Open source.</p>
 </div>
 <div class="selection">${agent}${["0,0", "100%,0", "0,100%", "100%,100%"]
