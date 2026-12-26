@@ -119,13 +119,13 @@ function tile({ background, rim = INK, width, border, inner = agent(rim), style 
  * touch and maskable icons: iOS and Android cut them to their own shape; the eyes stay within the maskable safe zone).
  */
 function face({ squircle }) {
-  const [w, h] = [9.2, 16.12]; // the eyes: 2.6 times as tall as the rig's, and a little slimmer in proportion
+  const EYE = 2.1; // how much larger than the rig's eyes
   const [cx, cy] = [36, 27.5]; // the middle between the eyes
-  const APART = 10.6; // each eye's middle from there
+  const APART = 10.2; // each eye's middle from there
   const ground = squircle ? "M32 0C61.7 0 64 2.3 64 32S61.7 64 32 64S0 61.7 0 32S2.3 0 32 0Z" : "M0 0H64V64H0Z";
   const eye = (x) =>
-    `<rect x="${n(x - w / 2)}" y="${n(cy - h / 2)}" width="${w}" height="${h}" rx="${w / 2}" fill="${INK}"/>` +
-    `<circle cx="${n(x + 1.07)}" cy="${n(cy - 3.64)}" r="2.2" fill="#FFFFFF"/>`;
+    `<rect x="${n(x - 2.15 * EYE)}" y="${n(cy - 3.1 * EYE)}" width="${n(4.3 * EYE)}" height="${n(6.2 * EYE)}" rx="${n(2.15 * EYE)}" fill="${INK}"/>` +
+    `<circle cx="${n(x + 0.5 * EYE)}" cy="${n(cy - 1.4 * EYE)}" r="${EYE}" fill="#FFFFFF"/>`;
   return (
     `<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="1000" viewBox="0 0 64 64">${DEFS}` +
     `<path d="${ground}" fill="url(#${GRADIENT})"/>${eye(cx - APART)}${eye(cx + APART)}</svg>`
