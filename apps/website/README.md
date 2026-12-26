@@ -83,13 +83,11 @@ Every link's text says where it goes. Lighthouse's SEO audit "Links do not have 
 
 Headings go down one level at a time (h1, h2, h3), as Lighthouse's accessibility audit "Heading elements are not in a sequentially-descending order" requires, counting the site's own: the landing footer's column headings (on the landing pages and the blog) are h2s, so a short post with no h2 of its own is fine. In the API reference, a section's methods (`####`) sit under its `### Methods`. `npm run test:headings` checks every page of a build with the audit's rule (`tests/support/headingOrder.ts`, itself tested in `npm test`); CI runs it after the build.
 
-## Blog thumbnails
+## Share images
 
-Every blog post gets a generated thumbnail (a blurred, squeegee-style painting rendered in resolution steps of dithered pixels). `npm run thumbnails` renders `static/img/blog/<slug>.png` for each post and adds `image: /img/blog/<slug>.png` to its front matter, which Docusaurus uses as the post's `og:image`. It also runs automatically before `npm run build`.
+Link previews (`og:image`) show `static/img/social-card.png` by default. `npm run social-card:generate` renders it from the /agentic page's headline and the pink agent, with Playwright's Chromium (`CHROMIUM_PATH` picks another one).
 
-Each image is fully determined by its seed, an arbitrary string of up to 32 characters (`5b1192ef`, `hello upmade`, …). Eight hex digits are used as the seed number directly, any other text is hashed; the seed also picks the color family (Angular, React or Vue). The seed is printed in the image's bottom right corner and stored in the post's `thumbnailSeed` front matter; posts without one get a stable hex seed from their slug. Edit `thumbnailSeed` to re-roll a thumbnail: the PNG stores its seed, so the next run re-renders it. `--force` regenerates everything and `--slug <slug>` targets one post. Commit the generated PNGs.
-
-`npm run thumbnails -- --seed 5b1192ef --scale 4` renders any seed on its own (here at 4800×2520); `--seed random` picks a fresh one. The generator core (`scripts/thumbnails/lib.mjs`, `palettes.mjs`, `painting.mjs`) has no Node dependencies and renders the same picture at every scale, so it can also run in the browser; `render.mjs` adds PNG output via resvg. The label is drawn with system fonts, so generate thumbnails on a machine with Inter or Segoe UI installed.
+A blog post sets its own in its front matter. A post with a video uses the video's thumbnail frame: `image: /videos/<name>.thumbnail.jpg`, which `npm run videos:optimize` in the repo root writes (see `tools/blog-videos/README.md`).
 
 ## LLM Documentation
 

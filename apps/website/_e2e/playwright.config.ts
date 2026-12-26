@@ -15,9 +15,6 @@
 // its own WEBSITE_E2E_PORT. All runs also share build/ by default. If another process rebuilds it mid-run,
 // the server answers 404 and screenshots come out as a viewport-sized 404 page. Give each run its own
 // WEBSITE_E2E_OUT_DIR (e.g. build-e2e-<name>, add it to .gitignore's build-e2e-* pattern) to avoid that.
-//
-// Note: `npm run build` runs the blog thumbnail step, which can rewrite a blog post's front matter and its
-// PNG under static/img/blog/. Don't commit those changes by accident.
 import { defineConfig, devices } from '@playwright/test';
 import { chromiumExecutable } from './browsers';
 

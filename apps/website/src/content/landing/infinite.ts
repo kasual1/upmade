@@ -20,7 +20,7 @@ export const DESCRIPTION =
 export const infinitePage = {
   htmlClassName: "landing-page",
   footer: "landing",
-  // no ogImage yet: the social card is not part of this effort, so the site's default image stays
+  // no ogImage: the site's default share image (themeConfig.image) is used
   meta: { title: TITLE, description: DESCRIPTION },
   sections: [
     {

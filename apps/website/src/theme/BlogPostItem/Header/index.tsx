@@ -108,8 +108,8 @@ function BlogVideoPlayer({ src, video, isBlogPostPage }: { src: string; video?: 
   );
 }
 
-// Shows the post's front matter `thumbnail` video, or else its `image` (the generated thumbnail, see
-// scripts/thumbnails), above the title: linked to the post in the blog list, as a header on the post page.
+// Shows the post's front matter `thumbnail` video, or else its `image`, above the title: linked to the post in the blog
+// list, as a header on the post page.
 function BlogPostItemHeaderImage(): ReactNode {
   const { metadata, assets, isBlogPostPage } = useBlogPost();
   const thumbnail = metadata.frontMatter.thumbnail as string | undefined;
@@ -127,8 +127,8 @@ function BlogPostItemHeaderImage(): ReactNode {
       className={styles.image}
       src={src}
       alt=""
-      // placeholder size so lazy loading sees a box before the image arrives (generated thumbnails are
-      // 1200×630); `height: auto` in CSS keeps the image's own aspect ratio
+      // placeholder size so lazy loading sees a box before the image arrives (1200×630, the usual
+      // share image size); `height: auto` in CSS keeps the image's own aspect ratio
       width={1200}
       height={630}
       loading={isBlogPostPage ? 'eager' : 'lazy'}

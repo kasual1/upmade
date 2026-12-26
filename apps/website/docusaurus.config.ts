@@ -338,7 +338,8 @@ const config: Config = {
         groupByYear: false,
       },
     },
-    image: "img/docusaurus-social-card.jpg",
+    // the default share image (npm run social-card:generate); blog posts have their own
+    image: "img/social-card.png",
     // Shown above the navbar on every page. src/theme/AnnouncementBar renders it as the RenameBanner component
     // (the names with their logos); `content` is only the plain-text fallback.
     announcementBar: {
@@ -481,8 +482,16 @@ const config: Config = {
       tagName: "link",
       attributes: {
         rel: "apple-touch-icon",
-        sizes: "512x512",
-        href: "/img/logo_avatar.png",
+        sizes: "180x180",
+        href: "/img/apple-touch-icon.png",
+      },
+    },
+    // the site's name for link previews, and a hint for the name Google shows above a result
+    {
+      tagName: "meta",
+      attributes: {
+        property: "og:site_name",
+        content: "Upmade",
       },
     },
     {

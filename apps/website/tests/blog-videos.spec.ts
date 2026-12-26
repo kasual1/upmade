@@ -135,8 +135,8 @@ describe('blog posts with a video', () => {
     expect(data.title, `${file}: needs a title`).toBeTruthy();
     expect(data.description, `${file}: needs a description`).toBeTruthy();
     expect(data.date, `${file}: needs a date`).toMatch(/^\d{4}-\d{2}-\d{2}/);
-    // Without an image the post falls back to the generic social card; `npm run thumbnails -w apps/website` makes one.
-    expect(data.image, `${file}: needs an image for social previews (run \`npm run thumbnails -w apps/website\`)`).toBeTruthy();
+    // Without an image the post falls back to the generic social card; use the video's own thumbnail frame.
+    expect(data.image, `${file}: needs an image for social previews (e.g. ${video.replace(/\.mp4$/, '.thumbnail.jpg')})`).toBeTruthy();
     expect(fs.existsSync(path.join(STATIC_DIR, data.image)), `${file}: ${data.image} does not exist`).toBe(true);
   });
 });

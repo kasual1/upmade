@@ -72,13 +72,11 @@ describe('routeSource', () => {
   });
 
   test('resolves images and videos to static files', () => {
-    expect(routeSource('/img/blog/upmade-is-now-open-source.png')).toBe(
-      'static/img/blog/upmade-is-now-open-source.png',
-    );
+    expect(routeSource('/img/social-card.png')).toBe('static/img/social-card.png');
     expect(routeSource('/videos/2026_10_22_Upmade_Open_Source.mp4')).toBe(
       'static/videos/2026_10_22_Upmade_Open_Source.mp4',
     );
-    expect(routeSource('/img/blog/no-such-image.png')).toBeUndefined();
+    expect(routeSource('/img/no-such-image.png')).toBeUndefined();
     expect(routeSource('/videos/no-such-video.mp4')).toBeUndefined();
   });
 });
