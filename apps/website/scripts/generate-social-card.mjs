@@ -3,9 +3,9 @@
 //
 //   npm run social-card:generate
 //
-// The /agentic page's headline next to the whole pink agent, waving, selected like an object on the canvas. The agent
-// comes from the agents' tokens and the type is the site's Inter, so it matches the site. Rendered with Playwright's
-// Chromium; CHROMIUM_PATH points it at another Chromium.
+// The /agentic page's headline next to the whole pink agent, waving and smiling, selected like an object on the canvas.
+// The agent comes from the agents' tokens and the type is the site's Inter, so it matches the site. Rendered with
+// Playwright's Chromium; CHROMIUM_PATH points it at another Chromium.
 import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { fileURLToPath } from "node:url";
@@ -18,7 +18,7 @@ const MARGIN = 72;
 const BLUE = "#4a7dff"; // --lp-hand
 
 const [LIGHT, BASE] = COLOURS.pink;
-const { d: OUTLINE, eyesY: EYES_Y, hands: HANDS } = SHAPES.squircle;
+const { d: OUTLINE, hands: HANDS } = SHAPES.squircle;
 const HAND_R = 4.6;
 const WAVE = [4.5, 23]; // the raised left hand, as in Brand/logoWave.ts
 const LOOK = [-2.2, -1.2]; // the gaze: towards the headline
@@ -29,14 +29,17 @@ const y0 = 13.5 - STROKE.body / 2, y1 = SHAPES.squircle.feet[1] + STROKE.body / 
 
 const hand = ([x, y]) =>
   `<circle cx="${x}" cy="${y}" r="${HAND_R}" fill="url(#pink)" stroke="${INK}" stroke-width="${STROKE.hand}"/>`;
-const eye = (x) =>
-  `<rect x="${x}" y="${EYES_Y}" width="4.3" height="6.2" rx="2.15" fill="${INK}"/>` +
-  `<circle cx="${x + 2.65}" cy="${EYES_Y + 1.7}" r="1" fill="#fff"/>`;
+// the agents' smile, as in Agents/props/toolCycle/Face.tsx: happy arcs for eyes and blushing cheeks, no mouth
+const cheek = (x) => `<ellipse cx="${x}" cy="38.6" rx="2.4" ry="1.35" fill="#FF3D7F" opacity=".38"/>`;
+const smile =
+  cheek(22.6) +
+  cheek(41.4) +
+  `<path d="M24.3 35.2Q26.7 31.6 29.1 35.2M34.9 35.2Q37.3 31.6 39.7 35.2" fill="none" stroke="${INK}" stroke-width="2.1" stroke-linecap="round"/>`;
 const agent = `<svg viewBox="${x0} ${y0} ${x1 - x0} ${y1 - y0}">
   <defs><linearGradient id="pink" x1="0" y1="0" x2="0" y2="1">
     <stop offset="0" stop-color="${LIGHT}"/><stop offset=".65" stop-color="${BASE}"/></linearGradient></defs>
   <path d="${OUTLINE}" fill="url(#pink)" stroke="${INK}" stroke-width="${STROKE.body}" stroke-linejoin="round"/>
-  <g transform="translate(${LOOK})">${eye(24.55)}${eye(35.15)}</g>${hand(WAVE)}${hand(HANDS.R)}</svg>`;
+  <g transform="translate(${LOOK})">${smile}</g>${hand(WAVE)}${hand(HANDS.R)}</svg>`;
 
 const inter = readFileSync(
   createRequire(import.meta.url).resolve("@fontsource-variable/inter/files/inter-latin-wght-normal.woff2"),
