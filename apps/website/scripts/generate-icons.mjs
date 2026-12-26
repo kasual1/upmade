@@ -119,9 +119,9 @@ function tile({ background, rim = INK, width, border, inner = agent(rim), style 
  * touch and maskable icons: iOS and Android cut them to their own shape; the eyes stay within the maskable safe zone).
  */
 function face({ squircle }) {
-  const EYE = 2.6; // how much larger than the rig's eyes
+  const EYE = 2.1; // how much larger than the rig's eyes
   const [cx, cy] = [36, 27.5]; // the middle between the eyes
-  const APART = 11.18; // each eye's middle from there
+  const APART = 10.2; // each eye's middle from there
   const ground = squircle ? "M32 0C61.7 0 64 2.3 64 32S61.7 64 32 64S0 61.7 0 32S2.3 0 32 0Z" : "M0 0H64V64H0Z";
   const eye = (x) =>
     `<rect x="${n(x - 2.15 * EYE)}" y="${n(cy - 3.1 * EYE)}" width="${n(4.3 * EYE)}" height="${n(6.2 * EYE)}" rx="${n(2.15 * EYE)}" fill="${INK}"/>` +
