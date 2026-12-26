@@ -16,9 +16,10 @@
 //   logo.svg (repo root)   the README badge: the agent waving hello, then idling (breathing, blinking, glancing about,
 //                          and a double glance up to the right; animated in CSS from Brand/readmeBadge.ts) on a white
 //                          rounded tile with a light grey border
-//   apps/app/client/public/  the demo app's icons, the whole agent edge to edge with its arms tucked in: favicon.svg and
-//                          favicon.ico (16, 32, 48), favicon-96x96.png, web-app-manifest-192x192.png and
-//                          web-app-manifest-512x512.png; and apple-touch-icon.png (180), the agent on a white tile
+//   apps/app/client/public/  the demo app's icons, the same face: favicon.svg, favicon.ico (16, 32, 48), favicon-96x96.png,
+//                          web-app-manifest-192x192.png and web-app-manifest-512x512.png on the squircle;
+//                          apple-touch-icon.png (180) and web-app-manifest-maskable-512x512.png on a full square, for the
+//                          platforms that cut icons to their own shape (iOS, Android)
 //
 // and the agent as SVG markup (UPMADE_LOGO_MARKUP, UPMADE_LOGO_VIEWBOX) for the code that draws it inline:
 //   libs/engine/core/src/components/upmade-watermark/upmade-logo.ts   the editor's "upmade.io" watermark
@@ -55,9 +56,8 @@ const GRADIENT = "upmade-logo-pink";
 /**
  * The agent in its own 64x64 drawing space; `rim` is the colour of its outlines (ink).
  * `rimClass` marks the outlines with class="rim", so a stylesheet can recolour them (the editor's watermark).
- * `hands`: where the hands are, if not at rest.
  */
-function agent(rim = INK, { rimClass = false, hands = HANDS } = {}) {
+function agent(rim = INK, { rimClass = false } = {}) {
   const cls = rimClass ? ' class="rim"' : "";
   const hand = ([x, y]) =>
     `<circle${cls} cx="${x}" cy="${y}" r="${HAND_R}" fill="url(#${GRADIENT})" stroke="${rim}" stroke-width="${STROKE.hand}"/>`;
@@ -69,8 +69,8 @@ function agent(rim = INK, { rimClass = false, hands = HANDS } = {}) {
     `<circle cx="27.2" cy="${EYES_Y + 1.7}" r="1" fill="#FFFFFF"/>`,
     `<circle cx="37.8" cy="${EYES_Y + 1.7}" r="1" fill="#FFFFFF"/>`,
     `</g>`,
-    hand(hands.L),
-    hand(hands.R),
+    hand(HANDS.L),
+    hand(HANDS.R),
   ].join("");
 }
 
@@ -96,33 +96,27 @@ function bare(rim) {
 }
 
 /**
- * The agent centred on a 1000x1000 tile, `width` wide. `rounded`: a rounded square; otherwise square
+ * The agent centred on a 1000x1000 tile, `width` wide, on a square
  * (the avatar: platforms crop it themselves). `border`: a thin rim around the tile in that colour (the README badge,
  * so the white tile shows on GitHub's white page). `inner`: the agent's markup, if not the still one (the README's
  * animated badge); `style`: a stylesheet for it.
  */
-function tile({ background, rim = INK, rounded, width, border, inner = agent(rim), style = "" }) {
+function tile({ background, rim = INK, width, border, inner = agent(rim), style = "" }) {
   const s = width / W;
   const tx = 500 - (X0 + W / 2) * s, ty = 500 - (Y0 + H / 2) * s;
   const ground = border
     ? `<rect x="8" y="8" width="984" height="984" rx="342" ry="342" fill="${background}" stroke="${border}" stroke-width="16"/>`
-    : `<rect width="1000" height="1000"${rounded ? ' rx="350" ry="350"' : ""} fill="${background}"/>`;
+    : `<rect width="1000" height="1000" fill="${background}"/>`;
   return (
     `<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="1000" viewBox="0 0 1000 1000">${style}${DEFS}${ground}` +
     `<g transform="translate(${n(tx)} ${n(ty)}) scale(${n(s)})">${inner}</g></svg>`
   );
 }
 
-/** The whole agent filling the icon from hand to hand, its arms tucked in, on nothing (the demo app's icons). */
-function edgeToEdge() {
-  const hands = { L: [12.7, 43], R: [51.3, 43] };
-  return `<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="1000" viewBox="6.4 6.0 51.2 51.2">${DEFS}${agent(INK, { hands })}</svg>`;
-}
-
 /**
  * The agent's face close up on a 64x64 pink ground: its eyes enlarged and a little closer together, glancing up to the
  * right like the logo's. `squircle`: the ground has the agent's own rounded shape; otherwise it is a full square (the
- * touch icon: iOS rounds it itself).
+ * touch and maskable icons: iOS and Android cut them to their own shape; the eyes stay within the maskable safe zone).
  */
 function face({ squircle }) {
   const EYE = 2.6; // how much larger than the rig's eyes
@@ -315,7 +309,7 @@ for (const [name, svg] of Object.entries(files)) writeFileSync(join(STATIC, name
 writeFileSync(join(STATIC, "img/logo.png"), png(files["img/logo.svg"], 512));
 writeFileSync(
   join(STATIC, "img/logo_avatar.png"),
-  opaquePng(tile({ background: "#ffffff", rounded: false, width: 700 }), 512, "#ffffff"),
+  opaquePng(tile({ background: "#ffffff", width: 700 }), 512, "#ffffff"),
 );
 writeFileSync(join(STATIC, "img/apple-touch-icon.png"), opaquePng(face({ squircle: false }), 180, BASE));
 writeFileSync(
@@ -326,8 +320,8 @@ writeFileSync(
 // the README badge: the agent waving, then idling, animated
 writeFileSync(join(REPO, "logo.svg"), tile({ background: "#ffffff", width: 700, border: "#ededed", ...badgeAgent() }) + "\n");
 
-// the demo app: the whole agent, edge to edge; its touch icon on a white tile
-const appIcon = edgeToEdge();
+// the demo app: the same face as the website's favicon
+const appIcon = files["img/favicon.svg"];
 writeFileSync(join(APP, "favicon.svg"), appIcon + "\n");
 writeFileSync(join(APP, "favicon.ico"), ico([16, 32, 48].map((size) => ({ size, data: png(appIcon, size) }))));
 for (const [name, size] of [
@@ -337,7 +331,12 @@ for (const [name, size] of [
 ]) {
   writeFileSync(join(APP, name), png(appIcon, size));
 }
-writeFileSync(join(APP, "apple-touch-icon.png"), png(tile({ background: "#ffffff", rounded: true, width: 760 }), 180));
+for (const [name, size] of [
+  ["apple-touch-icon.png", 180],
+  ["web-app-manifest-maskable-512x512.png", 512],
+]) {
+  writeFileSync(join(APP, name), opaquePng(face({ squircle: false }), size, BASE));
+}
 
 // The agent as markup for code that draws it inline: the editor's watermark (libs/engine) and the website footer.
 // Its outlines carry class="rim" and are ink by default; the watermark recolours them with the theme's logoColor.
@@ -380,4 +379,4 @@ writeFileSync(
   ]),
 );
 
-console.log(`Wrote ${Object.keys(files).length + 4} icons to ${STATIC}, the README badge, 6 icons to ${APP} and the logo markup modules`);
+console.log(`Wrote ${Object.keys(files).length + 4} icons to ${STATIC}, the README badge, 7 icons to ${APP} and the logo markup modules`);
