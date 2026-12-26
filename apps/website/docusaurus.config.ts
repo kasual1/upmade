@@ -481,8 +481,16 @@ const config: Config = {
       tagName: "link",
       attributes: {
         rel: "apple-touch-icon",
-        sizes: "512x512",
-        href: "/img/logo_avatar.png",
+        sizes: "180x180",
+        href: "/img/apple-touch-icon.png",
+      },
+    },
+    // the site's name for link previews, and a hint for the name Google shows above a result
+    {
+      tagName: "meta",
+      attributes: {
+        property: "og:site_name",
+        content: "Upmade",
       },
     },
     {

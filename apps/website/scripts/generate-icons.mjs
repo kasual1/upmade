@@ -4,19 +4,21 @@
 //   npm run icons:generate
 //
 // It writes, into static/:
-//   img/favicon.svg        the agent large on a white rounded tile (rx 350 of 1000), so it reads at tab size
+//   img/favicon.svg        the agent's face close up, filling a pink squircle, so its eyes read at tab size; the squircle
+//                          contains the whole circle Google's results crop a favicon to, so no corner shows there
 //   favicon.ico            16, 32, 48 and 64 px, rendered from favicon.svg (PNG-encoded layers)
+//   img/apple-touch-icon.png  180x180, the same face on a full square (iOS rounds it itself), no alpha channel
 //   img/logo.svg           the bare agent, cropped to its drawing
 //   img/logo.png           the bare agent, transparent, 512 wide
-//   img/logo_avatar.png    512x512 on white with room around it (also the apple-touch-icon), no alpha channel
+//   img/logo_avatar.png    512x512 on white with room around it, no alpha channel
 //
 // and, outside the website:
 //   logo.svg (repo root)   the README badge: the agent waving hello, then idling (breathing, blinking, glancing about,
 //                          and a double glance up to the right; animated in CSS from Brand/readmeBadge.ts) on a white
 //                          rounded tile with a light grey border
-//   apps/app/client/public/  the demo app's icons, on the same white tile: favicon.svg and favicon.ico (16, 32, 48; the agent
-//                          a little bigger, for the tab), favicon-96x96.png, apple-touch-icon.png (180),
-//                          web-app-manifest-192x192.png and web-app-manifest-512x512.png
+//   apps/app/client/public/  the demo app's icons, the whole agent edge to edge with its arms tucked in: favicon.svg and
+//                          favicon.ico (16, 32, 48), favicon-96x96.png, web-app-manifest-192x192.png and
+//                          web-app-manifest-512x512.png; and apple-touch-icon.png (180), the agent on a white tile
 //
 // and the agent as SVG markup (UPMADE_LOGO_MARKUP, UPMADE_LOGO_VIEWBOX) for the code that draws it inline:
 //   libs/engine/core/src/components/upmade-watermark/upmade-logo.ts   the editor's "upmade.io" watermark
@@ -53,8 +55,9 @@ const GRADIENT = "upmade-logo-pink";
 /**
  * The agent in its own 64x64 drawing space; `rim` is the colour of its outlines (ink).
  * `rimClass` marks the outlines with class="rim", so a stylesheet can recolour them (the editor's watermark).
+ * `hands`: where the hands are, if not at rest.
  */
-function agent(rim = INK, { rimClass = false } = {}) {
+function agent(rim = INK, { rimClass = false, hands = HANDS } = {}) {
   const cls = rimClass ? ' class="rim"' : "";
   const hand = ([x, y]) =>
     `<circle${cls} cx="${x}" cy="${y}" r="${HAND_R}" fill="url(#${GRADIENT})" stroke="${rim}" stroke-width="${STROKE.hand}"/>`;
@@ -66,8 +69,8 @@ function agent(rim = INK, { rimClass = false } = {}) {
     `<circle cx="27.2" cy="${EYES_Y + 1.7}" r="1" fill="#FFFFFF"/>`,
     `<circle cx="37.8" cy="${EYES_Y + 1.7}" r="1" fill="#FFFFFF"/>`,
     `</g>`,
-    hand(HANDS.L),
-    hand(HANDS.R),
+    hand(hands.L),
+    hand(hands.R),
   ].join("");
 }
 
@@ -93,7 +96,7 @@ function bare(rim) {
 }
 
 /**
- * The agent centred on a 1000x1000 tile, `width` wide. `rounded`: the favicons' rounded square; otherwise square
+ * The agent centred on a 1000x1000 tile, `width` wide. `rounded`: a rounded square; otherwise square
  * (the avatar: platforms crop it themselves). `border`: a thin rim around the tile in that colour (the README badge,
  * so the white tile shows on GitHub's white page). `inner`: the agent's markup, if not the still one (the README's
  * animated badge); `style`: a stylesheet for it.
@@ -107,6 +110,31 @@ function tile({ background, rim = INK, rounded, width, border, inner = agent(rim
   return (
     `<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="1000" viewBox="0 0 1000 1000">${style}${DEFS}${ground}` +
     `<g transform="translate(${n(tx)} ${n(ty)}) scale(${n(s)})">${inner}</g></svg>`
+  );
+}
+
+/** The whole agent filling the icon from hand to hand, its arms tucked in, on nothing (the demo app's icons). */
+function edgeToEdge() {
+  const hands = { L: [12.7, 43], R: [51.3, 43] };
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="1000" viewBox="6.4 6.0 51.2 51.2">${DEFS}${agent(INK, { hands })}</svg>`;
+}
+
+/**
+ * The agent's face close up on a 64x64 pink ground: its eyes enlarged and a little closer together, glancing up to the
+ * right like the logo's. `squircle`: the ground has the agent's own rounded shape; otherwise it is a full square (the
+ * touch icon: iOS rounds it itself).
+ */
+function face({ squircle }) {
+  const EYE = 2.6; // how much larger than the rig's eyes
+  const [cx, cy] = [36, 27.5]; // the middle between the eyes
+  const APART = 11.18; // each eye's middle from there
+  const ground = squircle ? "M32 0C61.7 0 64 2.3 64 32S61.7 64 32 64S0 61.7 0 32S2.3 0 32 0Z" : "M0 0H64V64H0Z";
+  const eye = (x) =>
+    `<rect x="${n(x - 2.15 * EYE)}" y="${n(cy - 3.1 * EYE)}" width="${n(4.3 * EYE)}" height="${n(6.2 * EYE)}" rx="${n(2.15 * EYE)}" fill="${INK}"/>` +
+    `<circle cx="${n(x + 0.5 * EYE)}" cy="${n(cy - 1.4 * EYE)}" r="${EYE}" fill="#FFFFFF"/>`;
+  return (
+    `<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="1000" viewBox="0 0 64 64">${DEFS}` +
+    `<path d="${ground}" fill="url(#${GRADIENT})"/>${eye(cx - APART)}${eye(cx + APART)}</svg>`
   );
 }
 
@@ -279,7 +307,7 @@ function opaquePng(svg, width, background) {
 }
 
 const files = {
-  "img/favicon.svg": tile({ background: "#ffffff", rounded: true, width: 820 }),
+  "img/favicon.svg": face({ squircle: true }),
   "img/logo.svg": bare(INK),
 };
 for (const [name, svg] of Object.entries(files)) writeFileSync(join(STATIC, name), svg + "\n");
@@ -289,6 +317,7 @@ writeFileSync(
   join(STATIC, "img/logo_avatar.png"),
   opaquePng(tile({ background: "#ffffff", rounded: false, width: 700 }), 512, "#ffffff"),
 );
+writeFileSync(join(STATIC, "img/apple-touch-icon.png"), opaquePng(face({ squircle: false }), 180, BASE));
 writeFileSync(
   join(STATIC, "favicon.ico"),
   ico([16, 32, 48, 64].map((size) => ({ size, data: png(files["img/favicon.svg"], size) }))),
@@ -297,20 +326,18 @@ writeFileSync(
 // the README badge: the agent waving, then idling, animated
 writeFileSync(join(REPO, "logo.svg"), tile({ background: "#ffffff", width: 700, border: "#ededed", ...badgeAgent() }) + "\n");
 
-// the demo app: the same white rounded tile as the website's favicon
-const light = { background: "#ffffff", rounded: true };
-const appTab = tile({ ...light, width: 860 });
-writeFileSync(join(APP, "favicon.svg"), appTab + "\n");
-writeFileSync(join(APP, "favicon.ico"), ico([16, 32, 48].map((size) => ({ size, data: png(appTab, size) }))));
-const appTile = tile({ ...light, width: 760 });
+// the demo app: the whole agent, edge to edge; its touch icon on a white tile
+const appIcon = edgeToEdge();
+writeFileSync(join(APP, "favicon.svg"), appIcon + "\n");
+writeFileSync(join(APP, "favicon.ico"), ico([16, 32, 48].map((size) => ({ size, data: png(appIcon, size) }))));
 for (const [name, size] of [
   ["favicon-96x96.png", 96],
-  ["apple-touch-icon.png", 180],
   ["web-app-manifest-192x192.png", 192],
   ["web-app-manifest-512x512.png", 512],
 ]) {
-  writeFileSync(join(APP, name), png(appTile, size));
+  writeFileSync(join(APP, name), png(appIcon, size));
 }
+writeFileSync(join(APP, "apple-touch-icon.png"), png(tile({ background: "#ffffff", rounded: true, width: 760 }), 180));
 
 // The agent as markup for code that draws it inline: the editor's watermark (libs/engine) and the website footer.
 // Its outlines carry class="rim" and are ink by default; the watermark recolours them with the theme's logoColor.
@@ -353,4 +380,4 @@ writeFileSync(
   ]),
 );
 
-console.log(`Wrote ${Object.keys(files).length + 3} icons to ${STATIC}, the README badge, 6 icons to ${APP} and the logo markup modules`);
+console.log(`Wrote ${Object.keys(files).length + 4} icons to ${STATIC}, the README badge, 6 icons to ${APP} and the logo markup modules`);
