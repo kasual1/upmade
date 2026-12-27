@@ -23,7 +23,7 @@ export const agenticPage = {
       type: "agentHero",
       id: "hero",
       title: "Agentic Canvas Development Kit",
-      subtitle: "Easily build agentic canvas experiences with React, Vue and Angular.",
+      subtitle: "Build agentic whiteboard experiences with React, Vue and Angular.",
       nav: {
         links: [
           { label: "Blog", link: { kind: "route", to: "/blog" }, hideBelow: 620 },

@@ -27,7 +27,7 @@ export const infinitePage = {
       type: "hero",
       id: "hero",
       title: "Infinite Canvas Development Kit",
-      subtitle: "Easily build infinite canvas experiences with React, Vue and Angular.",
+      subtitle: "Build infinite whiteboard experiences with React, Vue and Angular.",
       agent: { key: "toolCycle", label: "The Upmade agent using canvas tools" },
       toolbar: { tools: ["cursor", "pen", "eraser", "arrow", "shapeRectangle", "type", "image"], syncWithAgent: true },
       nav: {
