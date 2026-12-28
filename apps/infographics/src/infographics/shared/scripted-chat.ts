@@ -15,6 +15,12 @@ const TYPING_DELAY = 16;
 /** Pause between the last typed character and sending the prompt. */
 const SEND_DELAY = 300;
 
+/** Pause between adding an agent and typing its prompt, so one can see who the prompt goes to. */
+const AGENT_ADDED_DELAY = 600;
+
+/** How often the chat box is checked while a prompt waits for its agent. */
+const AGENT_CHECK_INTERVAL = 50;
+
 /** One step of a scripted answer: what the model answers to the request, e.g. with the ID of an object it created before. */
 export type AnswerStep = string | UpmadeScriptedAnswer | ((request: UpmadeChatRequest) => string | UpmadeScriptedAnswer);
 
@@ -33,7 +39,7 @@ const promptIndex = (request: UpmadeChatRequest) => request.messages.map(message
 
 /**
  * A transport that stands in for a server and its model: it answers each prompt with that prompt's steps, streamed like
- * a model writes them, and always the same, so every recording is. Only the model's choice of tool calls is scripted.
+ * a model writes them, and always the same. Only the model's choice of tool calls is scripted.
  * The tools run for real, as they would with `createHttpTransport('/api/chat')`.
  */
 export function createPromptTransport(answers: Record<string, AnswerStep[]>): UpmadeChatTransport {
@@ -88,10 +94,57 @@ export interface SentPrompt {
   done: Promise<void>;
 }
 
+const findChatBox = (editor: HTMLUpmadeEditorElement) => editor.querySelector('upmade-chat-box');
+
+type ChatBox = NonNullable<ReturnType<typeof findChatBox>>;
+
+/**
+ * Waits until the chat box is free and addresses its prompts to the agent of this item of the editor's
+ * `chatBoxAgentItems`, and returns the agent. The scene never adds an agent itself: it waits until the person at the
+ * screen has added it with "Add agent" above the chat box, in any order. It looks again and again, since that person may
+ * also pick, message or remove agents meanwhile.
+ */
+async function addressAgent(editor: HTMLUpmadeEditorElement, chatBox: ChatBox, itemId: string, signal: AbortSignal): Promise<UpmadeAgent> {
+  const id = `upmade-chat-box-agent-${itemId}`;
+  const isReady = () => chatBox.agent?.agentId === id && !chatBox.loading;
+  for (;;) {
+    if (isReady()) {
+      const agent = await editor.getAgent(id);
+      if (agent && isReady()) {
+        return agent;
+      }
+    } else if (chatBox.agent?.agentId !== id && chatBox.agents.some(agent => agent.id === id && !agent.isLeaving)) {
+      // The editor applies each value once, so it is cleared first. The agent is there, so this only selects it.
+      editor.chatBoxAgentId = undefined;
+      editor.chatBoxAgentId = itemId;
+    }
+    await wait(AGENT_CHECK_INTERVAL, signal);
+  }
+}
+
+/** Types a text into the chat box as a person would. Keys pressed meanwhile don't get into it. */
+async function type(chatBox: ChatBox, text: string, signal: AbortSignal): Promise<void> {
+  const ignoreKey = (event: KeyboardEvent) => {
+    event.preventDefault();
+    event.stopPropagation();
+  };
+  chatBox.addEventListener('keydown', ignoreKey, { capture: true });
+  try {
+    for (let length = 1; length <= text.length; length++) {
+      chatBox.value = text.slice(0, length);
+      await wait(TYPING_DELAY, signal);
+    }
+    await wait(SEND_DELAY, signal);
+  } finally {
+    chatBox.removeEventListener('keydown', ignoreKey, { capture: true });
+  }
+}
+
 /**
  * Types a prompt into the chat box as a person would and presses Enter, so the editor sends it to its `chatSession`.
- * With `agentId`, the `id` of one of the editor's `chatBoxAgentItems`, the prompt is addressed to that agent, which comes
- * out of the chat box and works in its own session (`forAgent()`), next to the others. Resolves once the prompt runs.
+ * With `agentId`, the `id` of one of the editor's `chatBoxAgentItems`, it first waits until that agent was added with "Add
+ * agent" (see `addressAgent`). The prompt then goes to the agent, which comes out of the chat box and works in its own
+ * session (`forAgent()`), next to the others. Resolves once the prompt is sent.
  */
 export async function sendPrompt(
   editor: HTMLUpmadeEditorElement,
@@ -100,30 +153,21 @@ export async function sendPrompt(
   signal: AbortSignal,
   agentId?: string,
 ): Promise<SentPrompt> {
-  const chatBox = editor.querySelector('upmade-chat-box');
+  const chatBox = findChatBox(editor);
   const textarea = chatBox?.shadowRoot?.querySelector('textarea');
   if (!chatBox || !textarea) {
     throw new Error('The editor shows no chat box.');
   }
   if (agentId) {
-    editor.chatBoxAgentId = agentId;
+    await addressAgent(editor, chatBox, agentId, signal);
+    await wait(AGENT_ADDED_DELAY, signal);
   }
   textarea.focus();
-  for (let length = 1; length <= prompt.length; length++) {
-    chatBox.value = prompt.slice(0, length);
-    await wait(TYPING_DELAY, signal);
-  }
-  await wait(SEND_DELAY, signal);
+  await type(chatBox, prompt, signal);
 
-  // Followed before it is sent, so no event of it is missed. An agent's session is created with its first prompt.
-  const sent = agentId
-    ? new Promise<SentPrompt>(resolve => {
-        const unsubscribe = session.on('agent-session', agentSession => {
-          unsubscribe();
-          resolve(follow(agentSession));
-        });
-      })
-    : follow(session);
+  // Another agent may have been picked while the prompt was typed. The prompt is followed before it is sent, so no event
+  // of it is missed.
+  const sent = follow(agentId ? session.forAgent(await addressAgent(editor, chatBox, agentId, signal)) : session);
   textarea.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true, composed: true }));
   textarea.blur();
   return sent;

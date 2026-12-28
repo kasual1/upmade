@@ -25,7 +25,10 @@ interface AgenticInfographicProps {
   createSession: (getEditor: () => HTMLUpmadeEditorElement | null) => UpmadeChatSession;
   /** Plays the scene once, when the editor is ready; reload the page to play it again. */
   play: (scene: SceneContext) => Promise<void>;
-  /** The agents that a scene can address its prompts to. Without any, the prompts work as the user. */
+  /**
+   * The agents one can add with "Add agent" above the chat box. A scene waits for the agent of its next prompt to be
+   * added. Without any, there is no "Add agent" and the prompts work as the user.
+   */
   agents?: UpmadeChatBoxAgentItem[];
   /** The objects that are on the canvas from the start, called once. */
   createObjects?: () => UpmadeBaseObject[];
@@ -90,6 +93,7 @@ export function AgenticInfographic({ id, name, createSession, play, agents = NO_
         activeWorkspaceId={id}
         chatSession={session}
         chatBoxAgentItems={agents}
+        isChatBoxAddAgentVisible={agents.length > 0}
         isWatermarkVisible={false}
         isChatBoxVisible
         isWorkspaceManagerVisible={false}

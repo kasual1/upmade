@@ -4,9 +4,9 @@ import { RECORD_TRACK_AGENTS, createRecordTrackSession, createRecorderWidget, pl
 const createObjects = () => [createRecorderWidget()];
 
 /**
- * Agentic cursors on a generative UI page: the recorder widget is on the canvas from the start, the user asks for a new
- * track, and Studio's cursor records one with the widget's record button and leaves. The scene plays once when the
- * editor is ready; reload the page to play it again.
+ * Agentic cursors on a generative UI page: the recorder widget is on the canvas from the start. Once Studio is added with
+ * "Add agent", the scene asks it for a new track, and Studio's cursor records one with the widget's record button and
+ * leaves. The scene plays once; reload the page to play it again.
  */
 export function AgenticCanvasCursorsInfographic() {
   return (

@@ -7,9 +7,10 @@ import { centeredBox, frame, wait } from '../shared/stage';
 
 /**
  * Agentic cursors on a generative UI page: the recorder widget of the agentic canvas post is already on the canvas. The
- * user asks for a new track, and Studio comes out of the chat box, starts a recording with the widget's record button,
- * stops it 2.5 seconds later and saves the track in the widget. Then it selects the widget, clicks the track's star and
- * goes back to the chat box. The widget stays, with its track. What Studio answers is scripted, so every recording is the same.
+ * person at the screen adds Studio with "Add agent" above the chat box, and the prompt for a new track is typed by itself.
+ * Studio comes out of the chat box, starts a recording with the widget's record button, stops it 2.5 seconds later and
+ * saves the track in the widget. Then it selects the widget, clicks the track's star and goes back to the chat box. The
+ * widget stays, with its track. What Studio answers is scripted, so every recording shows the same.
  */
 
 const PROMPT = 'Please record a new track';
@@ -22,8 +23,6 @@ const TRACK = { name: 'Track 1', duration: '0:03' };
 const WIDGET_ID = 'recorder';
 const WIDGET_BOX = centeredBox(RECORDER_SIZE.width, RECORDER_SIZE.height);
 
-/** How long the recorder shows before the prompt is typed. */
-const OPENING_PAUSE = 1500;
 /** How long Studio records before it presses stop, in seconds. */
 const RECORDING_SECONDS = 2.5;
 /** How long Studio stays on the star before it leaves. */
@@ -65,7 +64,6 @@ export function createRecordTrackSession(getEditor: () => HTMLUpmadeEditorElemen
 export async function playRecordTrackScene({ editor, session, signal }: SceneContext): Promise<void> {
   // The view does not move later.
   await frame(editor, WIDGET_BOX, 0, signal);
-  await wait(OPENING_PAUSE, signal);
 
   const { agent, done } = await sendPrompt(editor, session, PROMPT, signal, 'studio');
   await done;

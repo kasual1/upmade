@@ -10,13 +10,13 @@ import { ALBUM_COVERS } from './album-covers';
 /**
  * The hero of the "What is an agentic canvas?" post. A musician asks three agents for help with the release of their
  * jazz song "Full Control": one builds a recording widget, one draws four album covers, one writes a social media post.
- * Each prompt is typed into the chat box and addressed to one of its agents, which work at the same time, each in its own
- * session. What the agents answer is scripted (`createHeroSession`), so every recording is the same; what they do on the
- * canvas are real tool calls. `playHeroScene` only types the prompts and says when the agents leave. Coordinates are
- * world units around the origin.
+ * The person at the screen adds each agent with "Add agent" above the chat box. Its prompt is then typed into the chat box
+ * by itself. The agents work at the same time, each in its own session. What they answer is scripted
+ * (`createHeroSession`), so every recording shows the same; what they do on the canvas are real tool calls.
+ * `playHeroScene` only types the prompts and says when the agents leave. Coordinates are world units around the origin.
  */
 
-/** The agents of the chat box: the recording widget first, then the covers, then the social media post. */
+/** The agents to add, in the order of their prompts: the recording widget first, then the covers, then the post. */
 export const HERO_AGENTS: UpmadeChatBoxAgentItem[] = [
   { id: 'studio', label: 'Studio', color: AGENT_COLORS.pink, shape: 'squircle' },
   { id: 'covers', label: 'Covers', color: AGENT_COLORS.blue, shape: 'circle' },
@@ -28,9 +28,6 @@ const PROMPTS = {
   covers: 'Help me create a new cover album for the song',
   social: 'Please craft a featured post for social media, that talks about the release of the new song',
 };
-
-/** How long the empty canvas shows before the first prompt is typed. */
-const OPENING_PAUSE = 1200;
 
 /** How long a cursor rests on its finished work before it goes back to the chat box. */
 const LEAVE_DELAY = 150;
@@ -186,12 +183,12 @@ export async function playHeroScene({ editor, session, signal }: SceneContext): 
   };
 
   await frame(editor, STUDIO_BOX, 0, signal);
-  await wait(OPENING_PAUSE, signal);
 
   const studio = await sendPrompt(editor, session, PROMPTS.studio, signal, 'studio');
   leaveWhenDone(studio);
 
-  // The cover prompt is typed while Studio records its first take, and the next one while the covers are being drawn.
+  // The cover prompt is typed at the earliest while Studio records its first take, and the next one while the covers are
+  // being drawn. Each also waits until its agent is added.
   await studio.toolDone('create_iframe');
   await wait(250, signal);
   const covers = await sendPrompt(editor, session, PROMPTS.covers, signal, 'covers');
