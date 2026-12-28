@@ -19,6 +19,7 @@ const cleanTargets = [
   { path: '../libs/editor/angular', folders: ['node_modules', 'dist'] },
   { path: '../libs/editor/react', folders: ['node_modules', 'dist'] },
   { path: '../libs/editor/vue', folders: ['node_modules', 'dist'] },
+  { path: '../tools/domutils-compat', folders: ['node_modules'] },
   { path: '../tools/starter-smoke', folders: ['.validation'] },
   { path: '../apps/website', folders: ['node_modules', 'build', '.docusaurus'] },
 ];
