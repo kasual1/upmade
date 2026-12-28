@@ -1,11 +1,10 @@
-import type { UpmadeIframeObject } from '@upmade/react-editor';
-import { createPageObject, type PageInput } from './generative-ui-agent';
+import { MODEL_IFRAME_CONTENT_SECURITY_POLICY, UpmadeIframeObject, type UpmadeIframeContent } from '@upmade/react-editor';
+import { centeredBox } from '../shared/stage';
 
-/** The page the canvas starts with, so there is something to pick and change before the first prompt. */
-export const MUSIC_PLAYER: PageInput = {
-  title: 'Music player',
-  width: 320,
-  height: 520,
+/** Where the music player is: centered on the origin of the canvas. */
+export const MUSIC_PLAYER_BOX = centeredBox(320, 520);
+
+const MUSIC_PLAYER: UpmadeIframeContent = {
   html: `<main class="player" data-upmade-id="player">
   <svg class="cover" data-upmade-id="album-cover" viewBox="0 0 100 100" role="img" aria-label="Album cover of Full Control">
     <rect width="100" height="100" fill="#d9572b" />
@@ -98,7 +97,20 @@ body {
   script: '',
 };
 
-/** The music player, centered on the origin of the canvas. */
+/**
+ * The page the canvas starts with, so there is something to pick and change before the first prompt. It is set up like
+ * the pages Claude adds with `create_iframe` (scripts only, no network): Claude can only read and change such pages.
+ */
 export function createMusicPlayer(): UpmadeIframeObject {
-  return createPageObject(MUSIC_PLAYER, -MUSIC_PLAYER.width / 2, -MUSIC_PLAYER.height / 2);
+  return new UpmadeIframeObject({
+    name: 'Music player',
+    title: 'Music player',
+    content: MUSIC_PLAYER,
+    sandbox: ['allow-scripts'],
+    contentSecurityPolicy: MODEL_IFRAME_CONTENT_SECURITY_POLICY,
+    translateX: MUSIC_PLAYER_BOX.x,
+    translateY: MUSIC_PLAYER_BOX.y,
+    width: MUSIC_PLAYER_BOX.width,
+    height: MUSIC_PLAYER_BOX.height,
+  });
 }

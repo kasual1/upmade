@@ -6,10 +6,14 @@ are meant to be recorded with the [recorder](../../tools/recorder/README.md).
 Each editor gets its initial scene through the `workspaces` property only — no sync provider and no
 custom theme, so what you see is the editor's default look.
 
+The pages with a chat box use Upmade's own chat: the editor sends each prompt to an `UpmadeChatSession` (`chatSession`),
+which runs the model's tool calls on the canvas. The agentic canvas pages answer from a script, so every recording is
+the same; the generative UI page talks to Claude.
+
 ## Run
 
 Build the libraries first (`npm run build` at the repo root, or at least `libs/engine/react`,
-`libs/editor/core` and `libs/editor/react`), then:
+`libs/editor/core` and `libs/editor/react`, plus `libs/server` for the generative UI page), then:
 
 ```bash
 npm run infographics
@@ -27,57 +31,62 @@ npm run infographics
 | `#/agentic-canvas-rectangle` | The agentic canvas at its simplest: "Please add a rectangle" adds a rectangle in the middle of the view. |
 | `#/generative-ui` | Generative UI: Claude adds pages from the chat box, and edits the element you pick in one. |
 
-## Agentic canvas
+## Agentic canvas pages
+
+The four agentic canvas pages share `src/infographics/shared/`:
+
+- `AgenticInfographic.tsx` renders the editor with its chat box, binds the chat session and plays the scene once when the
+  editor is ready. Reload the page to play it again.
+- `scripted-chat.ts` has both sides of the chat. `createPromptTransport()` stands in for the server and its model: it
+  answers each prompt with the steps written for it, streamed like a model writes them (`createScriptedTransport()`).
+  `sendPrompt()` types a prompt into the chat box, addresses it to one of the chat box's agents and presses Enter; the
+  editor does the rest.
+- `recorder.ts` is the recorder widget, which works by itself, and the app tools agents use with it: `save_take` adds a
+  take below the recorder, `wait` lets a recording run.
+- `stage.ts` has the camera and timing helpers.
+
+Only the model's choice of tool calls is scripted. The tools run for real, and progress, placeholders, cursors and agents
+are the editor's own. To let a real model answer instead, replace the transport with `createHttpTransport('/api/chat')`.
+
+### Agentic canvas
 
 `src/infographics/agentic-canvas/` is the hero of the "What is an agentic canvas?" blog post, and uses the same jazz
-record as the generative UI and agentic cursor posts. The editor shows its chat box instead of the toolbar. When the page
-loads, three prompts are typed into the chat box one after another, and each starts an agent: Studio adds a small
-recording widget and keeps recording: it starts each take with the record button and stops it with the next press,
-which saves the take to the list below. Studio presses record as soon as the widget is done. Covers draws four jazz covers for "Full Control" in a square in the middle of the canvas, and Social
-writes a social media post about the release. The work runs from left to right: widget, covers, post. The camera follows each agent to its work and finally pulls back to show
-all three results. Every agent's cursor leaves the view as soon as that agent is done. Each agent is an `UpmadeAgent`: it is added
-with `editor.addAgent()` when its cursor enters and is removed with `editor.removeAgent()` when it leaves. The agents
-work through their agent actions: each places its pages with `agent.addObject()`, so every page is that agent's change,
-and Studio presses the record button and the star of the favorite take with `agent.click()`. Between actions the
-cursors glide with `agent.moveTo()`. The takes are saved by the widget, not by Studio. The agents only show as
-cursors. The scene is scripted in `hero-scene.ts`, with no model calls, so every recording is
-the same; reload the page to play it again.
+record as the generative UI and agentic cursor posts. Three prompts are typed into the chat box one after another, each
+addressed to another agent of the chat box (`chatBoxAgentItems`). The agents work at the same time, each in its own
+session (`forAgent()`), from left to right: widget, covers, post.
 
-Every page the agents add comes in smoothly: it fades in while it rises into place, and when it was showing the glare
-placeholder, its content fades in over the placeholder's grey. Both are Upmade's own: objects placed with
-`agent.addObject()` or added with `editor.addObject(s)` play the appear animation of the theme (`objectAppear`). The
-agentic canvas generative UI and agentic canvas cursors pages get the same effect.
+- **Studio** builds a small recorder with `create_iframe`, then records two takes with its record button
+  (`interact_with_element`), saves each with `save_take` and stars its favorite.
+- **Covers** looks at the canvas (`observe_canvas`), makes room in the view (`set_viewport`) and draws four jazz covers for
+  "Full Control" with `create_image`.
+- **Social** zooms out to the final view, which keeps all three results centered, and writes a social media post about the
+  release with `create_iframe`.
 
-The album covers are PNG images in `public/covers/`, listed in `album-covers.ts`. Their sources are the SVG files in
-`covers/`; after changing one, render the PNGs again with `npm run covers -w apps/infographics`.
+Each agent comes out of the chat box when its prompt is typed and goes back behind it (`editor.removeAgent()`) as soon as
+it has answered. 1.5 seconds after the last one has left, the canvas is cleared. The scene and the answers are in
+`hero-scene.ts`; the covers are the SVG files in `covers/`, listed in `album-covers.ts`.
 
-## Agentic canvas generative UI
+### Agentic canvas generative UI
 
-`src/infographics/agentic-canvas-generative-ui/` shows generative UI on the same canvas as the agentic canvas page, with
-the chat box and no agentic cursors. "Please generate a recorder widget" is typed into the chat box, and the recorder
-widget of the agentic canvas page (the same one the agentic canvas cursors page shows) is added in the middle of the
-canvas: it shows the glare placeholder first and then the widget. 1.5 seconds later every object is removed. The Studio
-agent places the widget with `agent.addObject()`, so the widget is its change, but the agent is hidden: it is added with
-`visible: false` and the action runs with `instant: true`. It is scripted in
-`recorder-scene.ts` and reuses the widget and the helpers of the agentic canvas page.
+`src/infographics/agentic-canvas-generative-ui/` shows generative UI on the same canvas, without agentic cursors. "Please
+generate a recorder widget" is typed into the chat box, and `create_iframe` adds the recorder in the middle of the canvas:
+its placeholder shows while the code is still being written, then the widget. The session has no agent, so it works as the
+user. 1.5 seconds later the canvas is cleared. It is scripted in `recorder-scene.ts`.
 
-## Agentic canvas cursors
+### Agentic canvas cursors
 
-`src/infographics/agentic-canvas-cursors/` shows an agentic cursor working on a generative UI page, with the chat box. The
-recorder widget of the agentic canvas page is on the canvas from the start, as an initial object of the workspace. After
-1.5 seconds "Please record a new track" is typed into the chat box. Studio's cursor comes in from the top right and starts
-a recording with `agent.click()` on the record button, waits beside it for 2.5 seconds, and stops the recording with a
-second click. Stopping saves one track below the widget. On its way out the cursor clicks the track's star, which turns
-amber, and then leaves the view. The widget and the track stay on
-the canvas. It is scripted in `record-track-scene.ts` and reuses the widget, the track and the helpers of the agentic
-canvas page; Studio is an `UpmadeAgent` there too.
+`src/infographics/agentic-canvas-cursors/` shows an agentic cursor working on a generative UI page. The recorder is on the
+canvas from the start, as an initial object of the workspace. After 1.5 seconds "Please record a new track" is typed into
+the chat box. Studio comes out of the chat box, clicks the record button, waits for 2.5 seconds and clicks it again, saves
+the track below the widget and clicks its star, which turns amber. Then it goes back to the chat box. The widget and the
+track stay on the canvas. It is scripted in `record-track-scene.ts`.
 
-## Agentic canvas rectangle
+### Agentic canvas rectangle
 
 `src/infographics/agentic-canvas-rectangle/` shows the editor with an empty chat box. After 1.2 seconds "Please add a
-rectangle" is typed into the chat box, the loading ring runs briefly, and a rectangle is added in the middle of the view
-with `editor.addObjects()`, so it plays Upmade's appear animation. 1.5 seconds later it is removed again. It is scripted
-in `rectangle-scene.ts` and reuses the helpers of the agentic canvas page.
+rectangle" is typed into the chat box, the chat box shows that the model is thinking, and the app tool `add_rectangle` adds
+a rectangle in the middle of the view. The tool places it as an object, so it plays Upmade's appear animation. 1.5 seconds
+later it is removed again. It is scripted in `rectangle-scene.ts`.
 
 ## Generative UI API key
 
@@ -88,28 +97,32 @@ Anthropic API key:
 ANTHROPIC_API_KEY=sk-ant-...
 ```
 
-The key is used straight from the browser, so only run this locally. It is read from the env files at the repository root
-only (`.env`, `.env.local` and the mode files, as Vite orders them), never from your shell environment, so a key you
-export for other tools is not bundled by accident. Values are taken as written (`${OTHER}` is not expanded). The dev
-server restarts when one of these files is created, changed or deleted. A `vite build` puts the key into `dist`.
+The page sends its prompts to `/api/chat`, which the dev server and `vite preview` answer with `@upmade/server`
+(`vite-chat-endpoint.ts`). The key stays there: it is neither in the page nor in a `vite build`. A build you host
+elsewhere needs its own endpoint. Whoever can open the dev server can use the key, so don't expose it (`--host`).
+
+The key is read from the env files at the repository root only (`.env`, `.env.local` and the mode files, as Vite orders
+them), never from your shell environment, so a key you export for other tools is not used by accident. Values are taken as
+written (`${OTHER}` is not expanded). The files are read with each prompt, so a new key works right away.
 
 ## Generative UI
 
 `src/infographics/generative-ui/` uses the chat box and the API key above. The canvas starts with a music player
 (`music-player.ts`), so there is something to pick before the first prompt. Without a selection, a prompt adds a new
-page (`add_page`). Select a page and it starts picking elements: hovering highlights the element under the pointer and a
+page. Select a page and it starts picking elements: hovering highlights the element under the pointer and a
 click picks it. Cmd-, Ctrl- or Shift-click adds an element to the picked ones or removes it again, while a plain click
 starts over. An inline SVG icon is picked as a whole, and an icon inside a button or link picks the button or link.
 The chat box chips show what the next prompt changes: one chip per picked element, or a page chip when none is picked.
-An element chip's close button drops that element, the page chip's deselects the page. Claude gets the page's current source with the request and changes it with
-find-and-replace edits (`edit_page`), so small changes are quick. Prompts don't share a conversation; the pages on the
-canvas are the state (`generative-ui-agent.ts`).
+An element chip's close button drops that element, the page chip's deselects the page.
 
-Claude is an `UpmadeAgent` with its own cursor, status and history: `add_page` places the page through
-`agent.addObject()`, so the user's selection and undo history stay untouched, and `agent.tools()` adds `observe_canvas`,
-`move_object`, `resize_object` and `delete_objects` so Claude can see and arrange its pages. While Claude changes a page,
-its cursor points at the first picked element (`agent.moveTo({ objectId, selector })`), or at the page when none is
-picked.
+The session (`generative-ui-session.ts`) is an `UpmadeChatSession` with `createHttpTransport('/api/chat')` and
+instructions; the tools are the canvas tools every session has. Claude adds pages with `create_iframe`, whose placeholder
+shows while Claude still writes the page, and changes them with `read_iframe` and `update_iframe`. The editor sends the
+chips along, so Claude knows which page and elements a prompt is about. The prompts share one conversation.
+
+The session has no agent: Claude works as the user, without a cursor of its own. An agent can't change objects the user
+has selected, and here the selected page is the one to change. Each prompt is one step in the user's undo history. The
+pages Claude writes run without network access, so they use system fonts and inline SVG.
 
 ## Record
 
@@ -120,5 +133,6 @@ npm run record -- --url=http://localhost:5180/#/welcome --width=1280 --height=72
 ## Add an infographic
 
 Create a component under `src/infographics/<name>/` that renders an `UpmadeEditor` with its scene in
-`workspaces`, and register it in `src/infographic-routes.ts`. For an SVG path that should draw itself
+`workspaces`, and register it in `src/infographic-routes.ts`. For a scene with a chat box, render `AgenticInfographic`
+with a session and a scene. For an SVG path that should draw itself
 on load, render `PathDrawingInfographic` from `src/infographics/shared/` with a drawing factory.

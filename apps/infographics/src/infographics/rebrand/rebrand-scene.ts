@@ -1,5 +1,5 @@
 import type { HTMLUpmadeEditorElement } from '@upmade/react-editor';
-import { frame, union, wait, type Box } from '../agentic-canvas/hero-scene';
+import { frame, union, wait, type Box } from '../shared/stage';
 import { createRebrandObjects } from './rebrand-objects';
 
 /**
@@ -39,19 +39,19 @@ export async function playRebrandScene(editor: HTMLUpmadeEditorElement, signal: 
   const { kritzel, arrow, upmade } = createRebrandObjects();
   const scene = union([kritzel.box, arrow.box, upmade.box]);
 
-  await frame(editor, centeredOn(kritzel.box, scene), 0, signal, true);
+  await frame(editor, centeredOn(kritzel.box, scene), 0, signal);
   await wait(OPENING_PAUSE, signal);
   const [kritzelOnCanvas] = await editor.addObjects([kritzel.object]);
   await wait(STEP_PAUSE, signal);
 
   // The camera starts moving as the arrow appears.
   const arrowAdded = editor.addObjects([arrow.object]);
-  await frame(editor, centeredOn(union([kritzel.box, arrow.box]), scene), GLIDE_DURATION, signal, true);
+  await frame(editor, centeredOn(union([kritzel.box, arrow.box]), scene), GLIDE_DURATION, signal);
   const [arrowOnCanvas] = await arrowAdded;
   await wait(STEP_PAUSE, signal);
 
   const upmadeAdded = editor.addObjects([upmade.object]);
-  await frame(editor, scene, GLIDE_DURATION, signal, true);
+  await frame(editor, scene, GLIDE_DURATION, signal);
   const [upmadeOnCanvas] = await upmadeAdded;
 
   await wait(CLEAR_DELAY, signal);

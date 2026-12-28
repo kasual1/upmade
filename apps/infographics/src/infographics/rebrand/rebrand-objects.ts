@@ -1,5 +1,5 @@
 import { UpmadeDynamicObject, UpmadeLine, type UpmadeBaseObject } from '@upmade/react-editor';
-import type { Box } from '../agentic-canvas/hero-scene';
+import type { Box } from '../shared/stage';
 import { KRITZEL_LOGO_PATH, KRITZEL_LOGO_VIEWBOX, UPMADE_LOGO_MARKUP, UPMADE_LOGO_VIEWBOX } from './logos';
 
 const LOGO_HEIGHT = 120;
