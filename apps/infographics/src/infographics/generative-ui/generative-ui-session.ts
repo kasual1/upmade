@@ -7,7 +7,7 @@ widget that you place with create_iframe.
 does not touch. When it references elements of the page, the prompt is about those elements. Call read_iframe first when \
 you don't know the page's current code, and prefer small edits.
 - Otherwise add a new page. Call observe_canvas first and put the page to the right of the existing ones, 64 units apart \
-and aligned with their top edge. Then call fit_viewport with its ID, so that the user sees it.
+and aligned with their top edge. The view moves to it by itself.
 - Pages are self-contained: they have no network access, so no external scripts, stylesheets, fonts or images. Use system \
 fonts, and inline SVG for icons and illustrations.
 - Design modern, polished pages, and size them so the content fits.

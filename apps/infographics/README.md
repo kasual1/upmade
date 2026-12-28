@@ -118,7 +118,8 @@ An element chip's close button drops that element, the page chip's deselects the
 The session (`generative-ui-session.ts`) is an `UpmadeChatSession` with `createHttpTransport('/api/chat')` and
 instructions; the tools are the canvas tools every session has. Claude adds pages with `create_iframe`, whose placeholder
 shows while Claude still writes the page, and changes them with `read_iframe` and `update_iframe`. The editor sends the
-chips along, so Claude knows which page and elements a prompt is about. The prompts share one conversation.
+chips along, so Claude knows which page and elements a prompt is about. The app moves the view to a new page, with room
+for the chat box. The prompts share one conversation.
 
 The session has no agent: Claude works as the user, without a cursor of its own. An agent can't change objects the user
 has selected, and here the selected page is the one to change. Each prompt is one step in the user's undo history. The

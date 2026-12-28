@@ -10,7 +10,7 @@ import {
   type UpmadeObjectConfig,
   type UpmadeObjectTitlebarConfig,
 } from '@upmade/react-editor';
-import { cameraFor } from '../shared/stage';
+import { cameraFor, type Box } from '../shared/stage';
 import { createGenerativeUiSession } from './generative-ui-session';
 import { MUSIC_PLAYER_BOX, createMusicPlayer } from './music-player';
 
@@ -63,6 +63,21 @@ function warn(message: string) {
   return (error: unknown) => console.warn(message, error);
 }
 
+/** Moves the view to a page, with room for its titlebar and the chat box. */
+async function showPage(editor: HTMLUpmadeEditorElement, box: Box) {
+  const { x, y, zoom } = cameraFor(box, await editor.getViewport());
+  await editor.setViewport(x, y, zoom);
+}
+
+/** The ID of the object that a tool call created, from the JSON result the model gets. */
+function createdObjectId(output: string): string | undefined {
+  try {
+    return (JSON.parse(output) as { objectIds?: string[] }).objectIds?.[0];
+  } catch {
+    return undefined;
+  }
+}
+
 /** The picked elements stay picked after a prompt, so the user can keep refining them, except those that are gone. */
 async function dropGoneElements(editor: HTMLUpmadeEditorElement) {
   const gone: string[] = [];
@@ -108,11 +123,23 @@ export function GenerativeUiInfographic() {
     [session],
   );
 
+  // A new page comes into view as soon as Claude has written it.
+  useEffect(
+    () =>
+      session.on('tool-call', async ({ name, state, result }) => {
+        const pageId = name === 'create_iframe' && state === 'done' && result ? createdObjectId(result.output) : undefined;
+        const editor = editorRef.current;
+        const page = pageId && (await editor?.getObjectById(pageId));
+        if (editor && page) {
+          await showPage(editor, page.boundingBox).catch(warn('Could not show the new page.'));
+        }
+      }),
+    [session],
+  );
+
   async function onReady() {
-    const editor = editorRef.current;
-    if (editor) {
-      const { x, y, zoom } = cameraFor(MUSIC_PLAYER_BOX, await editor.getViewport());
-      await editor.setViewport(x, y, zoom);
+    if (editorRef.current) {
+      await showPage(editorRef.current, MUSIC_PLAYER_BOX);
     }
   }
 

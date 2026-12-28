@@ -4,6 +4,12 @@ import { fileURLToPath } from 'node:url'
 import { parse } from 'dotenv'
 import type { Connect, Plugin } from 'vite'
 
+/**
+ * Not written into the `import()`: Vite resolves the imports it finds in its config, and would not start for any
+ * infographic without a build of libs/server.
+ */
+const SERVER_PACKAGE: string = '@upmade/server'
+
 const MODEL = 'claude-opus-5-5'
 
 /** Room for a whole page and Claude's thinking. */
@@ -61,14 +67,16 @@ export function chatEndpoint(mode: string): Plugin {
       return
     }
     try {
-      // Loaded with the first prompt, so the other infographics run without a build of libs/server.
-      const { anthropic, createChatHandler } = await import('@upmade/server')
+      const { anthropic, createChatHandler } = (await import(SERVER_PACKAGE)) as typeof import('@upmade/server')
       const chat = createChatHandler({
         model: anthropic(MODEL, {
           apiKey,
           maxTokens: MAX_TOKENS,
           params: { output_config: { effort: 'medium' } },
         }),
+        // Whoever runs this owns the key, so they see why Claude refused, e.g. an invalid key.
+        exposeProviderErrors: true,
+        onError: error => console.error(error),
       })
       await chat.node(req, res)
     } catch (error) {

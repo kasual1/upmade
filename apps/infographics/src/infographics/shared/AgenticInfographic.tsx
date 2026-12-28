@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type CSSProperties } from 'react';
+import { useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
 import {
   UpmadeEditor,
   UpmadeWorkspace,
@@ -49,7 +49,8 @@ export function AgenticInfographic({ id, name, createSession, play, agents = NO_
   const [session] = useState(createSession);
   const [workspaces] = useState(() => [new UpmadeWorkspace({ id, name, objects: createObjects?.() ?? [] })]);
 
-  useEffect(() => () => abortRef.current?.abort(), []);
+  // A layout effect cleans up before the editor leaves the page and ends the prompts that still run.
+  useLayoutEffect(() => () => abortRef.current?.abort(), []);
 
   function onReady() {
     const editor = editorRef.current;

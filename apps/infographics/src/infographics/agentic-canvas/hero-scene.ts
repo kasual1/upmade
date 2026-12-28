@@ -166,21 +166,28 @@ export async function playHeroScene({ editor, session, signal }: SceneContext): 
       await editor.removeAgent(agent);
     }
   };
+  const leaving: Promise<void>[] = [];
+  const leaveWhenDone = (sent: SentPrompt) => {
+    const left = leave(sent);
+    // Awaited at the end of the scene, which may stop before that.
+    left.catch(() => undefined);
+    leaving.push(left);
+  };
 
   await frame(editor, STUDIO_BOX, 0, signal);
   await wait(OPENING_PAUSE, signal);
 
   const studio = await sendPrompt(editor, session, PROMPTS.studio, signal, 'studio');
-  const leaving = [leave(studio)];
+  leaveWhenDone(studio);
 
   // The cover prompt is typed while Studio records its first take, and the next one while the covers are being drawn.
   await studio.toolDone('create_iframe');
   await wait(250, signal);
   const covers = await sendPrompt(editor, session, PROMPTS.covers, signal, 'covers');
-  leaving.push(leave(covers));
+  leaveWhenDone(covers);
 
   await covers.toolDone('create_image');
-  leaving.push(leave(await sendPrompt(editor, session, PROMPTS.social, signal, 'social')));
+  leaveWhenDone(await sendPrompt(editor, session, PROMPTS.social, signal, 'social'));
 
   await Promise.all(leaving);
   await wait(CLEAR_DELAY, signal);
