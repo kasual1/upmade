@@ -7,6 +7,7 @@ import {
   type UpmadeChatBoxAgentItem,
   type UpmadeChatSession,
 } from '@upmade/react-editor';
+import { WIDGET_THEMES } from './widget-style';
 
 /** What a scene plays on. */
 export interface SceneContext {
@@ -71,6 +72,7 @@ export function AgenticInfographic({ id, name, createSession, play, agents = NO_
       <UpmadeEditor
         ref={editorRef}
         editorId={`infographic-${id}`}
+        themes={WIDGET_THEMES}
         workspaces={workspaces}
         activeWorkspaceId={id}
         chatSession={session}

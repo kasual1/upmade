@@ -43,8 +43,8 @@ const addRectangleTool: UpmadeChatTool = {
       translateY: y,
       width,
       height,
-      fillColor: { light: '#e3f2fd', dark: '#1a237e' },
-      strokeColor: { light: '#1565c0', dark: '#90caf9' },
+      fillColor: { light: '#6fc3ff', dark: '#6fc3ff' },
+      strokeColor: { light: '#0a0a0a', dark: '#ffffff' },
       strokeWidth: 3,
     });
     return formatAgentToolResult(await actor.perform({ type: 'addObject', object: rectangle }));

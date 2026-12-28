@@ -3,8 +3,9 @@
 A React app where every route hosts its own `upmade-editor` showing one infographic. The pages
 are meant to be recorded with the [recorder](../../tools/recorder/README.md).
 
-Each editor gets its initial scene through the `workspaces` property only — no sync provider and no
-custom theme, so what you see is the editor's default look.
+Each editor gets its initial scene through the `workspaces` property only, without a sync provider, and shows the
+editor's default look. The pages with a chat box change one thing: their widgets draw their own frame, so the themes in
+`src/infographics/shared/widget-style.ts` round the widgets like it and leave out the default shadow.
 
 The pages with a chat box use Upmade's own chat: the editor sends each prompt to an `UpmadeChatSession` (`chatSession`),
 which runs the model's tool calls on the canvas. The agentic canvas pages answer from a script, so every recording is
@@ -43,6 +44,8 @@ The four agentic canvas pages share `src/infographics/shared/`:
   editor does the rest.
 - `recorder.ts` is the recorder widget, which works by itself, and the app tools agents use with it: `save_take` adds a
   take below the recorder, `wait` lets a recording run.
+- `widget-style.ts` has the look of the generated widgets, the same as on Upmade's website: the CSS each widget starts
+  with, the editor's themes for them, and the look in words for the generative UI page's instructions.
 - `stage.ts` has the camera and timing helpers.
 
 Only the model's choice of tool calls is scripted. The tools run for real, and progress, placeholders, cursors and agents
@@ -116,7 +119,7 @@ The chat box chips show what the next prompt changes: one chip per picked elemen
 An element chip's close button drops that element, the page chip's deselects the page.
 
 The session (`generative-ui-session.ts`) is an `UpmadeChatSession` with `createHttpTransport('/api/chat')` and
-instructions; the tools are the canvas tools every session has. Claude adds pages with `create_iframe`, whose placeholder
+instructions, which ask for pages in the look of Upmade's website; the tools are the canvas tools every session has. Claude adds pages with `create_iframe`, whose placeholder
 shows while Claude still writes the page, and changes them with `read_iframe` and `update_iframe`. The editor sends the
 chips along, so Claude knows which page and elements a prompt is about. The app moves the view to a new page, with room
 for the chat box. The prompts share one conversation.

@@ -1,4 +1,4 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" style="border-radius: 6%">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">
   <defs>
     <linearGradient id="green" x1="0" y1="0" x2="0" y2="1">
       <stop offset="0" stop-color="#72e59c" />
@@ -13,19 +13,22 @@
       <stop offset=".65" stop-color="#f1f1ee" />
     </linearGradient>
   </defs>
-  <rect width="100" height="100" fill="url(#green)" />
-  <circle cx="64" cy="46" r="34" fill="#1c1c1f" stroke="#0a0a0a" stroke-width="2" />
-  <circle cx="64" cy="46" r="31" fill="none" stroke="#3a3a40" stroke-width=".6" />
-  <circle cx="64" cy="46" r="28" fill="none" stroke="#3a3a40" stroke-width=".6" />
-  <circle cx="64" cy="46" r="25" fill="none" stroke="#3a3a40" stroke-width=".6" />
-  <circle cx="64" cy="46" r="22" fill="none" stroke="#3a3a40" stroke-width=".6" />
-  <circle cx="64" cy="46" r="19" fill="none" stroke="#3a3a40" stroke-width=".6" />
-  <circle cx="64" cy="46" r="16" fill="none" stroke="#3a3a40" stroke-width=".6" />
-  <circle cx="64" cy="46" r="11" fill="url(#pink)" stroke="#0a0a0a" stroke-width="2" />
-  <circle cx="64" cy="46" r="1.4" fill="#0a0a0a" />
-  <rect x="8" y="12" width="48" height="68" rx="3" fill="url(#white)" stroke="#0a0a0a" stroke-width="2" />
-  <text x="14" y="34" textLength="30" lengthAdjust="spacingAndGlyphs" text-anchor="start" font-family="system-ui, sans-serif" font-size="12" font-weight="800" fill="#0a0a0a">FULL</text>
-  <text x="14" y="47" textLength="36" lengthAdjust="spacingAndGlyphs" text-anchor="start" font-family="system-ui, sans-serif" font-size="9" font-weight="800" fill="#0a0a0a">CONTROL</text>
-  <rect x="14" y="52" width="10" height="2" rx="1" fill="#ff6ab5" />
-  <text x="14" y="72" textLength="36" lengthAdjust="spacingAndGlyphs" text-anchor="start" font-family="system-ui, sans-serif" font-size="3.6" font-weight="600" fill="#0a0a0a">LUCA MOULIN BEAU</text>
+  <rect x="0.5" y="0.5" width="99" height="99" rx="5.5" fill="url(#green)" />
+  <g transform="translate(2.9 2) scale(0.94)">
+    <circle cx="64" cy="46" r="34" fill="#1c1c1f" stroke="#0a0a0a" stroke-width="2" />
+    <circle cx="64" cy="46" r="31" fill="none" stroke="#3a3a40" stroke-width=".6" />
+    <circle cx="64" cy="46" r="28" fill="none" stroke="#3a3a40" stroke-width=".6" />
+    <circle cx="64" cy="46" r="25" fill="none" stroke="#3a3a40" stroke-width=".6" />
+    <circle cx="64" cy="46" r="22" fill="none" stroke="#3a3a40" stroke-width=".6" />
+    <circle cx="64" cy="46" r="19" fill="none" stroke="#3a3a40" stroke-width=".6" />
+    <circle cx="64" cy="46" r="16" fill="none" stroke="#3a3a40" stroke-width=".6" />
+    <circle cx="64" cy="46" r="11" fill="url(#pink)" stroke="#0a0a0a" stroke-width="2" />
+    <circle cx="64" cy="46" r="1.4" fill="#0a0a0a" />
+    <rect x="8" y="12" width="48" height="68" rx="3" fill="url(#white)" stroke="#0a0a0a" stroke-width="2" />
+    <text x="14" y="34" textLength="30" lengthAdjust="spacingAndGlyphs" text-anchor="start" font-family="system-ui, sans-serif" font-size="12" font-weight="800" fill="#0a0a0a">FULL</text>
+    <text x="14" y="47" textLength="36" lengthAdjust="spacingAndGlyphs" text-anchor="start" font-family="system-ui, sans-serif" font-size="9" font-weight="800" fill="#0a0a0a">CONTROL</text>
+    <rect x="14" y="52" width="10" height="2" rx="1" fill="#ff6ab5" />
+    <text x="14" y="72" textLength="36" lengthAdjust="spacingAndGlyphs" text-anchor="start" font-family="system-ui, sans-serif" font-size="3.6" font-weight="600" fill="#0a0a0a">LUCA MOULIN BEAU</text>
+  </g>
+  <rect x="0.75" y="0.75" width="98.5" height="98.5" rx="5.3" fill="none" stroke="#0a0a0a" stroke-width="1.5" />
 </svg>

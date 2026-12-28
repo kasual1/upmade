@@ -6,6 +6,7 @@ import {
   type UpmadeScriptedToolCall,
 } from '@upmade/react-editor';
 import { wait, type Box } from './stage';
+import { WIDGET_CSS } from './widget-style';
 
 /**
  * The recorder widget of the agentic canvas infographics, and the app tools that agents work with it. A model gets such
@@ -13,7 +14,7 @@ import { wait, type Box } from './stage';
  */
 
 /** Size of the recorder widget. */
-export const RECORDER_SIZE = { width: 360, height: 116 };
+export const RECORDER_SIZE = { width: 360, height: 132 };
 
 /** The buttons an agent presses with `interact_with_element`. */
 const RECORD_BUTTON = 'button';
@@ -22,7 +23,7 @@ const STAR_BUTTON = '.star';
 /** Room between the recorder and the saved takes below it, and between the takes. */
 const TAKES_GAP = 12;
 const TAKE_GAP = 8;
-const TAKE_HEIGHT = 48;
+const TAKE_HEIGHT = 52;
 
 export interface Take {
   name: string;
@@ -59,43 +60,40 @@ export const RECORDER: UpmadeIframeContent = {
     <span class="time"><i></i><em class="clock">00:00</em></span>
   </header>
   <div class="take">
-    <button type="button" aria-label="Record"><span></span></button>
+    <button type="button" class="key" aria-label="Record"><span></span></button>
     <div class="wave"><div class="strip"></div></div>
   </div>
 </main>`,
-  css: `html, body { height: 100%; margin: 0; }
-body { font-family: system-ui, -apple-system, "Segoe UI", sans-serif; color: #18181b; background: #f4f4f5; }
-main { display: flex; flex-direction: column; justify-content: center; gap: 12px; height: 100%; padding: 14px 18px;
-  box-sizing: border-box; }
-header { display: flex; align-items: center; justify-content: space-between; }
-strong { font-size: 15px; font-weight: 600; }
-header span { color: #71717a; font-size: 12px; }
-.time { display: flex; align-items: center; gap: 6px; color: #18181b !important; font-variant-numeric: tabular-nums; }
-.time i { width: 6px; height: 6px; border-radius: 50%; background: #d4d4d8; }
+  css: `${WIDGET_CSS}main { display: flex; flex-direction: column; background: linear-gradient(#ffffff 40%, #ffe3f1); }
+header { display: flex; align-items: center; justify-content: space-between; padding: 8px 9px 8px 18px;
+  border-bottom: 2.5px solid #0a0a0a; }
+strong { font-size: 15px; font-weight: 700; letter-spacing: -0.01em; }
+.time { display: flex; align-items: center; gap: 7px; padding: 3px 11px; border-radius: 999px; background: #f4f4f5;
+  font-size: 13px; font-weight: 650; font-variant-numeric: tabular-nums; }
+.time i { width: 8px; height: 8px; border-radius: 50%; background: #c9c9c4; }
 .live .time i { background: #ef4444; animation: blink 1.2s ease-in-out infinite; }
-.take { display: flex; align-items: center; gap: 14px; }
-button { display: grid; place-items: center; flex-shrink: 0; width: 38px; height: 38px; border: 0; border-radius: 50%;
-  background: #ffffff; box-shadow: 0 1px 3px rgba(24, 24, 27, 0.12); }
-button span { width: 14px; height: 14px; border-radius: 50%; background: #ef4444;
+.take { flex: 1; display: flex; align-items: center; gap: 14px; padding: 0 18px 0 14px; }
+.key { width: 48px; height: 48px; border-radius: 50%; transform-origin: 50% 100%; }
+.key span { width: 18px; height: 18px; border-radius: 9px; background: #ef4444;
   transition: border-radius 0.25s ease, width 0.25s ease, height 0.25s ease; }
-.live button span { width: 12px; height: 12px; border-radius: 3px; }
-.wave { position: relative; flex: 1; height: 36px; overflow: hidden;
+.live .key span { width: 15px; height: 15px; border-radius: 4px; }
+.wave { position: relative; flex: 1; height: 44px; overflow: hidden;
   -webkit-mask-image: linear-gradient(to right, transparent, #000 14%); mask-image: linear-gradient(to right, transparent, #000 14%); }
 /* A strip anchored at the right edge: the script appends one bar per sample and slides the strip left smoothly. */
-.strip { position: absolute; top: 0; right: 0; bottom: 0; display: flex; align-items: center; gap: 2px; will-change: transform; }
-.strip b { flex: none; width: 2px; height: 2px; border-radius: 1px; background: #a1a1aa; transform-origin: center;
+.strip { position: absolute; top: 0; right: 0; bottom: 0; display: flex; align-items: center; gap: 3px; will-change: transform; }
+.strip b { flex: none; width: 3px; height: 3px; border-radius: 1.5px; background: #0a0a0a; transform-origin: center;
   transition: height 0.35s ease, transform 0.14s ease-out; }
 .strip b.new { transform: scaleY(0.2); }
 .clock { font-style: normal; }
-button.pressed { animation: press 0.22s ease-out; }
-@keyframes press { 40% { transform: scale(0.92); } }
+.key.pressed { animation: press 0.32s cubic-bezier(0.3, 1.6, 0.5, 1); }
+@keyframes press { 30% { transform: scale(1.04, 0.88); } }
 @keyframes blink { 50% { opacity: 0.3; } }`,
   // Idle until the button is clicked; the timer then counts the take, and the next click stops it.
-  // While recording, the strip scrolls left at a steady speed, synced to the display, and every 4 px a new bar with a
+  // While recording, the strip scrolls left at a steady speed, synced to the display, and every 6 px a new bar with a
   // fixed height grows in at the right edge, like in a voice memo app. Stopping lets the bars settle to a flat line.
   script: `const LEVELS = ${JSON.stringify(WAVE_LEVELS.map(level => Math.round(level * 100) / 100))};
-const PITCH = 4;
-const SPEED = 80;
+const PITCH = 6;
+const SPEED = 90;
 const main = document.querySelector('main');
 const clock = document.querySelector('.clock');
 const button = document.querySelector('button');
@@ -107,7 +105,7 @@ const bar = height => {
   element.style.height = height + 'px';
   return element;
 };
-for (let i = 0; i < capacity; i++) strip.appendChild(bar(2));
+for (let i = 0; i < capacity; i++) strip.appendChild(bar(3));
 
 let recording = false;
 let started = 0;
@@ -118,7 +116,7 @@ let last = null;
 const addSample = () => {
   const level = LEVELS[Math.min(sample, LEVELS.length - 1)] * (0.82 + 0.18 * Math.sin(sample * 1.9));
   sample++;
-  const element = bar(Math.max(2, Math.round(level * wave.clientHeight)));
+  const element = bar(Math.max(3, Math.round(level * wave.clientHeight)));
   element.classList.add('new');
   strip.appendChild(element);
   requestAnimationFrame(() => element.classList.remove('new'));
@@ -151,7 +149,7 @@ const setRecording = next => {
     sample = 0;
   }
   if (!next) {
-    for (const element of strip.children) element.style.height = '2px';
+    for (const element of strip.children) element.style.height = '3px';
   }
   recording = next;
 };
@@ -168,7 +166,7 @@ button.addEventListener('click', () => {
 function takeContent(take: { name: string; duration: string }): UpmadeIframeContent {
   return {
     html: `<main>
-  <span class="play" aria-hidden="true"></span>
+  <span class="key play" aria-hidden="true"></span>
   <span class="name"><strong>${take.name}</strong><span class="new">New</span></span>
   <span class="duration">${take.duration}</span>
   <button type="button" class="star" aria-label="Favorite" aria-pressed="false"><svg viewBox="0 0 16 16" aria-hidden="true">
@@ -176,32 +174,29 @@ function takeContent(take: { name: string; duration: string }): UpmadeIframeCont
     <path d="M8.35 1.64L9.76 5.41Q9.9 5.78 10.3 5.8L14.32 5.98Q15.32 6.02 14.54 6.64L11.39 9.15Q11.08 9.4 11.18 9.78L12.26 13.67Q12.53 14.63 11.69 14.08L8.33 11.85Q8 11.63 7.67 11.85L4.31 14.08Q3.47 14.63 3.74 13.67L4.82 9.78Q4.92 9.4 4.61 9.15L1.46 6.64Q0.68 6.02 1.68 5.98L5.7 5.8Q6.1 5.78 6.24 5.41L7.65 1.64Q8 0.7 8.35 1.64Z"/>
   </svg></button>
 </main>`,
-    css: `html, body { height: 100%; margin: 0; }
-body { font-family: system-ui, -apple-system, "Segoe UI", sans-serif; color: #18181b; background: #f4f4f5; }
-main { display: flex; align-items: center; gap: 12px; height: 100%; padding: 0 18px; box-sizing: border-box; }
-.play { display: grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; background: #ffffff;
-  box-shadow: 0 1px 3px rgba(24, 24, 27, 0.12); }
-.play::after { content: ''; margin-left: 2px; border-left: 8px solid #18181b; border-top: 5px solid transparent;
-  border-bottom: 5px solid transparent; }
-strong { font-size: 14px; font-weight: 600; }
-.name { flex: 1; display: flex; align-items: baseline; gap: 8px; }
-.new { color: #4A7DFF; font-size: 12px; }
+    css: `${WIDGET_CSS}main { display: flex; align-items: center; gap: 12px; padding: 0 16px 0 9px; }
+.play { width: 30px; height: 30px; border-radius: 50%; background: linear-gradient(#ff8bc5, #ff6ab5 65%); }
+.play::after { content: ''; margin-left: 2px; border-left: 9px solid #0a0a0a; border-top: 5.5px solid transparent;
+  border-bottom: 5.5px solid transparent; }
+strong { font-size: 15px; font-weight: 700; letter-spacing: -0.01em; }
+.name { flex: 1; display: flex; align-items: center; gap: 8px; }
+.new { padding: 1px 8px; border-radius: 999px; background: #d7eeff; font-size: 11.5px; font-weight: 700; }
 .new[hidden] { display: none; }
-.duration { color: #71717a; font-size: 13px; font-variant-numeric: tabular-nums; }
-/* The star dips under the click, springs up while it turns amber, and a thin ring ripples out from it. */
-.star { display: block; width: 20px; height: 20px; padding: 0; border: 0; background: none; color: #d4d4d8; }
-.star.favorite { color: #f59e0b; }
-.star svg { display: block; width: 20px; height: 20px; overflow: visible; }
-.star path { fill: currentColor; transform-origin: 8px 8.3px; }
-.star .ring { fill: none; stroke: #f59e0b; stroke-width: 0; opacity: 0; transform-origin: 8px 8px; }
+.duration { color: #5c5c5c; font-size: 13px; font-weight: 600; font-variant-numeric: tabular-nums; }
+/* The star dips under the click, springs up while it turns yellow, and a thin ring ripples out from it. */
+.star { display: block; width: 24px; height: 24px; padding: 0; border: 0; background: none; color: #ffffff; }
+.star.favorite { color: #ffd60a; }
+.star svg { display: block; width: 24px; height: 24px; overflow: visible; }
+.star path { fill: currentColor; stroke: #0a0a0a; stroke-width: 1.6; stroke-linejoin: round; transform-origin: 8px 8.3px; }
+.star .ring { fill: none; stroke: #ffd60a; stroke-width: 0; opacity: 0; transform-origin: 8px 8px; }
 .star.pop path { animation: star-pop 520ms; }
 .star.pop .ring { animation: star-ring 560ms cubic-bezier(0.25, 0.6, 0.35, 1) 40ms; }
 @keyframes star-pop {
-  0% { transform: scale(1); fill: #d4d4d8; animation-timing-function: cubic-bezier(0.4, 0, 0.6, 1); }
-  14% { transform: scale(0.84); fill: #f59e0b; animation-timing-function: cubic-bezier(0.2, 0.6, 0.35, 1); }
+  0% { transform: scale(1); fill: #ffffff; animation-timing-function: cubic-bezier(0.4, 0, 0.6, 1); }
+  14% { transform: scale(0.84); fill: #ffd60a; animation-timing-function: cubic-bezier(0.2, 0.6, 0.35, 1); }
   42% { transform: scale(1.14); animation-timing-function: cubic-bezier(0.45, 0, 0.55, 1); }
   68% { transform: scale(0.97); animation-timing-function: cubic-bezier(0.45, 0, 0.55, 1); }
-  100% { transform: scale(1); fill: #f59e0b; }
+  100% { transform: scale(1); fill: #ffd60a; }
 }
 @keyframes star-ring {
   0% { transform: scale(0.5); stroke-width: 3.2; opacity: 0; }

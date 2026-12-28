@@ -4,6 +4,7 @@ import { AGENT_COLORS } from '../shared/agent-colors';
 import { RECORDER_SIZE, createRecorderTools, recordTake, recorderInput, starTake, takeBox, waitFor, type Take } from '../shared/recorder';
 import { createPromptTransport, createdId, resultsOf, sendPrompt, type SentPrompt } from '../shared/scripted-chat';
 import { cameraFor, frame, union, wait, type Box } from '../shared/stage';
+import { WIDGET_CSS } from '../shared/widget-style';
 import { ALBUM_COVERS } from './album-covers';
 
 /**
@@ -45,9 +46,9 @@ const COVERS_ORIGIN = -(COVER_COLUMNS * COVER_SIZE + (COVER_COLUMNS - 1) * COVER
 
 /**
  * The work goes from left to right: the widget left of the covers and the post right of them, both vertically centered
- * on the square. For the widget that includes its two takes below it: 116 + 12 + 2 * 48 + 8 = 232 tall.
+ * on the square. For the widget that includes its two takes below it: 132 + 12 + 2 * 52 + 8 = 256 tall.
  */
-const STUDIO_BOX: Box = { x: -640, y: -116, ...RECORDER_SIZE };
+const STUDIO_BOX: Box = { x: -640, y: -128, ...RECORDER_SIZE };
 const SOCIAL_BOX: Box = { x: 300, y: -215, width: 300, height: 430 };
 
 /** The covers' square is centered between the widget and the post, so the gaps on both sides are the same. */
@@ -74,28 +75,37 @@ const TAKE_PAUSE_SECONDS = 0.6;
 const STUDIO_WORK = [STUDIO_BOX, ...TAKES.map((_, index) => takeBox(STUDIO_BOX, index))];
 
 const SOCIAL_POST = {
-  html: `<article>
+  html: `<main>
   <header>
     <div class="avatar">LM</div>
     <div><strong>Luca Moulin Beau</strong><span>@lucamoulinbeau · now</span></div>
   </header>
-  <p>My new single <b>Full Control</b> is out this Friday. Late nights, a tenor sax and a lot of heart. Pre-save it now!</p>
-  <div class="cover" role="img" aria-label="Album cover of Full Control">${ALBUM_COVERS[0].svg}</div>
-  <footer><span>♥ 1.2k</span><span>↻ 318</span><span>💬 64</span></footer>
-</article>`,
-  css: `html, body { height: 100%; margin: 0; }
-body { font-family: system-ui, -apple-system, "Segoe UI", sans-serif; color: #1c1917; background: #ffffff; }
-article { display: flex; flex-direction: column; gap: 12px; height: 100%; padding: 18px; box-sizing: border-box; }
-header { display: flex; align-items: center; gap: 10px; }
-header div:last-child { display: flex; flex-direction: column; font-size: 14px; }
-header span { color: #78716c; font-size: 12px; }
-.avatar { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 50%; background: #4A7DFF;
-  color: #ffffff; font-size: 14px; font-weight: 400; }
-p { margin: 0; font-size: 14px; line-height: 1.45; }
+  <article>
+    <p>My new single <b>Full Control</b> is out this Friday. Late nights, a tenor sax and a lot of heart. Pre-save it now!</p>
+    <div class="cover" role="img" aria-label="Album cover of Full Control">${ALBUM_COVERS[0].svg}</div>
+    <footer>
+      <span><svg viewBox="0 0 24 24" aria-label="Likes"><path fill="#ff6ab5" d="M12 20.5S3 15.2 3 9a4.8 4.8 0 0 1 9-2.3A4.8 4.8 0 0 1 21 9c0 6.2-9 11.5-9 11.5Z"/></svg>1.2k</span>
+      <span><svg viewBox="0 0 24 24" aria-label="Reposts"><path d="M4 11V9.5A3.5 3.5 0 0 1 7.5 6H19M15.5 2.5 19 6l-3.5 3.5M20 13v1.5a3.5 3.5 0 0 1-3.5 3.5H5M8.5 21.5 5 18l3.5-3.5"/></svg>318</span>
+      <span><svg viewBox="0 0 24 24" aria-label="Comments"><path fill="#6fc3ff" d="M6.5 4h11A3.5 3.5 0 0 1 21 7.5v5a3.5 3.5 0 0 1-3.5 3.5H12l-5 4.5V16h-.5A3.5 3.5 0 0 1 3 12.5v-5A3.5 3.5 0 0 1 6.5 4Z"/></svg>64</span>
+    </footer>
+  </article>
+</main>`,
+  css: `${WIDGET_CSS}main { display: flex; flex-direction: column; }
+header { display: flex; align-items: center; gap: 10px; padding: 10px 14px; border-bottom: 2.5px solid #0a0a0a; }
+header div:last-child { display: flex; flex-direction: column; line-height: 1.3; }
+header strong { font-size: 15px; font-weight: 700; letter-spacing: -0.01em; }
+header span { color: #5c5c5c; font-size: 12px; }
+.avatar { box-sizing: border-box; display: grid; place-items: center; width: 40px; height: 40px; border: 2.5px solid #0a0a0a;
+  border-radius: 50%; background: linear-gradient(#8fd0ff, #6fc3ff 65%); font-size: 13px; font-weight: 700; }
+article { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 12px; padding: 12px 14px; }
+p { margin: 0; }
 /* Takes the height left in the card and stays square. */
-.cover { flex: 1 1 0; min-height: 0; align-self: center; aspect-ratio: 1; max-width: 100%; border-radius: 12px; overflow: hidden; }
+.cover { flex: 1 1 0; min-height: 0; align-self: center; aspect-ratio: 1; max-width: 100%; }
 .cover svg { display: block; width: 100%; height: 100%; }
-footer { display: flex; gap: 18px; color: #78716c; font-size: 13px; }`,
+footer { display: flex; justify-content: space-between; }
+footer span { display: flex; align-items: center; gap: 6px; padding: 4px 11px 4px 8px; border-radius: 999px;
+  background: #f4f4f5; font-size: 13px; font-weight: 650; }
+footer svg { width: 17px; height: 17px; fill: none; stroke: #0a0a0a; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }`,
 };
 
 /**
