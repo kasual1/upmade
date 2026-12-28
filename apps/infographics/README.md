@@ -8,8 +8,8 @@ editor's default look. The pages with a chat box change one thing: their widgets
 `src/infographics/shared/widget-style.ts` round the widgets like it and leave out the default shadow.
 
 The pages with a chat box use Upmade's own chat: the editor sends each prompt to an `UpmadeChatSession` (`chatSession`),
-which runs the model's tool calls on the canvas. The agentic canvas pages answer from a script, so every recording
-shows the same; the generative UI page talks to Claude.
+which runs the model's tool calls on the canvas. The agentic canvas pages answer from a script, so every recording is
+the same; the generative UI page talks to Claude.
 
 ## Run
 
@@ -40,8 +40,11 @@ The four agentic canvas pages share `src/infographics/shared/`:
   editor is ready. Reload the page to play it again.
 - `scripted-chat.ts` has both sides of the chat. `createPromptTransport()` stands in for the server and its model: it
   answers each prompt with the steps written for it, streamed like a model writes them (`createScriptedTransport()`).
-  `sendPrompt()` types a prompt into the chat box and presses Enter; the editor does the rest. A prompt for an agent first
-  waits until you add that agent.
+  `sendPrompt()` types a prompt into the chat box and presses Enter; the editor does the rest. For a prompt to an agent, a
+  pointer first adds that agent with "Add agent" above the chat box.
+- `pointer.ts` is that pointer: a scene moves it and clicks with it, so one sees where the agents come from. It looks like
+  the pointer that the recorder draws for your own mouse, so keep your mouse out of the window while you record, or record
+  with `--no-cursor`.
 - `recorder.ts` is the recorder widget, which works by itself, and the app tools agents use with it: `save_take` adds a
   take to the recorder's own list (the page's state) and makes the widget taller, `wait` lets a recording run.
 - `widget-style.ts` has the look of the generated widgets, the same as on Upmade's website: the CSS each widget starts
@@ -54,11 +57,10 @@ are the editor's own. To let a real model answer instead, replace the transport 
 ### Agentic canvas
 
 `src/infographics/agentic-canvas/` is the hero of the "What is an agentic canvas?" blog post, and uses the same jazz
-record as the generative UI and agentic cursor posts. You add the three agents yourself while you record: click "Add agent"
-above the chat box (later the "+" after the agents) and pick Studio, then Covers, then Social. Each agent's prompt is then
-typed by itself: that of Covers at the earliest once the recorder is there, that of Social once the first cover is. If you
-add an agent sooner, it waits above the chat box. The agents work at the same time, each in its own session (`forAgent()`),
-from left to right: widget, covers, post.
+record as the generative UI and agentic cursor posts. A pointer adds the three agents one after another: it clicks "Add
+agent" above the chat box (later the "+" after the agents) and picks Studio, then Covers, then Social. After each pick
+that agent's prompt is typed and sent. The agents work at the same time, each in its own session (`forAgent()`), from
+left to right: widget, covers, post.
 
 - **Studio** builds a small recorder with `create_iframe`, then records two takes with its record button
   (`interact_with_element`), saves each with `save_take` and stars its favorite.
@@ -81,10 +83,11 @@ user. 1.5 seconds later the canvas is cleared. It is scripted in `recorder-scene
 ### Agentic canvas cursors
 
 `src/infographics/agentic-canvas-cursors/` shows an agentic cursor working on a generative UI page. The recorder is on the
-canvas from the start, as an initial object of the workspace. Click "Add agent" above the chat box and pick Studio: "Please
-record a new track" is then typed into the chat box by itself. Studio comes out of the chat box, clicks the record button, waits for 2.5 seconds and clicks it again, saves
-the track in the widget, selects the widget and clicks the track's star, which turns yellow. Then it goes back to the chat
-box. The widget stays on the canvas with its track. It is scripted in `record-track-scene.ts`.
+canvas from the start, as an initial object of the workspace. After 1.2 seconds a pointer clicks "Add agent" above the
+chat box and picks Studio, and "Please record a new track" is typed into the chat box. Studio comes out of the chat box,
+clicks the record button, waits for 2.5 seconds and clicks it again, saves the track in the widget, selects the widget
+and clicks the track's star, which turns yellow. Then it goes back to the chat box. The widget stays on the canvas with
+its track. It is scripted in `record-track-scene.ts`.
 
 ### Agentic canvas rectangle
 

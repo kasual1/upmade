@@ -7,6 +7,7 @@ import {
   type UpmadeChatTransport,
   type UpmadeScriptedAnswer,
 } from '@upmade/react-editor';
+import { showPointer } from './pointer';
 import { wait } from './stage';
 
 /** Pause between typed prompt characters, in milliseconds. */
@@ -17,6 +18,16 @@ const SEND_DELAY = 300;
 
 /** Pause between adding an agent and typing its prompt, so one can see who the prompt goes to. */
 const AGENT_ADDED_DELAY = 600;
+
+/** How long the pointer rests on "Add agent", and on the agent it picks, so one can read its name. */
+const ADD_HOVER = 250;
+const PICK_HOVER = 500;
+
+/** How long the picker of "Add agent" is looked at before the pointer moves on. */
+const PICKER_DELAY = 350;
+
+/** How long the pointer stays after its last click. */
+const POINTER_STAY = 200;
 
 /** How often the chat box is checked while a prompt waits for its agent. */
 const AGENT_CHECK_INTERVAL = 50;
@@ -39,7 +50,7 @@ const promptIndex = (request: UpmadeChatRequest) => request.messages.map(message
 
 /**
  * A transport that stands in for a server and its model: it answers each prompt with that prompt's steps, streamed like
- * a model writes them, and always the same. Only the model's choice of tool calls is scripted.
+ * a model writes them, and always the same, so every recording is. Only the model's choice of tool calls is scripted.
  * The tools run for real, as they would with `createHttpTransport('/api/chat')`.
  */
 export function createPromptTransport(answers: Record<string, AnswerStep[]>): UpmadeChatTransport {
@@ -98,14 +109,48 @@ const findChatBox = (editor: HTMLUpmadeEditorElement) => editor.querySelector('u
 
 type ChatBox = NonNullable<ReturnType<typeof findChatBox>>;
 
+/** The ID of the agent that "Add agent" adds for an item of the editor's `chatBoxAgentItems`. */
+const addedAgentId = (itemId: string) => `upmade-chat-box-agent-${itemId}`;
+
+const isAgentThere = (chatBox: ChatBox, itemId: string) =>
+  chatBox.agents.some(agent => agent.id === addedAgentId(itemId) && !agent.isLeaving);
+
 /**
- * Waits until the chat box is free and addresses its prompts to the agent of this item of the editor's
- * `chatBoxAgentItems`, and returns the agent. The scene never adds an agent itself: it waits until the person at the
- * screen has added it with "Add agent" above the chat box, in any order. It looks again and again, since that person may
- * also pick, message or remove agents meanwhile.
+ * Adds the agent of an item as a person would: a pointer comes in, clicks "Add agent" (the "+" once there are agents)
+ * above the chat box and picks the agent. It looks before each click, since the person at the screen may open or close the
+ * picker or add the agent, too.
+ */
+async function addAgent(editor: HTMLUpmadeEditorElement, chatBox: ChatBox, itemId: string, signal: AbortSignal): Promise<void> {
+  if (isAgentThere(chatBox, itemId)) {
+    return;
+  }
+  const label = editor.chatBoxAgentItems.find(item => item.id === itemId)?.label ?? itemId;
+  const find = (selector: string) => (isAgentThere(chatBox, itemId) ? null : chatBox.shadowRoot?.querySelector(selector));
+  const findPick = () => find(`.chat-agent-menu:not(.is-closing) .chat-agent-pick[aria-label="${CSS.escape(label)}"]`);
+  const findAddAgent = () => (findPick() ? null : find('.chat-add-agent-pill, .chat-add-agent'));
+  const box = chatBox.getBoundingClientRect();
+  const pointer = showPointer({ x: box.x + box.width * 0.62, y: box.y - 110 }, signal);
+  try {
+    while (!isAgentThere(chatBox, itemId)) {
+      if (findPick()) {
+        await pointer.click(findPick, PICK_HOVER);
+        await wait(POINTER_STAY, signal);
+      } else {
+        await pointer.click(findAddAgent, ADD_HOVER);
+        await wait(PICKER_DELAY, signal);
+      }
+    }
+  } finally {
+    await pointer.remove();
+  }
+}
+
+/**
+ * Waits until the chat box is free and the agent of this item is there, addresses the prompts to it and returns it. It
+ * looks again and again, since the person at the screen may pick, message, remove or add agents meanwhile.
  */
 async function addressAgent(editor: HTMLUpmadeEditorElement, chatBox: ChatBox, itemId: string, signal: AbortSignal): Promise<UpmadeAgent> {
-  const id = `upmade-chat-box-agent-${itemId}`;
+  const id = addedAgentId(itemId);
   const isReady = () => chatBox.agent?.agentId === id && !chatBox.loading;
   for (;;) {
     if (isReady()) {
@@ -113,7 +158,7 @@ async function addressAgent(editor: HTMLUpmadeEditorElement, chatBox: ChatBox, i
       if (agent && isReady()) {
         return agent;
       }
-    } else if (chatBox.agent?.agentId !== id && chatBox.agents.some(agent => agent.id === id && !agent.isLeaving)) {
+    } else if (chatBox.agent?.agentId !== id && isAgentThere(chatBox, itemId)) {
       // The editor applies each value once, so it is cleared first. The agent is there, so this only selects it.
       editor.chatBoxAgentId = undefined;
       editor.chatBoxAgentId = itemId;
@@ -142,9 +187,9 @@ async function type(chatBox: ChatBox, text: string, signal: AbortSignal): Promis
 
 /**
  * Types a prompt into the chat box as a person would and presses Enter, so the editor sends it to its `chatSession`.
- * With `agentId`, the `id` of one of the editor's `chatBoxAgentItems`, it first waits until that agent was added with "Add
- * agent" (see `addressAgent`). The prompt then goes to the agent, which comes out of the chat box and works in its own
- * session (`forAgent()`), next to the others. Resolves once the prompt is sent.
+ * With `agentId`, the `id` of one of the editor's `chatBoxAgentItems`, a pointer first adds that agent with "Add agent"
+ * (see `addAgent`). The prompt then goes to the agent, which comes out of the chat box and works in its own session
+ * (`forAgent()`), next to the others. Resolves once the prompt is sent.
  */
 export async function sendPrompt(
   editor: HTMLUpmadeEditorElement,
@@ -159,6 +204,7 @@ export async function sendPrompt(
     throw new Error('The editor shows no chat box.');
   }
   if (agentId) {
+    await addAgent(editor, chatBox, agentId, signal);
     await addressAgent(editor, chatBox, agentId, signal);
     await wait(AGENT_ADDED_DELAY, signal);
   }

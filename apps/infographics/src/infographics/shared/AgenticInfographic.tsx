@@ -26,8 +26,8 @@ interface AgenticInfographicProps {
   /** Plays the scene once, when the editor is ready; reload the page to play it again. */
   play: (scene: SceneContext) => Promise<void>;
   /**
-   * The agents one can add with "Add agent" above the chat box. A scene waits for the agent of its next prompt to be
-   * added. Without any, there is no "Add agent" and the prompts work as the user.
+   * The agents of "Add agent" above the chat box, where a scene adds the agent of its next prompt. Without any, there is
+   * no "Add agent" and the prompts work as the user.
    */
   agents?: UpmadeChatBoxAgentItem[];
   /** The objects that are on the canvas from the start, called once. */
