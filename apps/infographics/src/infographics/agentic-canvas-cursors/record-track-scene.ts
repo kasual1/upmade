@@ -1,5 +1,6 @@
 import { UpmadeChatSession, UpmadeIframeObject, type UpmadeChatBoxAgentItem } from '@upmade/react-editor';
 import type { SceneContext } from '../shared/AgenticInfographic';
+import { AGENT_COLORS } from '../shared/agent-colors';
 import { RECORDER, RECORDER_SIZE, createRecorderTools, recordTake, starTake } from '../shared/recorder';
 import { createPromptTransport, createdId, sendPrompt } from '../shared/scripted-chat';
 import { centeredBox, frame, wait } from '../shared/stage';
@@ -13,7 +14,7 @@ import { centeredBox, frame, wait } from '../shared/stage';
 
 const PROMPT = 'Please record a new track';
 
-export const RECORD_TRACK_AGENTS: UpmadeChatBoxAgentItem[] = [{ id: 'studio', label: 'Studio', color: '#0891B2', shape: 'squircle' }];
+export const RECORD_TRACK_AGENTS: UpmadeChatBoxAgentItem[] = [{ id: 'studio', label: 'Studio', color: AGENT_COLORS.pink, shape: 'squircle' }];
 
 /** The track the recording saves below the widget. */
 const TRACK = { name: 'Track 1', duration: '0:03' };

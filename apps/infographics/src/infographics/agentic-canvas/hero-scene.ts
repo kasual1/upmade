@@ -1,5 +1,6 @@
 import { UpmadeChatSession, type UpmadeChatBoxAgentItem, type UpmadeChatRequest, type UpmadeScriptedToolCall } from '@upmade/react-editor';
 import type { SceneContext } from '../shared/AgenticInfographic';
+import { AGENT_COLORS } from '../shared/agent-colors';
 import { RECORDER_SIZE, createRecorderTools, recordTake, recorderInput, starTake, takeBox, waitFor, type Take } from '../shared/recorder';
 import { createPromptTransport, createdId, resultsOf, sendPrompt, type SentPrompt } from '../shared/scripted-chat';
 import { cameraFor, frame, union, wait, type Box } from '../shared/stage';
@@ -16,9 +17,9 @@ import { ALBUM_COVERS } from './album-covers';
 
 /** The agents of the chat box: the recording widget first, then the covers, then the social media post. */
 export const HERO_AGENTS: UpmadeChatBoxAgentItem[] = [
-  { id: 'studio', label: 'Studio', color: '#0891B2', shape: 'squircle' },
-  { id: 'covers', label: 'Covers', color: '#D9572B', shape: 'circle' },
-  { id: 'social', label: 'Social', color: '#7C3AED', shape: 'triangle' },
+  { id: 'studio', label: 'Studio', color: AGENT_COLORS.pink, shape: 'squircle' },
+  { id: 'covers', label: 'Covers', color: AGENT_COLORS.blue, shape: 'circle' },
+  { id: 'social', label: 'Social', color: AGENT_COLORS.green, shape: 'triangle' },
 ];
 
 const PROMPTS = {
