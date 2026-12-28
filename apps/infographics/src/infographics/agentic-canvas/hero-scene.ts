@@ -1,7 +1,7 @@
 import { UpmadeChatSession, type UpmadeChatBoxAgentItem, type UpmadeChatRequest, type UpmadeScriptedToolCall } from '@upmade/react-editor';
 import type { SceneContext } from '../shared/AgenticInfographic';
 import { AGENT_COLORS } from '../shared/agent-colors';
-import { RECORDER_SIZE, createRecorderTools, recordTake, recorderInput, starTake, takeBox, waitFor, type Take } from '../shared/recorder';
+import { RECORDER_SIZE, createRecorderTools, recordTake, recorderBox, recorderInput, starLastTake, waitFor, type Take } from '../shared/recorder';
 import { createPromptTransport, createdId, resultsOf, sendPrompt, type SentPrompt } from '../shared/scripted-chat';
 import { cameraFor, frame, union, wait, type Box } from '../shared/stage';
 import { WIDGET_CSS } from '../shared/widget-style';
@@ -46,7 +46,7 @@ const COVERS_ORIGIN = -(COVER_COLUMNS * COVER_SIZE + (COVER_COLUMNS - 1) * COVER
 
 /**
  * The work goes from left to right: the widget left of the covers and the post right of them, both vertically centered
- * on the square. For the widget that includes its two takes below it: 132 + 12 + 2 * 52 + 8 = 256 tall.
+ * on the square. For the widget that includes the two takes it lists: 132 + 12 + 2 * 52 + 8 = 256 tall.
  */
 const STUDIO_BOX: Box = { x: -640, y: -128, ...RECORDER_SIZE };
 const SOCIAL_BOX: Box = { x: 300, y: -215, width: 300, height: 430 };
@@ -61,7 +61,7 @@ const COVER_BOXES: Box[] = ALBUM_COVERS.map((_, index) => ({
   height: COVER_SIZE,
 }));
 
-/** The takes Studio saves below the widget. It stars the last one as its favorite before it leaves. */
+/** The takes Studio saves in the widget. It stars the last one as its favorite before it leaves. */
 const TAKES: Take[] = [
   { name: 'Take 1', duration: '0:39' },
   { name: 'Take 2', duration: '0:42' },
@@ -71,8 +71,8 @@ const TAKES: Take[] = [
 const TAKE_SECONDS = 2.6;
 const TAKE_PAUSE_SECONDS = 0.6;
 
-/** The widget with its saved takes below it. */
-const STUDIO_WORK = [STUDIO_BOX, ...TAKES.map((_, index) => takeBox(STUDIO_BOX, index))];
+/** The widget with its saved takes. */
+const STUDIO_WORK = recorderBox(STUDIO_BOX, TAKES.length);
 
 const SOCIAL_POST = {
   html: `<main>
@@ -122,9 +122,9 @@ function showCall(request: UpmadeChatRequest, boxes: Box[]): UpmadeScriptedToolC
 }
 
 /** The chat session of the editor. Each agent answers its prompt in a session of its own that the editor starts from it. */
-export function createHeroSession(): UpmadeChatSession {
+export function createHeroSession(getEditor: () => HTMLUpmadeEditorElement | null): UpmadeChatSession {
   return new UpmadeChatSession({
-    tools: createRecorderTools(STUDIO_BOX),
+    tools: createRecorderTools(getEditor),
     transport: createPromptTransport({
       // Studio builds the recorder, records two takes with its button and stars its favorite.
       [PROMPTS.studio]: [
@@ -138,7 +138,7 @@ export function createHeroSession(): UpmadeChatSession {
             ]),
           };
         },
-        request => ({ toolCalls: [starTake(createdId(request, 'save_take', TAKES.length - 1))] }),
+        request => ({ toolCalls: [starLastTake(createdId(request, 'create_iframe'))] }),
         'I added the recorder and saved two takes. The second one is my favorite.',
       ],
       // Covers makes room in the view and draws the covers one by one.
@@ -146,7 +146,7 @@ export function createHeroSession(): UpmadeChatSession {
         { toolCalls: [{ tool: 'observe_canvas' }] },
         request => ({
           toolCalls: [
-            showCall(request, [...STUDIO_WORK, ...COVER_BOXES]),
+            showCall(request, [STUDIO_WORK, ...COVER_BOXES]),
             ...ALBUM_COVERS.map(({ name, svg }, index) => ({ tool: 'create_image', input: { name, ...COVER_BOXES[index], svg } })),
           ],
         }),
@@ -157,7 +157,7 @@ export function createHeroSession(): UpmadeChatSession {
         { toolCalls: [{ tool: 'observe_canvas' }] },
         request => ({
           toolCalls: [
-            showCall(request, [...STUDIO_WORK, ...COVER_BOXES, SOCIAL_BOX]),
+            showCall(request, [STUDIO_WORK, ...COVER_BOXES, SOCIAL_BOX]),
             { tool: 'create_iframe', input: { name: 'Social media post', ...SOCIAL_BOX, ...SOCIAL_POST } },
           ],
         }),

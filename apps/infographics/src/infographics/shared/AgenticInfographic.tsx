@@ -21,8 +21,8 @@ export interface SceneContext {
 interface AgenticInfographicProps {
   id: string;
   name: string;
-  /** The session that answers the prompts of the chat box, called once. */
-  createSession: () => UpmadeChatSession;
+  /** The session that answers the prompts of the chat box, called once. Its tools get the editor from `getEditor`. */
+  createSession: (getEditor: () => HTMLUpmadeEditorElement | null) => UpmadeChatSession;
   /** Plays the scene once, when the editor is ready; reload the page to play it again. */
   play: (scene: SceneContext) => Promise<void>;
   /** The agents that a scene can address its prompts to. Without any, the prompts work as the user. */
@@ -32,6 +32,17 @@ interface AgenticInfographicProps {
 }
 
 const NO_AGENTS: UpmadeChatBoxAgentItem[] = [];
+
+/** Holds the editor for the tools of the session, which is created before the editor is there. */
+function createEditorHandle() {
+  let editor: HTMLUpmadeEditorElement | null = null;
+  return {
+    get: () => editor,
+    set: (next: HTMLUpmadeEditorElement) => {
+      editor = next;
+    },
+  };
+}
 
 const hostStyle = {
   display: 'block',
@@ -47,7 +58,8 @@ const hostStyle = {
 export function AgenticInfographic({ id, name, createSession, play, agents = NO_AGENTS, createObjects }: AgenticInfographicProps) {
   const editorRef = useRef<HTMLUpmadeEditorElement | null>(null);
   const abortRef = useRef<AbortController | null>(null);
-  const [session] = useState(createSession);
+  const [readyEditor] = useState(createEditorHandle);
+  const [session] = useState(() => createSession(readyEditor.get));
   const [workspaces] = useState(() => [new UpmadeWorkspace({ id, name, objects: createObjects?.() ?? [] })]);
 
   // A layout effect cleans up before the editor leaves the page and ends the prompts that still run.
@@ -60,6 +72,7 @@ export function AgenticInfographic({ id, name, createSession, play, agents = NO_
     }
     const abort = new AbortController();
     abortRef.current = abort;
+    readyEditor.set(editor);
     play({ editor, session, signal: abort.signal }).catch(error => {
       if (!abort.signal.aborted) {
         console.error(error);

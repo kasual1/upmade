@@ -1,22 +1,22 @@
-import { UpmadeChatSession, UpmadeIframeObject, type UpmadeChatBoxAgentItem } from '@upmade/react-editor';
+import { UpmadeChatSession, UpmadeIframeObject, type HTMLUpmadeEditorElement, type UpmadeChatBoxAgentItem } from '@upmade/react-editor';
 import type { SceneContext } from '../shared/AgenticInfographic';
 import { AGENT_COLORS } from '../shared/agent-colors';
-import { RECORDER, RECORDER_SIZE, createRecorderTools, recordTake, starTake } from '../shared/recorder';
-import { createPromptTransport, createdId, sendPrompt } from '../shared/scripted-chat';
+import { RECORDER, RECORDER_SIZE, createRecorderTools, recordTake, starLastTake } from '../shared/recorder';
+import { createPromptTransport, sendPrompt } from '../shared/scripted-chat';
 import { centeredBox, frame, wait } from '../shared/stage';
 
 /**
  * Agentic cursors on a generative UI page: the recorder widget of the agentic canvas post is already on the canvas. The
  * user asks for a new track, and Studio comes out of the chat box, starts a recording with the widget's record button,
- * stops it 2.5 seconds later and saves the track below the widget. Then it clicks the track's star and goes back to the
- * chat box. The widget and the track stay. What Studio answers is scripted, so every recording is the same.
+ * stops it 2.5 seconds later and saves the track in the widget. Then it selects the widget, clicks the track's star and
+ * goes back to the chat box. The widget stays, with its track. What Studio answers is scripted, so every recording is the same.
  */
 
 const PROMPT = 'Please record a new track';
 
 export const RECORD_TRACK_AGENTS: UpmadeChatBoxAgentItem[] = [{ id: 'studio', label: 'Studio', color: AGENT_COLORS.pink, shape: 'squircle' }];
 
-/** The track the recording saves below the widget. */
+/** The track the recording saves in the widget. */
 const TRACK = { name: 'Track 1', duration: '0:03' };
 
 const WIDGET_ID = 'recorder';
@@ -48,13 +48,13 @@ export function createRecorderWidget(): UpmadeIframeObject {
 }
 
 /** The chat session of the editor. Studio answers the prompt in a session of its own that the editor starts from it. */
-export function createRecordTrackSession(): UpmadeChatSession {
+export function createRecordTrackSession(getEditor: () => HTMLUpmadeEditorElement | null): UpmadeChatSession {
   return new UpmadeChatSession({
-    tools: createRecorderTools(WIDGET_BOX),
+    tools: createRecorderTools(getEditor),
     transport: createPromptTransport({
       [PROMPT]: [
         { toolCalls: recordTake(WIDGET_ID, TRACK, RECORDING_SECONDS) },
-        request => ({ toolCalls: [starTake(createdId(request, 'save_take'))] }),
+        { toolCalls: [{ tool: 'select', input: { objectIds: [WIDGET_ID] } }, starLastTake(WIDGET_ID)] },
         'I recorded Track 1 and added it to your favorites.',
       ],
     }),

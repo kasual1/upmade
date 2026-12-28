@@ -43,7 +43,7 @@ The four agentic canvas pages share `src/infographics/shared/`:
   `sendPrompt()` types a prompt into the chat box, addresses it to one of the chat box's agents and presses Enter; the
   editor does the rest.
 - `recorder.ts` is the recorder widget, which works by itself, and the app tools agents use with it: `save_take` adds a
-  take below the recorder, `wait` lets a recording run.
+  take to the recorder's own list (the page's state) and makes the widget taller, `wait` lets a recording run.
 - `widget-style.ts` has the look of the generated widgets, the same as on Upmade's website: the CSS each widget starts
   with, the editor's themes for them, and the look in words for the generative UI page's instructions.
 - `stage.ts` has the camera and timing helpers.
@@ -81,8 +81,8 @@ user. 1.5 seconds later the canvas is cleared. It is scripted in `recorder-scene
 `src/infographics/agentic-canvas-cursors/` shows an agentic cursor working on a generative UI page. The recorder is on the
 canvas from the start, as an initial object of the workspace. After 1.5 seconds "Please record a new track" is typed into
 the chat box. Studio comes out of the chat box, clicks the record button, waits for 2.5 seconds and clicks it again, saves
-the track below the widget and clicks its star, which turns amber. Then it goes back to the chat box. The widget and the
-track stay on the canvas. It is scripted in `record-track-scene.ts`.
+the track in the widget, selects the widget and clicks the track's star, which turns yellow. Then it goes back to the chat
+box. The widget stays on the canvas with its track. It is scripted in `record-track-scene.ts`.
 
 ### Agentic canvas rectangle
 
