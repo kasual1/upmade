@@ -1,24 +1,21 @@
-/**
- * Four jazz cover versions of "Full Control" by Luca Moulin Beau, as PNG images in public/covers. The first, "Tilted",
- * is the cover of the music player in the generative UI infographic. Their sources are the SVG files in covers/; after
- * changing one, run `npm run covers -w apps/infographics` to render the PNGs again.
- */
+import microphone from './covers/microphone.svg?raw';
+import pianoKeys from './covers/piano-keys.svg?raw';
+import tilted from './covers/tilted.svg?raw';
+import vinyl from './covers/vinyl.svg?raw';
+
 export interface AlbumCover {
   name: string;
-  /**
-   * Absolute URL of the PNG. The covers are shown inside iframe objects, whose pages are srcdoc documents, so the URL
-   * must not depend on the page's own location.
-   */
-  image: string;
+  /** SVG markup. */
+  svg: string;
 }
 
-export function coverImage(file: string): string {
-  return new URL(`${import.meta.env.BASE_URL}covers/${file}`, window.location.href).href;
-}
-
+/**
+ * Four jazz cover versions of "Full Control" by Luca Moulin Beau. The first, "Tilted", is the cover of the music player
+ * in the generative UI infographic.
+ */
 export const ALBUM_COVERS: AlbumCover[] = [
-  { name: 'Tilted', image: coverImage('tilted.png') },
-  { name: 'Piano keys', image: coverImage('piano-keys.png') },
-  { name: 'Vinyl', image: coverImage('vinyl.png') },
-  { name: 'Microphone', image: coverImage('microphone.png') },
+  { name: 'Tilted', svg: tilted },
+  { name: 'Piano keys', svg: pianoKeys },
+  { name: 'Vinyl', svg: vinyl },
+  { name: 'Microphone', svg: microphone },
 ];

@@ -10,8 +10,8 @@ const hostStyle: CSSProperties = {
 };
 
 /**
- * Kritzel is now Upmade: the old logo, an arrow and the new logo are added one after another on a plain canvas.
- * The scene plays once when the editor is ready; reload to play it again.
+ * Kritzel is now Upmade: the old logo, an arrow and the new logo, an agent that waves hello, are added one after another on
+ * a plain canvas. The scene plays once when the editor is ready; reload to play it again.
  */
 export function RebrandInfographic() {
   const editorRef = useRef<HTMLUpmadeEditorElement | null>(null);

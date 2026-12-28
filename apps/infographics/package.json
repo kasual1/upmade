@@ -7,13 +7,12 @@
   "scripts": {
     "start": "vite",
     "clean": "rimraf dist node_modules",
-    "build-app": "vite build",
-    "covers": "node scripts/render-album-covers.mjs"
+    "build-app": "vite build"
   },
   "dependencies": {
-    "@anthropic-ai/sdk": "^1.3.0",
     "@upmade/react-editor": "file:../../libs/editor/react/dist",
     "@upmade/react-engine": "file:../../libs/engine/react/dist",
+    "@upmade/server": "file:../../libs/server",
     "react": "^19.2.3",
     "react-dom": "^19.2.3",
     "react-router-dom": "^7.15.1"

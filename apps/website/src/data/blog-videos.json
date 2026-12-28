@@ -2,64 +2,64 @@
   "/videos/2026_10_10_Upmade_Welcome.mp4": {
     "poster": "/videos/2026_10_10_Upmade_Welcome.jpg",
     "thumbnail": "/videos/2026_10_10_Upmade_Welcome.thumbnail.jpg",
-    "thumbnailTime": 2.49,
+    "thumbnailTime": 1.93,
     "width": 1280,
     "height": 720,
-    "duration": 3.53,
-    "sha256": "5e72837c1932c1de8e1792ec597766d5011af8b9f0743663afb547939b62f2a2"
+    "duration": 3.57,
+    "sha256": "eb78e10c30d49a76a80b05483af5166118ede45d3617d06a078dd67a0d979525"
   },
   "/videos/2026_10_22_Upmade_Open_Source.mp4": {
     "poster": "/videos/2026_10_22_Upmade_Open_Source.jpg",
     "thumbnail": "/videos/2026_10_22_Upmade_Open_Source.thumbnail.jpg",
-    "thumbnailTime": 2,
+    "thumbnailTime": 1.13,
     "width": 1280,
     "height": 720,
-    "duration": 2.83,
-    "sha256": "18921ee6ed5b7b8666c861cbb39174b861057100389121a551aa4b226751cb2e"
+    "duration": 3,
+    "sha256": "5c24abb7bb7a8f5e00b6d20efcaeb3290ff63f6c2c357f3af861483670e435ae"
   },
   "/videos/2026_11_04_Agentic_Canvas_Cursors.mp4": {
     "poster": "/videos/2026_11_04_Agentic_Canvas_Cursors.jpg",
     "thumbnail": "/videos/2026_11_04_Agentic_Canvas_Cursors.thumbnail.jpg",
-    "thumbnailTime": 7.44,
+    "thumbnailTime": 9.36,
     "width": 1280,
     "height": 720,
-    "duration": 9.47,
-    "sha256": "4b7f4227a169dab55edbc68617d670b81175d85f21d1f8aa2a3d57433968dbd9"
+    "duration": 11.9,
+    "sha256": "48c2060c9badb2e9486c1d51f9c62b92a316e721b02d7103511f681659594d64"
   },
   "/videos/2026_11_04_Agentic_Canvas_Generative_UI.mp4": {
     "poster": "/videos/2026_11_04_Agentic_Canvas_Generative_UI.jpg",
     "thumbnail": "/videos/2026_11_04_Agentic_Canvas_Generative_UI.thumbnail.jpg",
-    "thumbnailTime": 2.72,
+    "thumbnailTime": 5.85,
     "width": 1280,
     "height": 720,
-    "duration": 4.37,
-    "sha256": "31a5a41f11484e2d5264d33490f9637585001e99aee56db5507861c7c4ecf69c"
+    "duration": 8.3,
+    "sha256": "f7d796e6ce682fe2064132d665ae106aa9c4fbba6c5026f9ee715d5f2fbe6b88"
   },
   "/videos/2026_11_04_Agentic_Canvas.mp4": {
     "poster": "/videos/2026_11_04_Agentic_Canvas.jpg",
     "thumbnail": "/videos/2026_11_04_Agentic_Canvas.thumbnail.jpg",
-    "thumbnailTime": 11.72,
+    "thumbnailTime": 26.35,
     "width": 1280,
     "height": 720,
-    "duration": 16.63,
-    "sha256": "84a75d9f28e397926dd21842c40b3cb471b5415a1053fe2c89a03681a61ba789"
+    "duration": 27.73,
+    "sha256": "4f11daed544c1c12df98c506a8e7dd11d14959d92f0d55ad60a582518981f877"
   },
   "/videos/2026_11_12_Agentic_Canvas_Rectangle.mp4": {
     "poster": "/videos/2026_11_12_Agentic_Canvas_Rectangle.jpg",
     "thumbnail": "/videos/2026_11_12_Agentic_Canvas_Rectangle.thumbnail.jpg",
-    "thumbnailTime": 2.3,
+    "thumbnailTime": 3.01,
     "width": 1280,
     "height": 720,
-    "duration": 3.7,
-    "sha256": "90d6bd2ba204a3566183d200a7909d66c983976d1205c3df360dbb0266c19b1c"
+    "duration": 3.83,
+    "sha256": "d77dca83dddc2d475bb8d4a5f40327b7529743a2a2770ba1eebec513b49ea1c7"
   },
   "/videos/2026_11_17_Rebrand.mp4": {
     "poster": "/videos/2026_11_17_Rebrand.jpg",
     "thumbnail": "/videos/2026_11_17_Rebrand.thumbnail.jpg",
-    "thumbnailTime": 2.95,
+    "thumbnailTime": 3.25,
     "width": 1280,
     "height": 720,
-    "duration": 4.73,
-    "sha256": "cb9c513da49edac82148df1dea77575b088482980c9c986a5de62317e955a030"
+    "duration": 6,
+    "sha256": "4c5729991907c1c600b0434159be3f4ab7b7dba174f7c309338034bdc3a7fa16"
   }
 }

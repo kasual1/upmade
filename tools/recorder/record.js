@@ -126,6 +126,10 @@ function defaultName() {
 			handleSIGHUP: false,
 			viewport: { width, height },
 			deviceScaleFactor: 1,
+			// The browser itself has to run at that scale too. Chromium does not pass an emulated scale on to sandboxed
+			// iframes (e.g. Upmade's iframe objects), so on a display scaled to 125% their pages would be laid out 25% too
+			// large and get cut off.
+			args: ['--force-device-scale-factor=1'],
 			// Without an explicit size Playwright scales the video down to fit 800x800.
 			recordVideo: { dir: videoDir, size: { width, height } },
 		});

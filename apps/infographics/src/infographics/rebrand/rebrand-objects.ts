@@ -1,6 +1,7 @@
 import { UpmadeDynamicObject, UpmadeLine, type UpmadeBaseObject } from '@upmade/react-editor';
-import type { Box } from '../agentic-canvas/hero-scene';
-import { KRITZEL_LOGO_PATH, KRITZEL_LOGO_VIEWBOX, UPMADE_LOGO_MARKUP, UPMADE_LOGO_VIEWBOX } from './logos';
+import type { Box } from '../shared/stage';
+import { createAgentLogo, type AgentLogo } from './agent-logo';
+import { KRITZEL_LOGO_PATH, KRITZEL_LOGO_VIEWBOX, UPMADE_LOGO_VIEWBOX } from './logos';
 
 const LOGO_HEIGHT = 120;
 const GAP = 36;
@@ -32,7 +33,7 @@ export interface RebrandObject {
  * The old Kritzel logo, an arrow line pointing right and the new Upmade logo (the pink agent), side by side and
  * vertically centered.
  */
-export function createRebrandObjects(): { kritzel: RebrandObject; arrow: RebrandObject; upmade: RebrandObject } {
+export function createRebrandObjects(): { kritzel: RebrandObject; arrow: RebrandObject; upmade: RebrandObject & { agent: AgentLogo } } {
   const kritzelWidth = LOGO_HEIGHT * aspectRatio(KRITZEL_LOGO_VIEWBOX);
   const upmadeWidth = LOGO_HEIGHT * aspectRatio(UPMADE_LOGO_VIEWBOX);
   const arrowX = kritzelWidth + GAP;
@@ -58,15 +59,17 @@ export function createRebrandObjects(): { kritzel: RebrandObject; arrow: Rebrand
     arrows: { end: { enabled: true, style: 'triangle' } },
   });
 
-  const upmade = svgObject(
-    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${UPMADE_LOGO_VIEWBOX}" width="100%" height="100%" role="img" aria-label="Upmade">
-      ${UPMADE_LOGO_MARKUP}
-    </svg>`,
-    upmadeWidth,
-    LOGO_HEIGHT,
-    upmadeX,
-    0,
-  );
+  const agent = createAgentLogo();
+  const upmade = new UpmadeDynamicObject({
+    element: agent.element,
+    width: upmadeWidth,
+    height: LOGO_HEIGHT,
+    translateX: upmadeX,
+    translateY: 0,
+    boxShadow: 'none',
+    // The waving hand reaches out of the box.
+    clipContent: false,
+  });
 
   return {
     kritzel: { object: kritzel, box: { x: 0, y: 0, width: kritzelWidth, height: LOGO_HEIGHT } },
@@ -74,6 +77,6 @@ export function createRebrandObjects(): { kritzel: RebrandObject; arrow: Rebrand
       object: arrow,
       box: { x: arrowX, y: (LOGO_HEIGHT - ARROW_STROKE_WIDTH * 3) / 2, width: ARROW_WIDTH, height: ARROW_STROKE_WIDTH * 3 },
     },
-    upmade: { object: upmade, box: { x: upmadeX, y: 0, width: upmadeWidth, height: LOGO_HEIGHT } },
+    upmade: { object: upmade, agent, box: { x: upmadeX, y: 0, width: upmadeWidth, height: LOGO_HEIGHT } },
   };
 }

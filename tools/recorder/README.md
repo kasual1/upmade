@@ -31,6 +31,9 @@ A Chromium window opens at the given size. Interact with the page, then close th
 - Screen recordings don't capture the OS cursor, so the tool draws the Upmade engine's default cursor
   (the `mousePointer` icon, read from `libs/core/src/classes/registries/icon-registry.class.ts`)
   and a click ripple into the page. The real cursor is hidden inside the page so you see exactly what gets recorded.
+  Clicks that Upmade's agents make in pages don't move it: agents have cursors of their own.
+- The window ignores your display's scaling (e.g. 125% in Windows), so it can look smaller than your other windows. The
+  video always has the size you asked for.
 - By default the tool draws a small badge with the Upmade logo, the pink agent (`apps/website/static/img/logo.svg`), and
   "upmade.io" in the bottom right corner of the page.
   An Upmade editor shows its own badge there too, unless its `isWatermarkVisible` property is `false`, so

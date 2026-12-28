@@ -53,7 +53,12 @@ function installRecorderCursor({ svg, hotspot }) {
 
 	const opts = { capture: true, passive: true };
 
+	// Only the user's own mouse moves the cursor: Upmade's agents click in pages with scripted events, and have a cursor
+	// of their own.
 	window.addEventListener('pointermove', (event) => {
+		if (!event.isTrusted) {
+			return;
+		}
 		x = event.clientX;
 		y = event.clientY;
 		if (cursor) {
@@ -63,6 +68,9 @@ function installRecorderCursor({ svg, hotspot }) {
 	}, opts);
 
 	window.addEventListener('pointerdown', (event) => {
+		if (!event.isTrusted) {
+			return;
+		}
 		x = event.clientX;
 		y = event.clientY;
 		pressed = true;
@@ -76,7 +84,10 @@ function installRecorderCursor({ svg, hotspot }) {
 		ripple.addEventListener('animationend', () => ripple.remove());
 	}, opts);
 
-	window.addEventListener('pointerup', () => {
+	window.addEventListener('pointerup', (event) => {
+		if (!event.isTrusted) {
+			return;
+		}
 		pressed = false;
 		render();
 	}, opts);
