@@ -1,32 +1,18 @@
 import { MODEL_IFRAME_CONTENT_SECURITY_POLICY, UpmadeIframeObject, type UpmadeIframeContent } from '@upmade/react-editor';
+import tilted from '../agentic-canvas/covers/tilted.svg?raw';
 import { centeredBox } from '../shared/stage';
 
 /** Where the music player is: centered on the origin of the canvas. */
 export const MUSIC_PLAYER_BOX = centeredBox(320, 520);
 
+/** The first cover of the agentic canvas infographic, as an element of the page that can be picked. */
+const COVER = tilted
+  .trim()
+  .replace('<svg ', '<svg class="cover" data-upmade-id="album-cover" role="img" aria-label="Album cover of Full Control" ');
+
 const MUSIC_PLAYER: UpmadeIframeContent = {
   html: `<main class="player" data-upmade-id="player">
-  <svg class="cover" data-upmade-id="album-cover" viewBox="0 0 100 100" role="img" aria-label="Album cover of Full Control">
-    <rect width="100" height="100" fill="#d9572b" />
-    <circle cx="62" cy="40" r="30" fill="#e8a33d" />
-    <g transform="translate(58 39) rotate(-20) scale(1.4) translate(-52 -36)">
-      <path d="M44 21C44 14 40 10.5 34 9.5" fill="none" stroke="#f5ecd7" stroke-width="3.2" stroke-linecap="round" />
-      <path d="M34.5 9.6L28.5 8.6" stroke="#1c1917" stroke-width="3.6" stroke-linecap="round" />
-      <path d="M44 20V52A11 11 0 0 0 66 52V42" fill="none" stroke="#f5ecd7" stroke-width="6.5" />
-      <path d="M62.6 43C62 38.5 59 34.5 56 31H76C73 34.5 70 38.5 69.4 43Z" fill="#f5ecd7" />
-      <ellipse cx="66" cy="31" rx="10" ry="1.8" fill="#f5ecd7" />
-      <ellipse cx="66" cy="31" rx="7.5" ry="1" fill="#1c1917" />
-      <g fill="#1c1917">
-        <circle cx="44" cy="28" r="1.6" />
-        <circle cx="44" cy="35" r="1.6" />
-        <circle cx="44" cy="42" r="1.6" />
-      </g>
-    </g>
-    <text x="8" y="87" textLength="68" lengthAdjust="spacingAndGlyphs" fill="#1c1917"
-      font-family="system-ui, sans-serif" font-size="9" font-weight="800">FULL CONTROL</text>
-    <text x="8" y="95" textLength="44" lengthAdjust="spacingAndGlyphs" fill="#f5ecd7"
-      font-family="system-ui, sans-serif" font-size="4.5" font-weight="600">LUCA MOULIN BEAU</text>
-  </svg>
+  ${COVER}
 
   <header class="track-info" data-upmade-id="track-info">
     <h1 data-upmade-id="track-title">Full Control</h1>
@@ -54,8 +40,8 @@ const MUSIC_PLAYER: UpmadeIframeContent = {
 html, body { height: 100%; margin: 0; }
 body {
   font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
-  color: #1c1917;
-  background: #fffaf5;
+  color: #0a0a0a;
+  background: #ffffff;
 }
 .player { display: flex; flex-direction: column; gap: 20px; height: 100%; padding: 24px; }
 .cover {
@@ -64,18 +50,18 @@ body {
   height: auto;
   border-radius: 16px;
   overflow: hidden;
-  box-shadow: 0 12px 28px -10px rgba(153, 52, 20, 0.45);
+  box-shadow: 0 14px 28px -10px rgba(16, 16, 24, 0.3);
 }
 .track-info h1 { margin: 0; font-size: 21px; font-weight: 700; }
-.track-info p { margin: 4px 0 0; font-size: 15px; color: #78716c; }
-.track { height: 4px; border-radius: 2px; background: #e7e5e4; overflow: hidden; }
-.fill { width: 38%; height: 100%; background: #d9572b; }
+.track-info p { margin: 4px 0 0; font-size: 15px; color: #5c5c5c; }
+.track { height: 4px; border-radius: 2px; background: #ededef; overflow: hidden; }
+.fill { width: 38%; height: 100%; background: #ff6ab5; }
 .times {
   display: flex;
   justify-content: space-between;
   margin-top: 8px;
   font-size: 12px;
-  color: #78716c;
+  color: #5c5c5c;
   font-variant-numeric: tabular-nums;
 }
 .controls { display: flex; align-items: center; justify-content: center; gap: 28px; }
@@ -88,11 +74,11 @@ body {
   border: 0;
   border-radius: 50%;
   background: transparent;
-  color: #1c1917;
+  color: #0a0a0a;
   cursor: pointer;
 }
 .controls svg { width: 24px; height: 24px; fill: currentColor; }
-.controls .play { width: 64px; height: 64px; background: #1c1917; color: #fffaf5; }
+.controls .play { width: 64px; height: 64px; background: #0a0a0a; color: #ffffff; }
 .controls .play svg { width: 28px; height: 28px; }`,
   script: '',
 };
