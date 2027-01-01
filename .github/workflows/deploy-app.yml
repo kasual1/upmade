@@ -81,8 +81,10 @@ jobs:
       - name: Remove local dependencies and caches before upload
         run: rm -rf apps/app/client/node_modules apps/app/client/.angular
 
-      # scp only adds/overwrites files, so remove the previous build to avoid shipping stale hashed chunks.
-      - name: Remove previous client build on Lightsail
+      # scp only adds/overwrites files, so remove the previous client build (stale hashed chunks) and the server
+      # sources: a file deleted from the repository would otherwise stay there and still be compiled by the image
+      # builds. The running containers don't use these directories.
+      - name: Remove previous client build and server sources on Lightsail
         uses: appleboy/ssh-action@v1.2.0
         with:
           host: ${{ vars.LIGHTSAIL_HOST }}
@@ -97,7 +99,7 @@ jobs:
               echo "The updraw-app stack is still running: stop it as in step 3 of apps/app/docs/rebrand-cutover.md first."
               exit 1
             fi
-            rm -rf ~/upmade-app/client/dist
+            rm -rf ~/upmade-app/client/dist ~/upmade-app/server/api/src ~/upmade-app/server/websocket/src
 
       # strip_components drops the "apps/app" prefix so the files land directly in ~/upmade-app, next to the
       # server's .env. The compose project (and its pgdata volume) is named by docker-compose.prod.yml.
