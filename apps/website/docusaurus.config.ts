@@ -11,8 +11,8 @@ import { REPO_URL, SOCIAL_LINKS } from "./src/components/Brand/links";
 import { LANDING_PAGE_MODULES } from "./src/components/LandingPage/pages";
 
 const SITE_BASE_URL = process.env.Docusaurus_BASE_URL || "/";
-// The footers' copyright year, fixed at build time (customFields.copyrightYear), so the server and client render the
-// same year.
+// The copyright year in the prerendered footers (customFields.copyrightYear). In the browser, useCopyrightYear
+// (src/utils/copyrightYear.ts) replaces it with the current year.
 const COPYRIGHT_YEAR = new Date().getFullYear();
 const IS_PRODUCTION = process.env.NODE_ENV === "production";
 const USE_RSPACK = IS_PRODUCTION || process.platform !== "win32";
@@ -467,7 +467,8 @@ const config: Config = {
           items: SOCIAL_LINKS.map(({ label, href, rel }) => ({ label, href, rel })),
         },
       ],
-      copyright: `<span class="footer__meta"><span class="footer__meta-item">Copyright © ${COPYRIGHT_YEAR} Upmade</span></span>`,
+      // theme/Footer/Copyright fills in {year}.
+      copyright: '<span class="footer__meta"><span class="footer__meta-item">Copyright © {year} Upmade</span></span>',
     },
   } satisfies Preset.ThemeConfig,
   headTags: [
