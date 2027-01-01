@@ -31,6 +31,7 @@ export * from './helpers/devices.helper';
 export * from './helpers/theme.helper';
 export * from './helpers/object.helper';
 export * from './helpers/color.helper';
+export * from './helpers/user-color.helper';
 export * from './helpers/html.helper';
 export * from './helpers/tool-config.helper';
 export * from './helpers/object-titlebar.helper';

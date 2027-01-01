@@ -23,7 +23,8 @@
   width: 100%;
   height: 100%;
   border-radius: 50%;
-  color: var(--upmade-avatar-initials-color, #ffffff);
+  /* --_avatar-initials-color is set by the component to suit the background. */
+  color: var(--upmade-avatar-initials-color, var(--_avatar-initials-color, #ffffff));
   font-weight: var(--upmade-avatar-initials-font-weight, 500);
   font-family: var(--upmade-avatar-initials-font-family, sans-serif);
   line-height: 1;
