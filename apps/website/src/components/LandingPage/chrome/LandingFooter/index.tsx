@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import Link from "@docusaurus/Link";
-import useDocusaurusContext from "@docusaurus/useDocusaurusContext";
 import { useThemeConfig } from "@docusaurus/theme-common";
+import { useCopyrightYear } from "../../../../utils/copyrightYear";
 import { usePreferredFramework } from "../../../../utils/frameworkPreference";
 import BrandLogo from "../../../Brand/BrandLogo";
 import { toLandingColumns, type FooterColumnLike, type LandingFooterLink } from "./links";
@@ -38,12 +38,10 @@ function FooterLink({ link }: { link: LandingFooterLink }): ReactNode {
  */
 export default function LandingFooter({ tagline = DEFAULT_TAGLINE }: LandingFooterProps): ReactNode {
   const { footer } = useThemeConfig();
-  const { siteConfig } = useDocusaurusContext();
   // The Documentation links follow the visitor's framework after mount (React on the server and at hydration).
   const framework = usePreferredFramework();
   const columns = toLandingColumns((footer?.links ?? []) as readonly FooterColumnLike[], framework);
-  // Fixed at build time in docusaurus.config.ts, so the server and the client agree on it.
-  const year = siteConfig.customFields?.copyrightYear;
+  const year = useCopyrightYear();
 
   return (
     <footer className={styles.foot}>
@@ -72,7 +70,7 @@ export default function LandingFooter({ tagline = DEFAULT_TAGLINE }: LandingFoot
         )}
       </div>
       <div className={styles.meta}>
-        <span>{typeof year === "number" || typeof year === "string" ? `Copyright © ${year} Upmade` : "Copyright © Upmade"}</span>
+        <span>{`Copyright © ${year} Upmade`}</span>
       </div>
     </footer>
   );

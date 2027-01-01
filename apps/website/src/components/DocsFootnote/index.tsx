@@ -1,5 +1,6 @@
 import React from "react";
 import { AUTHOR_URL, BLUESKY_URL, NPM_URL, REPO_URL, SPONSORS_URL, X_URL } from "@site/src/components/Brand/links";
+import { useCopyrightYear } from "@site/src/utils/copyrightYear";
 
 // Same destinations as the "Social" column of the main footer (docusaurus.config.ts).
 const SOCIAL_LINKS = [
@@ -26,6 +27,8 @@ const SOCIAL_LINKS = [
 ];
 
 export default function DocsFootnote() {
+  const year = useCopyrightYear();
+
   return (
     <footer className="docs-footnote">
       <h2 className="docs-footnote__title">Support us</h2>
@@ -70,7 +73,7 @@ export default function DocsFootnote() {
           ))}
         </div>
         <p className="docs-footnote__copyright">
-          Copyright © {new Date().getFullYear()} Upmade by{" "}
+          Copyright © {year} Upmade by{" "}
           <a href={AUTHOR_URL} target="_blank" rel="noopener noreferrer">
             Lukas Mühlenbeck
           </a>
