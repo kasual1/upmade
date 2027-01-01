@@ -24,9 +24,9 @@ export const currentUser: IUpmadeUser = {
 };
 
 export const collaborators: IUpmadeUser[] = [
-  { id: "user-collaborator-1", displayName: "Grace Hopper", email: "grace@example.com", oauthProvider: "demo", color: "#0f766e", isGuest: false },
-  { id: "user-collaborator-2", displayName: "Katherine Johnson", email: "katherine@example.com", oauthProvider: "demo", color: "#7c3aed", isGuest: false },
-  { id: "user-collaborator-3", displayName: "Margaret Hamilton", email: "margaret@example.com", oauthProvider: "demo", color: "#ea580c", isGuest: false },
+  { id: "user-collaborator-1", displayName: "Grace Hopper", email: "grace@example.com", oauthProvider: "demo", color: "#b79cff", isGuest: false },
+  { id: "user-collaborator-2", displayName: "Katherine Johnson", email: "katherine@example.com", oauthProvider: "demo", color: "#ffd60a", isGuest: false },
+  { id: "user-collaborator-3", displayName: "Margaret Hamilton", email: "margaret@example.com", oauthProvider: "demo", color: "#ff9f5a", isGuest: false },
 ];
 
 export function createUserManagementWorkspaces(): UpmadeWorkspace[] {

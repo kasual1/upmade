@@ -1,5 +1,5 @@
 ﻿import { Component, h, Prop, Host, State, Watch } from '@stencil/core';
-import { IUpmadeUser } from '@upmade/core';
+import { IUpmadeUser, UpmadeColorHelper, UpmadeUserColorHelper } from '@upmade/core';
 
 @Component({
   tag: 'upmade-avatar',
@@ -73,17 +73,12 @@ export class UpmadeAvatar {
   }
 
   private getBackgroundColor(): string {
-    return this.user?.color ?? this.color ?? this.generateColorFromName();
+    return this.user?.color ?? this.color ?? UpmadeUserColorHelper.generateColorFromName(this.getDisplayName() || '');
   }
 
-  private generateColorFromName(): string {
-    const name = this.getDisplayName() || '';
-    let hash = 0;
-    for (let i = 0; i < name.length; i++) {
-      hash = name.charCodeAt(i) + ((hash << 5) - hash);
-    }
-    const hue = Math.abs(hash % 360);
-    return `hsl(${hue}, 45%, 55%)`;
+  /** Black on light backgrounds, else white; white too if the background is not a hex color, whose lightness is unknown. */
+  private getInitialsColor(backgroundColor: string): string {
+    return /^#(?:[0-9a-f]{3}|[0-9a-f]{6})$/i.test(backgroundColor) ? UpmadeColorHelper.getContrastColor(backgroundColor) : '#ffffff';
   }
 
   private handleImageError = () => {
@@ -103,6 +98,7 @@ export class UpmadeAvatar {
     const showImage = imageUrl && !this.imageError;
     const showInitials = !showImage && initials;
     const showDefaultIcon = !showImage && !showInitials;
+    const backgroundColor = this.getBackgroundColor();
 
     const containerStyles = {
       width: `${this.size}px`,
@@ -139,7 +135,7 @@ export class UpmadeAvatar {
         {showInitials && (
           <span
             class="avatar-initials"
-            style={{ backgroundColor: this.getBackgroundColor() }}
+            style={{ backgroundColor, '--_avatar-initials-color': this.getInitialsColor(backgroundColor) }}
           >
             {initials}
           </span>

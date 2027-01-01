@@ -24,7 +24,7 @@ const activeUsers: IUpmadeUser[] = [
     displayName: 'Grace Hopper',
     email: 'grace@example.com',
     oauthProvider: 'demo',
-    color: '#0f766e',
+    color: '#b79cff',
     isGuest: false,
   },
   {
@@ -32,7 +32,7 @@ const activeUsers: IUpmadeUser[] = [
     displayName: 'Katherine Johnson',
     email: 'katherine@example.com',
     oauthProvider: 'demo',
-    color: '#7c3aed',
+    color: '#ffd60a',
     isGuest: false,
   },
   {
@@ -40,7 +40,7 @@ const activeUsers: IUpmadeUser[] = [
     displayName: 'Margaret Hamilton',
     email: 'margaret@example.com',
     oauthProvider: 'demo',
-    color: '#ea580c',
+    color: '#ff9f5a',
     isGuest: false,
   },
 ]
