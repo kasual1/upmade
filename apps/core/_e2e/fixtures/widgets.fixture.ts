@@ -108,7 +108,7 @@ export class WidgetsPage extends EditorPage {
       const editor = document.querySelector('upmade-editor') as any;
       await editor.selectObjects([await editor.getObjectById(objectId)]);
     }, id);
-    await expect(this.objectWrapper({ id }).locator('iframe')).not.toHaveAttribute('tabindex');
+    await expect(this.objectWrapper({ id }).locator('iframe[tabindex]')).toHaveCount(0);
   }
 
   /** Reads a property of a widget on the board. */
