@@ -7,6 +7,7 @@ import { UpmadeShape } from '../objects/shape.class';
 import { UpmadeImage } from '../objects/image.class';
 import { UpmadeDynamicObject } from '../objects/dynamic-object.class';
 import { UpmadeIframeObject } from '../objects/iframe.class';
+import { UpmadeUnknownObject } from '../objects/unknown-object.class';
 import { UpmadeSelectionGroup } from '../objects/selection-group.class';
 import { UpmadeGroup } from '../objects/group.class';
 import { UpmadeWorkspace } from './workspace.class';
@@ -158,10 +159,12 @@ describe('UpmadeReviver', () => {
     });
 
     describe('unknown __class__', () => {
-      it('should return the original object for an unknown __class__', () => {
+      it('should revive an UpmadeUnknownObject that keeps the original object for an unknown __class__', () => {
         const obj = { __class__: 'UnknownClass', data: 123 };
-        const result = reviver.revive(obj);
-        expect(result).toBe(obj);
+        const result = reviver.revive<UpmadeUnknownObject>(obj);
+        expect(result).toBeInstanceOf(UpmadeUnknownObject);
+        expect(result.storedClass).toBe('UnknownClass');
+        expect(result.serialize()).toEqual(obj);
       });
     });
 

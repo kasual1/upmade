@@ -166,5 +166,8 @@ export const NL_LOCALE: UpmadeLocale = {
     'objectType.iframe': 'Insluiting',
     'objectType.dynamic': 'Component',
     'objectType.object': 'Object',
+
+    // Unknown objects
+    'unknownObject.message': 'Voor dit object is een nieuwere versie nodig',
   },
 };

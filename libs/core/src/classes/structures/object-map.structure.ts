@@ -5,6 +5,7 @@ import { UpmadeBaseObject } from '../objects/base-object.class';
 import { UpmadeLine } from '../objects/line.class';
 import { UpmadeSelectionBox } from '../objects/selection-box.class';
 import { UpmadeSelectionGroup } from '../objects/selection-group.class';
+import { UpmadeUnknownObject } from '../objects/unknown-object.class';
 import type { UpmadeCore } from '../core/core.class';
 import { ISyncProvider } from '../../interfaces/sync-provider.interface';
 import { UpmadeSyncConfig } from '../../interfaces/sync-config.interface';
@@ -1345,10 +1346,8 @@ export class UpmadeObjectMap<T extends UpmadeBaseObject<any>> {
           anchorIndexNeedsRebuild = true;
         }
       } else {
-        const serialized = this._objectsMap?.get(key);
-        if (serialized) {
-          const object = this._reviver?.revive(serialized);
-
+        const object = this.reviveStored(key, this._objectsMap?.get(key));
+        if (object) {
           // Separate SelectionGroups to process them after regular objects
           if (object instanceof UpmadeSelectionGroup) {
             selectionGroupsToUpdate.push(object);
@@ -1677,6 +1676,34 @@ export class UpmadeObjectMap<T extends UpmadeBaseObject<any>> {
   }
 
   /**
+   * Revives an object stored in the Yjs objects map. One this version can't read becomes an `UpmadeUnknownObject`, so
+   * it never keeps the others from loading. A value that is no object at all can't be shown and is left alone.
+   *
+   * @param key - The key the object is stored under
+   * @param stored - The stored value
+   * @returns The object, or `null` if there is none
+   */
+  private reviveStored(key: string, stored: unknown): T | null {
+    if (!ObjectHelper.isPlainObject(stored)) {
+      return null;
+    }
+
+    let object: T | undefined;
+    try {
+      object = this._reviver?.revive<T>(stored);
+    } catch (error) {
+      console.error(`[Upmade] Object "${key}" could not be read and is shown as a placeholder:`, error);
+    }
+    if (typeof object?.serialize !== 'function') {
+      object = UpmadeUnknownObject.create(this._core!).deserialize<T>(stored);
+    }
+    if (object instanceof UpmadeUnknownObject) {
+      object.id = key;
+    }
+    return object;
+  }
+
+  /**
    * Loads all objects from the Yjs objects map into the local quadtree.
    * Clears the existing quadtree and repopulates it by deserializing each
    * object stored in the Yjs map.
@@ -1697,7 +1724,7 @@ export class UpmadeObjectMap<T extends UpmadeBaseObject<any>> {
     const staleSelectionGroupIds: string[] = [];
 
     this._objectsMap.forEach((serialized, key) => {
-      const object = this._reviver?.revive<T>(serialized);
+      const object = this.reviveStored(key, serialized);
 
       // Remove remote selection groups on startup — they are transient UI state
       // that should not survive an app restart. The owning user's session is gone.

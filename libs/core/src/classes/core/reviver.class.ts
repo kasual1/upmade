@@ -14,6 +14,7 @@ import { UpmadeTextTool } from "../tools/text-tool.class";
 import { UpmadeShapeTool } from "../tools/shape-tool.class";
 import { UpmadeDynamicObject } from "../objects/dynamic-object.class";
 import { UpmadeIframeObject } from "../objects/iframe.class";
+import { UpmadeUnknownObject } from "../objects/unknown-object.class";
 import type { UpmadeCore } from "./core.class";
 import { UpmadeWorkspace } from "./workspace.class";
 import { normalizeLegacyClassName } from "../../migrations/legacy-brand";
@@ -40,6 +41,7 @@ export class UpmadeReviver {
    * Recursively revives a plain JavaScript object (or array) into typed Upmade instances.
    * Uses the `__class__` property to determine the correct class to instantiate.
    * Objects without `__class__` are recursively processed to revive nested objects.
+   * One with any other `__class__` becomes an `UpmadeUnknownObject`, which keeps the stored value.
    *
    * Supported classes:
    * - Objects: UpmadePath, UpmadeLine, UpmadeText, UpmadeShape, UpmadeImage,
@@ -123,7 +125,7 @@ export class UpmadeReviver {
             break;
 
           default:
-            revivedObj = obj;
+            revivedObj = UpmadeUnknownObject.create(this._core).deserialize(obj);
         }
         return revivedObj;
       }

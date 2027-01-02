@@ -175,6 +175,9 @@ export interface UpmadeTerms {
   'objectType.iframe': string;
   'objectType.dynamic': string;
   'objectType.object': string;
+
+  // Placeholder of an object this version can't read
+  'unknownObject.message': string;
 }
 
 /**

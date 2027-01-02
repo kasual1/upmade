@@ -238,7 +238,7 @@ export namespace Components {
          */
         "endSceneBootstrap": () => Promise<void>;
         /**
-          * Exports the current workspace and all its objects as a JSON string. The exported data includes workspace metadata (id, name, viewport) and all canvas objects.
+          * Exports the current workspace and all its objects as a JSON string. The exported data includes workspace metadata (id, name, viewport) and all canvas objects. Unknown objects are exported as they are stored. A warning names them, as the export may lack some of their data.
           * @returns A JSON string representing the complete workspace state.
          */
         "exportAsJson": () => Promise<string>;
@@ -383,7 +383,7 @@ export namespace Components {
          */
         "importFromFile": () => Promise<void>;
         /**
-          * Imports a workspace from a JSON string into a new workspace. Creates a new workspace with the imported data and automatically switches to it.
+          * Imports a workspace from a JSON string into a new workspace. Creates a new workspace with the imported data and automatically switches to it. Objects this version can't read are skipped with a warning.
           * @param json - A JSON string containing workspace data (from exportAsJson).
           * @throws Error if the JSON is invalid or the format version is incompatible.
          */
@@ -404,7 +404,7 @@ export namespace Components {
          */
         "isZoomingEnabled": boolean;
         /**
-          * Loads objects from a workspace JSON string into the current workspace. Unlike importFromJson, this does not create a new workspace - it adds objects to the existing one. Useful for initializing a workspace with pre-existing content after the editor is ready.
+          * Loads objects from a workspace JSON string into the current workspace. Unlike importFromJson, this does not create a new workspace - it adds objects to the existing one. Useful for initializing a workspace with pre-existing content after the editor is ready. Objects this version can't read are skipped with a warning.
           * @param json - A JSON string containing workspace data (from exportAsJson).
           * @returns The number of objects loaded.
           * @throws Error if the JSON is invalid or the format version is incompatible.

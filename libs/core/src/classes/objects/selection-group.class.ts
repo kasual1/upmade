@@ -5,6 +5,7 @@ import { UpmadeGroup } from './group.class';
 import { ThemeAwareColor } from '../../constants/color-palette.constants';
 import { UpmadeMathHelper } from '../../helpers/math.helper';
 import { UpmadeLine } from './line.class';
+import { UpmadeUnknownObject } from './unknown-object.class';
 
 /**
  * Configuration options for creating an UpmadeSelectionGroup instance.
@@ -734,11 +735,12 @@ export class UpmadeSelectionGroup extends UpmadeBaseObject<HTMLElement> {
    * Creates a deep copy of the selection group including copies of all contained objects.
    * Preserves z-index ordering by sorting children before copying.
    * Copies maintain their relative positions within the new selection group.
+   * Unknown objects can't be copied and are left out.
    * @returns A new UpmadeSelectionGroup with copies of all contained objects
    */
   override copy(): UpmadeBaseObject<HTMLElement> {
     const selectionGroup = UpmadeSelectionGroup.create(this._core);
-    const children = this.objects;
+    const children = this.objects.filter(object => !(object instanceof UpmadeUnknownObject));
 
     // Sort children by zIndex and copy them
     const sortedChildren = [...children].sort((a, b) => a.zIndex - b.zIndex);

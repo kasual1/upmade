@@ -2,6 +2,7 @@ import { UpmadeClipboardManager } from './clipboard.manager';
 import { UpmadeSelectionGroup } from '../objects/selection-group.class';
 import { UpmadeGroup } from '../objects/group.class';
 import { UpmadeLine } from '../objects/line.class';
+import { UpmadeUnknownObject } from '../objects/unknown-object.class';
 import { UpmadeReviver } from '../core/reviver.class';
 import { UpmadeImage } from '../objects/image.class';
 import imageCompression from 'browser-image-compression';
@@ -273,6 +274,25 @@ describe('UpmadeClipboardManager', () => {
 
       expect(revive).toHaveBeenCalledWith(expect.objectContaining({ id: 'x', __class__: className }));
       expect(mockCore.addObject).toHaveBeenCalledWith(revived);
+    });
+
+    it('leaves out objects that were copied in a later version, and groups of nothing else', async () => {
+      const shape = makeRevived({ id: 'shape' });
+      const revivedById: Record<string, any> = {
+        shape,
+        future: new UpmadeUnknownObject(),
+        group: makeRevived({ id: 'group', __class__: 'UpmadeGroup', childIds: ['future'] }),
+      };
+      jest.spyOn(UpmadeReviver.prototype, 'revive').mockImplementation((data: any) => revivedById[data.id]);
+      (UpmadeSelectionGroup.create as jest.Mock).mockReturnValue(makeSelectionGroup());
+      const future = { id: 'future', __class__: 'UpmadeFutureObject' };
+      const objects = [future, { id: 'group', __class__: 'UpmadeGroup', __children__: [future] }, { id: 'shape', __class__: 'UpmadeShape' }];
+
+      setClipboardText(`${PAYLOAD_PREFIX}${JSON.stringify({ version: 1, objects })}`);
+      await manager.paste(undefined, undefined);
+
+      expect(mockCore.addObject).toHaveBeenCalledTimes(1);
+      expect(mockCore.addObject).toHaveBeenCalledWith(shape);
     });
 
     it('drops anchors to external objects when pasting a line-only clipboard payload', async () => {

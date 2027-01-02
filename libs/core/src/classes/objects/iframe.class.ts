@@ -1,5 +1,4 @@
 import { UpmadeMathHelper } from '../../helpers/math.helper';
-import { UpmadeEmbeddedObject } from '../../interfaces/embedded-object.interface';
 import {
   UpmadeElementAwareObject,
   UpmadeObjectElementHighlight,
@@ -14,6 +13,7 @@ import {
 import { UpmadePoint } from '../../interfaces/point.interface';
 import { UpmadeCore } from '../core/core.class';
 import { UpmadeBaseObject } from './base-object.class';
+import { UpmadeFrameObject } from './frame-object.class';
 import { UpmadeIframeElementBridge, UpmadeIframeElementBridgeOwner } from './iframe-element-bridge.class';
 import { createIframeElementBridgeScript, IFRAME_ELEMENT_PICKING_CSS } from './iframe-element-bridge.script';
 import { LEGACY_CONTENT_CSS_VARIABLES, LEGACY_IFRAME_GLOBALS, LEGACY_IFRAME_STATE_EVENTS } from '../../migrations/legacy-brand';
@@ -128,12 +128,12 @@ const iframePointerBridgeStarts = new WeakMap<HTMLIFrameElement, UpmadeIframePoi
 const iframeElementBridges = new WeakMap<UpmadeIframeObject, UpmadeIframeElementBridge>();
 
 /**
- * Iframes that have loaded their first document. Kept per element, so the state is never serialized and stays with
- * the iframe when a synced update hands it to the object that replaces this one (see `adoptTransientStateFrom`).
+ * Iframes whose state was changed by the host while their document loaded, so the page may have missed it. They get
+ * it once the page is ready. Kept per element, so it stays with the iframe when another instance takes it over.
  */
-const loadedIframes = new WeakSet<HTMLIFrameElement>();
+const iframesWithMissedState = new WeakSet<HTMLIFrameElement>();
 
-export class UpmadeIframeObject extends UpmadeBaseObject<HTMLIFrameElement> implements UpmadeEmbeddedObject, UpmadeElementAwareObject {
+export class UpmadeIframeObject extends UpmadeFrameObject implements UpmadeElementAwareObject {
   override __class__: string = 'UpmadeIframeObject';
 
   content: UpmadeIframeContent = { html: '', css: '', script: '' };
@@ -142,10 +142,6 @@ export class UpmadeIframeObject extends UpmadeBaseObject<HTMLIFrameElement> impl
   sandbox: string[] = ['allow-scripts'];
   /** The content security policy of the iframe's document, if any. */
   contentSecurityPolicy?: string;
-  /** Corner radius: pixels, or any CSS `border-radius`, overriding the theme's. `undefined` uses the theme's. */
-  borderRadius?: number | string;
-  /** CSS `box-shadow` of this object, overriding the theme's. `undefined` uses the theme's, `'none'` removes it. */
-  boxShadow?: string;
 
   get html(): string { return this.content.html; }
   set html(value: string) { this.content = { ...this.content, html: value }; }
@@ -192,16 +188,19 @@ export class UpmadeIframeObject extends UpmadeBaseObject<HTMLIFrameElement> impl
     return object;
   }
 
-  get sandboxAttribute(): string {
+  override get sandboxAttribute(): string {
     return this.sandbox.join(' ');
   }
 
-  /**
-   * Whether the mounted iframe has loaded its first document. Until then the engine keeps the object invisible, so
-   * it fades in with its content instead of showing an empty frame first.
-   */
-  get isDocumentLoaded(): boolean {
-    return this.isMounted && loadedIframes.has(this.elementRef);
+  /** Everything the page is built from, apart from the state, which is sent to the page when it changes. */
+  protected override get documentKey(): string {
+    const { html, css, script } = this.content;
+    return JSON.stringify([html, css, script, this.contentSecurityPolicy, this.sandboxAttribute]);
+  }
+
+  /** A new mount starts with a new page: it is built with the current state, and `onMount` can rely on that. */
+  protected override get keepsDocumentOnRemount(): boolean {
+    return false;
   }
 
   override mount(iframe: HTMLIFrameElement): void {
@@ -209,30 +208,11 @@ export class UpmadeIframeObject extends UpmadeBaseObject<HTMLIFrameElement> impl
       return;
     }
 
-    if (this.isMounted) {
-      this.unmount();
-    }
-
-    this.elementRef = iframe;
-    this.isMounted = true;
-    iframe.title = this.title;
-    iframe.setAttribute('sandbox', this.sandboxAttribute);
-    iframe.style.pointerEvents = this.isInteractive ? 'auto' : 'none';
-
-    this.messageListener = event => this.handleMessage(event);
-    window.addEventListener('message', this.messageListener);
-    if (!loadedIframes.has(iframe)) {
-      // Listens only from here on, so the blank document a new iframe starts with doesn't count.
-      iframe.addEventListener('load', () => {
-        loadedIframes.add(iframe);
-        this._core?.rerender();
-      }, { once: true });
-    }
-    iframe.srcdoc = this.createSourceDocument();
+    super.mount(iframe);
     this.onMount(this.createLifecycleContext());
   }
 
-  unmount(): void {
+  override unmount(): void {
     if (!this.isMounted) {
       return;
     }
@@ -242,13 +222,7 @@ export class UpmadeIframeObject extends UpmadeBaseObject<HTMLIFrameElement> impl
       this.state = structuredClone(nextState);
     }
 
-    if (this.messageListener) {
-      window.removeEventListener('message', this.messageListener);
-      this.messageListener = null;
-    }
-
-    this.isMounted = false;
-    this._elementRef = null as unknown as HTMLIFrameElement;
+    super.unmount();
     iframeElementBridges.get(this)?.onUnmounted();
   }
 
@@ -265,20 +239,13 @@ export class UpmadeIframeObject extends UpmadeBaseObject<HTMLIFrameElement> impl
 
   setState(state: Record<string, unknown>): void {
     this.state = structuredClone(state);
-    this.elementRef?.contentWindow?.postMessage({ type: IFRAME_PARENT_STATE_MESSAGE, state: this.state }, '*');
+    this.sendState();
     this.persistUpdate();
   }
 
-  setIsInteractive(isInteractive: boolean): void {
+  override setIsInteractive(isInteractive: boolean): void {
     const changed = this.isInteractive !== isInteractive;
-    this.isInteractive = isInteractive;
-
-    if (this.isMounted && this.elementRef) {
-      this.elementRef.style.pointerEvents = isInteractive ? 'auto' : 'none';
-      if (!isInteractive) {
-        this.elementRef.blur();
-      }
-    }
+    super.setIsInteractive(isInteractive);
 
     if (changed) {
       iframeElementBridges.get(this)?.onInteractivityChange();
@@ -371,14 +338,6 @@ export class UpmadeIframeObject extends UpmadeBaseObject<HTMLIFrameElement> impl
     elementBridge.attach(this.createElementBridgeOwner());
   }
 
-  hasFocusedInputElement(): boolean {
-    return this.isInteractive && this.isMounted && document.activeElement === this.elementRef;
-  }
-
-  getEmbeddedContentRoots(): HTMLElement[] {
-    return this.isMounted && this.elementRef instanceof HTMLElement && this.elementRef.tagName === 'IFRAME' ? [this.elementRef] : [];
-  }
-
   protected onMount(_context: UpmadeIframeObjectLifecycleContext): void {}
 
   protected onSerialize(context: UpmadeIframeObjectLifecycleContext): Record<string, unknown> {
@@ -418,8 +377,6 @@ export class UpmadeIframeObject extends UpmadeBaseObject<HTMLIFrameElement> impl
     this.title = typeof object.title === 'string' ? object.title : 'Embedded content';
     this.sandbox = this.normalizeSandbox(Array.isArray(object.sandbox) ? object.sandbox.filter((token): token is string => typeof token === 'string') : undefined);
     this.contentSecurityPolicy = typeof object.contentSecurityPolicy === 'string' && object.contentSecurityPolicy ? object.contentSecurityPolicy : undefined;
-    this.borderRadius = (typeof object.borderRadius === 'number' || typeof object.borderRadius === 'string') ? object.borderRadius : undefined;
-    this.boxShadow = typeof object.boxShadow === 'string' ? object.boxShadow : undefined;
     this.messageListener = null;
     return this as unknown as T;
   }
@@ -429,11 +386,7 @@ export class UpmadeIframeObject extends UpmadeBaseObject<HTMLIFrameElement> impl
     copiedObject.content = { ...this.content };
     copiedObject.state = structuredClone(this.state);
     copiedObject.sandbox = [...this.sandbox];
-    copiedObject.contentSecurityPolicy = this.contentSecurityPolicy;
-    copiedObject.borderRadius = this.borderRadius;
-    copiedObject.boxShadow = this.boxShadow;
     copiedObject.messageListener = null;
-    copiedObject._elementRef = null as unknown as HTMLIFrameElement;
     return copiedObject;
   }
 
@@ -442,12 +395,7 @@ export class UpmadeIframeObject extends UpmadeBaseObject<HTMLIFrameElement> impl
     clonedObject.content = { ...this.content };
     clonedObject.state = structuredClone(this.state);
     clonedObject.sandbox = [...this.sandbox];
-    clonedObject.contentSecurityPolicy = this.contentSecurityPolicy;
-    clonedObject.borderRadius = this.borderRadius;
-    clonedObject.boxShadow = this.boxShadow;
     clonedObject.messageListener = null;
-    clonedObject.isMounted = false;
-    clonedObject._elementRef = null as unknown as HTMLIFrameElement;
     return clonedObject;
   }
 
@@ -456,50 +404,36 @@ export class UpmadeIframeObject extends UpmadeBaseObject<HTMLIFrameElement> impl
       return;
     }
 
-    this.isInteractive = previous.isInteractive;
-    this.isSelected = previous.isSelected;
-    this.isHovered = previous.isHovered;
-
     this.adoptElementStateFrom(previous);
+    super.adoptTransientStateFrom(previous);
 
-    if (!previous.isMounted || !(previous.elementRef instanceof HTMLElement) || previous.elementRef.tagName !== 'IFRAME') {
-      return;
-    }
-
-    if (previous.messageListener) {
-      window.removeEventListener('message', previous.messageListener);
-    }
-
-    this._elementRef = previous.elementRef as HTMLIFrameElement;
-    this.isMounted = true;
-    this.messageListener = event => this.handleMessage(event);
-    window.addEventListener('message', this.messageListener);
-    this.elementRef.style.pointerEvents = this.isInteractive ? 'auto' : 'none';
-
-    previous.messageListener = null;
-    previous.isMounted = false;
-    previous._elementRef = null as unknown as HTMLIFrameElement;
-
-    // The page was built from the previous instance, and an iframe stays mounted while it is outside the viewport, so
-    // a synced update (e.g. by a collaborator, or undo) must reach the page: other content, sandbox or policy load it
-    // again, another state is sent to it.
-    if (this.hasOtherDocumentThan(previous)) {
-      this.elementRef.setAttribute('sandbox', this.sandboxAttribute);
-      this.refreshDocument();
-    } else if (JSON.stringify(this.state) !== JSON.stringify(previous.state)) {
-      this.elementRef.contentWindow?.postMessage({ type: IFRAME_PARENT_STATE_MESSAGE, state: this.state }, '*');
+    // A page that was kept still has the previous state; one that was loaded again was built with the new one.
+    if (this.isMounted && JSON.stringify(this.state) !== JSON.stringify(previous.state) && this.documentKey === previous.documentKey) {
+      this.sendState();
     }
   }
 
-  /** Whether this object's page would be built differently from that of `other`, apart from its state. */
-  private hasOtherDocumentThan(other: UpmadeIframeObject): boolean {
-    return (
-      this.content.html !== other.content.html ||
-      this.content.css !== other.content.css ||
-      this.content.script !== other.content.script ||
-      this.contentSecurityPolicy !== other.contentSecurityPolicy ||
-      this.sandboxAttribute !== other.sandboxAttribute
-    );
+  protected override onIframeAttached(): void {
+    this.messageListener = event => this.handleMessage(event);
+    window.addEventListener('message', this.messageListener);
+  }
+
+  protected override onIframeDetached(): void {
+    if (this.messageListener) {
+      window.removeEventListener('message', this.messageListener);
+      this.messageListener = null;
+    }
+  }
+
+  /** Sends the state to the page. A page that is still loading may not listen yet, so it gets the state again once it is ready. */
+  private sendState(): void {
+    if (!this.elementRef) {
+      return;
+    }
+    this.elementRef.contentWindow?.postMessage({ type: IFRAME_PARENT_STATE_MESSAGE, state: this.state }, '*');
+    if (!this.elementBridge.isReady) {
+      iframesWithMissedState.add(this.elementRef);
+    }
   }
 
   private get elementBridge(): UpmadeIframeElementBridge {
@@ -539,10 +473,12 @@ export class UpmadeIframeObject extends UpmadeBaseObject<HTMLIFrameElement> impl
     return [...new Set(normalized.length > 0 ? normalized : ['allow-scripts'])];
   }
 
-  private createSourceDocument(): string {
+  protected override buildDocument(): string {
     const content = this.content;
     const state = JSON.stringify(this.state).replace(/</g, '\\u003c');
     const css = content.css.replace(/<\/style/gi, '<\\/style');
+    // The page's script also ends with `//-->`: if it contains `<!--` and then `<script`, e.g. in strings, the browser
+    // would otherwise not recognize its closing tag.
     const script = content.script.replace(/<\/script/gi, '<\\/script');
     const computedStyle = this.isMounted ? getComputedStyle(this.elementRef) : null;
     const defaultCursor = computedStyle?.getPropertyValue('--upmade-global-default-cursor').trim() || 'auto';
@@ -640,6 +576,7 @@ export class UpmadeIframeObject extends UpmadeBaseObject<HTMLIFrameElement> impl
         }, '*');
       });
       ${script}
+    //-->
     <\/script>
   </body>
 </html>`;
@@ -652,6 +589,9 @@ export class UpmadeIframeObject extends UpmadeBaseObject<HTMLIFrameElement> impl
 
     const message = event.data as { type?: unknown; state?: unknown };
     if (this.elementBridge.handleMessage(event.data as Record<string, unknown>)) {
+      if (this.elementBridge.isReady && iframesWithMissedState.delete(this.elementRef)) {
+        this.sendState();
+      }
       return;
     }
 
@@ -669,6 +609,11 @@ export class UpmadeIframeObject extends UpmadeBaseObject<HTMLIFrameElement> impl
       return;
     }
 
+    // Written without knowing the host's newer state, which the page is about to get.
+    if (iframesWithMissedState.has(this.elementRef)) {
+      return;
+    }
+
     this.state = structuredClone(message.state as Record<string, unknown>);
     this.persistUpdate();
   }
@@ -678,14 +623,12 @@ export class UpmadeIframeObject extends UpmadeBaseObject<HTMLIFrameElement> impl
       return;
     }
 
-    const iframeRect = this.elementRef.getBoundingClientRect();
+    const point = this.pageToClientPoint(message);
     if (message.eventType === 'pointerdown') {
-      const scaleX = this.elementRef.offsetWidth > 0 ? iframeRect.width / this.elementRef.offsetWidth : 1;
-      const scaleY = this.elementRef.offsetHeight > 0 ? iframeRect.height / this.elementRef.offsetHeight : 1;
       iframePointerBridgeStarts.set(this.elementRef, {
         pointerId: message.pointerId,
-        clientX: iframeRect.left + message.clientX * scaleX,
-        clientY: iframeRect.top + message.clientY * scaleY,
+        clientX: point.x,
+        clientY: point.y,
         screenX: message.screenX,
         screenY: message.screenY,
       });
@@ -693,8 +636,8 @@ export class UpmadeIframeObject extends UpmadeBaseObject<HTMLIFrameElement> impl
 
     const bridgeStart = iframePointerBridgeStarts.get(this.elementRef);
     const hasBridgeStart = bridgeStart?.pointerId === message.pointerId;
-    const clientX = hasBridgeStart ? bridgeStart.clientX + message.screenX - bridgeStart.screenX : iframeRect.left + message.clientX;
-    const clientY = hasBridgeStart ? bridgeStart.clientY + message.screenY - bridgeStart.screenY : iframeRect.top + message.clientY;
+    const clientX = hasBridgeStart ? bridgeStart.clientX + message.screenX - bridgeStart.screenX : point.x;
+    const clientY = hasBridgeStart ? bridgeStart.clientY + message.screenY - bridgeStart.screenY : point.y;
 
     this.elementRef.dispatchEvent(new PointerEvent(message.eventType, {
       bubbles: true,
@@ -724,7 +667,7 @@ export class UpmadeIframeObject extends UpmadeBaseObject<HTMLIFrameElement> impl
       return;
     }
 
-    const iframeRect = this.elementRef.getBoundingClientRect();
+    const point = this.pageToClientPoint(message);
 
     // Dispatched as a MouseEvent (not PointerEvent) to mirror how browsers
     // natively raise 'contextmenu' for both mouse right-click and touch long-press.
@@ -732,8 +675,8 @@ export class UpmadeIframeObject extends UpmadeBaseObject<HTMLIFrameElement> impl
       bubbles: true,
       composed: true,
       cancelable: true,
-      clientX: iframeRect.left + message.clientX,
-      clientY: iframeRect.top + message.clientY,
+      clientX: point.x,
+      clientY: point.y,
       button: message.button,
       shiftKey: message.shiftKey,
       ctrlKey: message.ctrlKey,
@@ -742,9 +685,23 @@ export class UpmadeIframeObject extends UpmadeBaseObject<HTMLIFrameElement> impl
     }));
   }
 
+  /** Converts a point inside the page to the client coordinates of the host, where the iframe is drawn at the canvas's zoom. */
+  private pageToClientPoint(point: { clientX: number; clientY: number }): UpmadePoint {
+    const iframe = this.elementRef;
+    const rect = iframe.getBoundingClientRect();
+    const scaleX = iframe.offsetWidth > 0 ? rect.width / iframe.offsetWidth : 1;
+    const scaleY = iframe.offsetHeight > 0 ? rect.height / iframe.offsetHeight : 1;
+    return { x: rect.left + point.clientX * scaleX, y: rect.top + point.clientY * scaleY };
+  }
+
+  protected override loadDocument(): void {
+    super.loadDocument();
+    iframesWithMissedState.delete(this.elementRef);
+  }
+
   private refreshDocument(): void {
     if (this.isMounted && this.elementRef) {
-      this.elementRef.srcdoc = this.createSourceDocument();
+      this.loadDocument();
     }
   }
 

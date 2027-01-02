@@ -7,6 +7,7 @@ import { UpmadeSelectionBox } from '../objects/selection-box.class';
 import { UpmadeSelectionGroup } from '../objects/selection-group.class';
 import { UpmadeGroup } from '../objects/group.class';
 import { UpmadeLine } from '../objects/line.class';
+import { UpmadeUnknownObject } from '../objects/unknown-object.class';
 import { UpmadeToolRegistry } from '../registries/tool.registry';
 import { UpmadeStore } from './store.class';
 import { UpmadeWorkspace } from './workspace.class';
@@ -1292,8 +1293,9 @@ export class UpmadeCore {
   /**
    * Deletes all objects in the current selection group.
    * Removes the selection group and emits viewport change event.
+   * @param options.keepUnknownObjects - Leaves unknown objects in place, together with the groups they are in
    */
-  delete() {
+  delete(options: { keepUnknownObjects?: boolean } = {}) {
     const selectionGroup = this._store.selectionGroup;
     if (!selectionGroup) {
       return;
@@ -1304,7 +1306,7 @@ export class UpmadeCore {
     this._store.objects.stopUndoCapturing();
 
     this._store.objects.transaction(() => {
-      selectionGroup.objects.forEach(obj => this.removeObject(obj));
+      selectionGroup.objects.forEach(obj => (options.keepUnknownObjects ? this.removeExceptUnknown(obj) : this.removeObject(obj)));
       this.removeSelectionGroup();
     });
 
@@ -1313,6 +1315,28 @@ export class UpmadeCore {
 
     this.engine.emitObjectsInViewportChange();
     this.rerender();
+  }
+
+  /**
+   * Removes an object unless it is unknown. A group that contains unknown objects stays, with only those in it.
+   * @returns Whether the object was removed
+   */
+  private removeExceptUnknown(object: UpmadeBaseObject<any>): boolean {
+    if (object instanceof UpmadeUnknownObject) {
+      return false;
+    }
+
+    if (object instanceof UpmadeGroup) {
+      const children = [...object.children];
+      const removedChildren = children.filter(child => this.removeExceptUnknown(child));
+      if (removedChildren.length < children.length) {
+        this.replaceChildIds(object, removedChildren.map(child => child.id), []);
+        return false;
+      }
+    }
+
+    this.removeObject(object);
+    return true;
   }
 
   /**

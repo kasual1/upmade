@@ -445,6 +445,7 @@ Type: `Promise<void>`
 
 Exports the current workspace and all its objects as a JSON string.
 The exported data includes workspace metadata (id, name, viewport) and all canvas objects.
+Unknown objects are exported as they are stored. A warning names them, as the export may lack some of their data.
 
 #### Returns
 
@@ -812,6 +813,7 @@ A promise that resolves when the import is complete or rejects on error/cancel.
 
 Imports a workspace from a JSON string into a new workspace.
 Creates a new workspace with the imported data and automatically switches to it.
+Objects this version can't read are skipped with a warning.
 
 #### Parameters
 
@@ -830,6 +832,7 @@ Type: `Promise<void>`
 Loads objects from a workspace JSON string into the current workspace.
 Unlike importFromJson, this does not create a new workspace - it adds objects to the existing one.
 Useful for initializing a workspace with pre-existing content after the editor is ready.
+Objects this version can't read are skipped with a warning.
 
 #### Parameters
 

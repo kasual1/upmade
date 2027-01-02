@@ -18,6 +18,16 @@ export class ObjectHelper {
     return Object?.keys(obj).length === 0 && obj?.constructor === Object;
   }
 
+  /** Whether a value is an object like those JSON holds: not an array and not an instance of a class. */
+  static isPlainObject(value: unknown): value is Record<string, unknown> {
+    if (!value || typeof value !== 'object' || Array.isArray(value)) {
+      return false;
+    }
+    // The prototype of a plain object is the last in its chain. Compared this way, objects of other realms count too.
+    const prototype = Object.getPrototypeOf(value);
+    return prototype === null || Object.getPrototypeOf(prototype) === null;
+  }
+
   static isClass<T>(object: unknown, className: string): object is T {
     return !!object && (object as { __class__?: string }).__class__ === className;
   }

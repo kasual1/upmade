@@ -6,7 +6,7 @@ import { UpmadeText } from '../classes/objects/text.class';
 import { UpmadeImage } from '../classes/objects/image.class';
 import { UpmadeGroup } from '../classes/objects/group.class';
 import { UpmadeDynamicObject } from '../classes/objects/dynamic-object.class';
-import { UpmadeIframeObject } from '../classes/objects/iframe.class';
+import { UpmadeFrameObject } from '../classes/objects/frame-object.class';
 import { UpmadeColorHelper } from './color.helper';
 import { ThemeName } from '../interfaces/theme.interface';
 import { UpmadeBoundingBox } from '../interfaces/bounding-box.interface';
@@ -331,8 +331,8 @@ export class UpmadeSvgExportHelper {
     if (object instanceof UpmadeDynamicObject) {
       return this.dynamicObjectToSvg(object, rasterSafeForCanvas);
     }
-    if (object instanceof UpmadeIframeObject) {
-      return this.iframeObjectToSvg(object);
+    if (object instanceof UpmadeFrameObject) {
+      return this.frameObjectToSvg(object);
     }
     if (object instanceof UpmadeGroup) {
       return this.groupToSvg(object, theme, imageDataUrls, rasterSafeForCanvas);
@@ -575,7 +575,7 @@ export class UpmadeSvgExportHelper {
     </g>`;
   }
 
-  private static iframeObjectToSvg(object: UpmadeIframeObject): string {
+  private static frameObjectToSvg(object: UpmadeFrameObject): string {
     const transform = this.buildTransform(object);
     const opacity = object.opacity !== 1 ? ` opacity="${object.opacity}"` : '';
     const scale = this.getObjectScale(object);

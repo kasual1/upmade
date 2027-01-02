@@ -1,7 +1,7 @@
 import type { UpmadeAgenticResizeObjectAction } from '../../interfaces/agentic-action.interface';
 import { UpmadeGroup } from '../objects/group.class';
 import type { UpmadeAgenticActionExecutor } from '../../types/agentic-action.types';
-import { collectWithDescendants } from '../../helpers/agentic-conflict.helper';
+import { collectUnknownObjects, collectWithDescendants } from '../../helpers/agentic-conflict.helper';
 import { prepareTopLevelTargets } from './select.executor';
 import { AGENTIC_RESIZE_HANDLES, assertObjectId } from '../../helpers/agentic-validation.helper';
 import { computeAnchoredResize, createTransientSelectionGroup, fixedCorner } from '../../helpers/agentic-transform.helper';
@@ -39,6 +39,10 @@ export const resizeObjectExecutor: UpmadeAgenticActionExecutor<UpmadeAgenticResi
     const object = run.map!.findById(action.objectId)!;
     if (!run.core.objectConfigManager.isResizable(object)) {
       return { reason: 'not-allowed', objectIds: [action.objectId] };
+    }
+    const unknownIds = collectUnknownObjects(run.map!, [action.objectId]);
+    if (unknownIds.length > 0) {
+      return { reason: 'not-allowed', objectIds: unknownIds };
     }
     return { ...preparation, includeAnchoredLines: true };
   },

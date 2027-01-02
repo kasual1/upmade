@@ -275,7 +275,8 @@ export interface UpmadeObserveOptions {
 /** One object of a canvas snapshot. Coordinates are world units; boxes are unrotated. */
 export interface UpmadeCanvasObject {
   id: string;
-  type: 'shape' | 'text' | 'path' | 'line' | 'image' | 'iframe' | 'group' | 'custom' | 'object';
+  /** `'unknown'`: this version can't read the object. It can only be moved, grouped, ordered and deleted. */
+  type: 'shape' | 'text' | 'path' | 'line' | 'image' | 'iframe' | 'group' | 'custom' | 'unknown' | 'object';
   shapeType?: string;
   name?: string;
   x: number;

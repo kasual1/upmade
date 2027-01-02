@@ -90,6 +90,23 @@ Objects must not render their own loading content or override `setLoading()` —
 
 Objects receive a DOM element ref via `mount(el)` for direct DOM access when needed.
 
+## Objects With an Iframe
+
+Objects that show a page in an iframe extend `UpmadeFrameObject` (`frame-object.class.ts`, abstract), as `UpmadeIframeObject` does. The base mounts the iframe, loads and reveals the page, switches pointer events with `setIsInteractive()`, and hands the iframe to the instance that replaces the object. Subclasses define:
+
+| Member | Purpose |
+|--------|---------|
+| `title` | The iframe's `title` |
+| `sandboxAttribute` | The iframe's `sandbox`, `allow-scripts` by default |
+| `buildDocument()` | The HTML of the page |
+| `documentKey` | Identifies the page, including its sandbox. A replaced instance loads the page again only if its key differs |
+| `keepsDocumentOnRemount` | Whether mounting again on an iframe that still shows the page keeps it (default), or loads it again as `UpmadeIframeObject` does |
+| `onIframeAttached()` / `onIframeDetached()` | Connect to the page and disconnect from it. Called on mount and unmount, and when one instance replaces another |
+
+- The engine renders every `UpmadeFrameObject` in its iframe layer. Check for the base class when the code is about iframes in general, and for the subclass when it is about its own content.
+- Runtime state must not be a field of the object, or `serialize()` tries to clone it. Keep it in a `WeakMap` by iframe or object.
+- `UpmadeFrameObject` is an engine internal: exported from `@upmade/core`, but not from the framework wrappers.
+
 ## Theme-Aware Colors
 
 Use `ThemeAwareColor` for colors that change with the theme:

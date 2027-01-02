@@ -32,7 +32,8 @@ import {
   ABSOLUTE_SCALE_MAX,
   ABSOLUTE_SCALE_MIN,
   UpmadeDynamicObject,
-  UpmadeIframeObject,
+  UpmadeFrameObject,
+  UpmadeUnknownObject,
   UpmadeWorkspace,
   WORKSPACE_EXPORT_VERSION,
   UpmadeReviver,
@@ -1952,6 +1953,7 @@ export class UpmadeEngine implements UpmadeEngineHost {
   /**
    * Exports the current workspace and all its objects as a JSON string.
    * The exported data includes workspace metadata (id, name, viewport) and all canvas objects.
+   * Unknown objects are exported as they are stored. A warning names them, as the export may lack some of their data.
    * @returns A JSON string representing the complete workspace state.
    */
   @Method()
@@ -1962,6 +1964,14 @@ export class UpmadeEngine implements UpmadeEngineHost {
     }
 
     await this.core.initializeAssetStorage();
+
+    const unknownObjects = this.core.store.allNonSelectionObjects.filter(object => object instanceof UpmadeUnknownObject);
+    if (unknownObjects.length > 0) {
+      console.warn(
+        `[Upmade] The export contains ${unknownObjects.length} object(s) this version can't read. Data they store elsewhere is missing, and they are skipped when the export is imported:`,
+        unknownObjects.map(object => object.id),
+      );
+    }
 
     const serialized = workspace.serialize({ includeObjects: true }) as WorkspaceJsonExportPayload;
     const exportMode = this.getWorkspaceExportMode();
@@ -1987,6 +1997,7 @@ export class UpmadeEngine implements UpmadeEngineHost {
   /**
    * Imports a workspace from a JSON string into a new workspace.
    * Creates a new workspace with the imported data and automatically switches to it.
+   * Objects this version can't read are skipped with a warning.
    * @param json - A JSON string containing workspace data (from exportAsJson).
    * @throws Error if the JSON is invalid or the format version is incompatible.
    */
@@ -2029,15 +2040,7 @@ export class UpmadeEngine implements UpmadeEngineHost {
 
     // Revive and add objects to the new workspace
     if (data.objects && Array.isArray(data.objects)) {
-      const reviver = new UpmadeReviver(this.core);
-      for (const objData of data.objects) {
-        const revivedObj = reviver.revive<UpmadeBaseObject>(objData);
-        if (revivedObj) {
-          // Update workspaceId to the new workspace's ID
-          revivedObj.workspaceId = newWorkspaceId;
-          this.core.addObject(revivedObj);
-        }
-      }
+      this.insertImportedObjects(data.objects, newWorkspaceId);
     }
 
     // Rerender to apply changes
@@ -2051,6 +2054,7 @@ export class UpmadeEngine implements UpmadeEngineHost {
    * Loads objects from a workspace JSON string into the current workspace.
    * Unlike importFromJson, this does not create a new workspace - it adds objects to the existing one.
    * Useful for initializing a workspace with pre-existing content after the editor is ready.
+   * Objects this version can't read are skipped with a warning.
    * @param json - A JSON string containing workspace data (from exportAsJson).
    * @returns The number of objects loaded.
    * @throws Error if the JSON is invalid or the format version is incompatible.
@@ -2082,21 +2086,10 @@ export class UpmadeEngine implements UpmadeEngineHost {
 
     // Revive and add objects to the current workspace
     if (data.objects && Array.isArray(data.objects)) {
-      const reviver = new UpmadeReviver(this.core);
       const objectsMap = this.core.store.objects;
 
       const insertRevivedObjects = () => {
-        for (const objData of data.objects!) {
-          const revivedObj = reviver.revive<UpmadeBaseObject>(objData);
-          if (!revivedObj) {
-            continue;
-          }
-
-          // Update workspaceId to the current workspace's ID
-          revivedObj.workspaceId = currentWorkspaceId;
-          this.core.addObject(revivedObj);
-          loadedCount++;
-        }
+        loadedCount = this.insertImportedObjects(data.objects!, currentWorkspaceId);
       };
 
       if (objectsMap) {
@@ -2112,6 +2105,80 @@ export class UpmadeEngine implements UpmadeEngineHost {
     this.core.rerender();
 
     return loadedCount;
+  }
+
+  /**
+   * Adds the objects of an export to the active workspace. Those this version can't read are skipped, also as members
+   * of groups, because the export may lack some of their data.
+   * @returns The number of objects added
+   */
+  private insertImportedObjects(serializedObjects: unknown[], workspaceId: string): number {
+    const reviver = new UpmadeReviver(this.core);
+    const revivedObjects: UpmadeBaseObject<any>[] = [];
+    const skippedIds = new Set<unknown>();
+    for (const serialized of serializedObjects) {
+      const object = this.reviveImportedObject(reviver, serialized);
+      if (object) {
+        revivedObjects.push(object);
+      } else {
+        skippedIds.add((serialized as { id?: unknown } | null)?.id);
+      }
+    }
+
+    let changedGroups: UpmadeGroup[] = [];
+    const skippedCount = serializedObjects.length - revivedObjects.length;
+    if (skippedCount > 0) {
+      console.warn(`[Upmade] Skipped ${skippedCount} object(s) of the import that this version can't read:`, [...skippedIds]);
+      changedGroups = this.removeFromGroups(revivedObjects, skippedIds);
+    }
+
+    const objects = revivedObjects.filter(object => !skippedIds.has(object.id));
+    for (const object of objects) {
+      object.workspaceId = workspaceId;
+      this.core.addObject(object);
+    }
+    for (const group of changedGroups) {
+      group.finalize();
+      this.core.store.objects.update(group);
+    }
+    return objects.length;
+  }
+
+  /**
+   * Removes skipped objects from the groups of an import. Adds groups that are empty then to `skippedIds`.
+   * @returns The other groups whose content changed, at any depth
+   */
+  private removeFromGroups(objects: UpmadeBaseObject<any>[], skippedIds: Set<unknown>): UpmadeGroup[] {
+    const groups = new Map(objects.filter((object): object is UpmadeGroup => object instanceof UpmadeGroup).map(group => [group.id, group]));
+    const visitedIds = new Set<string>();
+    const changedIds = new Set<string>();
+    const visit = (group: UpmadeGroup): void => {
+      if (visitedIds.has(group.id)) {
+        return;
+      }
+      visitedIds.add(group.id);
+      group.childIds.forEach(id => groups.has(id) && visit(groups.get(id)!));
+      if (group.childIds.some(id => skippedIds.has(id) || changedIds.has(id))) {
+        group.childIds = group.childIds.filter(id => !skippedIds.has(id));
+        (group.childIds.length > 0 ? changedIds : skippedIds).add(group.id);
+      }
+    };
+    groups.forEach(visit);
+    return [...changedIds].map(id => groups.get(id)!);
+  }
+
+  /** Revives an object of an export, or returns `null` if this version can't read it. */
+  private reviveImportedObject(reviver: UpmadeReviver, serialized: unknown): UpmadeBaseObject<any> | null {
+    if (!ObjectHelper.isPlainObject(serialized) || typeof serialized.__class__ !== 'string') {
+      return null;
+    }
+    try {
+      const object = reviver.revive<UpmadeBaseObject<any>>(serialized);
+      return object instanceof UpmadeUnknownObject ? null : object;
+    } catch (error) {
+      console.error('[Upmade] An object of the import could not be read:', error);
+      return null;
+    }
   }
 
   private getWorkspaceExportMode(): WorkspaceExportMode {
@@ -2719,7 +2786,7 @@ export class UpmadeEngine implements UpmadeEngineHost {
   /** The id of the iframe object in each slot of the iframe layer, `null` for a free slot, see `renderObjects`. */
   private _iframeSlots: (string | null)[] = [];
   /** The iframe objects of the workspace, kept until an object is added, removed or replaced, see `getIframeObjects`. */
-  private _iframeObjectsCache: { objects: unknown; revision: number; iframeObjects: UpmadeIframeObject[] } | null = null;
+  private _iframeObjectsCache: { objects: unknown; revision: number; iframeObjects: UpmadeFrameObject[] } | null = null;
   /**
    * The embedded objects of each object map, kept until an object is added, removed or replaced, see
    * `hasSelectedEmbeddedObject`. Weak, so the map of a workspace that was left is not kept with its objects.
@@ -3599,7 +3666,7 @@ export class UpmadeEngine implements UpmadeEngineHost {
 
   /** Classes of an object's container: card objects and images get a modifier that resolves their theme radius. */
   private getObjectContainerClass(object: UpmadeBaseObject<any>): string {
-    if (object instanceof UpmadeIframeObject) {
+    if (object instanceof UpmadeFrameObject) {
       return 'object object--iframe';
     }
     if (object instanceof UpmadeDynamicObject) {
@@ -3612,21 +3679,21 @@ export class UpmadeEngine implements UpmadeEngineHost {
   }
 
   /**
-   * Every iframe object of the workspace, in store order, and any other in the viewport. The workspace is only searched
-   * when an object was added, removed or replaced since the last search (see `UpmadeObjectMap.revision`), not while
-   * the viewport moves.
+   * Every iframe object (`UpmadeFrameObject`) of the workspace, in store order, and any other in the viewport. The
+   * workspace is only searched when an object was added, removed or replaced since the last search (see
+   * `UpmadeObjectMap.revision`), not while the viewport moves.
    */
-  private getIframeObjects(visibleObjects: UpmadeBaseObject<any>[]): UpmadeIframeObject[] {
+  private getIframeObjects(visibleObjects: UpmadeBaseObject<any>[]): UpmadeFrameObject[] {
     const objects = this.core.store.objects;
     const cache = this._iframeObjectsCache;
     const iframeObjects =
       cache && cache.objects === objects && cache.revision === objects.revision
         ? cache.iframeObjects
-        : (objects.filter(object => object instanceof UpmadeIframeObject) as UpmadeIframeObject[]);
+        : (objects.filter(object => object instanceof UpmadeFrameObject) as UpmadeFrameObject[]);
     this._iframeObjectsCache = { objects, revision: objects.revision, iframeObjects };
 
     const ids = new Set(iframeObjects.map(object => object.id));
-    const others = visibleObjects.filter((object): object is UpmadeIframeObject => object instanceof UpmadeIframeObject && !ids.has(object.id));
+    const others = visibleObjects.filter((object): object is UpmadeFrameObject => object instanceof UpmadeFrameObject && !ids.has(object.id));
     return others.length > 0 ? [...iframeObjects, ...others] : iframeObjects;
   }
 
@@ -3662,7 +3729,7 @@ export class UpmadeEngine implements UpmadeEngineHost {
    * Iframes outside the viewport are inert, so they can't take focus or be found in the page, which would scroll the
    * canvas to them. Inert doesn't take focus from an iframe that has it; `componentDidRender` does.
    */
-  private renderObjects(visibleObjects: UpmadeBaseObject<any>[], iframeObjects: UpmadeIframeObject[], renderObject: (object: UpmadeBaseObject<any>) => unknown) {
+  private renderObjects(visibleObjects: UpmadeBaseObject<any>[], iframeObjects: UpmadeFrameObject[], renderObject: (object: UpmadeBaseObject<any>) => unknown) {
     const visibleIds = new Set(visibleObjects.map(object => object.id));
     return [
       <div key="upmade-iframe-layer" class="upmade-iframe-layer">
@@ -3672,7 +3739,7 @@ export class UpmadeEngine implements UpmadeEngineHost {
           </div>
         ))}
       </div>,
-      ...visibleObjects.filter(object => !(object instanceof UpmadeIframeObject)).map(renderObject),
+      ...visibleObjects.filter(object => !(object instanceof UpmadeFrameObject)).map(renderObject),
     ];
   }
 
@@ -3680,7 +3747,7 @@ export class UpmadeEngine implements UpmadeEngineHost {
    * The iframe object in each slot of the iframe layer, `null` in a free slot (see `renderObjects`). An iframe object
    * keeps its slot until it is removed; a new one takes the first free slot.
    */
-  private assignIframeSlots(iframeObjects: UpmadeIframeObject[]): (UpmadeIframeObject | null)[] {
+  private assignIframeSlots(iframeObjects: UpmadeFrameObject[]): (UpmadeFrameObject | null)[] {
     const objectsById = new Map(iframeObjects.map(object => [object.id, object]));
     const slots = this._iframeSlots.map(id => (id !== null && objectsById.has(id) ? id : null));
     const slotted = new Set(slots);
@@ -3718,7 +3785,7 @@ export class UpmadeEngine implements UpmadeEngineHost {
    * (it is invisible until then) or while it shows its loading placeholder; other objects at once.
    */
   private isReadyToAppear(object: UpmadeBaseObject<any>): boolean {
-    if (object instanceof UpmadeIframeObject) {
+    if (object instanceof UpmadeFrameObject) {
       return object.isLoading || object.isDocumentLoaded;
     }
     if (object instanceof UpmadeGroup && !object.isLoading) {
@@ -3758,7 +3825,7 @@ export class UpmadeEngine implements UpmadeEngineHost {
    * theme's.
    */
   private getOwnBorderRadiusStyle(object: UpmadeBaseObject<any>): Record<string, string> {
-    if (!(object instanceof UpmadeIframeObject) && !(object instanceof UpmadeDynamicObject) && !(object instanceof UpmadeImage)) {
+    if (!(object instanceof UpmadeFrameObject) && !(object instanceof UpmadeDynamicObject) && !(object instanceof UpmadeImage)) {
       return {};
     }
     const radius = object.borderRadius;
@@ -4282,7 +4349,7 @@ export class UpmadeEngine implements UpmadeEngineHost {
                   ></div>
                 )}
 
-                {object instanceof UpmadeIframeObject && (
+                {object instanceof UpmadeFrameObject && (
                   <div
                     // Invisible until the iframe has loaded its first document, then it fades in with its content
                     // instead of showing an empty frame first.
@@ -4469,6 +4536,27 @@ export class UpmadeEngine implements UpmadeEngineHost {
                       </div>
                     );
                   })()}
+
+                {object instanceof UpmadeUnknownObject && (
+                  <div
+                    ref={el => el && object.mount(el)}
+                    class="upmade-unknown-object"
+                    style={{
+                      position: 'absolute',
+                      left: '0',
+                      top: '0',
+                      width: object.totalWidth + 'px',
+                      height: object.totalHeight + 'px',
+                      transform: object.rotationDegrees !== 0 ? `rotate(${object.rotationDegrees}deg)` : undefined,
+                      transformOrigin: object.rotationDegrees !== 0 ? `${object.totalWidth / 2}px ${object.totalHeight / 2}px` : undefined,
+                      opacity: effectiveOpacityString,
+                      pointerEvents: object.markedForRemoval ? 'none' : 'auto',
+                    }}
+                  >
+                    <upmade-icon name="info" size={24}></upmade-icon>
+                    <span>{this.core.localizationManager.translate('unknownObject.message')}</span>
+                  </div>
+                )}
 
                 {object.isLoading && !(object instanceof UpmadeSelectionGroup) && !(object instanceof UpmadeSelectionBox) && (
                   <div

@@ -80,6 +80,7 @@ import {
   UpmadeWorkspace,
   UpmadeBaseObject,
   UpmadeDynamicObject,
+  UpmadeFrameObject,
   UpmadeIframeObject,
   UpmadeImage,
   UpmadePath,
@@ -88,6 +89,7 @@ import {
   DEFAULT_TEXT_TOOL_AVAILABLE_FONTS,
   LEGACY_CONTENT_CSS_VARIABLES,
   UpmadeReviver,
+  UpmadeUnknownObject,
 } from '@upmade/core';
 
 /** Builds a fake object whose prototype makes `instanceof` checks in the engine pass. */
@@ -227,6 +229,7 @@ describe('UpmadeEngine', () => {
       objects: {
         revision: 0,
         filter: jest.fn().mockReturnValue([]),
+        update: jest.fn(),
         remove: jest.fn(),
         clearLocalSelectionBox: jest.fn(),
         clearCursorPosition: jest.fn(),
@@ -2855,6 +2858,77 @@ describe('UpmadeEngine', () => {
     });
   });
 
+  describe('objects this version can not read', () => {
+    const future = (id: string, fields: Record<string, unknown> = {}) => ({ __class__: 'UpmadeFutureObject', id, ...fields });
+    const exportOf = (objects: unknown[]) => JSON.stringify({ __class__: 'UpmadeWorkspace', objects });
+    const addedIds = () => core.addObject.mock.calls.map(([object]: any[]) => object.id);
+    let warn: jest.SpyInstance;
+
+    beforeEach(() => {
+      core.store.state.activeWorkspace = { id: 'w1' } as UpmadeWorkspace;
+      warn = jest.spyOn(console, 'warn').mockImplementation(() => undefined);
+      const revive = UpmadeReviver.prototype.revive;
+      jest.spyOn(UpmadeReviver.prototype, 'revive').mockImplementation(function (this: UpmadeReviver, data: any) {
+        if (data.__class__ === 'UpmadeGroup') return withPrototype(MockUpmadeGroup, { ...data, childIds: [...data.childIds], finalize: jest.fn() });
+        if (data.__class__ === 'UpmadeBroken') throw new Error('broken');
+        return data.__class__ === 'UpmadePath' ? { ...data } : (revive.call(this, data) as any);
+      });
+    });
+
+    afterEach(() => {
+      jest.restoreAllMocks();
+    });
+
+    it('skips them on import with one warning', async () => {
+      const consoleError = jest.spyOn(console, 'error').mockImplementation(() => undefined);
+      const objects = [{ __class__: 'UpmadePath', id: 'path' }, future('future'), { __class__: 'UpmadeBroken', id: 'broken' }, { id: 'no-class' }, null, 5];
+
+      await expect(engine.loadObjectsFromJson(exportOf(objects))).resolves.toBe(1);
+
+      expect(addedIds()).toEqual(['path']);
+      expect(warn).toHaveBeenCalledTimes(1);
+      expect(warn).toHaveBeenCalledWith(expect.stringContaining('Skipped 5 object(s)'), expect.arrayContaining(['future', 'broken', 'no-class']));
+      expect(consoleError).toHaveBeenCalledTimes(1);
+    });
+
+    it('takes them out of imported groups, and leaves out groups of nothing else', async () => {
+      const objects = [
+        { __class__: 'UpmadePath', id: 'path' },
+        future('future-1'),
+        future('future-2'),
+        { __class__: 'UpmadeGroup', id: 'around', childIds: ['mixed'] },
+        { __class__: 'UpmadeGroup', id: 'mixed', childIds: ['path', 'future-1', 'outer'] },
+        { __class__: 'UpmadeGroup', id: 'outer', childIds: ['inner'] },
+        { __class__: 'UpmadeGroup', id: 'inner', childIds: ['future-2'] },
+        { __class__: 'UpmadeGroup', id: 'known', childIds: ['path'] },
+      ];
+
+      await expect(engine.loadObjectsFromJson(exportOf(objects))).resolves.toBe(4);
+
+      expect(addedIds()).toEqual(['path', 'around', 'mixed', 'known']);
+      const [around, mixed, known] = ['around', 'mixed', 'known'].map(id => core.addObject.mock.calls.find(([object]: any[]) => object.id === id)[0]);
+      expect(mixed.childIds).toEqual(['path']);
+      expect(around.childIds).toEqual(['mixed']);
+      for (const group of [mixed, around]) {
+        expect(group.finalize).toHaveBeenCalledTimes(1);
+        expect(core.store.objects.update).toHaveBeenCalledWith(group);
+      }
+      expect(known.finalize).not.toHaveBeenCalled();
+    });
+
+    it('exports them as they are stored, with a warning', async () => {
+      const stored = future('future', { series: [1, 2] });
+      const object = new UpmadeUnknownObject().deserialize<UpmadeUnknownObject>(stored);
+      core.store.allNonSelectionObjects = [object];
+      core.store.state.activeWorkspace = { serialize: () => ({ __class__: 'UpmadeWorkspace', objects: [object.serialize()] }) } as unknown as UpmadeWorkspace;
+
+      const json = await engine.exportAsJson();
+
+      expect(JSON.parse(json).objects).toEqual([stored]);
+      expect(warn).toHaveBeenCalledWith(expect.stringContaining('1 object(s)'), ['future']);
+    });
+  });
+
   describe('legacy content CSS variables', () => {
     it('aliases every legacy border radius variable in the stylesheet', () => {
       const { readFileSync } = jest.requireActual<{ readFileSync(path: string, encoding: 'utf8'): string }>('fs');
@@ -3799,6 +3873,19 @@ describe('UpmadeEngine', () => {
       expect(findPlaceholders(renderObjectWrapper(object))).toHaveLength(0);
     });
 
+    it('is a card with a message for an object this version can not read', () => {
+      const unknown = new UpmadeUnknownObject().deserialize<UpmadeUnknownObject>({ __class__: 'UpmadeFutureObject', id: 'future', width: 300, height: 200, rotation: Math.PI / 2 });
+      unknown._core = core;
+      core.store.getObjectsInViewport = jest.fn().mockReturnValue([unknown]);
+
+      const wrapper = renderObjectWrapper(unknown);
+
+      const [card] = findVNodes(wrapper, node => hasClass(node, 'upmade-unknown-object'));
+      expect(card.$attrs$?.style).toEqual(expect.objectContaining({ width: '300px', height: '200px', transform: 'rotate(90deg)', pointerEvents: 'auto' }));
+      expect(findVNodes(card, node => (node as { $text$?: string }).$text$ === 'unknownObject.message')).toHaveLength(1);
+      expect(findPlaceholders(wrapper)).toHaveLength(0);
+    });
+
     it('covers the whole object inside its wrapper while the object is loading', () => {
       object.setLoading(true);
 
@@ -4192,6 +4279,34 @@ describe('UpmadeEngine', () => {
         expect(classes(origin.$children$![0])).toEqual(['upmade-iframe-layer']);
         expect(origin.$children$![1].$attrs$?.id).toBe('plain-1');
         expect(findVNodes(tree, node => node.$attrs$?.id === 'iframe-in-view')).toHaveLength(1);
+      });
+
+      it('renders every other object with an iframe the same way', () => {
+        class TestFrameObject extends UpmadeFrameObject {
+          title = 'Test frame';
+          protected get documentKey() {
+            return 'page';
+          }
+          protected buildDocument() {
+            return '<p>Page</p>';
+          }
+        }
+        const frame = new TestFrameObject();
+        Object.assign(frame, { id: 'frame-1', width: 200, height: 120, borderRadius: 20 });
+
+        expect(slots(render([frame], []))).toEqual([{ id: 'frame-1', inert: true }]);
+
+        core.objectAppearManager.mark([frame]);
+        const waiting = renderParts(frame, 'upmade-iframe-object');
+        expect(classes(waiting.container)).toEqual(['object', 'object--iframe']);
+        expect(waiting.container.$attrs$?.style).toEqual(expect.objectContaining({ '--upmade-content-border-radius': '20px' }));
+        expect(waiting.card.$attrs$?.style).toEqual(expect.objectContaining({ opacity: '0' }));
+        expect(waiting.card.$children$?.[0].$attrs$).toEqual(expect.objectContaining({ title: 'Test frame', sandbox: 'allow-scripts' }));
+
+        Object.defineProperty(frame, 'isDocumentLoaded', { get: () => true });
+        const loaded = renderParts(frame, 'upmade-iframe-object');
+        expect(classes(loaded.container)).toContain('object--appearing');
+        expect(loaded.card.$attrs$?.style).toEqual(expect.objectContaining({ opacity: '1' }));
       });
 
       it('renders an iframe object in the viewport that the workspace list leaves out', () => {

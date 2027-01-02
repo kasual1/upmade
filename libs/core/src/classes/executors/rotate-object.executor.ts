@@ -2,6 +2,7 @@ import type { UpmadeAgenticRotateObjectAction } from '../../interfaces/agentic-a
 import { AGENTIC_ACTION_ROTATE_SPEED } from '../../constants/agentic-action.constants';
 import type { UpmadeAgenticActionExecutor } from '../../types/agentic-action.types';
 import { prepareTopLevelTargets } from './select.executor';
+import { collectUnknownObjects } from '../../helpers/agentic-conflict.helper';
 import { assertObjectId } from '../../helpers/agentic-validation.helper';
 import { createTransientSelectionGroup, targetRotation } from '../../helpers/agentic-transform.helper';
 
@@ -27,6 +28,10 @@ export const rotateObjectExecutor: UpmadeAgenticActionExecutor<UpmadeAgenticRota
     const object = run.map!.findById(action.objectId)!;
     if (!run.core.objectConfigManager.isRotatable(object)) {
       return { reason: 'not-allowed', objectIds: [action.objectId] };
+    }
+    const unknownIds = collectUnknownObjects(run.map!, [action.objectId]);
+    if (unknownIds.length > 0) {
+      return { reason: 'not-allowed', objectIds: unknownIds };
     }
     return { ...preparation, includeAnchoredLines: true };
   },

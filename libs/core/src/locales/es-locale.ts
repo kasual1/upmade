@@ -166,5 +166,8 @@ export const ES_LOCALE: UpmadeLocale = {
     'objectType.iframe': 'Insertado',
     'objectType.dynamic': 'Componente',
     'objectType.object': 'Objeto',
+
+    // Unknown objects
+    'unknownObject.message': 'Este objeto necesita una versión más reciente',
   },
 };

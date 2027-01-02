@@ -11,6 +11,7 @@ import { UpmadeImage } from '../objects/image.class';
 import { UpmadeIframeObject } from '../objects/iframe.class';
 import { UpmadeGroup } from '../objects/group.class';
 import { UpmadeDynamicObject } from '../objects/dynamic-object.class';
+import { UpmadeUnknownObject } from '../objects/unknown-object.class';
 import { UpmadeRichTextHelper } from '../../helpers/rich-text.helper';
 import { UpmadeZOrderHelper } from '../../helpers/z-order.helper';
 import {
@@ -201,6 +202,7 @@ function typeOf(object: AnyObject): UpmadeCanvasObject['type'] {
   if (object instanceof UpmadeIframeObject) return 'iframe';
   if (object instanceof UpmadeGroup) return 'group';
   if (object instanceof UpmadeDynamicObject) return 'custom';
+  if (object instanceof UpmadeUnknownObject) return 'unknown';
   return 'object';
 }
 

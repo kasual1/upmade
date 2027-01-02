@@ -1,10 +1,11 @@
 import type { UpmadeAgenticCopyObjectsAction } from '../../interfaces/agentic-action.interface';
 import type { UpmadeBaseObject } from '../objects/base-object.class';
 import type { UpmadeAgenticActionExecutor } from '../../types/agentic-action.types';
+import { UpmadeGroup } from '../objects/group.class';
 import { UpmadeLine } from '../objects/line.class';
 import { prepareTopLevelTargets } from './select.executor';
 import { pendingDescendants } from './add-object.executor';
-import { isSelectionObject } from '../../helpers/agentic-conflict.helper';
+import { collectUnknownObjects, collectWithDescendants, isSelectionObject } from '../../helpers/agentic-conflict.helper';
 import { isObjectTarget, unionBox, unionCenter } from '../../helpers/agentic-geometry.helper';
 import { assertObjectIds, assertTarget, uniqueIds } from '../../helpers/agentic-validation.helper';
 import { UpmadeZOrderHelper } from '../../helpers/z-order.helper';
@@ -27,11 +28,21 @@ export const copyObjectsExecutor: UpmadeAgenticActionExecutor<UpmadeAgenticCopyO
   },
 
   prepare(run, action) {
+    const map = run.map!;
     const preparation = prepareTopLevelTargets(run, action.objectIds);
-    if ('reason' in preparation || !action.to || !isObjectTarget(action.to)) {
+    if ('reason' in preparation) {
       return preparation;
     }
-    const reference = run.map!.findById(action.to.objectId);
+    // Unknown objects are left out of the copies, so there must be something else to copy.
+    const unknownIds = new Set(collectUnknownObjects(map, preparation.targetIds));
+    const descendantIds = Array.from(collectWithDescendants(map, preparation.targetIds));
+    if (unknownIds.size > 0 && descendantIds.every(id => unknownIds.has(id) || map.findById(id) instanceof UpmadeGroup)) {
+      return { reason: 'not-allowed', objectIds: [...unknownIds] };
+    }
+    if (!action.to || !isObjectTarget(action.to)) {
+      return preparation;
+    }
+    const reference = map.findById(action.to.objectId);
     if (!reference || isSelectionObject(reference)) {
       return { reason: 'invalid-target', objectIds: [action.to.objectId] };
     }

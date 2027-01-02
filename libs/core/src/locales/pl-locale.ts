@@ -166,5 +166,8 @@ export const PL_LOCALE: UpmadeLocale = {
     'objectType.iframe': 'Osadzenie',
     'objectType.dynamic': 'Komponent',
     'objectType.object': 'Obiekt',
+
+    // Unknown objects
+    'unknownObject.message': 'Ten obiekt wymaga nowszej wersji',
   },
 };

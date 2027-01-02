@@ -45,6 +45,7 @@ export {
     UpmadeAgentActionError,
     isUpmadeAgent,
     UpmadeIframeObject,
+    UpmadeUnknownObject,
     formatAgentToolResult,
     parsePartialJson,
     AGENT_TOOL_REASON_HINTS,

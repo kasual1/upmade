@@ -12,6 +12,7 @@ export {
     UpmadeGroup,
     UpmadeDynamicObject,
     UpmadeIframeObject,
+    UpmadeUnknownObject,
     UpmadeDynamicObjectRendererRegistry,
     UpmadeFontRegistry,
     UpmadeBaseTool,

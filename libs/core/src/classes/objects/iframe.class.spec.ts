@@ -212,6 +212,24 @@ describe('UpmadeIframeObject', () => {
     expect(iframe.srcdoc).not.toContain('const value = "</script>";');
   });
 
+  it('closes its script when the content writes HTML comments and script tags in it', () => {
+    const script = 'globalThis.markup = "<!-- <script>" + "</script>";';
+    const object = new UpmadeIframeObject({ script });
+    const iframe = document.createElement('iframe');
+
+    object.mount(iframe);
+
+    // `<!--` followed by `<script` hides the next closing tag from the browser, unless `-->` comes before it.
+    const runtime = iframe.srcdoc.slice(iframe.srcdoc.lastIndexOf('<script>', iframe.srcdoc.indexOf('globalThis.markup')));
+    expect(runtime.indexOf('<!--')).toBeGreaterThan(-1);
+    expect(runtime).toMatch(/\n\s*\/\/-->\s*<\/script>\s*<\/body>\s*<\/html>$/);
+    expect(runtime.match(/<\/script>/g)).toHaveLength(1);
+
+    const page = vm.createContext({});
+    vm.runInContext(`${script.replace('</script>', '<\\/script>')}\n//-->`, page);
+    expect(page.markup).toBe('<!-- <script></script>');
+  });
+
   it('writes its content security policy first into the head and keeps it through serialize, copy and clone', () => {
     const policy = "default-src 'none'; script-src 'unsafe-inline'";
     const object = UpmadeIframeObject.create(createCore(), { html: '<p>Hi</p>', contentSecurityPolicy: policy });
@@ -453,6 +471,21 @@ describe('UpmadeIframeObject', () => {
     expect(bridgedContextMenu.button).toBe(2);
   });
 
+  it('opens the context menu at the pointer when the canvas is zoomed', () => {
+    const object = new UpmadeIframeObject();
+    const iframe = document.createElement('iframe');
+    Object.defineProperty(iframe, 'offsetWidth', { configurable: true, value: 400 });
+    Object.defineProperty(iframe, 'offsetHeight', { configurable: true, value: 200 });
+    jest.spyOn(iframe, 'getBoundingClientRect').mockReturnValue({ left: 100, top: 50, width: 200, height: 100 } as DOMRect);
+    object.mount(iframe);
+    const dispatchEvent = jest.spyOn(iframe, 'dispatchEvent');
+
+    (object as any).dispatchContextMenuMessage({ type: 'upmade-iframe-contextmenu', clientX: 30, clientY: 20, button: 2 });
+
+    const contextMenu = dispatchEvent.mock.calls[0][0] as MouseEvent;
+    expect([contextMenu.clientX, contextMenu.clientY]).toEqual([115, 60]);
+  });
+
   it('captures unmount state and removes runtime references', () => {
     class StatefulIframeObject extends UpmadeIframeObject {
       protected override onUnmount(context: UpmadeIframeObjectLifecycleContext): Record<string, unknown> {
@@ -550,6 +583,66 @@ describe('UpmadeIframeObject', () => {
       expect(object.isElementPicking).toBe(true);
       expect(object.getElementHighlights()).toEqual([{ selector: '#run', label: 'Run' }]);
       expect(syncs()[0]).toEqual(expect.objectContaining({ picking: true, pickSelector: 'button', highlights: [{ selector: '#run', label: 'Run' }] }));
+    });
+
+    describe('state sent while the page loads', () => {
+      const STATE = 'upmade-iframe-parent-state';
+      const statesSentTo = (contentWindow: { postMessage: jest.Mock }) =>
+        contentWindow.postMessage.mock.calls.map(call => call[0]).filter(message => message.type === STATE).map(message => message.state);
+
+      it('reaches the page again once it is ready', () => {
+        const object = UpmadeIframeObject.create(createCore(), { state: { count: 0 } });
+        const { contentWindow, receive } = mountWithWindow(object);
+        object.setState({ count: 1 });
+        object.setState({ count: 2 });
+        contentWindow.postMessage.mockClear();
+
+        receive({ type: IFRAME_ELEMENT_MESSAGES.ready });
+        expect(statesSentTo(contentWindow)).toEqual([{ count: 2 }]);
+
+        receive({ type: IFRAME_ELEMENT_MESSAGES.ready });
+        expect(statesSentTo(contentWindow)).toHaveLength(1);
+      });
+
+      it('reaches the page when a synced update changed it', () => {
+        const previous = UpmadeIframeObject.create(createCore(), { state: { count: 0 } });
+        const { contentWindow, iframe } = mountWithWindow(previous);
+        const revived = UpmadeIframeObject.create(createCore(), { state: { count: 1 } });
+        revived.adoptTransientStateFrom(previous);
+        contentWindow.postMessage.mockClear();
+
+        (revived as any).handleMessage({
+          source: contentWindow,
+          data: { type: IFRAME_ELEMENT_MESSAGES.ready, doc: Number(/const DOCUMENT = (\d+);/.exec(iframe.srcdoc)?.[1]) },
+        });
+
+        expect(statesSentTo(contentWindow)).toEqual([{ count: 1 }]);
+      });
+
+      it('is not replaced by a state the page wrote before it got it', () => {
+        const object = UpmadeIframeObject.create(createCore(), { state: { count: 0 } });
+        const { receive } = mountWithWindow(object);
+        object.setState({ count: 1 });
+
+        receive({ type: 'upmade-iframe-state', state: { initialized: true } });
+        expect(object.state).toEqual({ count: 1 });
+
+        receive({ type: IFRAME_ELEMENT_MESSAGES.ready });
+        receive({ type: 'upmade-iframe-state', state: { count: 2 } });
+        expect(object.state).toEqual({ count: 2 });
+      });
+
+      it('is not sent again when the page was built with it', () => {
+        const object = UpmadeIframeObject.create(createCore(), { state: { count: 0 } });
+        const { contentWindow, receive } = mountWithWindow(object);
+        object.setState({ count: 1 });
+        object.setContent({ html: '<p>New</p>' });
+        contentWindow.postMessage.mockClear();
+
+        receive({ type: IFRAME_ELEMENT_MESSAGES.ready });
+
+        expect(statesSentTo(contentWindow)).toEqual([]);
+      });
     });
 
     it('waits for a new ready after the document is reloaded', () => {

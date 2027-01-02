@@ -1,5 +1,6 @@
 import { UpmadeCore } from '../core/core.class';
 import { UpmadeBaseObject } from './base-object.class';
+import { UpmadeUnknownObject } from './unknown-object.class';
 import { UpmadePolygon } from '../../interfaces/polygon.interface';
 import { UpmadeMathHelper } from '../../helpers/math.helper';
 
@@ -628,6 +629,7 @@ export class UpmadeGroup extends UpmadeBaseObject<HTMLElement> {
      * Creates a deep copy of this group and all its children.
      * Children are copied but not added to the store; they are stored
      * in a temporary _pendingChildren property for paste() to handle.
+     * Unknown objects can't be copied and are left out.
      * @returns A new UpmadeGroup with copied children and properties.
      */
     override copy(): UpmadeGroup {
@@ -638,6 +640,7 @@ export class UpmadeGroup extends UpmadeBaseObject<HTMLElement> {
         const copiedChildren: UpmadeBaseObject<any>[] = [];
 
         this.children
+            .filter(child => !(child instanceof UpmadeUnknownObject))
             .sort((a, b) => a.zIndex - b.zIndex)
             .forEach(child => {
                 const copiedChild = child.copy() as UpmadeBaseObject<any>;

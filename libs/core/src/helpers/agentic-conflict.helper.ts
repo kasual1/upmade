@@ -4,6 +4,7 @@ import type { UpmadeBaseObject } from '../classes/objects/base-object.class';
 import { UpmadeGroup } from '../classes/objects/group.class';
 import { UpmadeSelectionGroup } from '../classes/objects/selection-group.class';
 import { UpmadeSelectionBox } from '../classes/objects/selection-box.class';
+import { UpmadeUnknownObject } from '../classes/objects/unknown-object.class';
 import type { UpmadeAgenticActionFailureReason } from '../interfaces/agentic-action.interface';
 
 type AnyObject = UpmadeBaseObject<any>;
@@ -97,6 +98,11 @@ export function collectWithDescendants(map: ObjectMap, ids: Iterable<string>): S
     }
   }
   return result;
+}
+
+/** IDs of the unknown objects among the objects and their group descendants. */
+export function collectUnknownObjects(map: ObjectMap, ids: Iterable<string>): string[] {
+  return Array.from(collectWithDescendants(map, ids)).filter(id => map.findById(id) instanceof UpmadeUnknownObject);
 }
 
 /** IDs of lines anchored to any of the objects. */

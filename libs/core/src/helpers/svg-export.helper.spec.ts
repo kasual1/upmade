@@ -6,6 +6,7 @@ import { UpmadeText } from '../classes/objects/text.class';
 import { UpmadeImage } from '../classes/objects/image.class';
 import { UpmadeGroup } from '../classes/objects/group.class';
 import { UpmadeDynamicObject } from '../classes/objects/dynamic-object.class';
+import { UpmadeIframeObject } from '../classes/objects/iframe.class';
 import { ShapeType } from '../enums/shape-type.enum';
 
 // Mock ProseMirror modules for UpmadeText
@@ -712,6 +713,20 @@ describe('UpmadeSvgExportHelper', () => {
 
       expect(result).not.toContain('<script>');
       expect(result).toContain('&lt;script&gt;');
+    });
+  });
+
+  describe('UpmadeFrameObject SVG export', () => {
+    it('should export an object with an iframe as placeholder rect, as its page cannot be read', () => {
+      const obj = new UpmadeIframeObject({ html: '<p>Page</p>', width: 200, height: 100, scale: 2 });
+      obj.opacity = 0.5;
+
+      const svg = UpmadeSvgExportHelper.objectToSvgElement(obj, 'light');
+
+      expect(svg).toContain('<rect x="0" y="0" width="100" height="50"');
+      expect(svg).toContain('opacity="0.5"');
+      expect(svg).toContain('[Iframe]');
+      expect(svg).not.toContain('Page');
     });
   });
 

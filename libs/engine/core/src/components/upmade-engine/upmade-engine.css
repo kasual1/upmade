@@ -243,6 +243,26 @@ p, h1, h2, h3, h4, h5, h6, blockquote, pre {
   border-radius: var(--upmade-content-border-radius);
 }
 
+/* Stands in for an object this version can't read. */
+.upmade-unknown-object {
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 12px;
+  overflow: hidden;
+  background-color: var(--upmade-loading-placeholder-background-color, #e5e7eb);
+  border-radius: var(--upmade-object-border-radius, 12px);
+  color: var(--upmade-global-text-secondary, #4b5563);
+  font-family: var(--upmade-global-font-family, sans-serif);
+  font-size: 14px;
+  line-height: 1.4;
+  text-align: center;
+  user-select: none;
+}
+
 /* The iframe and the overlay that catches pointers while it is not interactive. */
 .upmade-iframe-object > * {
   border-radius: inherit;

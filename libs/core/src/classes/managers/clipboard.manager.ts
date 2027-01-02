@@ -5,6 +5,7 @@ import { UpmadeText } from '../objects/text.class';
 import { UpmadeSelectionGroup } from '../objects/selection-group.class';
 import { UpmadeGroup } from '../objects/group.class';
 import { UpmadeLine } from '../objects/line.class';
+import { UpmadeUnknownObject } from '../objects/unknown-object.class';
 import { UpmadeZOrderHelper } from '../../helpers/z-order.helper';
 import { UpmadeReviver } from '../core/reviver.class';
 import { UpmadePasteIntentProviderRegistry } from '../registries/paste-intent-provider.registry';
@@ -67,15 +68,29 @@ export class UpmadeClipboardManager {
   /**
    * Serializes an object for the clipboard payload. Groups additionally embed their
    * (recursively serialized) children under `__children__` so the payload is self-contained.
+   * @returns The serialized object, or `null` for an unknown object and a group of nothing else, which can't be copied
    */
-  private serializeForClipboard(object: UpmadeBaseObject<any>): SerializedClipboardObject {
+  private serializeForClipboard(object: UpmadeBaseObject<any>): SerializedClipboardObject | null {
+    if (object instanceof UpmadeUnknownObject) {
+      return null;
+    }
+
     const serialized = (typeof object.serialize === 'function' ? object.serialize() : object) as SerializedClipboardObject;
 
     if (object instanceof UpmadeGroup) {
-      serialized.__children__ = object.children.map(child => this.serializeForClipboard(child));
+      const children = object.children;
+      serialized.__children__ = this.serializeAllForClipboard(children);
+      if (children.length > 0 && serialized.__children__.length === 0) {
+        return null;
+      }
     }
 
     return serialized;
+  }
+
+  /** Serializes the objects that can be copied. */
+  private serializeAllForClipboard(objects: UpmadeBaseObject<any>[]): SerializedClipboardObject[] {
+    return objects.map(object => this.serializeForClipboard(object)).filter((object): object is SerializedClipboardObject => object !== null);
   }
 
   private serializeClipboardPayload(payload: UpmadeClipboardPayload): string {
@@ -104,18 +119,22 @@ export class UpmadeClipboardManager {
   /**
    * Revives a single serialized clipboard object (and its embedded group children).
    * IDs are NOT regenerated here; see regenerateIdsAndRemapAnchors.
+   * @returns The object, or `null` if nothing of it can be revived, e.g. one copied in a later version
    */
   private reviveClipboardObject(serialized: SerializedClipboardObject): UpmadeBaseObject<any> | null {
     const reviver = new UpmadeReviver(this._core);
     const { __children__, ...objectData } = serialized;
     const revived = reviver.revive<UpmadeBaseObject<any>>(objectData);
 
-    if (!revived) {
+    if (!revived || revived instanceof UpmadeUnknownObject) {
       return null;
     }
 
     if (__children__ && revived instanceof UpmadeGroup) {
       const children = __children__.map(child => this.reviveClipboardObject(child)).filter((child): child is UpmadeBaseObject<any> => child != null);
+      if (__children__.length > 0 && children.length === 0) {
+        return null;
+      }
 
       revived._pendingChildren = children;
       revived.childIds = children.map(child => child.id);
@@ -173,18 +192,26 @@ export class UpmadeClipboardManager {
   }
 
   /**
-   * Copies currently selected objects into internal clipboard state.
+   * Copies currently selected objects into internal clipboard state. Unknown objects are left out; if nothing else
+   * is selected, the clipboard keeps its content.
+   * @returns Whether anything was copied
    */
-  copy(event?: ClipboardEvent): void {
+  copy(event?: ClipboardEvent): boolean {
     const selectionGroup = this._core.store.selectionGroup;
     if (!selectionGroup) {
-      return;
+      return false;
+    }
+
+    const selectedObjects = selectionGroup.objects.sort((a, b) => a.zIndex - b.zIndex);
+    const objects = this.serializeAllForClipboard(selectedObjects);
+    if (selectedObjects.length > 0 && objects.length === 0) {
+      return false;
     }
 
     const payload: UpmadeClipboardPayload = {
       version: 1,
       sourceWorkspaceId: this._core.store.state.activeWorkspace?.id,
-      objects: selectionGroup.objects.sort((a, b) => a.zIndex - b.zIndex).map(obj => this.serializeForClipboard(obj)),
+      objects,
     };
 
     // A fresh copy resets the cascade so the first paste lands at the default offset.
@@ -195,19 +222,16 @@ export class UpmadeClipboardManager {
     this._sessionClipboardPayload = payload;
 
     void this.writeBrowserClipboardPayload(payload, event);
+    return true;
   }
 
   /**
-   * Cuts currently selected objects (copy then delete).
+   * Cuts currently selected objects (copy then delete). Unknown objects stay where they are.
    */
   cut(event?: ClipboardEvent): void {
-    const selectionGroup = this._core.store.selectionGroup;
-    if (!selectionGroup) {
-      return;
+    if (this.copy(event)) {
+      this._core.delete({ keepUnknownObjects: true });
     }
-
-    this.copy(event);
-    this._core.delete();
   }
 
   private materializeUpmadeObjects(intent: Extract<PasteIntent, { type: 'upmade_objects' }>): UpmadeBaseObject<any>[] {
@@ -217,9 +241,10 @@ export class UpmadeClipboardManager {
   /**
    * Copies of objects, not inserted yet: fresh IDs at every nesting level, group children pending, and lines
    * anchored to copied objects anchored to the copies instead. Insert them with {@link insertCopies}.
+   * Unknown objects are left out, also inside groups.
    */
   createCopies(objects: UpmadeBaseObject<any>[]): UpmadeBaseObject<any>[] {
-    return this.reviveCopies(objects.map(object => this.serializeForClipboard(object)));
+    return this.reviveCopies(this.serializeAllForClipboard(objects));
   }
 
   private reviveCopies(serialized: SerializedClipboardObject[]): UpmadeBaseObject<any>[] {

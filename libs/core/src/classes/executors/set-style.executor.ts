@@ -5,6 +5,7 @@ import { UpmadeText } from '../objects/text.class';
 import { UpmadePath } from '../objects/path.class';
 import { UpmadeLine } from '../objects/line.class';
 import { UpmadeGroup } from '../objects/group.class';
+import { UpmadeUnknownObject } from '../objects/unknown-object.class';
 import { AGENTIC_ACTION_MOUNT_WAIT_FRAMES } from '../../constants/agentic-action.constants';
 import type { UpmadeAgenticActionExecutor } from '../../types/agentic-action.types';
 import { collectWithDescendants } from '../../helpers/agentic-conflict.helper';
@@ -17,6 +18,9 @@ type AnyObject = UpmadeBaseObject<any>;
 /** The object properties a style sets on one object; fields that don't apply to its type are left out. */
 export function stylePatchFor(object: AnyObject, style: UpmadeAgenticObjectStyle): Record<string, unknown> {
   const patch: Record<string, unknown> = {};
+  if (object instanceof UpmadeUnknownObject) {
+    return patch;
+  }
   if (style.opacity !== undefined) {
     patch.opacity = style.opacity;
   }
