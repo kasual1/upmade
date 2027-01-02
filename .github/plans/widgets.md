@@ -1,6 +1,6 @@
 # Plan: third-party widgets
 
-Issue: [kasual1/upmade#601](https://github.com/kasual1/upmade/issues/601). Branch: `601-add-third-party-widget-integration`. Status: plan, nothing implemented yet.
+Issue: [kasual1/upmade#601](https://github.com/kasual1/upmade/issues/601). Branch: `601-add-third-party-widget-integration`. Status: in progress. Everything ships together in 0.7.4, which the maintainer bumps and releases by hand.
 
 ## Summary
 
@@ -38,17 +38,17 @@ A widget is a sandboxed iframe with shared data. Its package describes the data,
 
 | Phase | Result | Size |
 |---|---|---|
-| 0 | Older versions survive boards with widgets (own release, 0.7.4) | M |
+| 0 | Boards with unknown objects load | M |
 | 1 | Shared iframe base, no visible change | M |
 | 2 | A small checklist widget runs on the board | L |
 | 3 | Widget data is shared, merged and undoable | XL |
 | 4 | Agents use widgets | L |
 | 5 | Insert menu, export, images | L |
 | 6 | Document widget | XL |
-| 7 | Author tools and docs; **first public preview** | L |
+| 7 | Author tools and docs | L |
 | 8 | Spreadsheet widget | XL |
 | 9 | App services and servers | M |
-| 10 | Release 0.8.0 | M |
+| 10 | Ready for release 0.7.4 | M |
 
 ### Not in version 1
 
@@ -171,7 +171,7 @@ Rules for actions:
 acme-widget-checklist/
   widget.config.ts
   src/main.ts
-  package.json         keyword "upmade-widget", dependency "@upmade/widget": ">=0.8.0-0 <2"
+  package.json         keyword "upmade-widget", dependency "@upmade/widget": ">=0.7.4 <2"
   dist/                index.js, index.d.ts, content.js, one file per resource, THIRD_PARTY_LICENSES.txt
 ```
 
@@ -205,7 +205,7 @@ widgets={[
 - `apiVersion` is a whole number. New optional fields don't raise it.
 - The host supports the current and the previous version. Removing one is announced a minor release ahead.
 - A widget for a newer format shows "Needs a newer version of Upmade".
-- One widget built with the first preview stays in our tests unchanged and must keep running.
+- One widget built with the first release stays in our tests unchanged and must keep running.
 
 ## 2. Data, merging and undo
 
@@ -465,15 +465,15 @@ Approved servers are plain host names with an optional port; anything else is re
 
 Each phase is one or more pull requests to `main`.
 
-**Until the first preview**, `widgets` and its methods are marked `@internal` and experimental, without wrapper exports and docs. A test ensures that toolbar, tool list and snapshots stay the same without widgets. A `0.7.x` branch for fixes is created before phase 2 is merged, because the release workflow publishes whatever is on the chosen branch. The new packages stay `private` until phase 7.
+All phases are developed on `601-add-third-party-widget-integration` and merged together, because the release workflow publishes whatever is on the chosen branch. There is no separate preview. A test ensures that toolbar, tool list and snapshots stay the same without widgets. The docs mark widgets as a preview: until 1.0, the format may still change in a minor release.
 
 Core paths are below `libs/core/src/`.
 
-### Phase 0: older versions survive widgets (0.7.4)
+### Phase 0: unknown objects
 
-Today one unknown object stops the whole board from loading. Apps have to update all their clients to this release before anyone places a widget, so it should be out early.
+Today one unknown object stops the whole board from loading. Versions up to 0.7.3 therefore fail on boards with widgets. Apps have to update all their clients to 0.7.4 before they register the first widget; the docs and the changelog say so. From 0.7.4 on, clients survive object types of later versions.
 
-1. `classes/objects/unknown-object.class.ts`: a placeholder that keeps the stored value, including `__class__`. Can be moved and deleted. This version doesn't know about `widgetData`, so copy, cut and agents' copies skip it, also inside groups, and JSON export and import warn. Used by `reviver.class.ts`, `object-map.structure.ts`, `clipboard.manager.ts` and the JSON import in `upmade-engine.tsx`.
+1. `classes/objects/unknown-object.class.ts`: a placeholder that keeps the stored value, including `__class__`. Can be moved and deleted. Its other data may live elsewhere in the document, so copy, cut and agents' copies skip it, also inside groups, and JSON export and import warn. Used by `reviver.class.ts`, `object-map.structure.ts`, `clipboard.manager.ts` and the JSON import in `upmade-engine.tsx`.
 2. `iframe.class.ts`: state sent while the page loads is no longer lost; the context menu opens at the right place when zoomed; scripts containing `<!--` and `<script` run.
 3. The editor's unit tests run in CI (root `package.json`; all 364 pass today).
 
@@ -538,13 +538,12 @@ Built only with the public packages. Everything missing in the format goes back 
 
 Done when two people and an agent work in one document, a label sheet matches its template within 0.5 mm, and the PDF's line breaks match the screen.
 
-### Phase 7: author tools, docs, first preview
+### Phase 7: author tools, docs
 
 - `upmade-widget init` (template), `dev` (board with a data and action panel and a second client), `check` (definition, schema, size, no imports); `@upmade/widget/testing`.
 - Docs for Angular, React and Vue: using widgets, API reference, demos. Author guide in `libs/widget/README.md`, with error codes and a version table.
-- `0.8.0-preview.0` with the document widget.
 
-Done when somebody outside the project builds a working widget from the published preview. That comes before the spreadsheet on purpose: changes to the format are still cheap then.
+Done when a widget created with `init` outside the repository builds from the packed packages and runs on a board.
 
 ### Phase 8: spreadsheet widget
 
@@ -558,7 +557,7 @@ Service calls, server approval, console messages, tested with a small photo widg
 
 Done when an unapproved server and an unapproved service are refused, with a message that says how to approve them.
 
-### Phase 10: release 0.8.0
+### Phase 10: ready for release 0.7.4
 
 Document and spreadsheet in `apps/app`, whose asset server only accepts images today and is enough for both. Version policy published, skills updated.
 
@@ -567,7 +566,6 @@ Document and spreadsheet in `apps/app`, whose asset server only accepts images t
 | Point | Proposal |
 |---|---|
 | Spreadsheet library | IronCalc, decided after the trial in phase 8 |
-| First preview | After the document widget, without waiting for the spreadsheet |
 | Free-form tool parameters with OpenAI and Gemini | Test in phase 4, JSON strings as the fallback |
 | Firefox and Safari | All trials ran in Chromium. Phase 2 repeats them in Firefox and WebKit |
 
