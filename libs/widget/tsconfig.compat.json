@@ -1,0 +1,11 @@
+{
+  // Checks that @upmade/core's copies of the widget format and the protocol still match. Compiled with core's own
+  // settings, because core doesn't compile with strictNullChecks.
+  "extends": "../core/tsconfig.json",
+  "compilerOptions": {
+    "rootDir": "..",
+    "noEmit": true
+  },
+  "include": [],
+  "files": ["compat/widget.compat.ts"]
+}

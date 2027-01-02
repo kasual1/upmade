@@ -1,0 +1,13 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "rootDir": "src",
+    "declaration": true,
+    "emitDeclarationOnly": true,
+    "declarationMap": true,
+    "outDir": "dist/types",
+    // No @types/node: nothing in the package may use Node-only APIs. The client runs in an iframe.
+    "types": []
+  },
+  "exclude": ["node_modules", "src/**/*.spec.ts", "src/test-utils"]
+}
