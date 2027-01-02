@@ -537,6 +537,20 @@ export const demoRoutes = [
     component: () => import('./pages/advanced/generative-ui/GenerativeUiTitlebarPage.vue'),
   },
   {
+    path: '/advanced/widgets/document-spreadsheet',
+    title: 'Document and Spreadsheet',
+    category: 'advanced',
+    context: 'Widgets',
+    component: () => import('./pages/advanced/widgets/WidgetsDocumentSpreadsheetPage.vue'),
+  },
+  {
+    path: '/advanced/widgets/control',
+    title: 'Control a Widget',
+    category: 'advanced',
+    context: 'Widgets',
+    component: () => import('./pages/advanced/widgets/WidgetsControlPage.vue'),
+  },
+  {
     path: '/customization/theming/apply',
     title: 'Apply',
     category: 'customization',

@@ -26,6 +26,8 @@ import { AiIntegrationInstructionsPage } from "./pages/advanced/ai-integration/A
 import { AiIntegrationPromptEndPage } from "./pages/advanced/ai-integration/AiIntegrationPromptEndPage";
 import { GenerativeUiBuildPage } from "./pages/advanced/generative-ui/GenerativeUiBuildPage";
 import { GenerativeUiTitlebarPage } from "./pages/advanced/generative-ui/GenerativeUiTitlebarPage";
+import { WidgetsControlPage } from "./pages/advanced/widgets/WidgetsControlPage";
+import { WidgetsDocumentSpreadsheetPage } from "./pages/advanced/widgets/WidgetsDocumentSpreadsheetPage";
 import { UserManagementLoginPage } from "./pages/advanced/user-management/UserManagementLoginPage";
 import { UserManagementLogoutPage } from "./pages/advanced/user-management/UserManagementLogoutPage";
 import { UserManagementProvidersPage } from "./pages/advanced/user-management/UserManagementProvidersPage";
@@ -180,6 +182,8 @@ export const demoRoutes: readonly DemoRoute[] = [
   { path: "/advanced/ai-integration/custom-agents", title: "Connect an LLM to Custom Agents", category: "Advanced", context: "AI Integration", component: AiIntegrationCustomAgentsPage },
   { path: "/advanced/generative-ui/build", title: "Build UIs", category: "Advanced", context: "Generative UI", component: GenerativeUiBuildPage },
   { path: "/advanced/generative-ui/titlebar", title: "Generated UI Titlebar", category: "Advanced", context: "Generative UI", component: GenerativeUiTitlebarPage },
+  { path: "/advanced/widgets/document-spreadsheet", title: "Document and Spreadsheet", category: "Advanced", context: "Widgets", component: WidgetsDocumentSpreadsheetPage },
+  { path: "/advanced/widgets/control", title: "Control a Widget", category: "Advanced", context: "Widgets", component: WidgetsControlPage },
 
   { path: "/customization/theming/apply", title: "Apply Themes", category: "Customization", context: "Theming", component: ThemingApplyPage },
   { path: "/customization/theming/custom", title: "Custom Themes", category: "Customization", context: "Theming", component: ThemingCustomPage },

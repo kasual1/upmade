@@ -13,6 +13,9 @@
   "dependencies": {
     "@upmade/vue-engine": "file:../../../libs/engine/vue/dist",
     "@upmade/vue-editor": "file:../../../libs/editor/vue/dist",
+    "@upmade/widget-checklist": "file:../../widgets/checklist",
+    "@upmade/widget-document": "file:../../../libs/widgets/document",
+    "@upmade/widget-spreadsheet": "file:../../../libs/widgets/spreadsheet",
     "vue": "^3.5.26",
     "vue-router": "^5.0.7"
   },

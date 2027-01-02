@@ -71,6 +71,8 @@ import { AiIntegrationCustomToolComponent } from './pages/advanced/ai-integratio
 import { AiIntegrationPromptEndComponent } from './pages/advanced/ai-integration/ai-integration-prompt-end.component';
 import { GenerativeUiBuildComponent } from './pages/advanced/generative-ui/generative-ui-build.component';
 import { GenerativeUiTitlebarComponent } from './pages/advanced/generative-ui/generative-ui-titlebar.component';
+import { WidgetsControlComponent } from './pages/advanced/widgets/widgets-control.component';
+import { WidgetsDocumentSpreadsheetComponent } from './pages/advanced/widgets/widgets-document-spreadsheet.component';
 import { ThemingApplyComponent } from './pages/customization/theming/theming-apply.component';
 import { ThemingCustomComponent } from './pages/customization/theming/theming-custom.component';
 import { ThemingListenComponent } from './pages/customization/theming/theming-listen.component';
@@ -251,6 +253,13 @@ export const routes: Routes = [
         children: [
           { path: 'build', component: GenerativeUiBuildComponent },
           { path: 'titlebar', component: GenerativeUiTitlebarComponent },
+        ],
+      },
+      {
+        path: 'widgets',
+        children: [
+          { path: 'document-spreadsheet', component: WidgetsDocumentSpreadsheetComponent },
+          { path: 'control', component: WidgetsControlComponent },
         ],
       },
     ],
