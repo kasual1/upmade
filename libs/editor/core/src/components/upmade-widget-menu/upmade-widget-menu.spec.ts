@@ -59,6 +59,7 @@ describe('UpmadeWidgetMenu', () => {
     search('map');
     const press = (props: any) => find('input')[0].$attrs$.onKeyDown({ key: 'Enter', preventDefault: jest.fn(), ...props });
     press({ isComposing: true });
+    press({ keyCode: 229 });
     expect(select).not.toHaveBeenCalled();
     press({});
     expect(select).toHaveBeenCalledWith(nine[2]);

@@ -1,0 +1,10 @@
+{
+  // Checks how apps register widgets. Compiled with `strict`, as most apps are.
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "rootDir": "..",
+    "noEmit": true
+  },
+  "include": [],
+  "files": ["compat/registration.compat.ts"]
+}

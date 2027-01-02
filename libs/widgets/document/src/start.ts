@@ -62,8 +62,7 @@ export async function start(): Promise<void> {
   widget.onContextChange(context => {
     if (context.locale !== locale) {
       ({ locale } = context);
-      app.remove();
-      app = createApp(widget, fonts, images, findTexts(locale));
+      app = createApp(widget, fonts, images, findTexts(locale), app.remove());
     }
     app.refresh();
   });

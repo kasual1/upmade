@@ -1,4 +1,4 @@
-import { h, setAttribute } from './dom';
+import { h, isComposing, setAttribute } from './dom';
 import { icon, type IconName } from './icons';
 
 const GAP = 6;
@@ -52,7 +52,7 @@ export function openPopover(anchor: HTMLElement, content: HTMLElement): void {
   document.addEventListener(
     'keydown',
     event => {
-      if (event.key === 'Escape' && !event.isComposing) {
+      if (event.key === 'Escape' && !isComposing(event)) {
         event.preventDefault();
         event.stopPropagation();
         close();

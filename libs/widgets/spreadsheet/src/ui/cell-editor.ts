@@ -5,7 +5,7 @@ import { fromLocalFormula, toLocalFormula } from '../local-formula';
 import { getInputText, setRange } from '../sheet';
 import type { SpreadsheetRange } from '../types';
 import { parseInput, parseNumberFormat } from '../values';
-import { setAttribute } from './dom';
+import { isComposing, setAttribute } from './dom';
 import { EditSession, isInText } from './edit-session';
 import { FormulaField, type ColoredPart } from './formula-field';
 import type { GridMarks, GridView } from './grid-view';
@@ -262,7 +262,7 @@ export class CellEditor {
   private handleKey(event: KeyboardEvent, field: FormulaField): void {
     const { session } = this;
     // An input method uses Enter and the arrow keys itself.
-    if (!session || event.isComposing) return;
+    if (!session || isComposing(event)) return;
     // Everything else on the page is for the time when nobody types.
     event.stopPropagation();
     this.followCaret(field);

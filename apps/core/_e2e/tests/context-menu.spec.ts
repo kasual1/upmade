@@ -400,6 +400,21 @@ test.describe('Context Menu', () => {
       await waitForContextMenuToClose(editorPage.page);
     });
 
+    test('the next right-click should open the context menu again after a click closed it', async ({ editorPage, page }) => {
+      const menu = page.locator('upmade-editor upmade-context-menu >>> .menu-container').first();
+      const { x, y } = await editorPage.getEngineBoundingBox();
+      const viewport = await editorPage.getViewport();
+
+      await openContextMenuAt(page, x + 300, y + 300);
+      await page.mouse.click(x + 200, y + 400);
+      await expect(menu).toBeHidden();
+      await page.mouse.move(x + 500, y + 350);
+      expect(await editorPage.getViewport()).toEqual(viewport);
+
+      await page.mouse.click(x + 500, y + 350, { button: 'right' });
+      await expect(menu).toBeVisible();
+    });
+
     test('context menu should close after an action is selected', async ({ editorPage }) => {
       const shape = await editorPage.addShape({
         shapeType: 'rectangle',

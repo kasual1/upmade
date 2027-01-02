@@ -20,7 +20,7 @@ import type { UpmadeRegisteredWidget } from '../registries/widget.registry';
 import type { UpmadeObjectMap } from '../structures/object-map.structure';
 import { UpmadeWidgetDataMap } from '../structures/widget-data.structure';
 import { UpmadeWidgetAssets } from './widget-assets.class';
-import { UPMADE_WIDGET_DRAG_MESSAGE } from './widget-bootstrap.script';
+import { UPMADE_WIDGET_CHECK_MESSAGE, UPMADE_WIDGET_DRAG_MESSAGE } from './widget-bootstrap.script';
 import { UpmadeWidgetConnection, type UpmadeWidgetConnectionHandlers } from './widget-connection.class';
 import { UpmadeWidgetError } from './widget-error.class';
 import type { UpmadeWidgetObject } from './widget-object.class';
@@ -106,7 +106,9 @@ export class UpmadeWidgetSession {
   /** Counts the attempts to load the page, because its code may arrive after the next attempt has begun. */
   private _attempt = 0;
   private _hasRetried = false;
+  /** The `load` events since the port has arrived, and whether there was one before. */
   private _loads = 0;
+  private _hasLoadedEarly = false;
   private _hasReportedLoad = false;
   private _timer: ReturnType<typeof setTimeout> | undefined;
 
@@ -361,6 +363,7 @@ export class UpmadeWidgetSession {
     this._connection = null;
     this._page = null;
     this._loads = 0;
+    this._hasLoadedEarly = false;
     this._hasReportedLoad = false;
     this._reported = null;
     this._hasAskedForData = false;
@@ -376,6 +379,7 @@ export class UpmadeWidgetSession {
       return;
     }
     window.removeEventListener('message', this.handleWindowMessage);
+    clearTimeout(this._timer);
     this._connection = new UpmadeWidgetConnection(ports[0], {
       requests: this.requests,
       notifications: this.notifications,
@@ -384,17 +388,27 @@ export class UpmadeWidgetSession {
     this.updateDraggable(this._object!);
   };
 
-  /** Each page loads once and says so over its port. Everything else is a page that isn't ours. */
+  /**
+   * Each page loads once and says so over its port. Everything else is a page that isn't ours. A `load` before the port
+   * is either that of our page, which can overtake the port, or of the blank page an iframe starts with. The next one
+   * can then still be ours, so the page has to say that it is there.
+   */
   private readonly handleLoad = (): void => {
     if (!this._page) {
       return;
     }
-    this._loads++;
-    if (this._loads > 1) {
+    if (!this._connection) {
+      this._hasLoadedEarly = true;
+    } else if (++this._loads > 1) {
       this.replaceForeignPage();
-    } else if (!this._hasReportedLoad) {
-      this._timer = setTimeout(() => this.replaceForeignPage(), LOAD_GRACE);
+      return;
+    } else if (this._hasLoadedEarly) {
+      this._iframe!.contentWindow?.postMessage({ type: UPMADE_WIDGET_CHECK_MESSAGE }, '*');
+    } else if (this._hasReportedLoad) {
+      return;
     }
+    clearTimeout(this._timer);
+    this._timer = setTimeout(() => this.replaceForeignPage(), LOAD_GRACE);
   };
 
   private replaceForeignPage(): void {

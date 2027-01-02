@@ -1,5 +1,6 @@
 import { Component, Event, EventEmitter, Host, Method, Prop, State, h } from '@stencil/core';
 import { UpmadeTermKey, UpmadeWidgetInfo, UpmadeWidgetInfoHelper } from '@upmade/core';
+import { isComposingKey } from '../../utils/keyboard.helper';
 
 /** With more widgets than this, the menu has a search field. */
 const MAX_WITHOUT_SEARCH = 8;
@@ -41,7 +42,7 @@ export class UpmadeWidgetMenu {
   }
 
   private handleSearchKeyDown = (event: KeyboardEvent): void => {
-    if (event.key === 'Enter' && !event.isComposing && this.shownWidgets.length > 0) {
+    if (event.key === 'Enter' && !isComposingKey(event) && this.shownWidgets.length > 0) {
       event.preventDefault();
       this.widgetSelect.emit(this.shownWidgets[0]);
     }

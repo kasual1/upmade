@@ -10,7 +10,7 @@ import { deleteLines, formatRange, insertLines, resizeLines, setBorders, setCell
 import type { SpreadsheetData, SpreadsheetInput, SpreadsheetRange, SpreadsheetResult, SpreadsheetTypes } from './types';
 import { isoDate, parseNumberFormat } from './values';
 
-export const MAX_CELLS_PER_READ = 2_000;
+const MAX_CELLS_PER_READ = 2_000;
 /** An answer may have 50,000 characters in total. */
 const MAX_ANSWER_LENGTH = 48_000;
 const MAX_RESULTS = 500;

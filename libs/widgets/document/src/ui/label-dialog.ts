@@ -3,7 +3,7 @@ import { PAGE_SIZE_TITLES, PAGE_SIZES } from '../layout';
 import { fillIn } from '../locales';
 import type { FillLabelsInput, LabelSheet, LabelSheetInput, PageSizeName } from '../types';
 import { iconButton, numberField, type Field } from './controls';
-import { h } from './dom';
+import { h, isComposing } from './dom';
 import type { Editor } from './editor';
 import { closePopover } from './popover';
 
@@ -139,7 +139,7 @@ export function openLabelDialog(editor: Editor): void {
         editor.viewport.focus();
       },
       onkeydown: event => {
-        if (event.key === 'Escape' && !event.isComposing) {
+        if (event.key === 'Escape' && !isComposing(event)) {
           // Otherwise the board would leave the widget as well.
           event.preventDefault();
           dialog.close();

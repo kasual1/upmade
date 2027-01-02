@@ -23,6 +23,11 @@ export function setAttribute(element: Element, name: string, value: string | und
   else if (element.getAttribute(name) !== value) element.setAttribute(name, value);
 }
 
+/** Whether an input method uses the key itself. Safari says so for its last key only with the key code 229. */
+export function isComposing(event: KeyboardEvent): boolean {
+  return event.isComposing || event.keyCode === 229;
+}
+
 /** Keeps the focus where it is when somebody clicks on an element. The page itself gets it if the board has it. */
 export function keepFocus(event: Event): void {
   event.preventDefault();

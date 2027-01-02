@@ -6,8 +6,17 @@ export const UPMADE_WIDGET_DRAG_ATTRIBUTE = 'data-upmade-drag';
 /** The `type` of the window message that tells the start script whether the whole page moves the widget. */
 export const UPMADE_WIDGET_DRAG_MESSAGE = 'upmade-widget-drag';
 
+/**
+ * The `type` of the window message that asks the start script whether its page is still there. It answers with
+ * `upmade/loaded`.
+ */
+export const UPMADE_WIDGET_CHECK_MESSAGE = 'upmade-widget-check';
+
 /** Wheel events further apart than this, in milliseconds, belong to different gestures. */
 const WHEEL_GESTURE_GAP = 200;
+
+/** The board zooms by the factor e for a wheel distance of this many pixels. */
+const WHEEL_DISTANCE_PER_ZOOM = 50;
 
 /**
  * The start script of a widget. It runs before any code of the widget, connects the page to the board and sends the
@@ -29,7 +38,8 @@ export function createWidgetBootstrapScript(token: string): string {
   const sendInput = input => send('upmade/input', input);
   parent.postMessage({ type: '${UPMADE_WIDGET_PORT_MESSAGE}', protocolVersion: ${UPMADE_WIDGET_PROTOCOL_VERSION}, token: '${token}' }, '*', [port2]);
   Object.defineProperty(globalThis, Symbol.for('${UPMADE_WIDGET_PORT}'), { value: port1, configurable: true });
-  addEventListener('load', () => send('upmade/loaded', {}));
+  const sendLoaded = () => send('upmade/loaded', {});
+  addEventListener('load', sendLoaded);
 
   const textField = 'textarea, select, input:not([type=button], [type=checkbox], [type=color], [type=file], [type=image], [type=radio], [type=range], [type=reset], [type=submit])';
   const control = 'a[href], button, input, label, select, summary, textarea, [draggable=true]';
@@ -46,7 +56,8 @@ export function createWidgetBootstrapScript(token: string): string {
   };
 
   listenLast('keydown', event => {
-    if (event.defaultPrevented || event.isComposing) {
+    // Safari marks the last key of an input method only with the key code 229.
+    if (event.defaultPrevented || event.isComposing || event.keyCode === 229) {
       return;
     }
     const key = event.key.toLowerCase();
@@ -119,9 +130,15 @@ export function createWidgetBootstrapScript(token: string): string {
 
   let isDraggable = false;
   addEventListener('message', event => {
-    if (event.source === parent && event.data?.type === '${UPMADE_WIDGET_DRAG_MESSAGE}') {
+    if (event.source !== parent) {
+      return;
+    }
+    if (event.data?.type === '${UPMADE_WIDGET_DRAG_MESSAGE}') {
       event.stopImmediatePropagation();
       isDraggable = event.data.isDraggable === true;
+    } else if (event.data?.type === '${UPMADE_WIDGET_CHECK_MESSAGE}') {
+      event.stopImmediatePropagation();
+      sendLoaded();
     }
   });
 
@@ -147,11 +164,14 @@ export function createWidgetBootstrapScript(token: string): string {
       sendMove('move', event);
     }
   }, true);
+  const endDrag = event => {
+    dragPointer = null;
+    sendMove('end', event);
+  };
   for (const type of ['pointerup', 'pointercancel']) {
     addEventListener(type, event => {
       if (event.pointerId === dragPointer) {
-        dragPointer = null;
-        sendMove('end', event);
+        endDrag(event);
       }
     }, true);
   }
@@ -160,6 +180,29 @@ export function createWidgetBootstrapScript(token: string): string {
       event.preventDefault();
     }
   }, true);
+
+  // Measured on the screen, because the pixels of the page grow with the board.
+  const distanceOf = ([first, second]) => Math.hypot(first.screenX - second.screenX, first.screenY - second.screenY);
+  let pinchDistance = 0;
+  addEventListener('touchstart', ({ touches }) => {
+    if (touches.length === 2) {
+      pinchDistance = distanceOf(touches);
+      if (dragPointer !== null) {
+        endDrag(touches[0]);
+      }
+    }
+  }, { capture: true, passive: true });
+  addEventListener('touchmove', ({ touches, defaultPrevented }) => {
+    if (touches.length !== 2 || defaultPrevented) {
+      return;
+    }
+    const distance = distanceOf(touches);
+    if (distance > 0 && pinchDistance > 0 && distance !== pinchDistance) {
+      const [first, second] = touches;
+      sendInput({ type: 'zoom', x: (first.clientX + second.clientX) / 2, y: (first.clientY + second.clientY) / 2, deltaY: ${WHEEL_DISTANCE_PER_ZOOM} * Math.log(pinchDistance / distance) });
+    }
+    pinchDistance = distance;
+  }, { passive: true });
 
   // A file or link that nothing takes would be opened by the browser.
   const guardDrop = event => {

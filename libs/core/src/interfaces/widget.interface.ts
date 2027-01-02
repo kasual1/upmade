@@ -26,7 +26,8 @@ export interface UpmadeWidgetTypes {
 type Part<T, P extends string> = T extends { [K in P]: infer V } ? V : {};
 type IsAny<T> = 0 extends 1 & T ? true : false;
 type Names<T, P extends string> = IsAny<T> extends true ? string : keyof Part<T, P> & string;
-type Input<T, P extends string, K> = K extends keyof Part<T, P> ? (Part<T, P>[K] extends { input: infer I } ? I : {}) : unknown;
+/** `any` for a widget whose types aren't known, so that a list of registrations takes services with typed inputs. */
+type Input<T, P extends string, K> = IsAny<T> extends true ? any : K extends keyof Part<T, P> ? (Part<T, P>[K] extends { input: infer I } ? I : {}) : unknown;
 type Output<T, P extends string, K> = K extends keyof Part<T, P> ? (Part<T, P>[K] extends { output: infer O } ? O : void) : unknown;
 type Async<V> = V | Promise<V>;
 

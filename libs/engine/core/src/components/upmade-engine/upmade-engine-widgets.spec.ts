@@ -295,6 +295,29 @@ describe('UpmadeEngine: widgets', () => {
       expect(iframe.cloneNode).toBe(cloneNode);
     });
 
+    it('captures the card of a widget that is still loading, which is invisible otherwise', async () => {
+      const { toPng } = jest.requireMock('html-to-image');
+      add('w').opacity = 0.5;
+      render();
+      const styles: Record<string, string[]> = { opacity: ['0', ''] };
+      const style = {
+        setProperty: (name: string, value: string, priority = '') => (styles[name] = [value, priority]),
+        getPropertyPriority: (name: string) => styles[name][1],
+      };
+      const { iframe } = iframes.get('w');
+      Object.defineProperty(iframe, 'parentElement', { value: { style }, configurable: true });
+      const captured: string[][] = [];
+      toPng.mockImplementation(async () => captured.push(styles.opacity));
+
+      await engine.getScreenshot('png');
+      expect(captured).toEqual([['0.5', 'important']]);
+      expect(styles.opacity).toEqual(['0', '']);
+
+      toPng.mockImplementation(async () => (styles.opacity = ['0.5', '']));
+      await engine.getScreenshot('png');
+      expect(styles.opacity).toEqual(['0.5', '']);
+    });
+
     it('does not reload widgets for a new list with the same definitions', async () => {
       const widget = add('w');
       render();

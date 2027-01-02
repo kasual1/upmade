@@ -1948,7 +1948,8 @@ export class UpmadeEngine implements UpmadeEngineHost, UpmadeWidgetMethods {
 
   /**
    * Makes a capture contain a card with the icon and title of each widget. Its page can't be captured, and its iframe
-   * would add all of the widget's code to the picture. html-to-image copies an iframe with `cloneNode`.
+   * would add all of the widget's code to the picture. html-to-image copies an iframe with `cloneNode`. A widget that is
+   * still loading is invisible, but its card isn't.
    * @returns A function that undoes this.
    */
   private showCardsForWidgets(): () => void {
@@ -1961,9 +1962,20 @@ export class UpmadeEngine implements UpmadeEngineHost, UpmadeWidgetMethods {
           card.src = this.svgMarkupToDataUrl(UpmadeWidgetCardHelper.toSvg(widget, iframe.clientWidth, iframe.clientHeight));
           return card;
         };
+        if (!widget.isDocumentLoaded) {
+          iframe.parentElement?.style.setProperty('opacity', this.getObjectEffectiveOpacity(widget).overridden, 'important');
+        }
         return iframe;
       });
-    return () => iframes.forEach(iframe => delete (iframe as Partial<HTMLIFrameElement>).cloneNode);
+    return () =>
+      iframes.forEach(iframe => {
+        delete (iframe as Partial<HTMLIFrameElement>).cloneNode;
+        const style = iframe.parentElement?.style;
+        // A render has replaced it if the widget has loaded in the meantime.
+        if (style?.getPropertyPriority('opacity') === 'important') {
+          style.setProperty('opacity', '0');
+        }
+      });
   }
 
   /**

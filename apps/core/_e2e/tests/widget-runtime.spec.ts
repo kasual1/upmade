@@ -95,6 +95,9 @@ test.describe('Widgets', () => {
     const id = await widgets.addActiveWidget('test.handle');
     await widgets.setViewportRaw(0, 0, 2);
     const drag = async (x: number, y: number) => {
+      // The board is drawn a little later than it changes.
+      const drawnAt = async () => (await widgets.objectWrapper({ id }).boundingBox())!.x;
+      await expect.poll(drawnAt).toBeCloseTo(2 * (await widgets.readWidget<number>(id, 'translateX')), 0);
       const box = (await widgets.frame(id).locator('body').boundingBox())!;
       await page.mouse.move(box.x + x, box.y + y);
       await page.mouse.down();
@@ -140,6 +143,31 @@ test.describe('Widgets', () => {
     await page.mouse.wheel(0, 200);
     await expect.poll(() => list.evaluate(element => element.scrollTop)).toBeGreaterThan(0);
     expect((await widgets.getViewport()).translateY).toBe(0);
+  });
+
+  test.describe('on a touch screen', () => {
+    test.use({ hasTouch: true });
+
+    test('zooms the board with two fingers and scrolls its own list with one', async ({ widgets, page }) => {
+      const id = await widgets.addChecklist(checklistData('Trip', ...Array.from({ length: 30 }, (_, index) => `Task ${index}`)), { x: 200, y: 50 });
+      const box = (await widgets.frame(id).locator('body').boundingBox())!;
+      const center = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+      const scrollTops = () =>
+        widgets.frame(id).locator('body').evaluate(() => Math.max(...[...document.querySelectorAll('*')].map(element => element.scrollTop)));
+
+      await widgets.drawStrokeTouch([center, { x: center.x, y: center.y - 30 }, { x: center.x, y: center.y - 60 }, { x: center.x, y: center.y - 90 }]);
+      await expect.poll(scrollTops).toBeGreaterThan(40);
+      expect(await widgets.getViewport()).toMatchObject({ scale: 1, translateX: 0, translateY: 0 });
+
+      const pointed = await widgets.screenToWorld(center.x, center.y);
+      await widgets.pinch(center, 80, 160);
+      await expect.poll(async () => (await widgets.getViewport()).scale).toBeCloseTo(2, 1);
+      const { x, y } = await widgets.screenToWorld(center.x, center.y);
+      expect(Math.hypot(x - pointed.x, y - pointed.y)).toBeLessThan(5);
+
+      await widgets.pinch(center, 160, 80);
+      await expect.poll(async () => (await widgets.getViewport()).scale).toBeCloseTo(1, 1);
+    });
   });
 
   test('is left with Escape, after which shortcuts belong to the board again', async ({ widgets, page }) => {
@@ -203,6 +231,26 @@ test.describe('Widgets', () => {
     await setWidgets(true);
     await expect(widgets.frame(id).getByLabel('Task', { exact: true })).toHaveValue('Book train');
     await expect(widgets.placeholder(id)).toHaveCount(0);
+  });
+
+  test('keeps running when the app registers the same widgets again', async ({ widgets, page }) => {
+    const id = await widgets.addChecklist(checklistData('Trip', 'Book train'));
+    const task = widgets.frame(id).getByLabel('Task', { exact: true });
+    await task.click();
+    await page.keyboard.press('End');
+    await page.keyboard.type(' to');
+    await task.evaluate(() => Object.assign(window, { isSamePage: true }));
+
+    await page.evaluate(async () => {
+      const editor = document.querySelector('upmade-editor') as any;
+      const { widgets: before } = editor;
+      dispatchEvent(new Event('render-app'));
+      while (editor.widgets === before) await new Promise(requestAnimationFrame);
+    });
+    await page.keyboard.type(' Rome');
+    await expect.poll(async () => (await widgets.readData(id)).items['item-0'].text).toBe('Book train to Rome');
+    expect(await task.evaluate(() => (window as any).isSamePage)).toBe(true);
+    await widgets.waitForWidget(await widgets.addWidget(CHECKLIST, { x: 500 }));
   });
 
   test('copies, pastes, deletes and restores a widget with its data', async ({ widgets, page }) => {

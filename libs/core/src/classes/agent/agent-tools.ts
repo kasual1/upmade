@@ -23,7 +23,7 @@ export function createActorTools(actor: UpmadeToolActor, options: UpmadeAgentToo
 const WIDGET_TOOLS = [createWidgetTool, readWidgetTool, updateWidgetTool, callWidgetTool];
 
 /** Whether the option `only` lets a tool through. It takes names with and without the prefix. */
-export function isToolWanted(name: string, { only, prefix = '' }: UpmadeAgentToolsOptions): boolean {
+function isToolWanted(name: string, { only, prefix = '' }: UpmadeAgentToolsOptions): boolean {
   return !only || only.includes(name) || (prefix !== '' && only.includes(`${prefix}${name}`));
 }
 

@@ -95,6 +95,13 @@ describe('widget start script', () => {
     expect(page.sent).toEqual([{ jsonrpc: '2.0', method: 'upmade/loaded', params: {} }]);
   });
 
+  it('tells only the board that the page is still there', () => {
+    page.dispatch('message', { source: {}, data: { type: 'upmade-widget-check' } });
+    expect(page.sent).toEqual([]);
+    page.dispatch('message', { source: page.parent, data: { type: 'upmade-widget-check' } });
+    expect(page.sent).toEqual([{ jsonrpc: '2.0', method: 'upmade/loaded', params: {} }]);
+  });
+
   it('sends Escape, undo and redo', () => {
     page.dispatch('keydown', { key: 'Escape' });
     page.dispatch('keydown', { key: 'z', ctrlKey: true });
@@ -110,6 +117,7 @@ describe('widget start script', () => {
     page.dispatch('keydown', { key: 'z', ctrlKey: true }, [new FakeElement('input')]);
     page.dispatch('keydown', { key: 'Escape', defaultPrevented: true });
     page.dispatch('keydown', { key: 'Escape', isComposing: true });
+    page.dispatch('keydown', { key: 'Escape', keyCode: 229 });
     expect(page.inputs).toEqual([]);
 
     page.dispatch('keydown', { key: 'Escape' }, [new FakeElement('input')]);
@@ -122,6 +130,41 @@ describe('widget start script', () => {
 
     expect(page.inputs).toEqual([{ type: 'zoom', x: 5, y: 6, deltaY: 48 }]);
     expect(event.defaultPrevented).toBe(true);
+  });
+
+  describe('with two fingers', () => {
+    const finger = (x: number, y: number, screen = { x, y }) => ({ clientX: x, clientY: y, screenX: screen.x, screenY: screen.y });
+    const zoomOf = ({ deltaY }: any) => Math.exp(-deltaY / 50);
+
+    it('zooms around the point between them as far as they move on the screen', () => {
+      page.dispatch('touchstart', { touches: [finger(0, 0)] });
+      page.dispatch('touchmove', { touches: [finger(0, 20)] });
+      page.dispatch('touchstart', { touches: [finger(0, 0), finger(100, 40, { x: 100, y: 0 })] });
+      expect(page.inputs).toEqual([]);
+
+      page.dispatch('touchmove', { touches: [finger(0, 0), finger(100, 40, { x: 120, y: 0 })] });
+      page.dispatch('touchmove', { touches: [finger(0, 0), finger(100, 40, { x: 120, y: 0 })] });
+      page.dispatch('touchmove', { touches: [finger(0, 0), finger(100, 40, { x: 60, y: 0 })] });
+      expect(page.inputs).toEqual([
+        { type: 'zoom', x: 50, y: 20, deltaY: expect.any(Number) },
+        { type: 'zoom', x: 50, y: 20, deltaY: expect.any(Number) },
+      ]);
+      expect(page.inputs.map(zoomOf)).toEqual([expect.closeTo(1.2), expect.closeTo(0.5)]);
+    });
+
+    it('leaves the gesture to a widget that takes it', () => {
+      page.dispatch('touchstart', { touches: [finger(0, 0), finger(100, 0)] });
+      page.dispatch('touchmove', { touches: [finger(0, 0), finger(120, 0)], defaultPrevented: true });
+      expect(page.inputs).toEqual([]);
+    });
+
+    it('stops moving the widget', () => {
+      const start = { pointerId: 1, button: 0, isPrimary: true, screenX: 0, screenY: 0 };
+      page.dispatch('pointerdown', start, [new FakeElement('handle')]);
+      page.dispatch('touchstart', { touches: [finger(0, 0), finger(100, 0)] });
+      page.dispatch('pointermove', { ...start, screenX: 50 });
+      expect(page.inputs.map(({ type, phase }) => `${type} ${phase}`)).toEqual(['move start', 'move end']);
+    });
   });
 
   it('decides once per gesture whether it pans the board or scrolls the page', () => {

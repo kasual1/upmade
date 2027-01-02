@@ -1,6 +1,6 @@
 import { sortByOrder } from '@upmade/widget/client';
 import type { DocumentElement } from '../types';
-import { isTextField } from './dom';
+import { isComposing, isTextField } from './dom';
 import type { Editor } from './editor';
 import type { PagesView } from './pages-view';
 
@@ -26,7 +26,7 @@ export function connectKeyboard(
   const onKeyDown = (event: KeyboardEvent) => {
     const target = event.target as Element;
     const isOnPages = target === document.body || pages.root.contains(target);
-    if (event.defaultPrevented || event.isComposing || !isOnPages || target.closest('.page-header, .add-page')) {
+    if (event.defaultPrevented || isComposing(event) || !isOnPages || target.closest('.page-header, .add-page')) {
       return;
     }
     if (gestures.isActive) {

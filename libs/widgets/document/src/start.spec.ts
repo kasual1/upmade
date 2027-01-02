@@ -125,6 +125,14 @@ describe('the keyboard', () => {
   });
 });
 
+it('leaves the keys of an input method alone', async () => {
+  await enterPage();
+  await press('Enter');
+  expect(await press('Escape', { isComposing: true })).toBe(false);
+  expect(await press('Escape', { keyCode: 229 })).toBe(false);
+  expect(find('a').classList).toContain('is-editing');
+});
+
 describe('changes of others', () => {
   it('appear while a text is open, which stays open', async () => {
     await enterPage();
@@ -198,6 +206,16 @@ describe('the toolbar', () => {
     expect(document.querySelectorAll('.app')).toHaveLength(1);
     expect(button('Als PDF speichern')).not.toBeNull();
     expect(find('a').textContent).toBe('First');
+  });
+
+  it('keeps the selection and the zoom when the language changes', async () => {
+    await enterPage();
+    button('Zoom in').click();
+    expect(document.querySelector('.zoom')!.textContent).toBe('125%');
+    host.setContext({ locale: 'de' });
+    await host.settled();
+    expect(selected()).toEqual(['a']);
+    expect(document.querySelector('.zoom')!.textContent).toBe((1.25).toLocaleString('de', { style: 'percent' }));
   });
 });
 

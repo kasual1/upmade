@@ -5,11 +5,11 @@ import type { ImageLibrary } from '../image-library';
 import { fillIn, type Texts } from '../locales';
 import type { DocumentData, DocumentTypes } from '../types';
 import { h } from './dom';
-import { Editor } from './editor';
+import { Editor, type Selection } from './editor';
 import { connectGestures } from './gestures';
 import { createInsertBar } from './insert-bar';
 import { connectDrop, connectKeyboard } from './keyboard';
-import { PagesView } from './pages-view';
+import { PagesView, type Zoom } from './pages-view';
 import { closePopover } from './popover';
 import { createPropertiesBar } from './properties-bar';
 import { createStatusBar } from './status-bar';
@@ -17,13 +17,22 @@ import { createStatusBar } from './status-bar';
 /** How long nobody changes anything before the texts are checked, in milliseconds. */
 const CHECK_PAUSE = 400;
 
+/** What the person looks at, which stays when the interface is built again in another language. */
+export interface AppView {
+  readonly selection: Selection | null;
+  readonly currentPage: string;
+  readonly zoom: Zoom;
+  readonly scrollTop: number;
+}
+
 /** Puts the interface into the page. */
 export function createApp(
   widget: UpmadeWidgetClient<DocumentTypes>,
   fonts: FontLibrary,
   images: ImageLibrary,
   texts: Texts,
-): { refresh(): void; remove(): void } {
+  view?: AppView,
+): { refresh(): void; remove(): AppView } {
   const listeners = new AbortController();
   const editor = new Editor(widget, fonts, images, texts);
   const pages = new PagesView(editor);
@@ -83,7 +92,14 @@ export function createApp(
       checkTimer = setTimeout(() => void editor.findProblems().catch(console.warn), CHECK_PAUSE);
     }
   });
-  editor.refresh();
+  if (view) {
+    editor.selection = view.selection;
+    editor.currentPage = view.currentPage;
+    pages.setZoom(view.zoom);
+    pages.root.scrollTop = view.scrollTop;
+  } else {
+    editor.refresh();
+  }
 
   return {
     refresh() {
@@ -93,10 +109,14 @@ export function createApp(
       editor.refresh();
     },
     remove() {
+      editor.stopEditing();
+      const { selection, currentPage } = editor;
+      const view = { selection, currentPage, zoom: pages.mode, scrollTop: pages.root.scrollTop };
       listeners.abort();
       clearTimeout(checkTimer);
       closePopover();
       root.remove();
+      return view;
     },
   };
 }

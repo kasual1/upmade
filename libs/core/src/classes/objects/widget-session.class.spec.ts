@@ -130,6 +130,48 @@ describe('UpmadeWidgetSession', () => {
       expect(logged).toHaveBeenCalledTimes(1);
     });
 
+    it('does not take a late event of the blank page for another page', async () => {
+      const peer = await createPeer();
+      const object = peer.add();
+      const page = new WidgetPage();
+      object.session.start();
+      object.mount(page.iframe);
+      await settle();
+      const { token } = page;
+
+      page.iframe.dispatchEvent(new Event('load'));
+      await page.load();
+      await page.connect();
+      jest.advanceTimersByTime(60_000);
+      expect(page.token).toBe(token);
+      expect(object.session.state).toBe('ready');
+
+      page.iframe.dispatchEvent(new Event('load'));
+      await settle();
+      expect(page.token).not.toBe(token);
+    });
+
+    it('notices another page also if the first one has loaded before its port arrived', async () => {
+      const peer = await createPeer();
+      const object = peer.add();
+      const page = new WidgetPage();
+      object.session.start();
+      object.mount(page.iframe);
+      await settle();
+      const { token } = page;
+      page.iframe.dispatchEvent(new Event('load'));
+      page.sendPort();
+      page.notify('upmade/loaded', {});
+      await page.connect();
+
+      page.iframe.dispatchEvent(new Event('load'));
+      expect(page.windowMessages.at(-1)).toEqual({ type: 'upmade-widget-check' });
+      jest.advanceTimersByTime(2_000);
+      await settle();
+      expect(page.token).not.toBe(token);
+      expect(object.session.state).toBe('loading');
+    });
+
     it('treats a page that never reports as a foreign one', async () => {
       const peer = await createPeer();
       const object = peer.add();
@@ -191,6 +233,22 @@ describe('UpmadeWidgetSession', () => {
       expect(after).not.toBe(before);
       expect(after.session).toBe(before.session);
       expect(after.elementRef).toBe(page.iframe);
+      expect(page.iframe.srcdoc).toBe(srcdoc);
+      await expect(page.request('upmade/data/update', { patches: [{ title: 'Still here' }] })).resolves.toEqual({ patch: { title: 'Still here' } });
+    });
+
+    it('keeps the page when the board has finished opening after the widget was mounted', async () => {
+      const peer = await createPeer();
+      const before = peer.add();
+      const page = await WidgetPage.openReady(before);
+      const { srcdoc } = page.iframe;
+
+      peer.map.loadFromYjs();
+      const after = peer.widget(before.id)!;
+      after.mount(page.iframe);
+      await settle();
+
+      expect(after).not.toBe(before);
       expect(page.iframe.srcdoc).toBe(srcdoc);
       await expect(page.request('upmade/data/update', { patches: [{ title: 'Still here' }] })).resolves.toEqual({ patch: { title: 'Still here' } });
     });

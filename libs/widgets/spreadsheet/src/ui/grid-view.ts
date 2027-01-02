@@ -14,8 +14,8 @@ import type { SheetController } from './sheet-controller';
 import { createGeometry, type SheetGeometry } from './sheet-geometry';
 import { wrapText } from './wrap-text';
 
-export const HEAD_WIDTH = 44;
-export const HEAD_HEIGHT = 24;
+const HEAD_WIDTH = 44;
+const HEAD_HEIGHT = 24;
 
 /** Rows and columns beyond the visible ones, so that scrolling doesn't show gaps. */
 const SPARE_ROWS = 6;

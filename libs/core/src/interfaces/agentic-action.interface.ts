@@ -10,7 +10,6 @@ import type { LineArrowConfig } from './arrow-head.interface';
 import type { ThemeAwareColor } from '../constants/color-palette.constants';
 import type { ShapeType } from '../enums/shape-type.enum';
 import type { UpmadeBaseObject } from '../classes/objects/base-object.class';
-import type { UpmadeWidgetJsonPatch } from './widget-protocol.interface';
 
 /** Any CSS color (used for light and dark themes) or a theme-aware color. */
 export type UpmadeAgenticColor = string | ThemeAwareColor;
@@ -363,7 +362,7 @@ export interface UpmadeAgenticUpdateWidgetAction {
   /** ID of a widget on the canvas. */
   objectId: string;
   /** A JSON Merge Patch: objects are merged, other values and arrays are replaced, `null` removes a key. Also as a JSON string. */
-  data: UpmadeWidgetJsonPatch | string;
+  data: Record<string, unknown> | string;
 }
 
 /**

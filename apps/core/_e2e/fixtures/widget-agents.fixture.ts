@@ -55,7 +55,8 @@ export class WidgetAgentsPage extends WidgetsPage {
 export const call = (tool: string, input: Record<string, unknown> = {}): ModelAnswer => ({ toolCalls: [{ tool, input }] });
 
 export const test = base.extend<{ board: WidgetAgentsPage }>({
-  board: async ({ page }, use) => {
+  board: async ({ page }, use, testInfo) => {
+    testInfo.skip(!testInfo.project.name.startsWith('core-react'), 'Agents use widgets in the same way in all frameworks.');
     const board = new WidgetAgentsPage(page);
     await board.open();
     await use(board);

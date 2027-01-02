@@ -44,6 +44,33 @@ describe('UpmadeWidgetRegistry', () => {
     expect(warn).not.toHaveBeenCalled();
   });
 
+  it('reads widgets that a framework has wrapped in proxies, and keeps what it knows while the entries are the same', () => {
+    const cut = () => undefined;
+    const photo = createDefinition({ id: 'acme.photo', permissions: { services: { cut: { reason: 'Cuts.' } }, network: [{ host: 'api.acme.com', reason: 'Loads.' }] } });
+    // Like a deep ref() of Vue: frozen objects stay as they are, everything else is wrapped, each object always in the same proxy.
+    const proxies = new WeakMap<object, unknown>();
+    const wrap = (value: any): any => {
+      if (typeof value !== 'object' || value === null || !Object.isExtensible(value)) {
+        return value;
+      }
+      if (!proxies.has(value)) {
+        proxies.set(value, new Proxy(value, { get: (target, name) => wrap(Reflect.get(target, name)) }));
+      }
+      return proxies.get(value);
+    };
+    engine.widgets = wrap([createDefinition(), { widget: photo, network: ['api.acme.com'], services: { cut } }]);
+
+    const registered = registry.get('acme.photo')!;
+    expect(registered.definition).toBe(photo);
+    expect(registered.approvedHosts).toEqual(['api.acme.com']);
+    expect(registered.services.get('cut')).toBe(cut);
+
+    engine.widgets = [...(engine.widgets as unknown[])];
+    expect(registry.get('acme.photo')).toBe(registered);
+    expect(error).not.toHaveBeenCalled();
+    expect(warn).not.toHaveBeenCalled();
+  });
+
   it('describes the widgets for menus in the language of the editor', () => {
     const icon = 'data:image/png;base64,AA==';
     register(createDefinition({ icon, title: { en: 'Checklist', de: 'Liste' } }), { widget: createDefinition({ id: 'acme.note', title: 'Note', icon: 'https://example.com/icon.png' }), insertable: false });

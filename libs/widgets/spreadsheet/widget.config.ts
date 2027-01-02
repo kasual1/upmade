@@ -3,6 +3,8 @@ import { INSTRUCTIONS } from './src/instructions';
 import { INITIAL_DATA, SPREADSHEET_DATA_VERSION, SPREADSHEET_SCHEMA } from './src/schema';
 import type { SpreadsheetTypes } from './src/types';
 
+export type { SpreadsheetData, SpreadsheetTypes } from './src/types';
+
 const layout = { type: 'string', description: 'The layout from the last answer. The action refuses to work if rows or columns have moved since.' };
 const count = { type: 'integer', minimum: 1, description: 'How many, 1 if omitted.' };
 const range = (description: string) => ({ type: 'string', maxLength: 40, description });

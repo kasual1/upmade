@@ -66,7 +66,14 @@ import { UpmadeDevicesHelper } from "@upmade/core";
 import { UpmadeSyncConfig, hasRemoteSyncProvider } from "@upmade/core";
 import { UpmadeAssetStorageConfig } from "@upmade/core";
 import { UpmadeBaseTool } from "@upmade/core";
-import { UpmadeTextToolConfig, UpmadeToolConfig } from "@upmade/core";
+import {
+  UpmadeBrushToolConfig,
+  UpmadeLineToolConfig,
+  UpmadeShapeToolConfig,
+  UpmadeTextToolConfig,
+  UpmadeToolConfig,
+  UpmadeWidgetToolConfig,
+} from "@upmade/core";
 import { ActiveWorkspaceChangeEvent } from "@upmade/core";
 import { DEFAULT_ASSET_STORAGE_CONFIG } from "@upmade/core";
 import { EditorIsReadyEvent } from "@upmade/core";
@@ -1286,11 +1293,17 @@ export class UpmadeEditor implements UpmadeWidgetMethods {
     return this.engineRef.reinitSync();
   }
 
+  // Not `UpmadeToolConfig`: in the generated types, that name means the component `upmade-tool-config`.
   @Method()
   async registerTool(
     toolName: string,
     toolClass: any,
-    toolConfig?: UpmadeToolConfig,
+    toolConfig?:
+      | UpmadeTextToolConfig
+      | UpmadeBrushToolConfig
+      | UpmadeLineToolConfig
+      | UpmadeShapeToolConfig
+      | UpmadeWidgetToolConfig,
   ): Promise<UpmadeBaseTool | null> {
     return this.engineRef.registerTool(toolName, toolClass, toolConfig);
   }

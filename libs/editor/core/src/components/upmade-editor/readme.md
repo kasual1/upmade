@@ -259,12 +259,12 @@ Runs one of a widget's actions. What it changes is one undo step. The widget doe
 
 #### Parameters
 
-| Name      | Type                                                                                                        | Description                                              |
-| --------- | ----------------------------------------------------------------------------------------------------------- | -------------------------------------------------------- |
-| `widget`  | `string \| UpmadeWidgetObject<T>`                                                                           | - The widget on the canvas, or its ID.                   |
-| `action`  | `K`                                                                                                         | - The name of the action.                                |
-| `input`   | `K extends keyof Part<T, "actions"> ? Part<T, "actions">[K] extends { input: infer I; } ? I : {} : unknown` | - Its input. It has to match the action's `inputSchema`. |
-| `options` | `{ signal?: AbortSignal; }`                                                                                 | - A `signal` to cancel the action.                       |
+| Name      | Type                                                                                                                                      | Description                                              |
+| --------- | ----------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------- |
+| `widget`  | `string \| UpmadeWidgetObject<T>`                                                                                                         | - The widget on the canvas, or its ID.                   |
+| `action`  | `K`                                                                                                                                       | - The name of the action.                                |
+| `input`   | `IsAny<T> extends true ? any : K extends keyof Part<T, "actions"> ? Part<T, "actions">[K] extends { input: infer I; } ? I : {} : unknown` | - Its input. It has to match the action's `inputSchema`. |
+| `options` | `{ signal?: AbortSignal; }`                                                                                                               | - A `signal` to cancel the action.                       |
 
 #### Returns
 
@@ -1139,7 +1139,7 @@ Type: `Promise<void>`
 
 
 
-### `registerTool(toolName: string, toolClass: any, toolConfig?: UpmadeToolConfig) => Promise<UpmadeBaseTool | null>`
+### `registerTool(toolName: string, toolClass: any, toolConfig?: UpmadeTextToolConfig | UpmadeBrushToolConfig | UpmadeLineToolConfig | UpmadeShapeToolConfig | UpmadeWidgetToolConfig) => Promise<UpmadeBaseTool | null>`
 
 
 

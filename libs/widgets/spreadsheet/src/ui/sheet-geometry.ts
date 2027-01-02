@@ -5,7 +5,7 @@ import type { SpreadsheetData } from '../types';
 import { AxisGeometry } from './axis-geometry';
 import { wrapText } from './wrap-text';
 
-export const LINE_HEIGHT = 18;
+const LINE_HEIGHT = 18;
 /** Above and below the text of a cell, and the line below it. */
 const ROW_PADDING = DEFAULT_ROW_HEIGHT - LINE_HEIGHT;
 const MAX_AUTO_HEIGHT = 400;

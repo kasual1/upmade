@@ -1789,7 +1789,8 @@ export class UpmadeObjectMap<T extends UpmadeBaseObject<any>> {
   /**
    * Loads all objects from the Yjs objects map into the local quadtree.
    * Clears the existing quadtree and repopulates it by deserializing each
-   * object stored in the Yjs map.
+   * object stored in the Yjs map. Objects that are on the canvas already, because
+   * they were added or synced while the workspace was opening, stay mounted.
    */
   loadFromYjs(): void {
     if (!this._objectsMap || !this._reviver) {
@@ -1798,6 +1799,7 @@ export class UpmadeObjectMap<T extends UpmadeBaseObject<any>> {
 
     // Pending objects are not in Yjs yet: keep them, e.g. a stroke the user is drawing while a provider syncs.
     const pendingObjects = Array.from(this._pendingIds, id => this._idMap.get(id)).filter((object): object is T => !!object);
+    const previousObjects = new Map(this._idMap);
 
     this.quadtree.reset();
     this._idMap.clear();
@@ -1820,6 +1822,10 @@ export class UpmadeObjectMap<T extends UpmadeBaseObject<any>> {
         return;
       }
 
+      const previous = previousObjects.get(object.id);
+      if (previous) {
+        object.adoptTransientStateFrom?.(previous);
+      }
       this.quadtree.insert(object);
       this._idMap.set(object.id, object);
     });

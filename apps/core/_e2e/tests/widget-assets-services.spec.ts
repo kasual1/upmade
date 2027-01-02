@@ -341,7 +341,8 @@ test('pictures of the board show a card in place of a widget', async ({ photos, 
   await photos.registerWidget({ id: 'test.remote', icon: 'https://icons.example.com/icon.svg' });
   const green = await photos.addWidget('test.green', { x: 100, y: 100 });
   await photos.waitForWidget(green);
-  await photos.waitForWidget(await photos.addWidget('test.remote', { x: 500, y: 100 }));
+  const remote = await photos.addWidget('test.remote', { x: 500, y: 100 });
+  await photos.waitForWidget(remote);
 
   const readIcon = () =>
     page.evaluate(async () => {
@@ -354,10 +355,22 @@ test('pictures of the board show a card in place of a widget', async ({ photos, 
     });
   await expect.poll(readIcon).toEqual([0, 255, 0, 255]);
 
+  // Its code takes forever to load.
+  await page.evaluate(() => {
+    const editor = document.querySelector('upmade-editor') as any;
+    const { widget } = editor.widgets.find((entry: any) => entry.widget?.id === 'test.green');
+    editor.widgets = [...editor.widgets, { ...widget, [Symbol.for('upmade.widget')]: true, id: 'test.loading', content: () => new Promise(() => {}) }];
+  });
+  await photos.removeObject({ id: green });
+  const loading = await photos.addWidget('test.loading', { x: 100, y: 100 });
+  await expect.poll(readIcon).toEqual([0, 255, 0, 255]);
+  await expect(photos.objectWrapper({ id: loading }).locator('.upmade-iframe-object')).toHaveCSS('opacity', '0');
+
   const svg = await page.evaluate(async () => decodeURIComponent(await (document.querySelector('upmade-editor') as any).getScreenshot('svg')));
   expect(svg).toContain('test.green');
+  expect(svg).toContain('test.remote');
   expect(svg).not.toContain('<iframe');
   expect(svg).not.toContain('upmade.widget.port');
   expect(requests).toEqual([]);
-  await expect(photos.objectWrapper({ id: green }).locator('iframe')).toBeVisible();
+  await expect(photos.objectWrapper({ id: remote }).locator('iframe')).toBeVisible();
 });

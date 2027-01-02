@@ -105,6 +105,9 @@ export class UpmadeContextMenuHandler extends UpmadeBaseHandler {
       return;
     }
 
+    // The menu covers the board, so the board doesn't notice that the button is released.
+    this._core.store.state.isPanning = false;
+
     const selectionTool = this._core.store.state.activeTool as UpmadeSelectionTool;
     selectionTool?.moveHandler?.cancelPendingDrag();
     selectionTool?.cancelTitlebarGesture?.();

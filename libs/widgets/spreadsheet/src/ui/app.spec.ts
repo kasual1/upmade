@@ -96,6 +96,22 @@ describe('typing', () => {
     expect([isEditing(), bar().value]).toEqual([false, '=1+1']);
   });
 
+  it('leaves the keys of an input method alone', async () => {
+    const host = await open();
+    type('か');
+    for (const init of [{ isComposing: true }, { keyCode: 229 }]) {
+      expect(press('Enter', init).defaultPrevented).toBe(false);
+      expect(press('Escape', init).defaultPrevented).toBe(false);
+    }
+    await frame();
+    expect([isEditing(), field().value]).toEqual([true, 'か']);
+    press('Enter');
+    expect(await saved(host)).toEqual({ A1: 'か' });
+    nameBox().focus();
+    expect(press('Escape', { keyCode: 229 }).defaultPrevented).toBe(false);
+    expect(document.activeElement).toBe(nameBox());
+  });
+
   it('works before the formula engine has loaded', async () => {
     let finish!: () => void;
     const loaded = new Promise<void>(resolve => (finish = resolve));
@@ -277,13 +293,21 @@ it('tries again after the formula engine could not be loaded', async () => {
   expect([cell(0, 0), load.mock.calls.length]).toEqual(['2', 2]);
 });
 
-it('takes over a new language and tells agents about the sheet', async () => {
+it('takes over a new language', async () => {
   const host = await open({ cells: { A1: 1.5 } });
   host.setContext({ locale: 'fr' });
   await frame();
   expect(cell(0, 0)).toBe('1,5');
   expect(document.querySelector('.toolbar')!.getAttribute('aria-label')).toBe('Outils');
   expect(document.documentElement.lang).toBe('fr');
-  await new Promise(resolve => setTimeout(resolve, 700));
+});
+
+it('tells agents about the sheet as soon as it can be used, and after changes', async () => {
+  const host = await open({ cells: { A1: 1.5 } });
   expect(host.summary).toContain('content in A1');
+  goTo('B2');
+  type('7');
+  press('Enter');
+  await new Promise(resolve => setTimeout(resolve, 700));
+  expect(host.summary).toContain('content in A1:B2');
 });

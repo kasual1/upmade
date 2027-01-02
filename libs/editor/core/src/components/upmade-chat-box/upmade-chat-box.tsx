@@ -8,16 +8,9 @@ import {
 import { agentFaceMarkup, renderAgentFace } from '../../helpers/agent-face';
 import { UpmadeChatBoxAgent, UpmadeChatBoxAgentMentionItem, UpmadeChatBoxAgentMentionSelectEvent, UpmadeAgentShape } from '../../utils/chat/chat-box.interface';
 import { UpmadeAgentMentionTrigger, filterAgentMentionMenu, findAgentMentionTrigger } from '../../utils/chat/chat-agent-mention.helper';
+import { isComposingKey } from '../../utils/keyboard.helper';
 
 export type UpmadeChatBoxMode = 'collapsed' | 'expanded';
-
-/**
- * Whether a key belongs to an input method's composition. Safari fires the Enter that confirms one after
- * `compositionend`, with `isComposing` unset but key code 229.
- */
-function isComposingKey(event: KeyboardEvent): boolean {
-  return event.isComposing || event.keyCode === 229;
-}
 
 @Component({
   tag: 'upmade-chat-box',

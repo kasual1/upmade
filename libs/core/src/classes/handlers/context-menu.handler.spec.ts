@@ -24,6 +24,7 @@ describe('UpmadeContextMenuHandler', () => {
   let mockState: {
     activeTool: unknown;
     skipContextMenu: boolean;
+    isPanning?: boolean;
     isSelecting: boolean;
     contextMenuItems: unknown[];
     contextMenuX: number;
@@ -219,6 +220,12 @@ describe('UpmadeContextMenuHandler', () => {
 
         expect(mockState.isContextMenuVisible).toBe(true);
       });
+    });
+
+    it('should end the panning that the right button started', () => {
+      mockState.isPanning = true;
+      contextMenuHandler.handleContextMenu(createPointerEvent());
+      expect(mockState.isPanning).toBe(false);
     });
 
     describe('pending drag cancellation', () => {

@@ -63,6 +63,11 @@ export function arrange(parent: Element, nodes: readonly Element[]): void {
   }
 }
 
+/** Whether an input method uses the key itself. Safari says so for its last key only with the key code 229. */
+export function isComposing(event: KeyboardEvent): boolean {
+  return event.isComposing || event.keyCode === 229;
+}
+
 /** Whether keys that are pressed in `target` belong to a text field. */
 export function isTextField(target: EventTarget | null): boolean {
   return (

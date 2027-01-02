@@ -48,7 +48,7 @@
   "scripts": {
     "build": "rimraf dist && node build.mjs && tsc -p tsconfig.build.json",
     "typecheck": "tsc -p tsconfig.json --noEmit",
-    "test": "tsc -p tsconfig.compat.json && jest --maxWorkers=2",
+    "test": "tsc -p tsconfig.compat.json && tsc -p tsconfig.registration.json && jest --maxWorkers=2",
     "clean": "rimraf dist node_modules",
     "release": "npm publish"
   },

@@ -11,7 +11,7 @@ import { summarize } from '../summary';
 import { setFontFamily } from '../text-width';
 import type { SpreadsheetData, SpreadsheetRange, SpreadsheetTypes } from '../types';
 import { CellEditor } from './cell-editor';
-import { h, oncePerFrame, setAttribute } from './dom';
+import { h, isComposing, oncePerFrame, setAttribute } from './dom';
 import { GridClipboard } from './grid-clipboard';
 import { handleGridKey, moveSelection } from './grid-keys';
 import { GridPointer } from './grid-pointer';
@@ -105,6 +105,7 @@ export class SpreadsheetApp {
     this.grid.measure();
     this.render();
     this.toolbar.fit();
+    this.updateSummary();
     widget.ready();
   }
 
@@ -161,6 +162,7 @@ export class SpreadsheetApp {
   }
 
   private handleKey(event: KeyboardEvent): void {
+    if (isComposing(event)) return;
     const isCommand = (event.ctrlKey || event.metaKey) && !event.altKey;
     const key = event.key.toLowerCase();
     const isInGrid = event.target === this.editor.cellField.input;
@@ -174,7 +176,7 @@ export class SpreadsheetApp {
     } else if (event.key === 'Escape' && (this.pointer.cancel() || !isInGrid)) {
       event.preventDefault();
       this.editor.focus();
-    } else if (isInGrid && !event.isComposing && handleGridKey(event, { controller: this.controller, grid: this.grid, editor: this.editor, clipboard: this.clipboard })) {
+    } else if (isInGrid && handleGridKey(event, { controller: this.controller, grid: this.grid, editor: this.editor, clipboard: this.clipboard })) {
       event.preventDefault();
     }
   }
@@ -188,7 +190,7 @@ export class SpreadsheetApp {
   }
 
   private handleNameKey(event: KeyboardEvent): void {
-    if (event.key !== 'Enter') return;
+    if (event.key !== 'Enter' || isComposing(event)) return;
     event.preventDefault();
     const { controller } = this;
     try {
@@ -278,7 +280,12 @@ export class SpreadsheetApp {
     if (data === this.summarized) return;
     this.summarized = data;
     clearTimeout(this.summaryTimer);
-    this.summaryTimer = setTimeout(() => this.widget.setSummary(summarize(data)), SUMMARY_DELAY);
+    this.summaryTimer = setTimeout(() => this.updateSummary(), SUMMARY_DELAY);
+  }
+
+  private updateSummary(): void {
+    clearTimeout(this.summaryTimer);
+    this.widget.setSummary(summarize(this.controller.data));
   }
 
   // ── Menus ──
