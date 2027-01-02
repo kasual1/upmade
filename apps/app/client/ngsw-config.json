@@ -9,12 +9,14 @@
       "updateMode": "prefetch",
       "resources": {
         "files": [
+          "/content-*.js",
           "/engine-*.js",
           "/engine.wasm-*.js",
           "/mono-*.js",
           "/pdf-*.js",
           "/sans-*.js",
           "/serif-*.js",
+          "/widgets-*.js",
           "/xlsx-*.js"
         ]
       }

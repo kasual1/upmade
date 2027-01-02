@@ -10,11 +10,11 @@ const assetStorage = {
     IndexedDBAssetProvider,
     HttpAssetProvider.with({
       uploadUrl: () => 'https://api.example.com/assets',
-      resolveUrl: (id) => `https://cdn.example.com/assets/${id}`,
+      resolveUrl: (id) => `https://cdn.example.com/assets/${encodeURIComponent(id)}`,
       headers: async () => ({
         Authorization: `Bearer ${await getAccessToken()}`,
       }),
-      deleteUrl: (id) => `https://api.example.com/assets/${id}`,
+      deleteUrl: (id) => `https://api.example.com/assets/${encodeURIComponent(id)}`,
     }),
   ],
 };

@@ -59,10 +59,15 @@ Images in a document are stored like images on the board: in the browser and, fo
 
 ### Content security policy
 
-The app sends no `Content-Security-Policy` header. Widgets run in iframes that inherit the policy of the page. If you add one, the two widgets need at least this in it, next to what the app itself needs:
+The app sends no `Content-Security-Policy` header. Widgets run in iframes that inherit the policy of the page. If you add one, the two widgets need this in it, next to what the app itself needs:
 
-- `script-src`: `'unsafe-inline'`, `'wasm-unsafe-eval'` and `blob:`
-- `style-src`: `'unsafe-inline'`
-- `img-src`: `data:` and `blob:`
-- `font-src`: `data:`
-- `connect-src`: the origin of `R2_PUBLIC_BASE_URL`, where `GET /api/assets/:id` redirects to
+| Directive | Value | What it is for |
+| --- | --- | --- |
+| `script-src` | `'unsafe-inline'` | The code of the widgets |
+| `script-src` | `blob:` | The PDF export, the formulas and the Excel export, which load when they are needed |
+| `script-src` | `'wasm-unsafe-eval'` | The formulas and the Excel export of the spreadsheet |
+| `style-src` | `'unsafe-inline'` | The styles of the widgets |
+| `img-src` | `data:` and `blob:` | Icons, and images in documents |
+| `connect-src` | The origin of `R2_PUBLIC_BASE_URL` | The files of widgets, because `GET /api/assets/:id` redirects there |
+
+Don't use a nonce, a hash or `'strict-dynamic'` in `script-src`: browsers then ignore `'unsafe-inline'`, and the widgets don't start. `frame-src 'none'` is fine for widgets.
