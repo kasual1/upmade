@@ -106,6 +106,33 @@ test.describe('Widgets and agents', () => {
     await expect(board.frame(outputs[0].objectIds[0]).getByLabel('Done')).toBeChecked();
   });
 
+  test('translates a document that is too long for one answer', async ({ board }) => {
+    const pages = Object.fromEntries(
+      Array.from({ length: 60 }, (_, index) => [
+        `page-${index}`,
+        { order: index + 2, width: 210, height: 297, elements: { a: { kind: 'text', order: 1, x: 20, y: 20, width: 170, height: 250, text: `Hello ${index}. `.repeat(100) } } },
+      ]),
+    );
+    const id = await board.addWidget('upmade.document', { data: { pages } });
+    const read = async (input: Record<string, string>) => (await board.prompt([call('read_widget', { objectId: id, ...input })])).outputs[0];
+
+    const whole = await read({});
+    expect(whole.guide.dataAccess).toBe('write');
+    expect(whole.message).toContain('read them with path: "/pages" (');
+    const answers = [await read({ path: '/pages' })];
+    for (let next; (next = / and from "([^"]+)"\.$/.exec(answers.at(-1).message)); ) {
+      answers.push(await read({ path: '/pages', from: next[1] }));
+    }
+    expect(answers.length).toBeGreaterThan(1);
+
+    const texts = answers.flatMap(({ data }) => Object.entries<any>(data)).filter(([, { elements }]) => elements.a);
+    expect(texts).toHaveLength(60);
+    const translated = Object.fromEntries(texts.map(([key, { elements }]) => [key, { elements: { a: { text: elements.a.text.replaceAll('Hello', 'Hallo') } } }]));
+    expect((await board.prompt([call('update_widget', { objectId: id, data: JSON.stringify({ pages: translated }) })])).outputs).toEqual([{ completed: true, objectIds: [id] }]);
+    const { pages: result } = await board.readData<{ pages: Record<string, any> }>(id);
+    expect(Object.keys(pages).every(key => result[key].elements.a.text.startsWith('Hallo'))).toBe(true);
+  });
+
   test('stops an action with the stop button of the chat', async ({ board, page }) => {
     await board.registerWidget({
       id: 'test.slow',

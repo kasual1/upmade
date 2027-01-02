@@ -12,7 +12,7 @@ const failAfter = (time: number) => `
     }
   });`;
 
-const toolbarItem = (widgets: WidgetsPage) => widgets.page.getByTestId('tool-widgets');
+const toolbarItem = (widgets: WidgetsPage) => widgets.page.getByTestId('tool-upmade.widgets');
 const menuItem = (widgets: WidgetsPage, title: string) => widgets.page.locator('upmade-widget-menu').getByRole('menuitem', { name: title, exact: true });
 const contextMenuItem = (widgets: WidgetsPage, name: string) => widgets.page.locator('upmade-context-menu').getByRole('button', { name, exact: true });
 const activeTool = (widgets: WidgetsPage) => widgets.page.evaluate(() => (document.querySelector('upmade-engine') as any).core.store.state.activeTool.toolType);
@@ -31,6 +31,25 @@ const dragWithFinger = async (widgets: WidgetsPage, from: { x: number; y: number
   }
   await widgets.page.waitForTimeout(200);
   await widgets.dispatchTouch('touchEnd', []);
+};
+const titleInput = (widgets: WidgetsPage, id: string) => widgets.titlebar(id).locator('input.object-titlebar-title-input');
+/** Larger than most screens. */
+const LARGE = { id: 'test.large', size: { width: 1600, height: 1400, minWidth: 300, minHeight: 200 } };
+/** Where a widget and its titlebar are on the screen, as one box. */
+const boxOf = async (widgets: WidgetsPage, id: string) => {
+  const [titlebar, widget] = await Promise.all([widgets.titlebar(id).boundingBox(), widgets.objectWrapper({ id }).locator('iframe').boundingBox()]);
+  return { left: widget!.x, top: titlebar!.y, right: widget!.x + widget!.width, bottom: widget!.y + widget!.height };
+};
+/** Checks that a widget lies between the controls in the corners above and the given control below. */
+const expectInView = async (widgets: WidgetsPage, id: string, below: string) => {
+  const { page } = widgets;
+  const { width } = page.viewportSize()!;
+  const above = (await page.locator('.top-right-buttons').boundingBox())!;
+  const { y: bottom } = (await page.locator(below).boundingBox())!;
+  await expect.poll(async () => {
+    const box = await boxOf(widgets, id);
+    return box.left >= 0 && box.right <= width && box.top >= above.y + above.height && box.bottom <= bottom;
+  }).toBe(true);
 };
 const contentOf = async (download: Download) => readFile(await download.path(), 'utf8');
 
@@ -83,8 +102,55 @@ test.describe('Widgets in the editor', () => {
     await expect(menuItem(widgets, 'test.note')).toBeFocused();
     await page.keyboard.press('Enter');
     await expect(menuItem(widgets, 'test.note')).toBeHidden();
-    await page.mouse.click(400, 250);
-    await expect.poll(() => placedWidgets(widgets)).toMatchObject([{ widgetId: 'test.note', x: 250, y: 150 }]);
+
+    const { width, height } = page.viewportSize()!;
+    await expect.poll(() => placedWidgets(widgets)).toMatchObject([{ widgetId: 'test.note', x: width / 2 - 150, y: height / 2 - 100 }]);
+    const [{ id }] = await placedWidgets(widgets);
+    await expect.poll(() => selectedIds(widgets)).toEqual([id]);
+    expect(await activeTool(widgets)).toBe('selection');
+    await expect(toolbarItem(widgets)).toBeFocused();
+    await page.keyboard.press('ArrowRight');
+    await expect.poll(() => placedWidgets(widgets)).toMatchObject([{ x: width / 2 - 140 }]);
+    await page.keyboard.press('Delete');
+    await expect.poll(() => placedWidgets(widgets)).toEqual([]);
+  });
+
+  test('places the only widget with the keyboard, without a click on the board', async ({ widgets, page }) => {
+    await toolbarItem(widgets).focus();
+    await page.keyboard.press('Space');
+    await expect.poll(() => placedWidgets(widgets)).toMatchObject([{ widgetId: CHECKLIST, width: 320, height: 400 }]);
+    await expect.poll(async () => (await selectedIds(widgets)).length).toBe(1);
+    await expect(toolbarItem(widgets)).toBeFocused();
+  });
+
+  test('makes a large widget fit into the view', async ({ widgets, page }) => {
+    await widgets.registerWidget(LARGE);
+    await widgets.setViewportRaw(-300, 200, 0.5);
+    await toolbarItem(widgets).click();
+    await menuItem(widgets, LARGE.id).click();
+    await page.mouse.click(30, 300);
+
+    const [{ id }] = await placedWidgets(widgets);
+    await widgets.waitForWidget(id);
+    await expectInView(widgets, id, 'upmade-toolbar');
+  });
+
+  test('keeps the number keys of the other tools', async ({ widgets, page }) => {
+    await page.evaluate(async () => {
+      const engine = document.querySelector('upmade-engine') as any;
+      const { constructor } = await engine.getTool('brush');
+      await engine.registerTool('sticky', class extends constructor {});
+    });
+    const press = async (number: number) => {
+      await page.keyboard.press(`Control+${number}`);
+      return page.evaluate(() => (document.querySelector('upmade-engine') as any).core.store.state.activeTool.name);
+    };
+    expect(await press(8)).toBe('sticky');
+    expect(await press(9)).toBe('upmade.widgets');
+
+    await widgets.setProps({ widgets: [] } as never);
+    expect(await press(1)).toBe('selection');
+    expect(await press(9)).toBe('selection');
   });
 
   test('has a search field for many widgets', async ({ widgets, page }) => {
@@ -98,7 +164,6 @@ test.describe('Widgets in the editor', () => {
     await page.getByTestId('widget-menu-search').fill('TIM');
     await expect(page.locator('upmade-widget-menu').getByRole('menuitem')).toHaveCount(1);
     await page.keyboard.press('Enter');
-    await page.mouse.click(400, 250);
     await expect.poll(() => placedWidgets(widgets)).toMatchObject([{ widgetId: 'test.timer' }]);
   });
 
@@ -124,7 +189,6 @@ test.describe('Widgets in the editor', () => {
     await widgets.setProps({ isChatBoxVisible: true } as never);
     await page.locator('upmade-chat-box').getByRole('button', { name: 'Add', exact: true }).click();
     await page.locator('upmade-drilldown-menu').getByText('Checklist').click();
-
     const { width, height } = page.viewportSize()!;
     await expect.poll(() => placedWidgets(widgets)).toMatchObject([{ widgetId: CHECKLIST, x: width / 2 - 160, y: height / 2 - 200 }]);
     await expect.poll(async () => (await selectedIds(widgets)).length).toBe(1);
@@ -137,6 +201,19 @@ test.describe('Widgets in the editor', () => {
 
     expect((await download).suggestedFilename()).toBe('Checklist.txt');
     expect(await contentOf(await download)).toBe('Trip\n[ ] Book train\n[ ] Pack');
+  });
+
+  test('is renamed with a double click on its title, also the exported file', async ({ widgets, page }) => {
+    const id = await widgets.addChecklist(checklistData('Trip', 'Book train'));
+    await widgets.titlebar(id).getByText('Checklist').dblclick();
+    await expect(titleInput(widgets, id)).toBeFocused();
+    await page.keyboard.type('Packing list');
+    await page.keyboard.press('Enter');
+    await expect(widgets.titlebar(id)).toContainText('Packing list');
+
+    const download = page.waitForEvent('download');
+    await widgets.titlebar(id).getByRole('button', { name: 'Export' }).click();
+    expect((await download).suggestedFilename()).toBe('Packing list.txt');
   });
 
   test('offers several exports in a menu of the titlebar', async ({ widgets, page }) => {
@@ -200,6 +277,36 @@ test.describe('Widgets in the editor', () => {
       const download = page.waitForEvent('download');
       await widgets.titlebar(id).getByRole('button', { name: 'Export' }).tap();
       expect(await contentOf(await download)).toBe('To do');
+    });
+
+    test('makes a large widget fit between the controls', async ({ widgets, page }) => {
+      await widgets.registerWidget(LARGE);
+      await toolbarItem(widgets).tap();
+      await menuItem(widgets, LARGE.id).tap();
+      await page.touchscreen.tap(300, 120);
+      const [first] = await placedWidgets(widgets);
+      await widgets.waitForWidget(first.id);
+      await expectInView(widgets, first.id, 'upmade-toolbar');
+
+      await widgets.setProps({ isChatBoxVisible: true } as never);
+      await page.locator('upmade-chat-box').getByRole('button', { name: 'Add', exact: true }).tap();
+      await page.locator('upmade-drilldown-menu').getByRole('menuitem', { name: 'Widgets' }).tap();
+      await page.locator('upmade-drilldown-menu').getByRole('menuitem', { name: LARGE.id }).tap();
+      await expect.poll(async () => (await placedWidgets(widgets)).length).toBe(2);
+      const [, second] = await placedWidgets(widgets);
+      await widgets.waitForWidget(second.id);
+      await expectInView(widgets, second.id, 'upmade-chat-box');
+    });
+
+    test('renames a widget with a double tap on its title', async ({ widgets, page }) => {
+      const id = await widgets.addChecklist(checklistData('Trip'), { x: 20, y: 120 });
+      const { x, y } = (await widgets.titlebar(id).getByText('Checklist').boundingBox())!;
+      await page.touchscreen.tap(x + 10, y + 8);
+      await page.touchscreen.tap(x + 10, y + 8);
+      await expect(titleInput(widgets, id)).toBeFocused();
+      await page.keyboard.type('Packing list');
+      await page.keyboard.press('Enter');
+      await expect.poll(() => widgets.readWidget(id, 'name')).toBe('Packing list');
     });
 
     test('leaves nothing behind when a second finger starts to zoom', async ({ widgets }) => {

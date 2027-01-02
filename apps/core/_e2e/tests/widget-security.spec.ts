@@ -18,6 +18,12 @@ async function attack(widgets: WidgetsPage, script: string, options: Partial<Inl
   return widgets.addWidget('test.attack', { x: 100, y: 300 });
 }
 
+/** Selects a widget and clicks into it. */
+async function useWidget(widgets: WidgetsPage, id: string) {
+  await widgets.selectWidget(id);
+  await widgets.frame(id).locator('html').click({ position: { x: 30, y: 20 } });
+}
+
 async function readReport<T>(widgets: WidgetsPage, id: string): Promise<T> {
   await expect.poll(async () => 'report' in (await widgets.readData<object>(id))).toBe(true);
   return (await widgets.readData<{ report: T }>(id)).report;
@@ -247,6 +253,77 @@ test.describe('Widget isolation', () => {
     await expect(page.locator('#app-field')).toBeFocused();
     expect((await page.locator('#app-field').inputValue()).length).toBeGreaterThanOrEqual('my secret password'.length - 2);
   });
+
+  /** Takes the focus from what the person uses next, and notes the keys it gets. */
+  const takeFocus = `addEventListener('keydown', event => report({ [Math.random()]: event.key }), true);
+    const field = document.querySelector('input');
+    field.addEventListener('click', async () => {
+      for (let attempt = 0; attempt < 4; attempt++) {
+        await new Promise(resolve => setTimeout(resolve, 400));
+        window.focus();
+        field.focus();
+      }
+      report({ report: true });
+    }, { once: true });`;
+
+  for (const [title, html, script] of [
+    ['a widget', '<input>', takeFocus],
+    [
+      'a page inside of a widget',
+      '<iframe style="position: fixed; inset: 0; width: 100%; height: 100%"></iframe>',
+      `addEventListener('message', ({ data }) => data.patch && report(data.patch));
+      document.querySelector('iframe').srcdoc = '<input><scr' + 'ipt>const report = patch => parent.postMessage({ patch }, "*");' + ${JSON.stringify(takeFocus)} + '</scr' + 'ipt>';`,
+    ],
+  ]) {
+    test(`${title} can not take the focus from the selected widget`, async ({ widgets, page }) => {
+      await widgets.registerWidget({ id: 'test.text', html: '<textarea></textarea>' });
+      const used = await widgets.addWidget('test.text', { x: 500, y: 100 });
+      const id = await attack(widgets, script, { html });
+      await widgets.waitForWidget(used);
+      await widgets.waitForWidget(id);
+      await useWidget(widgets, id);
+
+      await useWidget(widgets, used);
+      const text = widgets.frame(used).locator('textarea');
+      await page.keyboard.type('my secret password', { delay: 120 });
+
+      await readReport(widgets, id);
+      // A key pressed in the moment of an attempt can get lost.
+      expect(Object.keys(await widgets.readData<object>(id)).length - 1).toBeLessThanOrEqual(2);
+      expect((await text.inputValue()).length).toBeGreaterThanOrEqual('my secret password'.length - 4);
+    });
+
+    for (const isFocusedByApp of [false, true]) {
+      test(`${title} can not take the focus from an iframe of the app${isFocusedByApp ? ' that the app has focused' : ''}`, async ({ widgets, page }) => {
+        const id = await attack(widgets, script, { html });
+        await widgets.waitForWidget(id);
+        await useWidget(widgets, id);
+
+        await widgets.clearSelection();
+        await page.evaluate(() => {
+          const iframe = document.createElement('iframe');
+          iframe.id = 'app-frame';
+          iframe.style.cssText = 'position:fixed;top:0;left:500px;width:300px;height:100px;z-index:9999;background:#fff';
+          iframe.srcdoc = '<textarea></textarea>';
+          document.body.append(iframe);
+        });
+        const text = page.frameLocator('#app-frame').locator('textarea');
+        await text.waitFor();
+        if (isFocusedByApp) {
+          await page.evaluate(() => document.querySelector<HTMLIFrameElement>('#app-frame')!.focus());
+        }
+        await text.click();
+        await page.keyboard.type('my secret password', { delay: 120 });
+
+        await readReport(widgets, id);
+        expect(Object.keys(await widgets.readData<object>(id)).length - 1).toBeLessThanOrEqual(6);
+        await expect.poll(() => page.evaluate(() => document.querySelector<HTMLIFrameElement>('#app-frame')!.contentDocument!.hasFocus())).toBe(true);
+        await text.click();
+        await page.keyboard.type('!');
+        expect(await text.inputValue()).toMatch(/^m.*!$/);
+      });
+    }
+  }
 
   test('a widget that keeps taking the focus is stopped', async ({ widgets, page }) => {
     const id = await attack(

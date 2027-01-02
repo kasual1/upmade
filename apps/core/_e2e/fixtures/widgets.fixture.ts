@@ -1,4 +1,4 @@
-import type { FrameLocator, Locator } from '@playwright/test';
+import { expect, type FrameLocator, type Locator } from '@playwright/test';
 import { EditorPage, test as base } from './editor.fixture';
 
 export const CHECKLIST = 'acme.checklist';
@@ -40,6 +40,7 @@ export interface InlineWidget {
   script?: string;
   html?: string;
   icon?: string;
+  size?: { width: number; height: number; minWidth?: number; minHeight?: number };
   actions?: Record<string, object>;
   exports?: Record<string, object>;
   /** The servers it asks for and the app approves. */
@@ -57,7 +58,7 @@ export class WidgetsPage extends EditorPage {
   }
 
   async registerWidget({ script = '', ...widget }: InlineWidget) {
-    await this.page.evaluate(({ id, icon, actions, exports, network = [], ...content }) => {
+    await this.page.evaluate(({ id, icon, size = { width: 300, height: 200 }, actions, exports, network = [], ...content }) => {
       const editor = document.querySelector('upmade-editor') as any;
       const definition = {
         [Symbol.for('upmade.widget')]: true,
@@ -68,7 +69,7 @@ export class WidgetsPage extends EditorPage {
         exports,
         title: id,
         description: 'Used in a test.',
-        size: { width: 300, height: 200 },
+        size,
         data: { version: 1, schema: { type: 'object' }, initial: {} },
         permissions: { network: network.map(host => ({ host, reason: 'Used in a test.' })) },
         content: async () => content,
@@ -101,11 +102,13 @@ export class WidgetsPage extends EditorPage {
     await this.page.waitForFunction(objectId => (document.querySelector('upmade-engine') as any).core.store.objects.findById(objectId)?.session.state === 'ready', id);
   }
 
+  /** Selects a widget and waits until the board lets it have the mouse and the keyboard. */
   async selectWidget(id: string) {
     await this.page.evaluate(async objectId => {
       const editor = document.querySelector('upmade-editor') as any;
       await editor.selectObjects([await editor.getObjectById(objectId)]);
     }, id);
+    await expect(this.objectWrapper({ id }).locator('iframe')).not.toHaveAttribute('tabindex');
   }
 
   /** Reads a property of a widget on the board. */

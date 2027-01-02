@@ -9,7 +9,7 @@ const onePage = (elements: object) => ({ pages: { p1: { order: 1, width: 210, he
 const size = { width: 700, height: 500 };
 
 interface Page {
-  elements: Record<string, { text?: string; x: number; y: number }>;
+  elements: Record<string, { text?: string; x: number; y: number; height: number }>;
   labels?: object;
 }
 
@@ -45,6 +45,91 @@ test.describe('Document widget', () => {
     await expect.poll(readPlace).toEqual([x, y]);
     await page.keyboard.press('Control+z');
     await expect.poll(async () => (await readTexts(widgets, id))[0]).not.toBe('Summer party');
+  });
+
+  test('starts a text on an empty page, with tabs, and below it a pasted one', async ({ widgets, page }) => {
+    const id = await widgets.addActiveWidget(DOCUMENT, size);
+    const hint = widgets.frame(id).getByText('Start typing');
+    await expect(hint).toBeVisible();
+
+    await widgets.frame(id).locator('.page-frame').click();
+    await page.keyboard.type('Name:');
+    await page.keyboard.press('Tab');
+    await page.keyboard.type('Anna');
+    await page.keyboard.press('Enter');
+    await page.keyboard.type('City:');
+    await expect.poll(() => readTexts(widgets, id)).toEqual(['Name:\tAnna\nCity:']);
+    await expect(hint).toBeHidden();
+    await page.keyboard.press('Escape');
+
+    await page.evaluate(() => navigator.clipboard.writeText('We are celebrating a party. '.repeat(200)));
+    await page.keyboard.press('ControlOrMeta+v');
+    await expect.poll(async () => (await readTexts(widgets, id)).length).toBe(2);
+    const readBoxes = async () => Object.values((await readPages(widgets, id))[0].elements);
+    await expect.poll(async () => (await readBoxes())[1].height).toBeGreaterThan(257);
+    const [first, second] = await readBoxes();
+    expect(first).toMatchObject({ x: 20, y: 20, width: 170 });
+    expect(second).toMatchObject({ x: 20, y: 20 + first.height, width: 170 });
+
+    await Promise.all([page.waitForEvent('download'), widgets.frame(id).getByRole('button', { name: 'Save as PDF' }).click()]);
+    await expect(widgets.frame(id).getByText('The PDF is saved. Please check: Lies outside the page')).toBeVisible();
+
+    await page.keyboard.press('Control+z');
+    await expect.poll(async () => (await readTexts(widgets, id)).length).toBe(1);
+  });
+
+  test('makes the box high enough for what is typed', async ({ widgets, page }) => {
+    const sizes = [8, 11, 12, 15, 24];
+    const pages = sizes.map(fontSize => {
+      const elements = { [`size-${fontSize}`]: { ...text(1, 20, 'x'), height: fontSize * 0.46, fontSize } };
+      return [`p${fontSize}`, { order: fontSize, width: 210, height: 297, elements }];
+    });
+    const id = await widgets.addActiveWidget(DOCUMENT, { ...size, data: { pages: Object.fromEntries(pages) } });
+    for (const fontSize of sizes) {
+      await widgets.frame(id).locator(`[data-id="size-${fontSize}"]`).click();
+      await page.keyboard.press('Enter');
+      for (let line = 1; line <= 12; line++) {
+        await page.keyboard.type(`${line}`);
+        expect(await widgets.callWidget(id, 'check_layout'), `${line} lines in ${fontSize} pt`).toEqual({ problems: [] });
+        await page.keyboard.press('Enter');
+      }
+      await page.keyboard.press('Escape');
+    }
+  });
+
+  test('has a menu for elements and pages, and leaves the rest to the board', async ({ widgets, page }) => {
+    const id = await widgets.addActiveWidget(DOCUMENT, { ...size, data: onePage({ a: text(1, 20, 'Hello'), b: text(2, 50, 'World') }) });
+    const frame = widgets.frame(id);
+    const menu = frame.getByRole('menu');
+    const sheet = (await frame.locator('.page-frame').boundingBox())!;
+    const boardMenu = page.locator('upmade-context-menu').getByRole('button', { name: 'Delete', exact: true });
+
+    await frame.locator('[data-id="a"]').click({ button: 'right' });
+    await expect(boardMenu).toBeHidden();
+    await menu.getByRole('menuitem', { name: 'Cut' }).click();
+    await expect.poll(() => readTexts(widgets, id)).toEqual(['World']);
+    expect(await page.evaluate(() => navigator.clipboard.readText())).toBe('Hello');
+    await page.mouse.click(sheet.x + 300, sheet.y + 300, { button: 'right' });
+    await menu.getByRole('menuitem', { name: 'Paste' }).click();
+    await expect.poll(() => readTexts(widgets, id)).toEqual(['World', 'Hello']);
+
+    await page.keyboard.press('ContextMenu');
+    await expect(menu.getByRole('menuitem', { name: 'Cut' })).toBeFocused();
+    await page.keyboard.press('End');
+    await page.keyboard.press('Enter');
+    await expect.poll(() => readTexts(widgets, id)).toEqual(['World']);
+
+    const box = (await frame.locator('[data-id="b"]').boundingBox())!;
+    const touch = await page.context().newCDPSession(page);
+    await touch.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: box.x + 20, y: box.y + 10 }] });
+    await expect(menu).toBeVisible();
+    await touch.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+    await menu.getByRole('menuitem', { name: 'Duplicate' }).click();
+    await expect.poll(() => readTexts(widgets, id)).toEqual(['World', 'World']);
+
+    await page.mouse.click(sheet.x - 10, sheet.y + 100, { button: 'right' });
+    await expect(boardMenu).toBeVisible();
+    await expect(menu).toBeHidden();
   });
 
   test('turns pasted addresses into label sheets and a PDF', async ({ widgets, page }) => {

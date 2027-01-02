@@ -77,6 +77,81 @@ test.describe('Widgets', () => {
     await expect.poll(async () => (await widgets.readData(id)).items['item-0'].done).toBe(true);
   });
 
+  test('is reached with the keyboard only while it is selected', async ({ widgets, page }) => {
+    await page.evaluate(() => {
+      for (const position of ['afterbegin', 'beforeend'] as const) {
+        document.body.insertAdjacentHTML(position, `<input id="${position}" style="position: fixed; top: 0; left: 600px; z-index: 9999">`);
+      }
+    });
+    const id = await widgets.addWidget(CHECKLIST, { data: checklistData('Trip', 'Book train') });
+    await widgets.waitForWidget(id);
+    await widgets.clearSelection();
+    const iframe = widgets.objectWrapper({ id }).locator('iframe');
+    /** Whether the widget gets the keyboard on the way from one end of the page to the other. */
+    const isPassed = async (key: string, from: string, to: string): Promise<boolean> => {
+      await page.locator(from).focus();
+      for (let step = 0; step < 100; step++) {
+        await page.keyboard.press(key);
+        if (await iframe.evaluate(element => (element.getRootNode() as ShadowRoot).activeElement === element)) {
+          return true;
+        }
+        if (await page.locator(to).evaluate(element => element === document.activeElement)) {
+          return false;
+        }
+      }
+      throw new Error(`${to} was not reached.`);
+    };
+
+    expect(await isPassed('Tab', '#afterbegin', '#beforeend')).toBe(false);
+    expect(await isPassed('Shift+Tab', '#beforeend', '#afterbegin')).toBe(false);
+
+    await widgets.selectWidget(id);
+    await expect(iframe).not.toHaveAttribute('tabindex');
+    expect(await isPassed('Tab', '#afterbegin', '#beforeend')).toBe(true);
+    await expect(widgets.frame(id).getByLabel('Title')).toBeFocused();
+    await page.keyboard.type('Holiday');
+    await expect.poll(async () => (await widgets.readData(id)).title).toBe('Holiday');
+  });
+
+  test('leaves the history of the browser alone when it is loaded again', async ({ widgets, page }) => {
+    const id = await widgets.addChecklist(checklistData('Trip'));
+    const readLength = (): Promise<number> => page.evaluate(() => history.length);
+    const length = await readLength();
+    const reload = async () => {
+      await page.evaluate(objectId => (document.querySelector('upmade-engine') as any).core.store.objects.findById(objectId).session.reload(), id);
+      await widgets.waitForWidget(id);
+      await expect(widgets.frame(id).getByLabel('Title')).toHaveValue('Trip');
+    };
+
+    await reload();
+    await reload();
+    expect(await readLength()).toBe(length);
+  });
+
+  test('scrolls to a place of its page, and opens no other page', async ({ widgets, page }) => {
+    const warnings: string[] = [];
+    page.on('console', message => message.type() === 'warning' && warnings.push(message.text()));
+    await widgets.registerWidget({
+      id: 'test.links',
+      html: `<a href="#end">To the end</a> <a href="https://example.com/">Away</a> <a href="/handled" onclick="event.preventDefault(); this.textContent = 'Handled'">Handle</a>
+        <div style="height: 1000px"></div><h2 id="end">End</h2>`,
+    });
+    const id = await widgets.addActiveWidget('test.links', { y: 500 });
+    const frame = widgets.frame(id);
+    const token = await frame.locator('script').first().textContent();
+
+    await frame.getByText('Handle').click();
+    await expect(frame.getByText('Handled')).toBeVisible();
+    await frame.getByText('Away').click();
+    await expect.poll(() => warnings).toEqual([expect.stringContaining('"https://example.com/"')]);
+    await frame.getByText('To the end').click();
+    await expect(frame.locator('h2')).toBeInViewport();
+
+    expect(await frame.locator('script').first().textContent()).toBe(token);
+    expect(await widgets.getViewport()).toMatchObject({ translateX: 0, translateY: 0 });
+    expect(await page.evaluate(() => [document.scrollingElement!.scrollTop, document.querySelector('upmade-engine')!.scrollTop])).toEqual([0, 0]);
+  });
+
   test('moves with its titlebar', async ({ widgets, page }) => {
     const id = await widgets.addChecklist(checklistData('Trip'));
     const box = (await widgets.titlebar(id).boundingBox())!;
