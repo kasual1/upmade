@@ -61,6 +61,7 @@ syncConfig: UpmadeSyncConfig = {
 |----------|------|-------------|
 | type | SyncProviderType | `'local'` for providers that resolve without a network, `'network'` for server-backed providers |
 | awareness | Awareness \| null | Yjs awareness instance used for presence: cursors, selections, and [agents](../advanced/ai-agents.md). Network providers expose one. Local providers return `null` or `undefined`, except `BroadcastSyncProvider` with `awareness: true`. The editor uses the awareness of the first network provider that has one, otherwise that of the first local provider that has one |
+| synced | `Promise<void>` (optional) | Resolves once the provider has received the whole document for the first time, and stays pending until then, for example while the server can't be reached. Rejects only if that will never happen. Set it from the start. Without it, the document counts as synced when `connect()` resolves. Older data of [widgets](../advanced/widgets.md#versions-and-missing-widgets) is converted once all network providers are synced |
 
 `type` controls initialization behavior: local providers are awaited during startup so their data is available immediately, while network providers connect in the background so a slow or unreachable server never blocks the editor.
 

@@ -1,7 +1,7 @@
 ---
 sidebar_label: Tools
 title: "Tools | Upmade for Angular"
-description: "Reference for all drawing tool classes and tool configuration interfaces in Upmade: base tool, selection, brush, line, shape, text, image, and eraser."
+description: "Reference for all drawing tool classes and tool configuration interfaces in Upmade: base tool, selection, brush, line, shape, text, image, eraser, and widget."
 toc_max_heading_level: 2
 ---
 # Tools
@@ -18,7 +18,7 @@ Every tool handles user interactions on the canvas and can be registered and con
 | Property | Type | Description |
 |----------|------|-------------|
 | __class__ | string | Identifier used for object serialization and deserialization |
-| toolType | UpmadeToolType | Type key identifying the tool type across builds ('base', 'selection', 'brush', 'line', 'shape', 'text', 'image', 'eraser') |
+| toolType | UpmadeToolType | Type key identifying the tool type across builds ('base', 'selection', 'brush', 'line', 'shape', 'text', 'image', 'eraser', 'widget') |
 | name | string | Human-readable name of the tool |
 
 ### Methods
@@ -281,3 +281,33 @@ Toolbar items configure initial text tool settings using `UpmadeTextToolConfig`:
 | Property | Type | Description |
 |----------|------|-------------|
 | toolType | 'eraser' | Type identifier for the eraser tool |
+
+---
+
+## Widget Tool
+
+`UpmadeWidgetTool` places a registered [widget](../advanced/widgets.md). A click adds it in its own size, and a drag gives it the size that was dragged, but at least its minimum size. The widget is selected then, and the selection tool becomes active.
+
+### Properties
+
+| Property | Type | Description |
+|----------|------|-------------|
+| toolType | 'widget' | Type identifier for the widget tool |
+| widget | string | The ID of the widget to place. If it is empty, the tool places the first registered widget that isn't `insertable: false` |
+
+### Configuration
+
+Tool settings interface (`UpmadeWidgetToolConfig`):
+
+| Property | Type | Description |
+|----------|------|-------------|
+| widget | string | The ID of the widget to place |
+
+`createWidgetToolbarItem()` returns the item for `toolbarItems`. Without an argument, it lists all registered widgets. With a widget, it is a button for this one, also if the widget is registered with `insertable: false`:
+
+```ts
+import { createWidgetToolbarItem, type UpmadeToolbarItem } from '@upmade/angular-editor';
+import { spreadsheetWidget } from '@upmade/widget-spreadsheet';
+
+const toolbarItems: UpmadeToolbarItem[] = [createWidgetToolbarItem(), createWidgetToolbarItem(spreadsheetWidget)];
+```

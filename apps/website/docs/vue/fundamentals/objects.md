@@ -24,6 +24,8 @@ Upmade comes with the following built-in objects:
 - [Image](../api-reference/objects.md#image)
 - [Group](../api-reference/objects.md#group)
 - [Dynamic Object](../api-reference/objects.md#dynamic-object)
+- [Iframe Object](../api-reference/objects.md#iframe-object)
+- [Widget Object](../api-reference/objects.md#widget-object)
 
 Take a look at [Tools](tools.md) for more information on how to create and manipulate objects using the toolbar.
 
@@ -36,6 +38,8 @@ You can manually inject objects into the canvas programmatically, bypassing the 
   demoPath="/fundamentals/objects/add"
   repoFiles={['src/pages/fundamentals/objects/ObjectsAddPage.vue']}
 />
+
+[Widgets](../advanced/widgets.md) are added with `addWidget()`, which fills in their data.
 
 ## Removing Objects
 
@@ -99,21 +103,23 @@ Objects' z-index can be changed to control their visual stacking order, for exam
 
 ## Configuring Objects
 
-Bind an `UpmadeObjectConfig` to `:objectConfig` to decide in one place which objects can be rotated or resized and which get a [titlebar](./controls.md#object-titlebar). Each option is either a boolean for every object or a function that receives an object and returns a boolean. Decide by type with `instanceof` against the classes your Upmade package exports, or compare `object.__class__` as below.
+Bind an `UpmadeObjectConfig` to `:objectConfig` to decide in one place which objects can be rotated or resized and which get a [titlebar](./controls.md#object-titlebar). Each option is either a boolean for every object or a function that receives an object and returns a boolean. Decide by type with `instanceof` against the classes your Upmade package exports, or compare `object.__class__`.
 
 ```ts
-import type { UpmadeObjectConfig } from '@upmade/vue-editor'
+import { UpmadeImage, UpmadeText, UpmadeWidgetObject, type UpmadeObjectConfig } from '@upmade/vue-editor'
 
 const objectConfig: UpmadeObjectConfig = {
-  hasTitlebar: object => !!object.name,
-  isRotatable: object => object.__class__ !== 'UpmadeText',
-  isResizable: object => object.__class__ !== 'UpmadeImage',
+  hasTitlebar: object => !!object.name || object instanceof UpmadeWidgetObject,
+  isRotatable: object => !(object instanceof UpmadeText || object instanceof UpmadeWidgetObject),
+  isResizable: object => !(object instanceof UpmadeImage),
 }
 ```
 
+[Widgets](../advanced/widgets.md#titlebar-and-rotation) have defaults of their own: they have a titlebar and can't be rotated. An option you leave out keeps them. A boolean or a function replaces them, so the functions above include the widgets.
+
 `isReferenceable` decides which objects can be referenced in the chat, such as with a [chip above the chat box](../advanced/ai-chat.md#referring-to-objects) while they are selected. It defaults to `true`.
 
-`isRotatable` and `isResizable` default to `true` and combine with the object's own flags of the same name, so either one can forbid the gesture. Groups and multi-selections can only be rotated or resized when every object inside them allows it. Functions must be synchronous and cheap, and a function that throws resolves to the option's default. Define it in `<script setup>`, or derive it with `computed()`, and pass a new object to change it at runtime, because the editor only rerenders when it receives a new configuration object.
+`isResizable` defaults to `true`, and so does `isRotatable`, except for widgets. Both combine with the object's own flags of the same name, so either one can forbid the gesture. Groups and multi-selections can only be rotated or resized when every object inside them allows it. Functions must be synchronous and cheap, and a function that throws resolves to the option's default. Define it in `<script setup>`, or derive it with `computed()`, and pass a new object to change it at runtime, because the editor only rerenders when it receives a new configuration object.
 
 The configuration is local to your app and neither persisted nor synced. Set the flags on an object instead to apply a restriction on every client.
 

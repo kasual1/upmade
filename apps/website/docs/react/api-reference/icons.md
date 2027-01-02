@@ -62,6 +62,7 @@ const customSvgIcons: UpmadeSvgIconMap = {
 | upload | Upload or export action |
 | undo | Undo action |
 | redo | Redo action |
+| refresh | Reload a widget |
 | plus | Add or increase action |
 | play | Play or preview action |
 | minus | Remove or decrease action |
@@ -81,7 +82,7 @@ const customSvgIcons: UpmadeSvgIconMap = {
 | command | Shortcut or command UI |
 | info | Informational action |
 | ordering | Object ordering submenu |
-| layoutTemplate | Layout or template action |
+| layoutTemplate | Templates, and the "Widgets" item in the toolbar and in the chat box's "+" menu |
 | align | Alignment submenu |
 | alignStartHorizontal | Align left |
 | alignCenterHorizontal | Align horizontal center |

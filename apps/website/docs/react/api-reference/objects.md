@@ -1,7 +1,7 @@
 ---
 sidebar_label: Objects
 title: "Objects | Upmade for React"
-description: "Reference for all canvas object types in Upmade: brush, line, shape, text, and image."
+description: "Reference for all canvas object types in Upmade, from paths, shapes, and texts to iframes and widgets."
 toc_max_heading_level: 2
 ---
 # Objects
@@ -44,7 +44,7 @@ Abstract base class for every object that can be placed on the canvas. All other
 | isEditable | boolean | false | Whether the object is in edit mode |
 | isInteractive | boolean | false | Whether the object responds to interaction |
 | isResizable | boolean | true | Whether the object can be resized. Persisted and synced. Combines with `isResizable` of the [`objectConfig` prop](../fundamentals/objects.md#configuring-objects): either one can forbid it |
-| isRotatable | boolean | true | Whether the object can be rotated. Persisted and synced. Combines with `isRotatable` of the [`objectConfig` prop](../fundamentals/objects.md#configuring-objects): either one can forbid it |
+| isRotatable | boolean | true | Whether the object can be rotated. Persisted and synced. Combines with `isRotatable` of the [`objectConfig` prop](../fundamentals/objects.md#configuring-objects): either one can forbid it. Widgets can't be rotated by default |
 | isLoading | boolean | false | Whether the engine draws a [loading placeholder](./theming.md#loading-placeholder) over the object. Persisted and synced |
 
 ### Computed Properties
@@ -404,3 +404,48 @@ HTML, CSS, and JavaScript in a sandboxed iframe on the canvas.
 | untrackElement(selector) | Undoes one `trackElement` call for a selector |
 | getTrackedElementRect(selector) | Returns the last known visible bounding box of a tracked element in content coordinates, or `null` if it hasn't been seen yet |
 | contentToObjectLocal(point) | Converts a point in content coordinates to world units in the object's local, unrotated space, relative to its top-left corner |
+
+---
+
+## Widget Object
+
+`UpmadeWidgetObject` is a [widget](../advanced/widgets.md) on the canvas. Add one with [`addWidget()`](./editor.md#addwidget), and change its data with [`updateWidget()`](./editor.md#updatewidget). The canvas stores the ID of the widget and its data, but never its code. Give the class the types of a widget, as in `UpmadeWidgetObject<DocumentTypes>`, and `data`, actions, and exports are typed.
+
+### Properties
+
+| Property | Type | Description |
+|----------|------|-------------|
+| widgetId | string | The ID of the widget's definition, such as `'upmade.document'` |
+| data | `Readonly<T['data']>` | The data of the widget. Frozen, so use [`updateWidget()`](./editor.md#updatewidget) to change it |
+| dataVersion | number | The version of the data, as the widget's definition counts it |
+| definition | UpmadeWidgetDefinition \| undefined | The registered definition, or `undefined` if the widget isn't registered |
+| availability | 'ready' \| 'missing' \| 'newer' \| 'outdated' | Whether the widget can be used: `'missing'` if it isn't registered, `'newer'` if it needs a later version of the widget, and `'outdated'` while its data has to be converted |
+| placeholder | 'missing' \| 'newer' \| 'failed' \| null | What shows in place of the widget, or `null`. `'failed'` means that it has stopped and can be reloaded |
+| title | string | The `name` of the object, or the title of the widget in the current locale |
+| icon | UpmadeIconName | The icon of the widget: a `data:image/` URL, or the name of an icon |
+| exports | `{ id: string; title: string }[]` | The exports of the widget. Empty while it can't be used |
+| isExporting | boolean | Whether `downloadExport()` is running |
+| minimumSize | `{ width: number; height: number }` | The size below which the widget can't be used well, in its own pixels |
+| session | UpmadeWidgetSession | The running widget. `session.reload()` loads it again, also after it has stopped. What isn't in the data, such as a half-typed text, is lost |
+
+### Methods
+
+#### downloadExport
+
+Runs one of the `exports` and downloads the file. If it fails, the user gets a notification. To get the file in your code, use [`exportWidget()`](./editor.md#exportwidget).
+
+```ts
+downloadExport(exportId)
+```
+
+---
+
+## Unknown Object
+
+`UpmadeUnknownObject` stands in for a stored object that this version of Upmade can't read, for example of a type that a later version added. Users can select, move, and delete it, but not copy it. Its stored data stays as it is, apart from its position, size, rotation, layer, opacity, and name. See [Objects From Newer Versions](../advanced/import-export.md#objects-from-newer-versions).
+
+### Properties
+
+| Property | Type | Description |
+|----------|------|-------------|
+| storedClass | string \| undefined | The class name of the stored object |

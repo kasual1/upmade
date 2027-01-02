@@ -43,6 +43,13 @@ const sidebars: SidebarsConfig = {
           },
         },
         {
+          type: 'doc',
+          id: 'advanced/widgets',
+          customProps: {
+            badge: 'Preview',
+          },
+        },
+        {
           type: 'category',
           label: 'AI Integration',
           collapsed: true,

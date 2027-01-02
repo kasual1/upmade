@@ -40,6 +40,16 @@ Send the prompt and watch the timer appear, then select it and press Start. The 
 
 Generated UIs commonly have a titlebar, as it makes them easier to drag around, and its menu can offer additional functionality. Use `hasTitlebar` of [`objectConfig`](../fundamentals/objects.md#configuring-objects) to give all [iframe objects](./dynamic-objects.md#rendering-iframes) a titlebar. Use [`objectTitlebar`](../api-reference/editor.md#object-titlebar) to add your own buttons and menus. 
 
+If your app also registers [widgets](./widgets.md), include them, because your function replaces their default:
+
+```ts
+import { UpmadeIframeObject, UpmadeWidgetObject, type UpmadeObjectConfig } from '@upmade/vue-editor'
+
+const objectConfig: UpmadeObjectConfig = {
+  hasTitlebar: object => object instanceof UpmadeIframeObject || object instanceof UpmadeWidgetObject,
+}
+```
+
 Read more about how to configure the titlebar under: [Object Titlebar](../fundamentals/controls.md#object-titlebar).
 
 In the demo below, the titlebar has a color menu. Send the prompt, then pick a color, and the model recolors the timer.

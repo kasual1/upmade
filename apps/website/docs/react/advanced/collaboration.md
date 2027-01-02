@@ -43,6 +43,10 @@ Network providers share presence: collaborators see each other's cursors and sel
   repoFiles={['src/pages/advanced/collaboration/CollaborationRealtimePage.tsx']}
 />
 
+## Widgets
+
+The data of [widgets](./widgets.md#working-together-and-undo) is part of the document, so the same providers share it. Before you register the first widget, update all apps that open your boards to Upmade 0.7.4 or later.
+
 ## Carets
 
 While a collaborator edits a text or the text in a shape, the others see their caret there, blinking, in the collaborator's `color` (of the `user` they are signed in as) and as wide as their own caret, see [Text](../api-reference/theming.md#text). Their name sits at the caret's top-right instead of at their cursor, whose arrow hides as they type and shows while they move the pointer. Where the caret can't be placed exactly, such as at a line wrap, in a line with right-to-left text, or past the edge of a shape that cuts its text off, it isn't drawn, and their name stays at their cursor or above their selection.

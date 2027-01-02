@@ -16,6 +16,8 @@ Upmade supports the integration of dynamic components in two different ways. You
 - **Dynamic objects** can contain HTML or framework-specific components while remaining part of the canvas. They can be selected, moved, resized, and saved like other objects.
 - **The iframe approach** hosts HTML, CSS, and JavaScript inside a scoped sandbox environment, keeping generated or user-authored content separate from the main application.
 
+For a small app that you reuse on many boards, with data that people and agents edit together, see [Widgets](./widgets.md).
+
 ## Rendering HTML
 
 The simplest way to use a dynamic object is to build a plain DOM subtree and pass it as `element`. Upmade mounts it as-is; there is no renderer to register or unregister, and no lifecycle hooks to implement. This is a good fit for static content.

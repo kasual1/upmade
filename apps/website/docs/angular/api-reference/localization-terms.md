@@ -256,10 +256,26 @@ Shown on the placeholder of an object that this version can't read (see [Objects
 
 ### Widgets
 
-Shown on the placeholder of a widget that can't run.
+Used by [widgets](../advanced/widgets.md): the toolbar entry and the "+" menu of the chat box, the placeholder of a widget that can't run, the context menu and the notifications about exports.
 
 | Key | Default text |
 |------|--------------|
+| toolbar.widgets | Widgets |
+| widget.search | Search widgets |
+| widget.noResults | No widgets found |
 | widget.missing | This widget is not installed |
 | widget.failed | This widget stopped working |
 | widget.reload | Reload |
+| widget.exporting | Exporting “\{title\}”... |
+| widget.exportFailed | “\{title\}” could not be exported. Try again. |
+
+### Notifications
+
+Shown on [notifications](./editor.md#triggernotification).
+
+| Key | Default text |
+|------|--------------|
+| notification.info | Info |
+| notification.warning | Warning |
+| notification.error | Error |
+| notification.dismiss | Dismiss notification |

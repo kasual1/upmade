@@ -41,7 +41,7 @@ All methods are async and return Promises. The `<UpmadeEditor>` exposes all the 
 | objectsChange | UpmadeBaseObject[] | Emitted when objects are added, removed, or modified |
 | objectsAdded | ObjectsAddedEvent | Emitted when objects are added. `source` is set when an agent made the change. |
 | objectsRemoved | ObjectsRemovedEvent | Emitted when objects are removed. `source` is set when an agent made the change. |
-| objectsUpdated | ObjectsUpdatedEvent | Emitted when objects are updated. `source` is set when an agent made the change. |
+| objectsUpdated | ObjectsUpdatedEvent | Emitted when objects are updated. `objects` lists them as `{ object, changedProperties }`. `source` is set when an agent made the change. Changed data of a [widget](./objects.md#widget-object) has `'data'` in `changedProperties`. |
 | objectsInViewportChange | UpmadeBaseObject[] | Emitted when visible objects change (after pan/zoom) |
 | objectsSelectionChange | void | Emitted when selected objects change |
 | undoStateChange | UpmadeUndoState | Emitted when undo/redo availability changes |
@@ -56,7 +56,7 @@ All methods are async and return Promises. The `<UpmadeEditor>` exposes all the 
 
 | Property | Type | Description |
 |----------|------|-------------|
-| objectConfig | UpmadeObjectConfig | Configures how objects behave, in one place for all objects: which objects get a titlebar, and which can be rotated or resized. Each option is a boolean or a function of the object. See [Configuring Objects](../fundamentals/objects.md#configuring-objects). |
+| objectConfig | UpmadeObjectConfig | Configures how objects behave, in one place for all objects: which objects get a titlebar, and which can be rotated or resized. Each option is a boolean or a function of the object. Widgets have a titlebar and can't be rotated unless you set `hasTitlebar` or `isRotatable`. See [Configuring Objects](../fundamentals/objects.md#configuring-objects). |
 
 ### Methods
 
@@ -94,7 +94,7 @@ removeObjects<T extends UpmadeBaseObject>(objects: T[]): Promise<T[]>
 
 #### updateObject
 
-Updates properties of an existing canvas object.
+Updates properties of an existing canvas object. The `data` of a [widget](./objects.md#widget-object) is merged like with [updateWidget](#updatewidget), and the promise rejects with an [`UpmadeWidgetError`](./editor.md#upmadewidgeterror) if it doesn't fit the widget.
 
 ```ts
 updateObject<T extends UpmadeBaseObject>(object: T, updatedProperties: Partial<T>): Promise<T | null>
@@ -306,7 +306,7 @@ createWorkspace(workspace: UpmadeWorkspace): Promise<UpmadeWorkspace | null>
 
 #### updateWorkspace
 
-Applies a workspace as declared and emits a `workspacesChange` event. Metadata and viewport are always applied. When `workspace.objects` is set it is treated as the complete desired object set: objects are matched by ID, unknown IDs are added, known IDs are updated, and objects missing from the list are removed. Leave `objects` `undefined` to keep the current objects, or pass `[]` to remove them all. Updating the objects of a workspace that is not currently active requires a configured sync provider.
+Applies a workspace as declared and emits a `workspacesChange` event. Metadata and viewport are always applied. When `workspace.objects` is set it is treated as the complete desired object set: objects are matched by ID, unknown IDs are added, known IDs are updated, and objects missing from the list are removed. Leave `objects` `undefined` to keep the current objects, or pass `[]` to remove them all. Updating the objects of a workspace that is not currently active requires a configured sync provider. Widgets that stay on the board keep running: only what differs in their data is written.
 
 ```ts
 updateWorkspace(workspace: UpmadeWorkspace): Promise<void>
@@ -362,8 +362,8 @@ Registers a new drawing tool with the engine.
 registerTool(
   toolName: string,
   toolClass: any,
-  toolConfig?: UpmadeBrushToolConfig | UpmadeLineToolConfig | UpmadeTextToolConfig | UpmadeShapeToolConfig
-): Promise<UpmadeBaseTool>
+  toolConfig?: UpmadeBrushToolConfig | UpmadeLineToolConfig | UpmadeTextToolConfig | UpmadeShapeToolConfig | UpmadeWidgetToolConfig
+): Promise<UpmadeBaseTool | null>
 ```
 
 #### setActiveTool
@@ -534,7 +534,7 @@ redo: Promise<void>
 
 #### getScreenshot
 
-Captures a screenshot of the current viewport as a data URL.
+Captures a screenshot of the current viewport as a data URL. In this and all other pictures, a [widget](../advanced/widgets.md) is a card with its icon and title.
 
 ```ts
 getScreenshot(format?: 'png' | 'svg'): Promise<string>
@@ -570,7 +570,7 @@ Returns supported selected-object formats: `getSelectedObjectSupportedExportForm
 
 #### exportAsJson
 
-Serializes the current workspace: `exportAsJson(): Promise<string>`.
+Serializes the current workspace, including the data of widgets: `exportAsJson(): Promise<string>`.
 
 #### importFromJson
 
@@ -578,7 +578,7 @@ Imports a serialized workspace: `importFromJson(json: string): Promise<void>`.
 
 #### loadObjectsFromJson
 
-Loads serialized objects: `loadObjectsFromJson(json: string): Promise<number>`.
+Loads serialized objects: `loadObjectsFromJson(json: string): Promise<number>`. Widgets are loaded with their data, also those that aren't registered.
 
 #### downloadAsJson
 
@@ -653,7 +653,7 @@ Loads persisted settings: `loadSettings(): Promise<Partial<UpmadeSettingsConfig>
 | globalContextMenuItems | ContextMenuItem[] | Items shown on the canvas background context menu. |
 | isWatermarkVisible | boolean | Show or hide the upmade.io watermark (default `true`). Keeping it visible helps support the project. |
 | lockDrawingScale | boolean | Keeps drawn objects at a fixed visual size across zoom levels. |
-| objectContextMenuItems | ContextMenuItem[] | Items shown for selected objects. |
+| objectContextMenuItems | ContextMenuItem[] | Items shown for selected objects. Each item can build its submenu from the selected objects with `getChildren`. |
 
 ### Events
 
@@ -752,7 +752,7 @@ getRemoteAgents(): Promise<UpmadeRemoteAgentPresence[]>
 
 | Property | Type | Description |
 |----------|------|-------------|
-| objectTitlebar | UpmadeObjectTitlebarConfig | Content of the titlebar rendered above every object for which `objectConfig.hasTitlebar` is true. The same configuration applies to all objects. Leave unset to disable titlebars. See [Object Titlebar](../fundamentals/controls.md#object-titlebar). |
+| objectTitlebar | UpmadeObjectTitlebarConfig | Content of the titlebar rendered above every object for which `objectConfig.hasTitlebar` is true. The same configuration applies to all objects. If unset, only [widgets](../advanced/widgets.md#titlebar-and-rotation) have a titlebar. See [Object Titlebar](../fundamentals/controls.md#object-titlebar). |
 
 ### Events
 
@@ -836,3 +836,83 @@ queryObjectElements(objectId: string, selector: string, limit?: number): Promise
 ```
 
 All object element methods reject for invalid selectors and for objects that don't exist or have no content elements.
+
+---
+
+## Widgets
+
+Widgets are small apps on the board that come from npm packages. See [Widgets](../advanced/widgets.md).
+
+### Props
+
+| Property | Type | Description |
+|----------|------|-------------|
+| widgets | readonly UpmadeWidgetRegistration[] | The widgets that the board can show. Each item is a widget's definition, as its package exports it, or [`UpmadeWidgetOptions`](./editor.md#upmadewidgetoptions) with more settings. If two items have the same ID, the first one counts. Pass a new array to change it. Widgets on the board only reload if their own registration is different. |
+
+### Events
+
+No widget-specific events. [`objectsUpdated`](#object) also reports changed data.
+
+### Methods
+
+A widget is passed as the object or as its ID. All methods reject with an [`UpmadeWidgetError`](./editor.md#upmadewidgeterror) if something goes wrong, and change nothing then.
+
+#### addWidget
+
+Adds a registered widget to the canvas, given as its definition or ID. `options` are `x`, `y`, `width`, `height`, `name`, and `data`, all optional. Sizes and positions are in pixels at a zoom of 100%. `data` is merged into the widget's initial data.
+
+```ts
+addWidget<T extends UpmadeWidgetTypes>(widget: UpmadeWidgetDefinition<T> | string, options?: UpmadeWidgetCreateOptions<T>): Promise<UpmadeWidgetObject<T> | null>
+```
+
+#### updateWidget
+
+Changes the data of a widget as one undo step. `patch` is a JSON Merge Patch: objects are merged, other values are replaced, and `null` removes a key. See [Change the Data](../advanced/widgets.md#change-the-data).
+
+```ts
+updateWidget<T extends UpmadeWidgetTypes>(widget: UpmadeWidgetObject<T> | string, patch: UpmadeWidgetPatch<T['data']>): Promise<void>
+```
+
+#### callWidget
+
+Runs one of a widget's actions and returns its result. What the action changes is one undo step. The widget doesn't have to be visible. Waits up to 30 seconds until the widget is ready. Abort `signal` to cancel the action. The promise then rejects with the signal's reason.
+
+```ts
+callWidget<T extends UpmadeWidgetTypes, K extends UpmadeWidgetCallableAction<T>>(
+  widget: UpmadeWidgetObject<T> | string,
+  action: K,
+  input: UpmadeWidgetActionInput<T, K>,
+  options?: { signal?: AbortSignal }
+): Promise<UpmadeWidgetActionOutput<T, K>>
+```
+
+#### exportWidget
+
+Runs one of a widget's exports, such as `'pdf'`, and returns the file, named after the widget. To download the file instead, call [`downloadExport()`](./objects.md#downloadexport) of the widget.
+
+```ts
+exportWidget<T extends UpmadeWidgetTypes>(widget: UpmadeWidgetObject<T> | string, format: UpmadeWidgetExportFormat<T>): Promise<File>
+```
+
+#### getRegisteredWidgets
+
+Returns the registered widgets in the order of `widgets`, with texts in the current locale. Use it to build a menu of your own.
+
+```ts
+getRegisteredWidgets(): Promise<UpmadeWidgetInfo[]>
+```
+
+### Types
+
+#### UpmadeWidgetInfo
+
+A registered widget, as [getRegisteredWidgets](#getregisteredwidgets) returns it.
+
+| Property | Type | Description |
+|----------|------|-------------|
+| description | string | What the widget is for. |
+| icon | string | A `data:image/` URL, or the name of an [icon](./icons.md). |
+| id | string | The ID of the definition. |
+| isInsertable | boolean | Whether menus should offer the widget, see `insertable` of [`UpmadeWidgetOptions`](./editor.md#upmadewidgetoptions). |
+| size | `{ width: number; height: number }` | The size in which the widget is added, in pixels. |
+| title | string | The name of the widget. |

@@ -49,6 +49,8 @@ Out of the box, the session gives the model default canvas tools. They enable th
 
 For the full list, please see [LLM Tools](../api-reference/agent.md#tools).
 
+If your app registers [widgets](./widgets.md#agents), the tools also let the model place and use them.
+
 In the demo below, the model looks at the board, draws a flowchart in free space inside the view, and connects its steps.
 
 <MockedLlmNotice />
@@ -61,7 +63,7 @@ In the demo below, the model looks at the board, draws a flowchart in free space
 
 ## Adding Your Own Tools
 
-Pass your own tools in `tools`. Each has a `name`, a `description`, an `inputSchema` (a JSON Schema), and a `run()` function that returns the result for the model. Check the input in `run()`: the session doesn't check it against `inputSchema`. Make your tool's changes with `actor.perform()`, using the `actor` that `run()` gets, so they undo with the rest of the prompt and stop with the chat box's stop button, like those of the canvas tools. To test your tools without a model, use a scripted transport like these demos do: see [`createScriptedTransport()`](../api-reference/chat-session.md#createscriptedtransport).
+Pass your own tools in `tools`. Each has a `name`, a `description`, an `inputSchema` (a JSON Schema), and a `run()` function that returns the result for the model. Check the input in `run()`: the session doesn't check it against `inputSchema`. Make your tool's changes with `actor.perform()`, using the `actor` that `run()` gets, so they undo with the rest of the prompt and stop with the chat box's stop button, like those of the canvas tools. A tool can't have the name of a canvas tool. This includes the four widget tools, such as `create_widget`, once your app has registered a widget. To test your tools without a model, use a scripted transport like these demos do: see [`createScriptedTransport()`](../api-reference/chat-session.md#createscriptedtransport).
 
 In the demo below, the model calls the app's `add_sales_report` tool, which places a chart on the canvas. Ask for a quarter without data, such as 2025-Q1: the tool throws, and the model gets the error and answers instead.
 

@@ -68,13 +68,15 @@ Defines a toolbar item for the `toolbarItems` prop on `<UpmadeEditor>`.
 
 ```ts
 interface UpmadeToolbarItem {
-  type: 'tool' | 'config';
+  type: 'tool' | 'config' | 'separator';
   tool?: (new (...args: any[]) => UpmadeBaseTool) | UpmadeBaseTool;
   icon?: string;
+  iconSrc?: string; // URL of an image, shown in place of the icon
+  label?: UpmadeTermKey | string; // accessible name and tooltip, made from `name` by default
   isDefault?: boolean;
   isDisabled?: boolean | (() => boolean | Promise<boolean>);
   name: string;
-  config?: UpmadeBrushToolConfig | UpmadeLineToolConfig | UpmadeTextToolConfig | UpmadeShapeToolConfig;
+  config?: UpmadeBrushToolConfig | UpmadeLineToolConfig | UpmadeTextToolConfig | UpmadeShapeToolConfig | UpmadeWidgetToolConfig;
   subOptions?: UpmadeToolbarSubOption[];
 }
 
@@ -123,7 +125,13 @@ interface UpmadeShapeToolConfig {
   fontFamily: string;
   palette: ThemeAwareColor[];
 }
+
+interface UpmadeWidgetToolConfig {
+  widget: string; // the ID of the widget to place
+}
 ```
+
+`createWidgetToolbarItem()` returns a toolbar item for [widgets](../advanced/widgets.md#toolbar-and-chat-menu).
 
 ### Event Payload Interfaces
 
@@ -141,7 +149,8 @@ interface ObjectsRemovedEvent {
 }
 
 interface ObjectsUpdatedEvent {
-  objects: { object: UpmadeBaseObject; changedProperties: Partial<UpmadeBaseObject> }[];
+  /** `changedProperties` has the names of the properties, such as `'data'` of a widget. Empty for changes of collaborators, apart from `'data'`. */
+  objects: { object: UpmadeBaseObject; changedProperties: string[] }[];
   /** Set when an agent made the change. */
   source?: UpmadeAgentChangeSource;
 }
@@ -284,11 +293,11 @@ Types used by [`UpmadeAgent`](./agent.md) and the [agent methods](./editor.md#ag
 | [`UpmadeAgentActionError`](./agent.md#upmadeagentactionerror) | Thrown when an action that belongs to a running `agent.task()` does not complete. |
 | [`UpmadeAgentTool`](./agent.md#upmadeagenttool) | A provider-neutral LLM tool from `agent.tools()`: `name`, `description`, `inputSchema`, `run(input, context?)` with an `UpmadeAgentToolContext` (`signal`, `toolCallId`), and the optional `begin(context)`, which begins a call while the model writes it and returns an `UpmadeAgentToolCall` (`update`, `finish`, and `cancel`). |
 | [`UpmadeAgentToolSchema`](./agent.md#upmadeagenttoolschema) | The JSON Schema of a tool's input. |
-| [`UpmadeAgentToolsOptions`](./agent.md#upmadeagenttoolsoptions) | `only`, `prefix`, `maxTextLength`, `instant`, `images`, `iframes`, and `viewport` of `agent.tools()`. |
-| [`UpmadeAgentToolResult`](./agent.md#upmadeagenttoolresult) | What a tool's `run()` resolves with as JSON: `completed`, `reason`, `objectIds`, `message`, `hint`, `objects`, `viewport`, `element`, `elements`, and `truncated`. |
+| [`UpmadeAgentToolsOptions`](./agent.md#upmadeagenttoolsoptions) | `only`, `prefix`, `maxTextLength`, `instant`, `images`, `iframes`, `widgets`, and `viewport` of `agent.tools()`. |
+| [`UpmadeAgentToolResult`](./agent.md#upmadeagenttoolresult) | What a tool's `run()` resolves with as JSON: `completed`, `reason`, `objectIds`, `message`, `hint`, `objects`, `viewport`, `element`, `elements`, and `truncated`, and for widgets `guide`, `data`, `summary`, and `result`. |
 | [`UpmadeObserveOptions`](./agent.md#upmadeobserveoptions) | `scope`, `objectIds`, `maxObjects`, and `maxTextLength` of `agent.observe()`. |
 | [`UpmadeCanvasSnapshot`](./agent.md#upmadecanvassnapshot) | What `agent.observe()` returns: the viewport, the user's selection, the agent, and the objects. |
-| [`UpmadeCanvasObject`](./agent.md#upmadecanvasobject) | One object of a snapshot: ID, type, box, rotation, text, group and line relations, style, `busy`, and `createdBy`. |
+| [`UpmadeCanvasObject`](./agent.md#upmadecanvasobject) | One object of a snapshot: ID, type, box, rotation, text, group and line relations, style, `widget`, `busy`, and `createdBy`. |
 
 ### `UpmadeAgentChangeSource`
 
@@ -409,8 +418,8 @@ Passed to the `objectConfig` prop. Configures how objects behave, in one place f
 
 ```ts
 interface UpmadeObjectConfig {
-  hasTitlebar?: boolean | ((object: UpmadeBaseObject) => boolean); // defaults to false
-  isRotatable?: boolean | ((object: UpmadeBaseObject) => boolean); // defaults to true
+  hasTitlebar?: boolean | ((object: UpmadeBaseObject) => boolean); // defaults to false, and to true for widgets
+  isRotatable?: boolean | ((object: UpmadeBaseObject) => boolean); // defaults to true, and to false for widgets
   isResizable?: boolean | ((object: UpmadeBaseObject) => boolean); // defaults to true
   isReferenceable?: boolean | ((object: UpmadeBaseObject) => boolean); // defaults to true
 }
@@ -418,7 +427,7 @@ interface UpmadeObjectConfig {
 
 `isReferenceable` decides which objects can be referenced in the chat, such as with a [chip above the chat box](../advanced/ai-chat.md#referring-to-objects) while they are selected. Objects inside a group are not referenced on their own; the group is passed in instead.
 
-`hasTitlebar` also requires the `objectTitlebar` prop. It is called for every visible top-level object on every render. Objects inside a group never get their own titlebar; the group is passed in instead.
+`hasTitlebar` also requires the `objectTitlebar` prop, except for [widgets](../advanced/widgets.md#titlebar-and-rotation). It is called for every visible top-level object on every render. Objects inside a group never get their own titlebar; the group is passed in instead.
 
 `isRotatable` and `isResizable` combine with the persisted `isRotatable` and `isResizable` flags of each object: either one can forbid the gesture. A group, and a selection of several objects, can only be rotated or resized when it and every object inside it allow it. When an object cannot be rotated or resized, its handles are hidden and the gesture does not start. Programmatic API calls are not affected.
 
@@ -432,7 +441,7 @@ Types used by the [`objectTitlebar` prop](./editor.md#object-titlebar). See [Obj
 
 ### `UpmadeObjectTitlebarConfig`
 
-Passed to the `objectTitlebar` prop. The same configuration applies to every object for which the `hasTitlebar` option of the `objectConfig` prop is `true`. Without `hasTitlebar`, no titlebars are rendered.
+Passed to the `objectTitlebar` prop. The same configuration applies to every object for which the `hasTitlebar` option of the `objectConfig` prop is `true`. Without `hasTitlebar`, only [widgets](../advanced/widgets.md#titlebar-and-rotation) have a titlebar.
 
 ```ts
 interface UpmadeObjectTitlebarConfig {
@@ -449,7 +458,7 @@ interface UpmadeObjectTitlebarConfig {
 
 Which objects get a titlebar is decided by [`UpmadeObjectConfig`](#upmadeobjectconfig) on the `objectConfig` prop, not by this configuration. See [Object Titlebar](../fundamentals/controls.md#object-titlebar).
 
-`UPMADE_DEFAULT_OBJECT_TITLEBAR` is a ready-made configuration that shows an icon for the object type followed by the title. Pass it as is, or spread it and override individual options, for example `{ ...UPMADE_DEFAULT_OBJECT_TITLEBAR, visibility: 'active' }`.
+`UPMADE_DEFAULT_OBJECT_TITLEBAR` is a ready-made configuration that shows an icon for the object type followed by the title, and for a [widget](../advanced/widgets.md) its own icon and its exports. Pass it as is, or spread it and override individual options, for example `{ ...UPMADE_DEFAULT_OBJECT_TITLEBAR, visibility: 'active' }`.
 
 ### `UpmadeTitlebarElement`
 
@@ -495,6 +504,7 @@ interface UpmadeTitlebarButton extends UpmadeTitlebarElementBase {
   tooltip?: UpmadeTermKey | string;
   variant?: 'ghost' | 'filled' | 'outlined';
   isDisabled?: UpmadeTitlebarValue<boolean>;
+  isBusy?: UpmadeTitlebarValue<boolean>; // something is running, defaults to false
   isPressed?: UpmadeTitlebarValue<boolean>;
   action?: (context: UpmadeObjectTitlebarContext, event: MouseEvent) => void;
 }
@@ -506,6 +516,7 @@ interface UpmadeTitlebarMenu extends UpmadeTitlebarElementBase {
   tooltip?: UpmadeTermKey | string;
   variant?: 'ghost' | 'filled' | 'outlined';
   isDisabled?: UpmadeTitlebarValue<boolean>;
+  isBusy?: UpmadeTitlebarValue<boolean>; // something is running, defaults to false
   items: UpmadeTitlebarValue<UpmadeTitlebarMenuItem[]>; // resolved when the menu opens
 }
 

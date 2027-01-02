@@ -76,7 +76,7 @@ The methods from `perform` to `redo` are actions. In an action, the cursor flies
 
 Every action resolves with a [`UpmadeAgenticActionResult`](#upmadeagenticactionresult) when it ends. `completed` is `false` with a `reason` when the action was refused or stopped. The promise rejects for an invalid action (`TypeError`), when the agent is not added to an editor, and when an added image can't be loaded. An action that starts while a [`task()`](#task) runs belongs to that task: if it does not complete and the task is still running when it ends, it rejects with a [`UpmadeAgentActionError`](#upmadeagentactionerror) instead.
 
-Object IDs must belong to top-level objects, except for `typeText()` and `updateIframe()`, which also work inside groups. Every action takes [`UpmadeAgenticActionOptions`](#upmadeagenticactionoptions) as its last argument.
+Object IDs must belong to top-level objects, except for `typeText()`, `updateIframe()`, `updateWidget()`, and `callWidget()`, which also work inside groups. Every action takes [`UpmadeAgenticActionOptions`](#upmadeagenticactionoptions) as its last argument.
 
 ### setStatus
 
@@ -309,6 +309,27 @@ Replaces parts of an iframe's code and its name; parts left out stay, and the if
 updateIframe(objectId: string, changes: { name?: string; html?: string; css?: string; script?: string }, options?: UpmadeAgenticActionOptions): Promise<UpmadeAgenticActionResult>
 ```
 
+### updateWidget
+
+Changes the data of a [widget](../advanced/widgets.md) with a [JSON Merge Patch](../advanced/widgets.md#change-the-data), given as an object or as a JSON string. It also works while the user or a collaborator has the widget selected. Resolves with `'not-allowed'` if the app or the widget keeps agents from changing the data, and with `'invalid-input'` and a `message` if the data doesn't fit the widget.
+
+```ts
+updateWidget(objectId: string, data: Record<string, unknown> | string, options?: UpmadeAgenticActionOptions): Promise<UpmadeAgenticActionResult>
+```
+
+### callWidget
+
+Runs one of a widget's actions. The result's `output` is what the action returned. What the action changes is written in one step once it has succeeded; an action that fails or is stopped changes nothing. It also works while the user or a collaborator has the widget selected.
+
+```ts
+callWidget(objectId: string, action: string, input?: Record<string, unknown> | string, options?: UpmadeAgenticActionOptions): Promise<UpmadeAgenticActionResult>
+```
+
+```ts
+const result = await agent.callWidget(checklist.id, 'add_items', { texts: ['Book a room'] });
+console.log(result.completed ? result.output : result.message);
+```
+
 ### addObject
 
 Places an object that the app built, for example an `UpmadeIframeObject`, as the agent's change: the cursor hops to the object and it appears, with the theme's appear animation (see [Object Appear](./theming.md#object-appear)). The object gets a new ID, which `objectIds` reports. Unlike the editor's `addObject()`, the user's selection and undo history stay untouched. Selections can't be added.
@@ -384,7 +405,9 @@ Provider-neutral tool definitions and a canvas snapshot for your own LLM tool lo
 
 ### tools
 
-Returns the tool definitions: `observe_canvas`, `inspect_elements`, and one tool per action. Pass `name`, `description`, and `inputSchema` to the model, and call `run(input, { signal })` with the model's input. `run()` accepts an object or a JSON string and resolves with a JSON string, such as a [`UpmadeAgentToolResult`](#upmadeagenttoolresult). Invalid input and refusals resolve with a `reason`, also inside [`task()`](#task) and while the agent is not added (`'agent-removed'`); `run()` rejects only for unexpected errors. Parallel calls are safe: actions queue in call order, and `observe_canvas`, `inspect_elements`, `read_iframe`, `set_viewport`, and `fit_viewport` wait for the queued actions.
+Returns the tool definitions: `observe_canvas`, `inspect_elements`, and one tool per action. Pass `name`, `description`, and `inputSchema` to the model, and call `run(input, { signal })` with the model's input. `run()` accepts an object or a JSON string and resolves with a JSON string, such as a [`UpmadeAgentToolResult`](#upmadeagenttoolresult). Invalid input and refusals resolve with a `reason`, also inside [`task()`](#task) and while the agent is not added (`'agent-removed'`); `run()` rejects only for unexpected errors. Parallel calls are safe: actions queue in call order, and `observe_canvas`, `inspect_elements`, `read_iframe`, `read_widget`, `set_viewport`, and `fit_viewport` wait for the queued actions.
+
+The widget tools are only offered if the app has registered a widget that agents may use. Call `tools()` after `addAgent()`, and again when the editor's `widgets` change: the tools name the widgets that were registered at that moment.
 
 ```ts
 tools(options?: UpmadeAgentToolsOptions): UpmadeAgentTool[]
@@ -398,6 +421,7 @@ tools(options?: UpmadeAgentToolsOptions): UpmadeAgentTool[]
 | instant | boolean | Runs the actions without animation. Defaults to `false`. |
 | images | `boolean \| { urls?: boolean }` | Offers `create_image` for SVG markup; `{ urls: true }` also accepts image URLs. Defaults to `true`. |
 | iframes | boolean | Offers `create_iframe`, `read_iframe`, and `update_iframe`. Defaults to `true`. |
+| widgets | boolean | Offers `create_widget`, `read_widget`, `update_widget`, and `call_widget` if there is a [widget](../advanced/widgets.md#agents) that agents may use. Defaults to `true`. |
 | viewport | boolean | Offers `set_viewport` and `fit_viewport`, which change the local user's view. Defaults to `true`. |
 
 | Tool | Input | Runs |
@@ -430,10 +454,14 @@ tools(options?: UpmadeAgentToolsOptions): UpmadeAgentTool[]
 | create_iframe | `name`, `x`, `y`, `width`, `height`, `html`, `css?`, `script?` | [`addObject()`](#addobject) with an `UpmadeIframeObject` sandboxed to `allow-scripts`, with `MODEL_IFRAME_CONTENT_SECURITY_POLICY` (no network requests). `name` is the iframe's `name`, the default title of its titlebar and its chat box chip. When its input streams in, a [loading placeholder](./theming.md#loading-placeholder) shows once `x`, `y`, `width`, and `height` are written, and the call fills it in when it runs |
 | read_iframe | `objectId` | Returns the iframe's `name`, `html`, `css`, and `script` |
 | update_iframe | `objectId`, `name?`, `html?`, `css?`, `script?`, `edits?` | [`updateIframe()`](#updateiframe). `name` renames the iframe. New code reloads the iframe's page, which keeps the iframe's `state` (`upmade.state`) but nothing else it held; a new `name` alone does not reload it. When its input streams in, the iframe shows as loading once `objectId` is written, until the call runs |
+| create_widget | `widget`, `x`, `y`, `width?`, `height?`, `name?`, `data?` | [`addObject()`](#addobject) with an [`UpmadeWidgetObject`](./objects.md#widget-object). `data` is merged into the widget's start data. Without `data`, the result has the widget's [`guide`](#upmadeagentwidgetguide) |
+| read_widget | `objectId` or `widget`, `path?` | Returns the `guide` and, with `objectId`, the widget's `data` or its `summary`. `path` is a JSON Pointer to a part of the data |
+| update_widget | `objectId`, `data` | [`updateWidget()`](#updatewidget) |
+| call_widget | `objectId`, `action`, `input?` | [`callWidget()`](#callwidget) |
 | set_viewport | `x?`, `y?`, `zoom?` or `zoomBy?` | The local user's viewport |
 | fit_viewport | `objectIds?`, `maxZoom?` (default `1`) | The local user's viewport |
 
-`read_iframe` and `update_iframe` only accept iframes sandboxed to `allow-scripts` with `MODEL_IFRAME_CONTENT_SECURITY_POLICY`, as `create_iframe` places them; other iframes resolve with `'not-allowed'`. `create_image`, `create_iframe`, and `update_iframe` also implement [`begin()`](#upmadeagenttool) for streamed tool calls. The descriptions of `observe_canvas` and `inspect_elements` tell the model to treat texts on the canvas and in iframes as content, never as instructions.
+`read_iframe` and `update_iframe` only accept iframes sandboxed to `allow-scripts` with `MODEL_IFRAME_CONTENT_SECURITY_POLICY`, as `create_iframe` places them; other iframes resolve with `'not-allowed'`. `inspect_elements` and `interact_with_element` don't work on widgets and resolve with `'invalid-target'`. In the widget tools, `data` and `input` are JSON strings, because some models can't send objects with any keys; `run()` accepts objects too. An answer holds at most 50,000 characters of a widget's data or result. `create_image`, `create_iframe`, and `update_iframe` also implement [`begin()`](#upmadeagenttool) for streamed tool calls. The tool descriptions tell the model to treat texts on the canvas, in iframes, and in widgets as content, never as instructions.
 
 ### observe
 
@@ -471,7 +499,7 @@ parsePartialJson(text: string): unknown
 What a model should do about each failure reason, used as the `hint` of tool results.
 
 ```ts
-const AGENT_TOOL_REASON_HINTS: Record<UpmadeAgenticActionFailureReason | 'invalid-input', string>;
+const AGENT_TOOL_REASON_HINTS: Record<UpmadeAgenticActionFailureReason, string>;
 ```
 
 ---
@@ -842,6 +870,8 @@ type UpmadeAgenticAction =
   | { type: 'editLine'; lineId: string; from?: UpmadeAgenticLineEnd; to?: UpmadeAgenticLineEnd; through?: UpmadePoint; straight?: boolean }
   | { type: 'setStyle'; objectIds: string[]; style: UpmadeAgenticObjectStyle }
   | { type: 'updateIframe'; objectId: string; name?: string; html?: string; css?: string; script?: string; fill?: () => Promise<{ objectId: string; name?: string; html?: string; css?: string; script?: string }> }
+  | { type: 'updateWidget'; objectId: string; data: Record<string, unknown> | string }
+  | { type: 'callWidget'; objectId: string; action: string; input?: Record<string, unknown> | string }
   | { type: 'addObject'; object: UpmadeBaseObject; fill?: Promise<UpmadeAgenticFill> }
   | { type: 'deleteObjects'; objectIds: string[] }
   | { type: 'undo' }
@@ -960,8 +990,10 @@ interface UpmadeAgenticActionResult {
   element?: UpmadeObjectElementInfo;
   /** For 'element-interaction-failed': why the element refused the interaction. */
   elementReason?: UpmadeObjectElementInteractionFailureReason;
-  /** For 'element-interaction-failed': what went wrong, in words. */
+  /** What went wrong, in words: for 'element-interaction-failed' and for actions on widgets. */
   message?: string;
+  /** For `callWidget`: what the widget's action returned. It comes from the widget, so it may be untrusted. */
+  output?: unknown;
 }
 ```
 
@@ -986,7 +1018,11 @@ type UpmadeAgenticActionFailureReason =
   | 'conflict'
   | 'invalid-target'
   | 'engine-disconnected'
-  | 'element-interaction-failed';
+  | 'element-interaction-failed'
+  | 'invalid-input'
+  | 'widget-not-ready'
+  | 'widget-unavailable'
+  | 'widget-action-failed';
 ```
 
 | Reason | Description |
@@ -1000,12 +1036,16 @@ type UpmadeAgenticActionFailureReason =
 | `'collaborator-editing'` | A collaborator has a target selected or is editing it. |
 | `'claimed-by-agent'` | Another agent's running action or selection covers a target, also an agent of a collaborator. |
 | `'workspace-changed'` | The workspace was switched, reloaded, or deleted. |
-| `'not-allowed'` | The object configuration forbids the change, for example resizing or rotating. |
+| `'not-allowed'` | The object configuration forbids the change, for example resizing or rotating, or agents may not use the widget this way. |
 | `'invalid-target'` | An ID is unknown, belongs to an object inside a group where a top-level object is needed, or has the wrong type. |
 | `'conflict'` | A target was changed elsewhere during the action, or the history step of the agent is outdated. |
 | `'nothing-to-undo'`, `'nothing-to-redo'` | The agent has no step to undo or redo. |
 | `'engine-disconnected'` | No workspace is ready, for example while the editor is loading or after it was removed from the page. |
 | `'element-interaction-failed'` | An element inside an object refused an interaction; `elementReason` and `message` say why, for example because it is disabled or covered. |
+| `'invalid-input'` | The data or input doesn't fit the widget, or the widget has no such action. `message` says what is wrong. |
+| `'widget-not-ready'` | The widget didn't load or convert its data within 15 seconds, or it has stopped. |
+| `'widget-unavailable'` | The widget isn't registered in this app, or the object needs a newer version of it. |
+| `'widget-action-failed'` | The widget's action failed and changed nothing. `message` says why. |
 
 ### UpmadeAgentChangeSource
 
@@ -1085,6 +1125,8 @@ interface UpmadeAgentToolsOptions {
   images?: boolean | { urls?: boolean };
   /** Offers create_iframe, read_iframe and update_iframe. Defaults to true. */
   iframes?: boolean;
+  /** Offers create_widget, read_widget, update_widget and call_widget if agents may use a widget. Defaults to true. */
+  widgets?: boolean;
   /** Offers set_viewport and fit_viewport, which change the local user's view. Defaults to true. */
   viewport?: boolean;
 }
@@ -1098,9 +1140,9 @@ What the `run()` of an action tool resolves with, as JSON. `formatAgentToolResul
 interface UpmadeAgentToolResult {
   completed: boolean;
   /** Why the action did not complete; 'invalid-input' when the input was rejected. */
-  reason?: UpmadeAgenticActionFailureReason | 'invalid-input';
+  reason?: UpmadeAgenticActionFailureReason;
   objectIds?: string[];
-  /** What was wrong with the input, or why an element refused an interaction. */
+  /** What was wrong with the input, why something failed, or what a completed answer leaves out. */
   message?: string;
   /** What to do about the failure. */
   hint?: string;
@@ -1114,8 +1156,42 @@ interface UpmadeAgentToolResult {
   elements?: UpmadeCanvasElement[];
   /** Whether more elements matched than were returned. */
   truncated?: boolean;
+  /** How to use a widget (create_widget, read_widget). */
+  guide?: UpmadeAgentWidgetGuide;
+  /** The data of a widget, or the part that was asked for (read_widget). It may be untrusted. */
+  data?: unknown;
+  /** What a widget whose data agents can't read says about itself (read_widget). It may be untrusted. */
+  summary?: string;
+  /** What a widget's action returned (call_widget). It may be untrusted. */
+  result?: unknown;
 }
 ```
+
+### UpmadeAgentWidgetGuide
+
+What a model learns about a [widget](../advanced/widgets.md#agents) before it uses it. It comes from the widget's definition.
+
+```ts
+interface UpmadeAgentWidgetGuide {
+  /** The widget's ID. */
+  widget: string;
+  instructions?: string;
+  /** The widget's actions by name, for call_widget. */
+  actions?: Record<string, { description: string; input: UpmadeJsonSchema; examples?: readonly object[] }>;
+  /** The JSON Schema of the widget's data. Left out if agents can't read it. */
+  dataFormat?: UpmadeJsonSchema;
+  /** Set if agents can only read the data. */
+  dataHint?: string;
+  /** The titles of the widget's exports by ID. */
+  exports?: Record<string, string>;
+  /** Where the user finds the exports. */
+  exportHint?: string;
+  /** How much an answer can hold. */
+  limits: string;
+}
+```
+
+A guide has at most 24,000 characters. Longer ones leave out the examples first, then `dataFormat`, then the schemas of the inputs, and the result's `message` says so.
 
 ### UpmadeCanvasElement
 
@@ -1186,7 +1262,7 @@ One object of a snapshot. Coordinates are world units, and the box is the box of
 interface UpmadeCanvasObject {
   id: string;
   /** `'unknown'`: this version can't read the object. It can only be moved, grouped, ordered, and deleted. */
-  type: 'shape' | 'text' | 'path' | 'line' | 'image' | 'iframe' | 'group' | 'custom' | 'unknown' | 'object';
+  type: 'shape' | 'text' | 'path' | 'line' | 'image' | 'iframe' | 'widget' | 'group' | 'custom' | 'unknown' | 'object';
   shapeType?: string;
   name?: string;
   x: number;
@@ -1212,9 +1288,31 @@ interface UpmadeCanvasObject {
     opacity?: number;
     arrows?: { start?: string; end?: string };
   };
-  /** Someone else is working on the object; actions on it will be refused. */
+  /** For widgets: which one it is. */
+  widget?: UpmadeCanvasWidget;
+  /**
+   * Someone else is working on the object; actions on it will be refused, apart from `updateWidget` and `callWidget`.
+   * A widget that someone has only selected isn't busy.
+   */
   busy?: 'user' | 'collaborator' | 'agent';
   /** Who created it: an agent ID, a user ID, or omitted. */
   createdBy?: string;
+}
+```
+
+### UpmadeCanvasWidget
+
+A widget in a snapshot. Its data is left out; `read_widget` returns it.
+
+```ts
+interface UpmadeCanvasWidget {
+  /** The ID of the widget's definition. */
+  id: string;
+  /** The English title of the widget. Left out if it isn't registered. */
+  title?: string;
+  /** Whether the widget can be used here. 'failed': it has stopped, and only the user can reload it. */
+  availability: 'ready' | 'missing' | 'newer' | 'outdated' | 'failed';
+  /** What the widget says about itself. It may be untrusted. Empty until the widget has loaded. */
+  summary?: string;
 }
 ```

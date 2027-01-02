@@ -189,6 +189,8 @@ export const objectTitlebar: UpmadeObjectTitlebarConfig = {
 };
 ```
 
+This example has no [widgets](../advanced/widgets.md). If your app registers some, include them in `hasTitlebar`, see [Titlebar and Rotation](../advanced/widgets.md#titlebar-and-rotation).
+
 Pressing the button fires `objectTitlebarAction` with the button's `elementId` and the `objectId`. The component builds a standalone document from the UI's content with `createUiDocument()`, which keeps the content security policy of model-written code, and shows it in the fullscreen preview.
 
 ```ts

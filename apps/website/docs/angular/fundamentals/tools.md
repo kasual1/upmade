@@ -22,6 +22,7 @@ The toolbar includes the following tools:
 - [Text Tool](../api-reference/tools.md#text-tool)
 - [Image Tool](../api-reference/tools.md#image-tool)
 - [Eraser Tool](../api-reference/tools.md#eraser-tool)
+- [Widget Tool](../api-reference/tools.md#widget-tool), if your app registers [widgets](../advanced/widgets.md)
 
 You can also customize existing tool configurations or register entirely new tools to extend editor capabilities. 
 

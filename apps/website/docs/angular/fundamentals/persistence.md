@@ -47,6 +47,10 @@ Change anything on the canvas below and then reload the page. Your changes now s
 />
 
 
+## Images and Files
+
+Providers store the objects, including the data of [widgets](../advanced/widgets.md). Images and the files of widgets are kept apart: in the browser, or on your server with [`assetStorageConfig`](../api-reference/editor.md#general). See [Files](../advanced/widgets.md#files).
+
 ## API Details
 
 For the full list of related APIs, see the following reference sections.

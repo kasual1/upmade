@@ -65,7 +65,7 @@ endSceneBootstrap(): Promise<void>
 | isWorkspaceManagerVisible | boolean | Controls workspace manager visibility. |
 | isZoomPanelVisible | boolean | Controls zoom panel visibility. |
 | moreMenuItems | IUpmadeMenuItem[] | Custom entries for the More dropdown menu. |
-| objectContextMenuItems | ContextMenuItem[] | Context menu items shown for selected objects. |
+| objectContextMenuItems | ContextMenuItem[] | Context menu items shown for selected objects. The default items include the exports of a selected [widget](../advanced/widgets.md) and "Reload". Your own list replaces them, see [Context Menu](../fundamentals/controls.md#context-menu). |
 
 ### Methods
 
@@ -125,7 +125,7 @@ triggerNotification(notification: Omit<UpmadeNotification, "id"> & Partial<Pick<
 
 | Property | Type | Description |
 |----------|------|-------------|
-| objectConfig | UpmadeObjectConfig | Configures how objects behave, in one place for all objects: which objects get a titlebar, which can be rotated or resized, and which can be referenced in the chat (`isReferenceable`), for example as a chip above the chat box. Each option is a boolean or a function of the object. See [Configuring Objects](../fundamentals/objects.md#configuring-objects). |
+| objectConfig | UpmadeObjectConfig | Configures how objects behave, in one place for all objects: which objects get a titlebar, which can be rotated or resized, and which can be referenced in the chat (`isReferenceable`), for example as a chip above the chat box. Each option is a boolean or a function of the object. Widgets have a titlebar and can't be rotated unless you set `hasTitlebar` or `isRotatable`. See [Configuring Objects](../fundamentals/objects.md#configuring-objects). |
 
 ### Events
 
@@ -134,7 +134,7 @@ triggerNotification(notification: Omit<UpmadeNotification, "id"> & Partial<Pick<
 | objectsAdded | ObjectsAddedEvent | Emitted when one or more objects are added to the canvas. `source` is set when an agent made the change. |
 | objectsChange | UpmadeBaseObject[] | Emitted when objects on the canvas are added, removed, or modified. |
 | objectsRemoved | ObjectsRemovedEvent | Emitted when one or more objects are removed from the canvas. `source` is set when an agent made the change. |
-| objectsUpdated | ObjectsUpdatedEvent | Emitted when one or more objects are updated on the canvas. `source` is set when an agent made the change. |
+| objectsUpdated | ObjectsUpdatedEvent | Emitted when one or more objects are updated on the canvas. `objects` lists them as `{ object, changedProperties }`. `source` is set when an agent made the change. Changed data of a [widget](./objects.md#widget-object) has `'data'` in `changedProperties`. |
 
 ### Methods
 
@@ -172,7 +172,7 @@ removeObjects<T extends UpmadeBaseObject>(objects: T[]): Promise<T[]>
 
 #### updateObject
 
-Updates properties of an existing canvas object.
+Updates properties of an existing canvas object. The `data` of a [widget](./objects.md#widget-object) is merged like with [updateWidget](#updatewidget), and the promise rejects with an [`UpmadeWidgetError`](#upmadewidgeterror) if it doesn't fit the widget.
 
 ```ts
 updateObject<T extends UpmadeBaseObject>(object: T, updatedProperties: Partial<T>): Promise<T | null>
@@ -441,7 +441,7 @@ createWorkspace(workspace: UpmadeWorkspace): Promise<UpmadeWorkspace | null>
 
 #### updateWorkspace
 
-Applies a workspace as declared. Metadata and viewport are always applied. When `workspace.objects` is set it is treated as the complete desired object set: objects are matched by ID, unknown IDs are added, known IDs are updated, and objects missing from the list are removed. Leave `objects` `undefined` to keep the current objects, or pass `[]` to remove them all. Updating the objects of a workspace that is not currently active requires a configured sync provider.
+Applies a workspace as declared. Metadata and viewport are always applied. When `workspace.objects` is set it is treated as the complete desired object set: objects are matched by ID, unknown IDs are added, known IDs are updated, and objects missing from the list are removed. Leave `objects` `undefined` to keep the current objects, or pass `[]` to remove them all. Updating the objects of a workspace that is not currently active requires a configured sync provider. Widgets that stay on the board keep running: only what differs in their data is written.
 
 ```ts
 updateWorkspace(workspace: UpmadeWorkspace): Promise<void>
@@ -487,7 +487,7 @@ loadSharedWorkspace(token: string): Promise<void>
 
 | Property | Type | Description |
 |----------|------|-------------|
-| toolbarItems | UpmadeToolbarItem[] | Toolbar items and tool configuration. |
+| toolbarItems | UpmadeToolbarItem[] | Toolbar items and tool configuration. An item shows its `icon`, or the image at the URL `iconSrc`. `label` is its tooltip and accessible name: a term key or plain text. Without it, the name is made from `name`. The default items include `createWidgetToolbarItem()`, which shows the registered [widgets](../advanced/widgets.md#toolbar-and-chat-menu) and is hidden without any. |
 
 ### Events
 
@@ -503,7 +503,7 @@ Registers a new drawing tool with the engine.
 registerTool(
   toolName: string,
   toolClass: any,
-  toolConfig?: UpmadeTextToolConfig | UpmadeBrushToolConfig | UpmadeLineToolConfig | UpmadeShapeToolConfig
+  toolConfig?: UpmadeTextToolConfig | UpmadeBrushToolConfig | UpmadeLineToolConfig | UpmadeShapeToolConfig | UpmadeWidgetToolConfig
 ): Promise<UpmadeBaseTool | null>
 ```
 
@@ -725,7 +725,7 @@ No export/import-specific events.
 
 #### getScreenshot
 
-Captures a screenshot of the current viewport as a data URL.
+Captures a screenshot of the current viewport as a data URL. In this and all other pictures, a [widget](../advanced/widgets.md) is a card with its icon and title.
 
 ```ts
 getScreenshot(format?: "png" | "svg"): Promise<string | null>
@@ -789,7 +789,7 @@ importFromFile(): Promise<void>
 
 #### loadObjectsFromJson
 
-Hydrates the canvas with a serialized JSON string containing objects.
+Hydrates the canvas with a serialized JSON string containing objects. Widgets are loaded with their data, also those that aren't registered.
 
 ```ts
 loadObjectsFromJson(json: string): Promise<number>
@@ -962,7 +962,7 @@ Above the chat box are this editor's agents on the board, in the order they came
 |----------|------|-------------|
 | chatBoxAgentId | string | The agent the chat box's prompts start addressed to, selected [above the chat box](../advanced/ai-agents.md#adding-agents-from-the-chat-box). Either the `id` of an item of `chatBoxAgentItems`, e.g. `'pink'`: a new agent of that item joins the board as when it is picked with "Add agent", or the one there already is selected. Or the ID of an agent of this editor on the board, e.g. one of `agents`: it is selected. An ID that matches neither yet waits until it does. Applied once the editor is ready and the chat box shows, and when it changes; the user can pick another agent or let go of it. |
 | chatBoxAgentItems | UpmadeChatBoxAgentItem[] | The agents ["Add agent"](../advanced/ai-agents.md#adding-agents-from-the-chat-box) offers, see [`UpmadeChatBoxAgentItem`](#upmadechatboxagentitem). Each pick adds a new agent of the item to the board at once, named after its `label` ("Pink 2" while "Pink" is taken), in its `color`, with its `shape` as its face and cursor icon. It waits behind its chip until its first action. Defaults to Pink, Green and Yellow (`UPMADE_DEFAULT_CHAT_BOX_AGENT_ITEMS`). `[]` hides "Add agent". Pass a new array to change it; changes inside the array are not seen. Agents already on the board keep their name, colour and face. See [Offering Your Own Agents](../advanced/ai-agents.md#offering-your-own-agents). |
-| chatBoxMenuItems | IUpmadeMenuItem[] | Items of the chat box's "+" menu, left of the input. An item with `children` drills down: the menu stays open and slides in its children (any depth) with a back button. Defaults to "Objects", "File" and "Mention" (`UPMADE_DEFAULT_CHAT_BOX_MENU_ITEMS`, IDs `'selection'`, `'file'` and `'mention'`). "Objects" (`UPMADE_CHAT_BOX_MENU_SELECTION_ITEM`) switches `isSelectionReferenced` and shows a check mark while it is on. "File" (`UPMADE_CHAT_BOX_MENU_FILE_ITEM`) does nothing of its own: handle it in `chatBoxMenuItemSelect`, e.g. to let the user choose a file. "Mention" (`UPMADE_CHAT_BOX_MENU_MENTION_ITEM`) types `@` at the caret, after a space where the text before it does not end in one, as if the user typed it, which opens the [`@` menu](#upmadechatcontextconfig); it is shown only while `@` mentions are on (`chatContext.agentMentions`). Agents are added with ["Add agent"](../advanced/ai-agents.md#adding-agents-from-the-chat-box), not in this menu. A picked item's `action` runs first, with its parent; `isVisible` hides items at every level, and a parent whose children are all hidden; a label that is a term key is translated. `[]` hides the "+". |
+| chatBoxMenuItems | IUpmadeMenuItem[] | Items of the chat box's "+" menu, left of the input. An item with `children` drills down: the menu stays open and slides in its children (any depth) with a back button. Defaults to "Objects", "File", "Mention" and "Widgets" (`UPMADE_DEFAULT_CHAT_BOX_MENU_ITEMS`, IDs `'selection'`, `'file'`, `'mention'` and `'widgets'`). "Objects" (`UPMADE_CHAT_BOX_MENU_SELECTION_ITEM`) switches `isSelectionReferenced` and shows a check mark while it is on. "File" (`UPMADE_CHAT_BOX_MENU_FILE_ITEM`) does nothing of its own: handle it in `chatBoxMenuItemSelect`, e.g. to let the user choose a file. "Mention" (`UPMADE_CHAT_BOX_MENU_MENTION_ITEM`) types `@` at the caret, after a space where the text before it does not end in one, as if the user typed it, which opens the [`@` menu](#upmadechatcontextconfig); it is shown only while `@` mentions are on (`chatContext.agentMentions`). "Widgets" (`UPMADE_CHAT_BOX_MENU_WIDGETS_ITEM`) lists the registered [widgets](../advanced/widgets.md#toolbar-and-chat-menu) and adds the picked one to the middle of the view. A single widget shows in its place, and without any it is hidden. Agents are added with ["Add agent"](../advanced/ai-agents.md#adding-agents-from-the-chat-box), not in this menu. A picked item's `action` runs first, with its parent; `isVisible` hides items at every level, and a parent whose children are all hidden; a label that is a term key is translated. `[]` hides the "+". |
 | chatBoxMode | 'collapsed' \| 'expanded' | Initial chat box mode. A collapsed chat box expands automatically when its text overflows one row. |
 | chatBoxValue | string | Text to put in the chat box, e.g. a suggested prompt. It is put there when the chat box appears and whenever this prop changes; the user can edit it, and sending a prompt clears it as usual. |
 | chatContext | UpmadeChatContextConfig | Configures the [references](../advanced/ai-chat.md#referring-to-objects) of the next prompt and the chips that show them above the chat box, see [`UpmadeChatContextConfig`](#upmadechatcontextconfig). The agent the prompts are addressed to shows [above the chat box](../advanced/ai-agents.md#adding-agents-from-the-chat-box), not as a chip. |
@@ -1137,7 +1137,7 @@ getRemoteAgents(): Promise<UpmadeRemoteAgentPresence[]>
 
 | Property | Type | Description |
 |----------|------|-------------|
-| objectTitlebar | UpmadeObjectTitlebarConfig | Content of the titlebar rendered above every object for which `objectConfig.hasTitlebar` is true. The same configuration applies to all objects. Leave unset to disable titlebars. See [`UpmadeObjectTitlebarConfig`](#upmadeobjecttitlebarconfig) and [Object Titlebar](../fundamentals/controls.md#object-titlebar). |
+| objectTitlebar | UpmadeObjectTitlebarConfig | Content of the titlebar rendered above every object for which `objectConfig.hasTitlebar` is true. The same configuration applies to all objects. If unset, only [widgets](../advanced/widgets.md#titlebar-and-rotation) have a titlebar. See [`UpmadeObjectTitlebarConfig`](#upmadeobjecttitlebarconfig) and [Object Titlebar](../fundamentals/controls.md#object-titlebar). |
 
 ### Events
 
@@ -1153,7 +1153,7 @@ No titlebar-specific methods. Titlebar menus are rendered by the editor itself. 
 
 #### UpmadeObjectTitlebarConfig
 
-The content and behaviour of the titlebars, set with the `objectTitlebar` prop. `UPMADE_DEFAULT_OBJECT_TITLEBAR` shows the object's type icon followed by its title.
+The content and behaviour of the titlebars, set with the `objectTitlebar` prop. `UPMADE_DEFAULT_OBJECT_TITLEBAR` shows the object's type icon followed by its title, and for a [widget](../advanced/widgets.md) its own icon and its exports on the right. In a configuration of your own, spread `UPMADE_WIDGET_EXPORT_TITLEBAR_ELEMENTS` into a section to show the exports of widgets there. Nothing shows for other objects.
 
 | Property | Type | Description |
 |----------|------|-------------|
@@ -1203,7 +1203,7 @@ An element of a titlebar section, told apart by `type`: [`title`](#upmadetitleba
 
 | Property | Type | Description |
 |----------|------|-------------|
-| icon | `UpmadeTitlebarValue<UpmadeIconName>` | The icon. Nothing shows while it resolves to `undefined`. |
+| icon | `UpmadeTitlebarValue<UpmadeIconName>` | The icon: a name of the registry, or a `data:image/` URL. Nothing shows while it resolves to `undefined`. |
 
 #### UpmadeTitlebarButton
 
@@ -1213,6 +1213,7 @@ An element of a titlebar section, told apart by `type`: [`title`](#upmadetitleba
 |----------|------|-------------|
 | action | (context: UpmadeObjectTitlebarContext, event: MouseEvent) => void (optional) | Called on click. |
 | icon | `UpmadeTitlebarValue<UpmadeIconName>` (optional) | Icon of the button. |
+| isBusy | `UpmadeTitlebarValue<boolean>` (optional) | Shows that something is running in place of the icon. The button ignores clicks meanwhile. Defaults to `false`. |
 | isDisabled | `UpmadeTitlebarValue<boolean>` (optional) | Disables the button. Defaults to `false`. |
 | isPressed | `UpmadeTitlebarValue<boolean>` (optional) | Shows the button pressed, for example for a toggle, and sets `aria-pressed`. Defaults to `false`. |
 | label | UpmadeTermKey \| string (optional) | Text of the button: a term key, translated in the active locale, or plain text. |
@@ -1226,6 +1227,7 @@ An element of a titlebar section, told apart by `type`: [`title`](#upmadetitleba
 | Property | Type | Description |
 |----------|------|-------------|
 | icon | `UpmadeTitlebarValue<UpmadeIconName>` (optional) | Icon of the menu button. |
+| isBusy | `UpmadeTitlebarValue<boolean>` (optional) | Shows that something is running in place of the icon. The menu can't be opened meanwhile. Defaults to `false`. |
 | isDisabled | `UpmadeTitlebarValue<boolean>` (optional) | Disables the menu button. Defaults to `false`. |
 | items | `UpmadeTitlebarValue<UpmadeTitlebarMenuItem[]>` | The menu items, resolved when the menu opens. |
 | label | UpmadeTermKey \| string (optional) | Text of the menu button, translated like a button's `label`. |
@@ -1328,3 +1330,103 @@ queryObjectElements(objectId: string, selector: string, limit?: number): Promise
 ```
 
 All object element methods reject for invalid selectors and for objects that don't exist or have no content elements.
+
+---
+
+## Widgets
+
+Widgets are small apps on the board that come from npm packages. See [Widgets](../advanced/widgets.md).
+
+### Props
+
+| Property | Type | Description |
+|----------|------|-------------|
+| widgets | readonly UpmadeWidgetRegistration[] | The widgets that the board can show. Each item is a widget's definition, as its package exports it, or [`UpmadeWidgetOptions`](#upmadewidgetoptions) with more settings. If two items have the same ID, the first one counts. Pass a new array to change it. Widgets on the board only reload if their own registration is different. |
+
+### Events
+
+No widget-specific events. [`objectsUpdated`](#object) also reports changed data.
+
+### Methods
+
+A widget is passed as the object or as its ID. All methods reject with an [`UpmadeWidgetError`](#upmadewidgeterror) if something goes wrong, and change nothing then.
+
+#### addWidget
+
+Adds a registered widget to the canvas, given as its definition or ID. `options` are `x`, `y`, `width`, `height`, `name`, and `data`, all optional. Sizes and positions are in pixels at a zoom of 100%. `data` is merged into the widget's initial data.
+
+```ts
+addWidget<T extends UpmadeWidgetTypes>(widget: UpmadeWidgetDefinition<T> | string, options?: UpmadeWidgetCreateOptions<T>): Promise<UpmadeWidgetObject<T> | null>
+```
+
+#### updateWidget
+
+Changes the data of a widget as one undo step. `patch` is a JSON Merge Patch: objects are merged, other values are replaced, and `null` removes a key. See [Change the Data](../advanced/widgets.md#change-the-data).
+
+```ts
+updateWidget<T extends UpmadeWidgetTypes>(widget: UpmadeWidgetObject<T> | string, patch: UpmadeWidgetPatch<T['data']>): Promise<void>
+```
+
+#### callWidget
+
+Runs one of a widget's actions and returns its result. What the action changes is one undo step. The widget doesn't have to be visible. Waits up to 30 seconds until the widget is ready. Abort `signal` to cancel the action. The promise then rejects with the signal's reason.
+
+```ts
+callWidget<T extends UpmadeWidgetTypes, K extends UpmadeWidgetCallableAction<T>>(
+  widget: UpmadeWidgetObject<T> | string,
+  action: K,
+  input: UpmadeWidgetActionInput<T, K>,
+  options?: { signal?: AbortSignal }
+): Promise<UpmadeWidgetActionOutput<T, K>>
+```
+
+#### exportWidget
+
+Runs one of a widget's exports, such as `'pdf'`, and returns the file, named after the widget. To download the file instead, call [`downloadExport()`](./objects.md#downloadexport) of the widget.
+
+```ts
+exportWidget<T extends UpmadeWidgetTypes>(widget: UpmadeWidgetObject<T> | string, format: UpmadeWidgetExportFormat<T>): Promise<File>
+```
+
+### Types
+
+#### UpmadeWidgetOptions
+
+A widget with what it may use and who may use it. See [App Services](../advanced/widgets.md#app-services) and [Servers](../advanced/widgets.md#servers).
+
+| Property | Type | Description |
+|----------|------|-------------|
+| agents | boolean (optional) | Whether agents may use the widget. Defaults to `true`. |
+| insertable | boolean (optional) | Whether the toolbar and the chat box's "+" menu offer the widget. Defaults to `true`. |
+| network | readonly string[] (optional) | The servers the widget may reach: host names with an optional port, such as `'api.acme.com'`. Only hosts that the widget asks for are approved. |
+| services | object (optional) | The functions that the widget may call, by the name of the service: `(input, context) => output`, or a promise of the output. See [`UpmadeWidgetServiceContext`](#upmadewidgetservicecontext). |
+| widget | UpmadeWidgetDefinition | The definition, as the widget's package exports it. |
+
+#### UpmadeWidgetServiceContext
+
+The second argument of a service function.
+
+| Property | Type | Description |
+|----------|------|-------------|
+| caller | 'user' \| 'agent' \| 'app' | `'agent'` and `'app'` during an action or export that they run, otherwise `'user'`. It doesn't prove that a person clicked. |
+| objectId | string | ID of the widget on the canvas that calls the service. |
+| signal | AbortSignal | Aborted when the widget cancels the call, when the action behind it is stopped, and when the widget is removed. |
+
+#### UpmadeWidgetError
+
+Why something that the app asked of a widget failed. Extends `Error`, and `message` says what is wrong.
+
+| Property | Type | Description |
+|----------|------|-------------|
+| code | UpmadeWidgetErrorCode | The kind of error, see below. |
+| path | string (optional) | Where the data is wrong, as a JSON Pointer such as `'/items/a/text'`. |
+
+| Code | Meaning |
+|------|---------|
+| `'invalid'` | The data or the input doesn't fit the widget's schema. |
+| `'gone'` | The widget isn't on the canvas, or was removed in the meantime. |
+| `'too-large'` | The update or the data is over the [limits](../advanced/widgets.md#limits). |
+| `'read-only'` | The data can't be changed now, for example because it has to be converted first, or the widget isn't registered. |
+| `'not-found'` | The widget isn't registered, or has no such action or export. |
+| `'not-allowed'` | The widget may not do this. |
+| `'failed'` | The action or export failed or took too long, or the widget has stopped. |

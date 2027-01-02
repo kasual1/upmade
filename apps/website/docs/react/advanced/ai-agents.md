@@ -12,7 +12,7 @@ import MockedLlmNotice from '@site/src/components/MockedLlmNotice';
 
 ## Overview
 
-An agent is a participant on the board with its own name, color, and cursor. Users can watch it work and keep working beside it: an agent leaves the objects they have selected alone and has an undo history of its own.
+An agent is a participant on the board with its own name, color, and cursor. Users can watch it work and keep working beside it: an agent leaves the objects they have selected alone and has an undo history of its own. It may still change the data of a selected [widget](./widgets.md#agents), because both changes are merged.
 
 Agents are usually driven by a model through a [chat session](./ai-chat.md), but you can also [drive them from code](#driving-agents-from-code).
 

@@ -25,6 +25,8 @@ Call `exportViewportAsPng()` or `exportViewportAsSvg()` on the editor ref to exp
   repoFiles={['src/pages/advanced/import-export/ImportExportViewportExportPage.tsx']}
 />
 
+The picture of a [widget](./widgets.md) is a card with its icon and title. To get what is in it, use [the exports of the widget](./widgets.md#export).
+
 ## Exporting the Workspace
 
 Call `exportAsJson()` on the editor ref to serialize the active workspace into a JSON string. If you just need a file download instead of the raw string, call `downloadAsJson()`.
@@ -35,6 +37,8 @@ Call `exportAsJson()` on the editor ref to serialize the active workspace into a
   repoFiles={['src/pages/advanced/import-export/ImportExportWorkspaceExportPage.tsx']}
 />
 
+The JSON includes the data of [widgets](./widgets.md), but not their code. Images and the files of widgets are part of it as long as they are stored in the browser. With an upload server of your own, it only has references to them.
+
 ## Importing a Workspace
 
 To import a previously exported workspace, call `importFromJson()` on the editor ref. This creates a new workspace with the imported data and automatically switches to it.
@@ -44,6 +48,8 @@ To import a previously exported workspace, call `importFromJson()` on the editor
   demoPath="/advanced/import-export/workspace-import"
   repoFiles={['src/pages/advanced/import-export/ImportExportWorkspaceImportPage.tsx']}
 />
+
+[Widgets](./widgets.md#versions-and-missing-widgets) that your app hasn't registered are imported too. They show a placeholder until you register them.
 
 ## Objects From Newer Versions
 
