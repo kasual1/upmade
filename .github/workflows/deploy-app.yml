@@ -21,15 +21,15 @@ jobs:
         with:
           node-version: "24.18.0"
 
-      # Locally the client uses the upmade libs from this repo (a file: dep on @upmade/angular-editor,
-      # plus overrides pointing its @upmade/editor, @upmade/engine and @upmade/core deps at libs/). Production uses
-      # the published npm packages matching the version currently declared in libs/ (step 2 of
+      # Locally the client uses the upmade libs from this repo (file: deps on @upmade/angular-editor and the two widget
+      # packages, plus overrides pointing their @upmade/editor, @upmade/engine, @upmade/core and @upmade/widget deps at
+      # libs/). Production uses the published npm packages matching the version currently declared in libs/ (step 2 of
       # apps/app/docs/rebrand-cutover.md publishes the first @upmade/* release).
       - name: Switch client to published upmade packages
         run: |
           set -eu
           VERSION=$(jq -r .version libs/editor/core/package.json)
-          for pkg in angular-editor editor engine core; do
+          for pkg in angular-editor editor engine core widget-document widget-spreadsheet widget; do
             if [ -z "$(npm view "@upmade/$pkg@$VERSION" version 2>/dev/null)" ]; then
               echo "::error::@upmade/$pkg@$VERSION is not published on npm. Publish the libraries first (deploy-libs, step 2 of apps/app/docs/rebrand-cutover.md)."
               exit 1
@@ -38,7 +38,10 @@ jobs:
           cd apps/app/client
           jq --arg v "$VERSION" '
             .dependencies["@upmade/angular-editor"] = $v
-            | del(.overrides["@upmade/editor"], .overrides["@upmade/engine"], .overrides["@upmade/core"])
+            | .dependencies["@upmade/widget-document"] = $v
+            | .dependencies["@upmade/widget-spreadsheet"] = $v
+            | del(.overrides["@upmade/editor"], .overrides["@upmade/engine"], .overrides["@upmade/core"],
+                .overrides["@upmade/widget"])
           ' package.json > package.json.tmp
           mv package.json.tmp package.json
           # Drop the file: lock entries, otherwise npm keeps them (same version) instead of resolving from the registry.

@@ -5,6 +5,8 @@ import { firstValueFrom, timeout } from 'rxjs';
 interface PublicConfig {
   /** Whether the API can reach a model for the editor's chat box. */
   chatEnabled?: boolean;
+  /** Whether the document and the spreadsheet widget can be used (WIDGETS_ENABLED on the API). */
+  widgetsEnabled?: boolean;
 }
 
 const CONFIG_CACHE_KEY = 'upmade_public_config';
@@ -46,5 +48,10 @@ export class ConfigService {
   async isChatEnabled(): Promise<boolean> {
     const cfg = await this.load();
     return cfg.chatEnabled === true;
+  }
+
+  async areWidgetsEnabled(): Promise<boolean> {
+    const cfg = await this.load();
+    return cfg.widgetsEnabled === true;
   }
 }

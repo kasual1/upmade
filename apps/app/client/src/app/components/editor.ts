@@ -13,6 +13,8 @@ import {
   UpmadeChatSession,
   UpmadeIframeObject,
   UpmadeObjectConfig,
+  UpmadeWidgetObject,
+  UpmadeWidgetRegistration,
   UPMADE_DEFAULT_OBJECT_TITLEBAR,
   createHttpTransport,
 } from '@upmade/angular-editor';
@@ -32,6 +34,13 @@ import {
 const CHAT_INSTRUCTIONS = `You draw on a whiteboard. Look at the canvas before you change it. Build anything interactive or \
 data-like, such as a weather card, a timer or a chart, with create_iframe.`;
 
+/** Added when the widgets are on. */
+const WIDGET_INSTRUCTIONS = `Use create_widget instead for documents, labels to print, tables and calculations.`;
+
+/** Whether the object is a UI that the model built (create_iframe) or a widget. */
+const isFrame = (object: unknown) =>
+  object instanceof UpmadeIframeObject || object instanceof UpmadeWidgetObject;
+
 @Component({
   selector: 'app-editor',
   imports: [UpmadeEditor],
@@ -46,6 +55,7 @@ data-like, such as a weather card, a timer or a chart, with create_iframe.`;
       [isChatBoxVisible]="!!chatSession"
       [isChatBoxAddAgentVisible]="true"
       [chatSession]="chatSession"
+      [widgets]="widgets"
       [objectConfig]="objectConfig"
       [objectTitlebar]="objectTitlebar"
       (isReady)="onIsReady($event)"
@@ -97,10 +107,13 @@ export class Editor {
   /** The chat box's session on the /agentic routes, for guests and signed-in users alike, when the API has a model (see /api/config). */
   chatSession: UpmadeChatSession | null = null;
 
-  // UIs the model builds (create_iframe) get a titlebar to grab them by and stay upright.
+  /** The widgets people and the chat's agent can use, none while they are turned off. */
+  widgets: readonly UpmadeWidgetRegistration[] = [];
+
+  // Frames get a titlebar to grab them by and stay upright.
   readonly objectConfig: UpmadeObjectConfig = {
-    hasTitlebar: (object: unknown) => object instanceof UpmadeIframeObject,
-    isRotatable: (object: unknown) => !(object instanceof UpmadeIframeObject),
+    hasTitlebar: isFrame,
+    isRotatable: (object: unknown) => !isFrame(object),
   };
 
   readonly objectTitlebar = UPMADE_DEFAULT_OBJECT_TITLEBAR;
@@ -122,6 +135,7 @@ export class Editor {
 
   async ngOnInit(): Promise<void> {
     this.user = this.route.snapshot.data['user'] as UserData;
+    this.widgets = this.route.snapshot.data['widgets'] as readonly UpmadeWidgetRegistration[];
 
     this.activeWorkspaceId = this.route.snapshot.params['workspaceId'];
 
@@ -154,7 +168,9 @@ export class Editor {
           url: `${apiOrigin}/api/chat`,
           credentials: 'same-origin',
         }),
-        instructions: CHAT_INSTRUCTIONS,
+        instructions: this.widgets.length
+          ? `${CHAT_INSTRUCTIONS} ${WIDGET_INSTRUCTIONS}`
+          : CHAT_INSTRUCTIONS,
       });
     }
   }

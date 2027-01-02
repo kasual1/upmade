@@ -4,8 +4,12 @@ import {
   EditorIsReadyEvent,
   UpmadeDynamicObject,
   UpmadeEditor,
+  UpmadeIframeObject,
+  UpmadeShape,
+  UpmadeWidgetObject,
   UpmadeWorkspace,
 } from '@upmade/angular-editor';
+import { documentWidget } from '@upmade/widget-document';
 import { vi } from 'vitest';
 import { AuthService } from '../services/auth.service';
 import { ConfigService } from '../services/config.service';
@@ -331,5 +335,57 @@ describe('Starter workspace', () => {
     await ready();
     expect(animate).toHaveBeenCalledTimes(2);
     expect(component.editor.addObject).not.toHaveBeenCalled();
+  });
+});
+
+describe('Widgets in the editor', () => {
+  const user = { id: 'widget-test-user', displayName: 'Guest', isGuest: true };
+
+  function createEditor(data: Record<string, unknown>): Editor {
+    TestBed.configureTestingModule({
+      providers: [
+        { provide: ActivatedRoute, useValue: { snapshot: { params: {}, queryParams: {}, data: { user, ...data } } } },
+        { provide: AuthService, useValue: {} },
+        { provide: ConfigService, useValue: { isChatEnabled: async () => true } },
+        { provide: UsersService, useValue: {} },
+      ],
+    });
+    return TestBed.runInInjectionContext(() => new Editor());
+  }
+
+  function getInstructions({ chatSession }: Editor): string | undefined {
+    return (chatSession as unknown as { _options: { instructions?: string } })._options.instructions;
+  }
+
+  it('registers the widgets of the route', async () => {
+    const component = createEditor({ widgets: [documentWidget] });
+    await component.ngOnInit();
+    expect(component.widgets).toEqual([documentWidget]);
+    expect(component.chatSession).toBeNull();
+  });
+
+  it("tells the chat's agent about the widgets only when there are some", async () => {
+    const withWidgets = createEditor({ agentic: true, widgets: [documentWidget] });
+    await withWidgets.ngOnInit();
+    expect(getInstructions(withWidgets)).toContain('create_widget');
+
+    TestBed.resetTestingModule();
+    const withoutWidgets = createEditor({ agentic: true, widgets: [] });
+    await withoutWidgets.ngOnInit();
+    expect(getInstructions(withoutWidgets)).toContain('create_iframe');
+    expect(getInstructions(withoutWidgets)).not.toContain('create_widget');
+  });
+
+  it.each([
+    { name: 'a widget', object: new UpmadeWidgetObject(), isFrame: true },
+    { name: 'a UI built by the model', object: new UpmadeIframeObject(), isFrame: true },
+    { name: 'a shape', object: new UpmadeShape(), isFrame: false },
+  ])('gives $name a titlebar instead of rotation: $isFrame', ({ object, isFrame }) => {
+    const { hasTitlebar, isRotatable } = createEditor({ widgets: [] }).objectConfig as Record<
+      'hasTitlebar' | 'isRotatable',
+      (object: unknown) => boolean
+    >;
+    expect(hasTitlebar(object)).toBe(isFrame);
+    expect(isRotatable(object)).toBe(!isFrame);
   });
 });

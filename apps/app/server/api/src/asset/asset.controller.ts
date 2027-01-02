@@ -17,7 +17,7 @@ import { FileInterceptor } from '@nestjs/platform-express';
 import type { Request, Response } from 'express';
 import 'multer';
 import { JwtAuthGuard } from '../auth/jwt.guard';
-import { AssetService } from './asset.service';
+import { AssetService, MAX_ASSET_SIZE } from './asset.service';
 
 interface JwtPayload {
   sub: string;
@@ -46,7 +46,7 @@ export class AssetController {
   @UseGuards(JwtAuthGuard)
   @UseInterceptors(
     FileInterceptor('file', {
-      limits: { fileSize: 10 * 1024 * 1024 },
+      limits: { fileSize: MAX_ASSET_SIZE },
     }),
   )
   upload(

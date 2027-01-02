@@ -17,6 +17,11 @@ export class ConfigController {
       assetBaseUrl: base,
       // Whether POST /chat can reach a model, i.e. whether the client shows the chat box.
       chatEnabled: !!this.config.get<string>('ANTHROPIC_API_KEY')?.trim(),
+      // Whether the client registers the document and the spreadsheet widget. Off by default: clients before 0.7.4
+      // can't open boards with widgets, so every client has to be updated first (see "Widgets" in the README).
+      widgetsEnabled: /^(true|1|yes|on)$/i.test(
+        this.config.get<string>('WIDGETS_ENABLED')?.trim() ?? '',
+      ),
     };
   }
 }

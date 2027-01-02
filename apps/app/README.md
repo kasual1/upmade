@@ -26,3 +26,43 @@ Optional settings, also in the env file:
 - `CHAT_GUESTS=false`: keeps the chat to signed-in users (guests still see the chat box, which asks them to sign in). Guests can use it by default.
 
 When Claude's safety classifiers decline a request on `claude-opus-5-5` or `claude-sonnet-5-5`, the API usually retries it on another Claude model (server-side fallback). Some declines still end the prompt with a message in the chat: when the decline has no recommended fallback model, when the fallback model is busy, when Claude was in the middle of writing a tool call, and always on `claude-haiku-5-5`, which has no fallback.
+
+## Widgets
+
+The document and the spreadsheet widget (`@upmade/widget-document` and `@upmade/widget-spreadsheet`) are off until the API has `WIDGETS_ENABLED=true`. When they are on, every editor offers them in the toolbar, and on the `/agentic` routes the chat's agent can use them too. To turn them on locally, set `WIDGETS_ENABLED=true` in `.env.dev` and restart the stack.
+
+### Turning widgets on in production
+
+Widgets need version 0.7.4 or newer in every browser. An older version can't show a board that has a widget on it: the widget and some other objects are missing until the app is reloaded with the new version. Nothing on the board is lost.
+
+The service worker starts the version that it has saved and downloads a new one in the background. A browser therefore gets the new version on its second visit after a deployment, and an open tab keeps the old one until it is reloaded. So turn widgets on in two steps:
+
+1. Publish the libraries, the widget packages included. Then deploy the app with 0.7.4 or newer and leave `WIDGETS_ENABLED` unset. The app works as before.
+2. Wait until the people who use the app have opened it at least twice, for example two weeks. Then set `WIDGETS_ENABLED=true` in `~/upmade-app/.env` on the server and restart the API:
+
+   ```bash
+   cd ~/upmade-app
+   docker compose -f docker-compose.prod.yml up -d api
+   docker compose -f docker-compose.prod.yml restart nginx
+   curl -s https://<your domain>/api/config
+   ```
+
+   nginx looks up the address of the API only when it starts, so it has to be restarted too. The answer of the last command contains `"widgetsEnabled":true`. Editors pick up the setting the next time they are loaded.
+
+Someone who comes back after a longer break may still start with the old version once. Reloading the page fixes it.
+
+To turn widgets off again, remove the variable and restart the API and nginx the same way. Widgets on boards then show a placeholder and keep their data. Don't go back to a client older than 0.7.4 once there are boards with widgets.
+
+### Images in documents
+
+Images in a document are stored like images on the board: in the browser and, for signed-in users, in R2 through `POST /api/assets`. Images of guests stay in their browser, so nobody else sees them. The API accepts images of up to 32 MB. `ASSET_MAX_SIZE_BYTES` can lower this limit. An image that the API refuses is only visible in the browser it was added in.
+
+### Content security policy
+
+The app sends no `Content-Security-Policy` header. Widgets run in iframes that inherit the policy of the page. If you add one, the two widgets need at least this in it, next to what the app itself needs:
+
+- `script-src`: `'unsafe-inline'`, `'wasm-unsafe-eval'` and `blob:`
+- `style-src`: `'unsafe-inline'`
+- `img-src`: `data:` and `blob:`
+- `font-src`: `data:`
+- `connect-src`: the origin of `R2_PUBLIC_BASE_URL`, where `GET /api/assets/:id` redirects to

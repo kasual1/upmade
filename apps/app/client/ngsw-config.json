@@ -4,6 +4,22 @@
   "navigationUrls": ["/**", "!/**/*.*", "!/api/**", "!/ws/**"],
   "assetGroups": [
     {
+      "name": "widget-resources",
+      "installMode": "lazy",
+      "updateMode": "prefetch",
+      "resources": {
+        "files": [
+          "/engine-*.js",
+          "/engine.wasm-*.js",
+          "/mono-*.js",
+          "/pdf-*.js",
+          "/sans-*.js",
+          "/serif-*.js",
+          "/xlsx-*.js"
+        ]
+      }
+    },
+    {
       "name": "app",
       "installMode": "prefetch",
       "updateMode": "prefetch",

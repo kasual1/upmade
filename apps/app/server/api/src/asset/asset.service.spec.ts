@@ -1,8 +1,12 @@
-import { NotFoundException } from '@nestjs/common';
+import {
+  NotFoundException,
+  PayloadTooLargeException,
+  UnsupportedMediaTypeException,
+} from '@nestjs/common';
 import type { ConfigService } from '@nestjs/config';
 import type { Repository } from 'typeorm';
 import { Asset } from './asset.entity';
-import { AssetService } from './asset.service';
+import { AssetService, MAX_ASSET_SIZE } from './asset.service';
 import type { R2Service } from './r2.service';
 
 const file = {
@@ -108,6 +112,41 @@ describe('AssetService', () => {
 
       expect(r2.deleteObject).toHaveBeenCalledWith('users/user-b/asset-1');
       expect(result.url).toBe('https://assets.example/users/user-a/asset-1');
+    });
+
+    it.each(['image/svg+xml', 'image/avif', 'image/apng', 'image/bmp'])(
+      'stores images of type %s',
+      async (mimeType) => {
+        await service.create('user-a', file, { id: 'asset-1', mimeType });
+
+        expect(r2.putObject).toHaveBeenCalledWith(
+          'users/user-a/asset-1',
+          file.buffer,
+          mimeType,
+        );
+      },
+    );
+
+    it.each(['application/pdf', 'text/html', 'application/octet-stream'])(
+      'refuses files of type %s',
+      async (mimeType) => {
+        await expect(
+          service.create('user-a', file, { id: 'asset-1', mimeType }),
+        ).rejects.toBeInstanceOf(UnsupportedMediaTypeException);
+        expect(r2.putObject).not.toHaveBeenCalled();
+      },
+    );
+
+    it('stores photos up to the limit for widget files and refuses larger ones', async () => {
+      const photo = (size: number) => ({ ...file, size });
+
+      await service.create('user-a', photo(MAX_ASSET_SIZE), { id: 'photo-1' });
+      expect(r2.putObject).toHaveBeenCalledTimes(1);
+
+      await expect(
+        service.create('user-a', photo(MAX_ASSET_SIZE + 1), { id: 'photo-2' }),
+      ).rejects.toBeInstanceOf(PayloadTooLargeException);
+      expect(r2.putObject).toHaveBeenCalledTimes(1);
     });
 
     it('rethrows other database errors', async () => {

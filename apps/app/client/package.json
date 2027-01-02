@@ -30,6 +30,8 @@
     "@angular/router": "^22.3.3",
     "@angular/service-worker": "^22.3.3",
     "@upmade/angular-editor": "file:../../../libs/editor/angular/dist/lib",
+    "@upmade/widget-document": "file:../../../libs/widgets/document",
+    "@upmade/widget-spreadsheet": "file:../../../libs/widgets/spreadsheet",
     "rxjs": "~7.8.0",
     "tslib": "^2.3.0",
     "zone.js": "~0.15.0"
@@ -46,6 +48,7 @@
     "@upmade/core": "file:../../../libs/core",
     "@upmade/editor": "file:../../../libs/editor/core",
     "@upmade/engine": "file:../../../libs/engine/core",
+    "@upmade/widget": "file:../../../libs/widget",
     "piscina": "^5.3.2"
   },
   "allowScripts": {

@@ -47,6 +47,7 @@ services:
       CHAT_STEPS_PER_HOUR: ${CHAT_STEPS_PER_HOUR}
       CHAT_GUEST_STEPS_PER_HOUR: ${CHAT_GUEST_STEPS_PER_HOUR}
       CHAT_GUESTS: ${CHAT_GUESTS}
+      WIDGETS_ENABLED: ${WIDGETS_ENABLED}
     # GET / only answers once TypeORM has run the pending migrations (migrationsRun), so the websocket
     # server, which waits for a healthy api, never serves a half-migrated database (busybox wget).
     healthcheck:

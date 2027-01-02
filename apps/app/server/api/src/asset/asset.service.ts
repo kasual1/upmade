@@ -20,9 +20,16 @@ const ALLOWED_MIME_TYPES = new Set([
   'image/webp',
   'image/gif',
   'image/svg+xml',
+  'image/avif',
+  'image/apng',
+  'image/bmp',
 ]);
 
-const DEFAULT_MAX_SIZE = 10 * 1024 * 1024; // 10 MB
+/**
+ * 32 MB, the most a widget can store in one file. The document widget keeps photos as they are, without shrinking
+ * them like images on the board. nginx allows slightly more for /api/assets, for the rest of the form.
+ */
+export const MAX_ASSET_SIZE = 32 * 1024 * 1024;
 
 /** Whether a failed insert broke a unique constraint (Postgres error 23505). */
 function isUniqueViolation(err: unknown): boolean {
@@ -57,7 +64,7 @@ export class AssetService {
     this.maxSize =
       Number.isFinite(configured) && configured > 0
         ? configured
-        : DEFAULT_MAX_SIZE;
+        : MAX_ASSET_SIZE;
   }
 
   get maxSizeBytes(): number {
