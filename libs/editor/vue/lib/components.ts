@@ -72,6 +72,7 @@ export const UpmadeEditor: StencilVueComponent<JSX.UpmadeEditor> = /*@__PURE__*/
   'toolbarItems',
   'globalContextMenuItems',
   'objectContextMenuItems',
+  'widgets',
   'objectConfig',
   'objectTitlebar',
   'moreMenuItems',

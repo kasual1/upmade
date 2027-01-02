@@ -118,7 +118,7 @@ export const observeCanvasTool = defineCanvasTool<{ scope?: string; objectIds?: 
 
 // ─── inspect_elements ────────────────────────────────────────────────────────
 
-/** Lists the elements inside a widget, so the model can find what to use with `interact_with_element`. */
+/** Lists the elements inside an iframe, so the model can find what to use with `interact_with_element`. */
 export const inspectElementsTool = defineCanvasTool<
   { objectId?: string; selector?: string; limit?: number },
   { objectId: string; options: UpmadeInspectElementsOptions }
@@ -151,7 +151,7 @@ export const inspectElementsTool = defineCanvasTool<
     if (!ctx.isAdded) {
       return ctx.removedResult();
     }
-    // Actions of the same reply are queued, e.g. the create_iframe that placed the widget; let them finish first.
+    // Actions of the same reply are queued, e.g. the create_iframe that placed the iframe; let them finish first.
     await ctx.whenIdle();
     if (!ctx.isAdded) {
       return ctx.removedResult();
@@ -358,7 +358,7 @@ export function isModelIframe(object: unknown): object is UpmadeIframeObject {
 }
 
 /**
- * The widget a call is about, or the answer when there is none: an unknown ID or another object is an invalid
+ * The iframe a call is about, or the answer when there is none: an unknown ID or another object is an invalid
  * target, an iframe of the app (which may run with more rights than model-written code) is not allowed.
  */
 function modelIframeOf(ctx: UpmadeCanvasToolContext, objectId: string): UpmadeIframeObject | string {
@@ -393,7 +393,7 @@ function applyCodeEdits(code: { html: string; css: string; script: string }, edi
   return result;
 }
 
-/** Reads the code of a widget placed by create_iframe. */
+/** Reads the code of an iframe placed by create_iframe. */
 export const readIframeTool = defineCanvasTool<{ objectId: string }>({
   name: READ_IFRAME_TOOL_NAME,
   enabled: iframeToolsEnabled,
@@ -423,7 +423,7 @@ export const readIframeTool = defineCanvasTool<{ objectId: string }>({
   },
 });
 
-/** Changes the code or name of a widget placed by create_iframe, with the updateIframe action. */
+/** Changes the code or name of an iframe placed by create_iframe, with the updateIframe action. */
 export const updateIframeTool = defineCanvasTool<UpmadeUpdateIframeToolInput>({
   name: UPDATE_IFRAME_TOOL_NAME,
   enabled: iframeToolsEnabled,
@@ -474,11 +474,11 @@ export const updateIframeTool = defineCanvasTool<UpmadeUpdateIframeToolInput>({
     }
     return ctx.perform({ type: 'updateIframe', objectId, ...(changes.name !== undefined ? { name: changes.name } : {}), ...code });
   },
-  // Once the input names a widget (the objectId comes first); its code shows as loading until the call finishes.
+  // Once the input names an iframe (the objectId comes first); its code shows as loading until the call finishes.
   loading: {
     target: (input, core) => {
       const objectId = input.objectId;
-      // A partly written ID names no object, or not this one: only a whole, existing widget ID counts.
+      // A partly written ID names no object, or not this one: only a whole, existing iframe ID counts.
       return typeof objectId === 'string' && isModelIframe(core.store.objects?.findById(objectId)) ? objectId : null;
     },
     action: (objectId, fill) => ({

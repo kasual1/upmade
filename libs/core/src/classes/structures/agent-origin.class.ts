@@ -13,6 +13,8 @@ export class UpmadeAgentOrigin {
   private _recording: Map<string, boolean> | null = null;
   /** Objects changed in local-only mode during the running action. */
   private readonly _localOnly = new Set<string>();
+  /** Widgets whose data the running action changed. */
+  private readonly _changedData = new Set<string>();
 
   constructor(readonly agentId: string) {}
 
@@ -20,6 +22,7 @@ export class UpmadeAgentOrigin {
   startRecording(): void {
     this._recording = new Map();
     this._localOnly.clear();
+    this._changedData.clear();
   }
 
   /** Records the keys of a Yjs map event. The first change per key decides whether it existed before. */
@@ -33,6 +36,22 @@ export class UpmadeAgentOrigin {
         recording.set(key, change.action !== 'add');
       }
     });
+  }
+
+  /** Records that the data of a widget changed, which is stored apart from its object. */
+  recordDataChange(id: string): void {
+    if (!this._recording) {
+      return;
+    }
+    this._changedData.add(id);
+    if (!this._recording.has(id)) {
+      this._recording.set(id, true);
+    }
+  }
+
+  /** Whether the last recorded action changed the data of this widget. */
+  hasDataChange(id: string): boolean {
+    return this._changedData.has(id);
   }
 
   /** Remembers an object that was updated without being written to Yjs. */

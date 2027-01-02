@@ -12,6 +12,7 @@
   },
   "dependencies": {
     "@upmade/react-editor": "file:../../../libs/editor/react/dist",
+    "@upmade/widget-checklist": "file:../../widgets/checklist",
     "react": "^19.2.3",
     "react-dom": "^19.2.3",
     "react-router-dom": "^7.15.1"

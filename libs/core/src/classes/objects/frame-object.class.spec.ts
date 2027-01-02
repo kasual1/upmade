@@ -212,6 +212,19 @@ describe('UpmadeFrameObject', () => {
     delete (document as { activeElement?: unknown }).activeElement;
   });
 
+  it('has the focus inside a shadow root, where the document only knows the host', () => {
+    const object = new TestFrameObject('a');
+    const iframe = createIframe();
+    const root: { host: unknown; activeElement: unknown } = { host: {}, activeElement: iframe };
+    iframe.getRootNode = () => root as unknown as Node;
+    object.mount(iframe);
+    object.setIsInteractive(true);
+
+    expect(object.hasFocusedInputElement()).toBe(true);
+    root.activeElement = null;
+    expect(object.hasFocusedInputElement()).toBe(false);
+  });
+
   describe('replacing an instance', () => {
     it('hands over the iframe with its page and the selection state', () => {
       const iframe = createIframe();

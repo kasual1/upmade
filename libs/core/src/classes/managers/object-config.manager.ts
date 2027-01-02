@@ -2,6 +2,7 @@ import { UpmadeCore } from '../core/core.class';
 import { UpmadeBaseObject } from '../objects/base-object.class';
 import { UpmadeGroup } from '../objects/group.class';
 import { UpmadeSelectionGroup } from '../objects/selection-group.class';
+import { UpmadeWidgetObject } from '../objects/widget-object.class';
 import { UpmadeObjectConfig } from '../../interfaces/object-config.interface';
 import { UpmadeObjectConfigKey, resolveObjectConfigOption } from '../../helpers/object-config.helper';
 
@@ -32,17 +33,18 @@ export class UpmadeObjectConfigManager {
     this._warnedKeys.clear();
   }
 
-  /** Whether the object gets a titlebar. Defaults to `false`. */
+  /** Whether the object gets a titlebar. Defaults to `true` for widgets and to `false` for other objects. */
   hasTitlebar(object: UpmadeBaseObject<any>): boolean {
-    return this.evaluate('hasTitlebar', object, false);
+    return this.evaluate('hasTitlebar', object, object instanceof UpmadeWidgetObject);
   }
 
   /**
    * Whether the object can be rotated: its own flag and the configuration must both allow it.
-   * Selection groups and groups require every object inside them to be rotatable.
+   * Selection groups and groups require every object inside them to be rotatable. Widgets aren't, unless the
+   * configuration says so.
    */
   isRotatable(object: UpmadeBaseObject<any>): boolean {
-    return this.allowsAll(object, unit => unit.isRotatable !== false && this.evaluate('isRotatable', unit, true));
+    return this.allowsAll(object, unit => unit.isRotatable !== false && this.evaluate('isRotatable', unit, !(unit instanceof UpmadeWidgetObject)));
   }
 
   /**

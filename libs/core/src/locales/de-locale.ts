@@ -169,5 +169,10 @@ export const DE_LOCALE: UpmadeLocale = {
 
     // Unknown objects
     'unknownObject.message': 'Dieses Objekt benötigt eine neuere Version',
+
+    // Widgets that can't be shown
+    'widget.missing': 'Dieses Widget ist nicht installiert',
+    'widget.failed': 'Dieses Widget funktioniert nicht mehr',
+    'widget.reload': 'Neu laden',
   },
 };

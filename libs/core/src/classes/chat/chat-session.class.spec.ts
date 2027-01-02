@@ -403,7 +403,7 @@ describe('UpmadeChatSession', () => {
       expect(map.allObjects()).toHaveLength(0);
     });
 
-    it('offers images, widgets and the viewport tools, as the user and as an agent', () => {
+    it('offers images, iframes and the viewport tools, as the user and as an agent', () => {
       const optional = ['create_image', 'create_iframe', 'read_iframe', 'update_iframe', 'set_viewport', 'fit_viewport'];
       const names = (session: UpmadeChatSession) => session.tools.map(tool => tool.name);
       const user = new UpmadeChatSession({ transport: createScriptedTransport(['x']) });
@@ -1052,11 +1052,11 @@ describe('UpmadeChatSession', () => {
     });
 
     describe('placeholders', () => {
-      const widget = (x = 0) => ({ name: 'Counter', x, y: 0, width: 200, height: 120, html: '<button>+</button>', script: 'let n = 0;' });
+      const iframe = (x = 0) => ({ name: 'Counter', x, y: 0, width: 200, height: 120, html: '<button>+</button>', script: 'let n = 0;' });
       const iframes = () => map.allObjects().filter((object: any) => object instanceof UpmadeIframeObject) as UpmadeIframeObject[];
 
       /** The input up to and including its size, then a gate, then the rest: like a model writing its code. */
-      async function* writeWidget(id: string, input: Record<string, unknown>, rest: Promise<void>, part = true): AsyncGenerator<UpmadeChatStreamEvent> {
+      async function* writeIframe(id: string, input: Record<string, unknown>, rest: Promise<void>, part = true): AsyncGenerator<UpmadeChatStreamEvent> {
         const json = JSON.stringify(input);
         const cut = json.indexOf('"html"');
         yield { type: 'tool-call-start', id, name: 'create_iframe' };
@@ -1072,7 +1072,7 @@ describe('UpmadeChatSession', () => {
         const rest = gate();
         const session = new UpmadeChatSession({
           transport: streams(async function* () {
-            yield* writeWidget('w1', widget(), rest.promise);
+            yield* writeIframe('w1', iframe(), rest.promise);
             yield { type: 'finish', stopReason: 'tool-calls' };
           }),
         });
@@ -1103,7 +1103,7 @@ describe('UpmadeChatSession', () => {
           {
             name: 'invalid input',
             stream: async function* (_signal, rest) {
-              yield* writeWidget('w1', { ...widget(), html: 42 }, rest);
+              yield* writeIframe('w1', { ...iframe(), html: 42 }, rest);
               yield { type: 'finish' };
             },
             status: 'completed',
@@ -1111,7 +1111,7 @@ describe('UpmadeChatSession', () => {
           {
             name: 'no part',
             stream: async function* (_signal, rest) {
-              yield* writeWidget('w1', widget(), rest, false);
+              yield* writeIframe('w1', iframe(), rest, false);
               yield { type: 'finish' };
             },
             status: 'completed',
@@ -1119,7 +1119,7 @@ describe('UpmadeChatSession', () => {
           {
             name: 'stopped',
             stream: async function* (signal, rest) {
-              yield* writeWidget('w1', widget(), rest, false);
+              yield* writeIframe('w1', iframe(), rest, false);
               await abortion(signal);
             },
             stop: true,
@@ -1148,8 +1148,8 @@ describe('UpmadeChatSession', () => {
         const second = gate();
         const session = new UpmadeChatSession({
           transport: streams(async function* () {
-            yield* writeWidget('w1', widget(0), first.promise);
-            yield* writeWidget('w2', widget(400), second.promise);
+            yield* writeIframe('w1', iframe(0), first.promise);
+            yield* writeIframe('w2', iframe(400), second.promise);
             yield { type: 'part', part: { type: 'tool-call', id: 'look', name: 'observe_canvas', input: {} } };
             yield { type: 'finish', stopReason: 'tool-calls' };
           }),
@@ -1261,14 +1261,14 @@ describe('UpmadeChatSession', () => {
       it('runs the calls of a message event in the order they started, so a begun call never waits for a later one', async () => {
         const session = new UpmadeChatSession({
           transport: streams(async function* () {
-            yield* writeWidget('w1', widget(), Promise.resolve(), false);
+            yield* writeIframe('w1', iframe(), Promise.resolve(), false);
             yield {
               type: 'message',
               message: {
                 role: 'assistant',
                 parts: [
                   { type: 'tool-call', id: 's1', name: 'create_shape', input: shape(400) },
-                  { type: 'tool-call', id: 'w1', name: 'create_iframe', input: widget() },
+                  { type: 'tool-call', id: 'w1', name: 'create_iframe', input: iframe() },
                 ],
               },
             };
@@ -1361,12 +1361,12 @@ describe('UpmadeChatSession', () => {
         const release = gate();
         const done = gate();
         const log: string[] = [];
-        const input = { ...widget(), html: `<p>${'x'.repeat(6000)}</p>` };
+        const input = { ...iframe(), html: `<p>${'x'.repeat(6000)}</p>` };
         const session = new UpmadeChatSession({
           tools: [holdTool(release.promise, log)],
           transport: streams(async function* () {
             yield { type: 'part', part: { type: 'tool-call', id: 'h', name: 'hold', input: {} } };
-            yield* writeWidget('w1', input, rest.promise, false);
+            yield* writeIframe('w1', input, rest.promise, false);
             await done.promise;
             yield { type: 'part', part: { type: 'tool-call', id: 'w1', name: 'create_iframe', input } };
             yield { type: 'finish' };
@@ -1394,7 +1394,7 @@ describe('UpmadeChatSession', () => {
         const session = new UpmadeChatSession({
           agent,
           transport: streams(async function* () {
-            yield* writeWidget('w1', widget(), rest.promise);
+            yield* writeIframe('w1', iframe(), rest.promise);
             yield { type: 'finish' };
           }),
         });

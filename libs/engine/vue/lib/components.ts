@@ -22,6 +22,7 @@ export const UpmadeEngine: StencilVueComponent<JSX.UpmadeEngine> = /*@__PURE__*/
   'globalContextMenuItems',
   'objectContextMenuItems',
   'objectTitlebar',
+  'widgets',
   'objectConfig',
   'scaleMax',
   'scaleMin',

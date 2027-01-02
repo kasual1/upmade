@@ -8,7 +8,10 @@ import { UpmadeSelectionGroup } from '../objects/selection-group.class';
 import { UpmadeGroup } from '../objects/group.class';
 import { UpmadeLine } from '../objects/line.class';
 import { UpmadeUnknownObject } from '../objects/unknown-object.class';
+import { UpmadeWidgetError } from '../objects/widget-error.class';
+import { UpmadeWidgetObject } from '../objects/widget-object.class';
 import { UpmadeToolRegistry } from '../registries/tool.registry';
+import { UpmadeWidgetRegistry } from '../registries/widget.registry';
 import { UpmadeStore } from './store.class';
 import { UpmadeWorkspace } from './workspace.class';
 import { UpmadeObjectMap } from '../structures/object-map.structure';
@@ -31,6 +34,8 @@ import { UpmadeObjectTitlebarManager } from '../managers/object-titlebar.manager
 import { UpmadeObjectAppearManager } from '../managers/object-appear.manager';
 import { UpmadeTextCaretManager } from '../managers/text-caret.manager';
 import { UpmadeObjectConfigManager } from '../managers/object-config.manager';
+import { UpmadeWidgetManager } from '../managers/widget.manager';
+import { JsonHelper } from '../../helpers/json.helper';
 import { ObjectHelper } from '../../helpers/object.helper';
 import { UpmadeZOrderHelper, UpmadeZOrderItem, UpmadeZOrderOperation } from '../../helpers/z-order.helper';
 import { IUpmadeUser } from '../../interfaces/user.interface';
@@ -97,6 +102,8 @@ export class UpmadeCore {
   private readonly _objectConfigManager: UpmadeObjectConfigManager;
   /** Per-core registry of drawing tools (one instance per editor). */
   private readonly _toolRegistry: UpmadeToolRegistry;
+  private readonly _widgetRegistry = new UpmadeWidgetRegistry(this);
+  private readonly _widgetManager = new UpmadeWidgetManager(this);
   /** Optional unique identifier for namespacing storage keys across multiple editor instances */
   private _editorId?: string;
   /** Current user for awareness broadcasting */
@@ -199,6 +206,16 @@ export class UpmadeCore {
    */
   get toolRegistry(): UpmadeToolRegistry {
     return this._toolRegistry;
+  }
+
+  /** The widgets registered with the engine's `widgets` prop. */
+  get widgetRegistry(): UpmadeWidgetRegistry {
+    return this._widgetRegistry;
+  }
+
+  /** The running widgets of the board. */
+  get widgetManager(): UpmadeWidgetManager {
+    return this._widgetManager;
   }
 
   /**
@@ -657,6 +674,11 @@ export class UpmadeCore {
           continue;
         }
 
+        if (existingObject instanceof UpmadeWidgetObject && object instanceof UpmadeWidgetObject && this.updateWidgetInPlace(objectsMap, existingObject, object)) {
+          diff.updated.push(existingObject);
+          continue;
+        }
+
         // Same ID but a different instance: swap the live object for the incoming one. Local element state
         // (highlights, picking, tracked elements) moves along, so cursors pointing at an element stay on it.
         this.detachObject(existingObject);
@@ -681,6 +703,28 @@ export class UpmadeCore {
     });
 
     return diff;
+  }
+
+  /**
+   * Makes a live widget equal to the passed one by writing only the differences, so what others change at the same time
+   * survives and its page stays loaded.
+   * @returns `false` if that isn't possible, e.g. because it is another widget
+   */
+  private updateWidgetInPlace(objectsMap: UpmadeObjectMap<UpmadeBaseObject<any>>, existing: UpmadeWidgetObject, desired: UpmadeWidgetObject): boolean {
+    if (existing.widgetId !== desired.widgetId) {
+      return false;
+    }
+    if (desired.hasData) {
+      const patch = JsonHelper.diff(existing.data, desired.data);
+      if (existing.dataVersion !== desired.dataVersion || (patch && objectsMap.updateWidgetData(existing.id, [patch]).error)) {
+        return false;
+      }
+    }
+    const { scale, zIndex } = existing;
+    existing.adoptAppearance(desired);
+    existing.scale ??= scale;
+    existing.zIndex ??= zIndex;
+    return objectsMap.update(existing);
   }
 
   /**
@@ -1155,11 +1199,20 @@ export class UpmadeCore {
   /**
    * Updates properties on an object and persists the changes.
    * Calls the object's onAfterUpdate hook with changed property keys.
+   * The `data` of a widget is a JSON Merge Patch. If it can't be applied, this throws an `UpmadeWidgetError` and
+   * changes nothing.
    * @typeParam T - The type of the object being updated
    * @param object - The object to update
    * @param updatedProperties - Partial object containing properties to update
    */
   updateObject<T extends UpmadeBaseObject<any>>(object: T, updatedProperties: Partial<T>): void {
+    if (object instanceof UpmadeWidgetObject) {
+      const { data, ...others } = updatedProperties as Record<string, unknown>;
+      if (data !== undefined) {
+        this.updateWidget(object, data, others);
+        return;
+      }
+    }
     const changedKeys: string[] = [];
 
     for (const key in updatedProperties) {
@@ -1174,6 +1227,27 @@ export class UpmadeCore {
 
     object.onAfterUpdate(changedKeys);
     this._store.objects.update(object);
+  }
+
+  /** Changes the data of a widget together with other properties, as one undo step. */
+  private updateWidget(widget: UpmadeWidgetObject, data: unknown, properties: Record<string, unknown>): void {
+    const objectsMap = this._store.objects;
+    const updateData = (): void => {
+      const { error } = objectsMap.updateWidgetData(widget.id, [data]);
+      if (error) {
+        throw new UpmadeWidgetError(error);
+      }
+    };
+    if (Object.keys(properties).length === 0) {
+      updateData();
+      return;
+    }
+    objectsMap.stopUndoCapturing();
+    objectsMap.transaction(() => {
+      updateData();
+      this.updateObject(widget, properties);
+    });
+    objectsMap.stopUndoCapturing();
   }
 
   /**

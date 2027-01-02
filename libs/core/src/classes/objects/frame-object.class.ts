@@ -101,7 +101,12 @@ export abstract class UpmadeFrameObject extends UpmadeBaseObject<HTMLIFrameEleme
   }
 
   hasFocusedInputElement(): boolean {
-    return this.isInteractive && this.isMounted && document.activeElement === this.elementRef;
+    if (!this.isInteractive || !this.isMounted) {
+      return false;
+    }
+    // For an iframe inside a shadow root, the document only knows the element that hosts the root.
+    const root = this.elementRef.getRootNode?.() as Partial<ShadowRoot> | undefined;
+    return (root?.host ? root : document).activeElement === this.elementRef;
   }
 
   getEmbeddedContentRoots(): HTMLElement[] {

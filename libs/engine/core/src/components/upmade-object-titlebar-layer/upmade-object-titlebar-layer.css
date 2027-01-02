@@ -149,6 +149,13 @@
   color: var(--upmade-titlebar-active-muted-text-color, rgba(0, 122, 255, 0.6));
 }
 
+.object-titlebar img.object-titlebar-icon {
+  flex: none;
+  width: var(--upmade-titlebar-icon-size, 16px);
+  height: var(--upmade-titlebar-icon-size, 16px);
+  object-fit: contain;
+}
+
 /* upmade-icon sizes itself inline, so the theme size needs !important to apply. */
 .object-titlebar upmade-icon {
   flex: none;

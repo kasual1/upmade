@@ -169,5 +169,10 @@ export const IT_LOCALE: UpmadeLocale = {
 
     // Unknown objects
     'unknownObject.message': 'Questo oggetto richiede una versione più recente',
+
+    // Widgets that can't be shown
+    'widget.missing': 'Questo widget non è installato',
+    'widget.failed': 'Questo widget ha smesso di funzionare',
+    'widget.reload': 'Ricarica',
   },
 };

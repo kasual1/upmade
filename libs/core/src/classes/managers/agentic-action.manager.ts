@@ -456,7 +456,11 @@ export class UpmadeAgenticActionManager implements UpmadeAgenticRunHost {
       } else if (existedBefore && !current) {
         removed.push(run.removedSnapshots.get(id) ?? ({ id } as AnyObject));
       } else if (existedBefore && current) {
-        updated.push({ object: current, changedProperties: run.changedProperties.get(id) ?? [] });
+        const changedProperties = new Set(run.changedProperties.get(id));
+        if (run.origin?.hasDataChange(id)) {
+          changedProperties.add('data');
+        }
+        updated.push({ object: current, changedProperties: Array.from(changedProperties) });
       }
     });
     return { added, removed, updated };

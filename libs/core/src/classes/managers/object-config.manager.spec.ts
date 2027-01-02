@@ -2,6 +2,7 @@ import { UpmadeObjectConfigManager } from './object-config.manager';
 import { UpmadeBaseObject } from '../objects/base-object.class';
 import { UpmadeGroup } from '../objects/group.class';
 import { UpmadeSelectionGroup } from '../objects/selection-group.class';
+import { UpmadeWidgetObject } from '../objects/widget-object.class';
 import { UpmadeObjectConfig } from '../../interfaces/object-config.interface';
 
 describe('UpmadeObjectConfigManager', () => {
@@ -61,6 +62,19 @@ describe('UpmadeObjectConfigManager', () => {
       expect(manager.isResizable(object)).toBe(true);
       expect(manager.hasTitlebar(object)).toBe(false);
       expect(manager.isConfigured('hasTitlebar')).toBe(false);
+    });
+
+    it('gives widgets a titlebar and does not rotate them, unless the config says so', () => {
+      const widget = Object.setPrototypeOf(createObject('w', { __class__: 'UpmadeWidgetObject' }), UpmadeWidgetObject.prototype);
+
+      expect(manager.hasTitlebar(widget)).toBe(true);
+      expect(manager.isRotatable(widget)).toBe(false);
+      expect(manager.isRotatable(createGroup('g', ['w']))).toBe(false);
+      expect(manager.isResizable(widget)).toBe(true);
+
+      setConfig({ hasTitlebar: false, isRotatable: () => true });
+      expect(manager.hasTitlebar(widget)).toBe(false);
+      expect(manager.isRotatable(widget)).toBe(true);
     });
 
     it('reads the config live from the engine prop', () => {

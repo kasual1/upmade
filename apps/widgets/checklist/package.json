@@ -1,0 +1,26 @@
+{
+  "name": "@upmade/widget-checklist",
+  "version": "1.0.0",
+  "private": true,
+  "description": "The checklist of the docs. Used in the demos, the docs and the tests.",
+  "keywords": [
+    "upmade-widget"
+  ],
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "scripts": {
+    "build": "upmade-widget build",
+    "clean": "rimraf dist node_modules"
+  },
+  "dependencies": {
+    "@upmade/widget": "file:../../../libs/widget"
+  },
+  "devDependencies": {
+    "@upmade/widget-kit": "file:../../../libs/widget-kit"
+  }
+}

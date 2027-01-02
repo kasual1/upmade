@@ -39,7 +39,7 @@ export async function inspectObjectElements(core: UpmadeCore, objectId: string, 
       completed: false,
       reason: 'invalid-target',
       objectIds: [objectId],
-      hint: 'Unknown ID. Call observe_canvas and use the ID of a widget (type iframe).',
+      hint: 'Unknown ID. Call observe_canvas and use the ID of an object of type iframe.',
     };
   }
   if (!ObjectHelper.isUpmadeElementAwareObject(object)) {
@@ -47,7 +47,7 @@ export async function inspectObjectElements(core: UpmadeCore, objectId: string, 
       completed: false,
       reason: 'invalid-target',
       objectIds: [objectId],
-      hint: 'Only widgets (objects of type iframe) have elements. Use observe_canvas for other objects.',
+      hint: 'Only objects of type iframe have elements. Use observe_canvas for other objects.',
     };
   }
   if (options.selector !== undefined && !isValidElementSelector(options.selector)) {
@@ -69,8 +69,8 @@ export async function inspectObjectElements(core: UpmadeCore, objectId: string, 
       objectIds: [objectId],
       message: error instanceof Error ? error.message : String(error),
       hint: object.isMounted === false
-        ? 'The widget is too far outside the view to be loaded: bring it into view (fit_viewport) and try again.'
-        : 'The content of the widget cannot be read right now. Try again, or tell the user if it stays like that.',
+        ? 'The iframe is too far outside the view to be loaded: bring it into view (fit_viewport) and try again.'
+        : 'The content of the iframe cannot be read right now. Try again, or tell the user if it stays like that.',
     };
   }
   const result: UpmadeAgentToolResult = { completed: true, objectIds: [objectId], elements: infos.slice(0, limit).map(toCanvasElement) };

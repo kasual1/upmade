@@ -203,8 +203,8 @@ export interface UpmadeAgentToolsOptions {
    */
   images?: boolean | { urls?: boolean };
   /**
-   * Offers `create_iframe`, which places widgets of model-written HTML, CSS and JavaScript, and `read_iframe` and
-   * `update_iframe`, which read and change the code of such widgets (never of other iframes). They run in an iframe
+   * Offers `create_iframe`, which places interfaces of model-written HTML, CSS and JavaScript, and `read_iframe` and
+   * `update_iframe`, which read and change the code of such interfaces (never of other iframes). They run in an iframe
    * sandboxed to scripts only, with a content security policy that blocks network access. Defaults to `true`.
    */
   iframes?: boolean;
@@ -238,7 +238,7 @@ export interface UpmadeAgentToolResult {
 }
 
 /**
- * An element inside an object's content (e.g. a button in an iframe widget) as tools describe it to models.
+ * An element inside an object's content (e.g. a button in an iframe) as tools describe it to models.
  * Its strings come from the content, which may be untrusted.
  */
 export interface UpmadeCanvasElement {

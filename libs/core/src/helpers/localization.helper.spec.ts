@@ -1,6 +1,23 @@
 import { LocalizationHelper } from './localization.helper';
 
 describe('LocalizationHelper', () => {
+  describe('resolveText', () => {
+    const text = { en: 'List', de: 'Liste' };
+
+    it.each([
+      ['de', 'Liste'],
+      ['de-AT', 'Liste'],
+      ['fr', 'List'],
+      ['constructor', 'List'],
+    ])('resolves %s to %s', (locale, expected) => {
+      expect(LocalizationHelper.resolveText(text, locale)).toBe(expected);
+    });
+
+    it('returns a text without translations as it is', () => {
+      expect(LocalizationHelper.resolveText('List', 'de')).toBe('List');
+    });
+  });
+
   describe('interpolate', () => {
     it('should return the template unchanged when no vars are provided', () => {
       expect(LocalizationHelper.interpolate('Hello world')).toBe('Hello world');

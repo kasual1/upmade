@@ -3,6 +3,7 @@ import { UpmadeBaseObject } from '../objects/base-object.class';
 import { UpmadeGroup } from '../objects/group.class';
 import { UpmadeSelectionGroup } from '../objects/selection-group.class';
 import { UpmadeSelectionBox } from '../objects/selection-box.class';
+import { UpmadeWidgetObject } from '../objects/widget-object.class';
 import {
   UPMADE_TITLEBAR_DEFAULT_HEIGHT,
   UPMADE_TITLEBAR_DEFAULT_HIDE_BELOW_WIDTH,
@@ -46,13 +47,14 @@ export const UPMADE_OBJECT_TYPE_ICONS: Record<string, UpmadeIconName> = {
   UpmadeLine: 'arrow',
   UpmadeGroup: 'group',
   UpmadeIframeObject: 'layoutTemplate',
+  UpmadeWidgetObject: 'layoutTemplate',
   UpmadeDynamicObject: 'braces',
 };
 
-/** Default titlebar: the object's type icon followed by its title. */
+/** Default titlebar: the icon of the object's type or widget, followed by its title. */
 export const UPMADE_DEFAULT_OBJECT_TITLEBAR: UpmadeObjectTitlebarConfig = {
   left: [
-    { id: 'type-icon', type: 'icon', icon: context => UPMADE_OBJECT_TYPE_ICONS[context.objectType] ?? 'square' },
+    { id: 'type-icon', type: 'icon', icon: ({ object, objectType }) => (object instanceof UpmadeWidgetObject ? object.icon : UPMADE_OBJECT_TYPE_ICONS[objectType]) ?? 'square' },
     { id: 'title', type: 'title' },
   ],
 };
@@ -135,9 +137,14 @@ export class UpmadeObjectTitlebarManager {
     return this._core.engine?.objectTitlebar ?? undefined;
   }
 
-  /** Whether titlebars are configured. */
+  /** Whether objects can have titlebars: they are configured, or there are widgets, which have them by default. */
   get isEnabled(): boolean {
-    return !!this.config;
+    return !!this.config || this._core.widgetManager.hasWidgets;
+  }
+
+  /** The configuration for one object. Widgets have the default titlebar if nothing is configured. */
+  private getConfig(object: UpmadeBaseObject<any>): UpmadeObjectTitlebarConfig | undefined {
+    return this.config ?? (object instanceof UpmadeWidgetObject ? UPMADE_DEFAULT_OBJECT_TITLEBAR : undefined);
   }
 
   /** Clears the warnings already reported, so a new configuration reports its own problems. */
@@ -164,17 +171,20 @@ export class UpmadeObjectTitlebarManager {
 
   /**
    * Returns the objects that own a titlebar among the given candidates: top-level objects
-   * (not children of a candidate group) for which `objectConfig.hasTitlebar` is true.
+   * (not children of a candidate group) for which `objectConfig.hasTitlebar` is true, which is the default for widgets.
    * A group's bounds contain its children, so a visible child's group is always a candidate.
    */
   getOwners(candidates: UpmadeBaseObject<any>[]): UpmadeBaseObject<any>[] {
     const objectConfigManager = this._core.objectConfigManager;
-    if (!objectConfigManager.isConfigured('hasTitlebar')) {
-      if (this.isEnabled && !this._hasReportedMissingHasTitlebar) {
+    const isConfigured = objectConfigManager.isConfigured('hasTitlebar');
+    if (!isConfigured) {
+      if (this.config && !this._hasReportedMissingHasTitlebar) {
         this._hasReportedMissingHasTitlebar = true;
-        console.info("[UpmadeObjectTitlebar] No titlebars are rendered because `objectConfig.hasTitlebar` is not set, e.g. `objectConfig = { hasTitlebar: object => object.__class__ === 'UpmadeGroup' }`.");
+        console.info("[UpmadeObjectTitlebar] Only widgets have titlebars because `objectConfig.hasTitlebar` is not set, e.g. `objectConfig = { hasTitlebar: object => object.__class__ === 'UpmadeGroup' }`.");
       }
-      return [];
+      if (!candidates.some(candidate => candidate instanceof UpmadeWidgetObject)) {
+        return [];
+      }
     }
 
     const childIds = new Set<string>();
@@ -302,9 +312,14 @@ export class UpmadeObjectTitlebarManager {
     return titlebars.some(titlebar => titlebar.isActive && Math.abs(titlebar.owner.rotatedBoundingBox.y - top) <= tolerance);
   }
 
+  /** Whether the object shows a titlebar of its own. */
+  isTitlebarShown(object: UpmadeBaseObject<any>): boolean {
+    return this.getOwnTitlebar(object).length > 0;
+  }
+
   /** The titlebar `object` shows on its own, if any. */
   private getOwnTitlebar(object: UpmadeBaseObject<any>): Pick<UpmadeResolvedTitlebar, 'owner' | 'isActive'>[] {
-    const config = this.config;
+    const config = this.getConfig(object);
     if (!config || this.getOwners([object]).length === 0) {
       return [];
     }
@@ -347,8 +362,7 @@ export class UpmadeObjectTitlebarManager {
 
   /** Resolves the titlebars to render for the given candidate objects. */
   resolveTitlebars(candidates: UpmadeBaseObject<any>[]): UpmadeResolvedTitlebar[] {
-    const config = this.config;
-    if (!config) {
+    if (!this.isEnabled) {
       this.closeMenu();
       return [];
     }
@@ -364,6 +378,10 @@ export class UpmadeObjectTitlebarManager {
     const editing = this._editingTitle;
 
     for (const owner of owners) {
+      const config = this.getConfig(owner);
+      if (!config) {
+        continue;
+      }
       const isActive = activeOwnerIds.has(owner.id);
       const agentColor = agentColors.get(owner.id);
       const isEditing = editing?.ownerId === owner.id;
@@ -440,7 +458,7 @@ export class UpmadeObjectTitlebarManager {
     };
   }
 
-  /** Resolves an object's title: config resolver, then object name, then a localized type label. */
+  /** Resolves an object's title: config resolver, then object name, then the widget's title or a localized type label. */
   resolveTitle(owner: UpmadeBaseObject<any>): string {
     return resolveObjectTitle(owner, this.config?.title, this.translate, error => this.warnOnce('title', error));
   }
@@ -497,8 +515,8 @@ export class UpmadeObjectTitlebarManager {
       return;
     }
 
-    const config = this.config;
     const owner = this.findOwnerById(ownerId);
+    const config = owner && this.getConfig(owner);
     const element = this.getSectionElements(config, section).find(candidate => candidate.id === elementId);
     if (!config || !owner || !element || (element.type !== 'button' && element.type !== 'menu')) {
       return;
@@ -561,7 +579,7 @@ export class UpmadeObjectTitlebarManager {
     }
 
     const owner = this.findOwnerById(menu.ownerId);
-    const element = this.getSectionElements(this.config, menu.section).find(candidate => candidate.id === menu.elementId);
+    const element = this.getSectionElements(owner && this.getConfig(owner), menu.section).find(candidate => candidate.id === menu.elementId);
     if (!owner || element?.type !== 'menu') {
       this.closeMenu();
       return;
@@ -638,7 +656,7 @@ export class UpmadeObjectTitlebarManager {
   /** Builds the context of an owner outside of a render, e.g. for a click. */
   private createLiveContext(owner: UpmadeBaseObject<any>): UpmadeObjectTitlebarContext {
     const state = this._core.store.state;
-    const anchor = UpmadeObjectTitlebarHelper.getAnchor(owner, { scale: state.scale, translateX: state.translateX, translateY: state.translateY }, this.config?.rotation ?? 'follow');
+    const anchor = UpmadeObjectTitlebarHelper.getAnchor(owner, { scale: state.scale, translateX: state.translateX, translateY: state.translateY }, this.getConfig(owner)?.rotation ?? 'follow');
     const isActive = this.getActiveOwnerIds(this._core.store.allObjects).has(owner.id);
     return this.createContext(owner, isActive, anchor.width);
   }

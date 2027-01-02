@@ -2,6 +2,7 @@ import { HashRouter, Routes, Route, Navigate } from "react-router-dom";
 import { EditorPage } from "./pages/e2e/EditorPage";
 import { EditorHocuspocusPage } from "./pages/e2e/EditorHocuspocusPage";
 import { MultiEditorPage } from "./pages/e2e/MultiEditorPage";
+import { WidgetsPage } from "./pages/e2e/WidgetsPage";
 import { WrappedEditorPage } from "./pages/e2e/WrappedEditorPage";
 
 function App() {
@@ -12,6 +13,7 @@ function App() {
         <Route path="/e2e/editor" element={<EditorPage />} />
         <Route path="/e2e/editor-hocuspocus" element={<EditorHocuspocusPage />} />
         <Route path="/e2e/multi-editor" element={<MultiEditorPage />} />
+        <Route path="/e2e/widgets" element={<WidgetsPage />} />
         <Route path="/e2e/wrapped-editor" element={<WrappedEditorPage />} />
         <Route path="*" element={<Navigate to="/e2e/editor" replace />} />
       </Routes>

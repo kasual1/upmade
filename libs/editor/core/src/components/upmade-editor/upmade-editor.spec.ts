@@ -2064,6 +2064,42 @@ describe('UpmadeEditor', () => {
     });
   });
 
+  describe('Widgets', () => {
+    const widget = { id: 'acme.checklist' } as any;
+
+    it('gives new widgets to the engine at once', () => {
+      component.widgets = [widget];
+      component.onWidgetsChange();
+      expect(mockEngine.widgets).toEqual([widget]);
+    });
+
+    it('accepts widgets before there is an engine', () => {
+      component.engineRef = undefined as any;
+      component.widgets = [widget];
+      expect(() => component.onWidgetsChange()).not.toThrow();
+    });
+
+    it('adds, updates, calls and exports widgets on the engine', async () => {
+      const file = new File([], 'Checklist.txt');
+      const signal = new AbortController().signal;
+      Object.assign(mockEngine, {
+        addWidget: jest.fn().mockResolvedValue({ id: '1' }),
+        updateWidget: jest.fn().mockResolvedValue(undefined),
+        callWidget: jest.fn().mockResolvedValue({ added: 1 }),
+        exportWidget: jest.fn().mockResolvedValue(file),
+      });
+
+      expect(await component.addWidget(widget, { x: 10 })).toEqual({ id: '1' });
+      expect(mockEngine.addWidget).toHaveBeenCalledWith(widget, { x: 10 });
+      await component.updateWidget('1', { title: 'Trip' });
+      expect(mockEngine.updateWidget).toHaveBeenCalledWith('1', { title: 'Trip' });
+      expect(await component.callWidget('1', 'add_items', { texts: ['Pack'] }, { signal })).toEqual({ added: 1 });
+      expect(mockEngine.callWidget).toHaveBeenCalledWith('1', 'add_items', { texts: ['Pack'] }, { signal });
+      expect(await component.exportWidget('1', 'txt')).toBe(file);
+      expect(mockEngine.exportWidget).toHaveBeenCalledWith('1', 'txt');
+    });
+  });
+
   describe('Workspace Methods', () => {
     it('should store provided workspaces separately from activeWorkspace', () => {
       const workspace = new UpmadeWorkspace({ id: 'workspace-1', name: 'Workspace 1' });

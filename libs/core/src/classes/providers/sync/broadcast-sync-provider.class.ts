@@ -31,7 +31,8 @@ export class BroadcastSyncProvider implements ISyncProvider {
   readonly awareness: Awareness | null;
   private readonly doc: Y.Doc;
   private readonly channel: BroadcastChannel;
-  private _synced: boolean = false;
+  /** Resolves after a short delay, because nobody answers in the only tab. */
+  readonly synced: Promise<void>;
   /** The local presence while the page sits in the back/forward cache, restored when it comes back. */
   private _hiddenState: Record<string, unknown> | null = null;
 
@@ -74,9 +75,7 @@ export class BroadcastSyncProvider implements ISyncProvider {
     }
     
     // Mark as synced after a short delay (to receive any pending updates)
-    setTimeout(() => {
-      this._synced = true;
-    }, 100);
+    this.synced = new Promise(resolve => setTimeout(resolve, 100));
 
     if (!_options?.quiet) {
       console.info(`BroadcastChannel Provider initialized: ${docName}`);
@@ -183,21 +182,7 @@ export class BroadcastSyncProvider implements ISyncProvider {
   }
 
   async connect(): Promise<void> {
-    // Wait for initial sync to complete
-    if (this._synced) {
-      return;
-    }
-    
-    return new Promise<void>((resolve) => {
-      const checkSync = () => {
-        if (this._synced) {
-          resolve();
-        } else {
-          setTimeout(checkSync, 50);
-        }
-      };
-      checkSync();
-    });
+    return this.synced;
   }
 
   disconnect(): void {

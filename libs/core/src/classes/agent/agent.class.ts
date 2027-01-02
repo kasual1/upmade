@@ -348,8 +348,8 @@ export class UpmadeAgent implements IUpmadeUser {
   }
 
   /**
-   * Interacts with an element inside an object's content, e.g. clicks a button or fills a field of an iframe
-   * widget: the cursor flies to the element and the interaction is performed as a user would (see
+   * Interacts with an element inside an object's content, e.g. clicks a button or fills a field of an iframe:
+   * the cursor flies to the element and the interaction is performed as a user would (see
    * `UpmadeObjectElementInteraction`). `element` holds the element afterwards; when the element refuses, the
    * result has `reason: 'element-interaction-failed'` with `elementReason` and `message`.
    */

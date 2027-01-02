@@ -1153,7 +1153,7 @@ describe('agentic create and transform actions', () => {
         promise.catch(() => undefined);
         return { promise, resolve, reject };
       };
-      const widget = (html = '') => new UpmadeIframeObject({ name: 'Counter', html, translateX: 100, translateY: 100, width: 200, height: 120 });
+      const iframe = (html = '') => new UpmadeIframeObject({ name: 'Counter', html, translateX: 100, translateY: 100, width: 200, height: 120 });
       const copyContent = (placeholder: any, content: any) => {
         placeholder.content = { ...content.content };
       };
@@ -1168,7 +1168,7 @@ describe('agentic create and transform actions', () => {
 
       it('places a loading placeholder, waits for the fill and fills it in as one step', async () => {
         const fill = deferred<UpmadeAgenticFill>();
-        const placeholder = widget();
+        const placeholder = iframe();
         let settled = false;
         const placing = actions.perform('agent', { type: 'addObject', object: placeholder, fill: fill.promise }, { instant: true });
         placing.then(() => (settled = true));
@@ -1179,7 +1179,7 @@ describe('agentic create and transform actions', () => {
         expect(placeholder.isLoading).toBe(true);
         expect(placeholder.userId).toBe('agent');
 
-        fill.resolve({ content: widget('<button>+</button>'), apply: copyContent });
+        fill.resolve({ content: iframe('<button>+</button>'), apply: copyContent });
         const result = await settle(placing);
         expect(result).toEqual({ completed: true, objectIds: [placeholder.id] });
         expect(placeholder.isLoading).toBe(false);
@@ -1192,7 +1192,7 @@ describe('agentic create and transform actions', () => {
 
       it('rolls the placeholder back when the fill is rejected or the action is stopped', async () => {
         const rejected = deferred<UpmadeAgenticFill>();
-        const first = widget();
+        const first = iframe();
         const placing = actions.perform('agent', { type: 'addObject', object: first, fill: rejected.promise }, { instant: true });
         await run(placing);
         expect(map.findById(first.id)).toBe(first);
@@ -1201,7 +1201,7 @@ describe('agentic create and transform actions', () => {
         expect(map.findById(first.id)).toBeUndefined();
 
         const controller = new AbortController();
-        const second = widget();
+        const second = iframe();
         const stopped = actions.perform('agent', { type: 'addObject', object: second, fill: deferred<UpmadeAgenticFill>().promise }, { instant: true, signal: controller.signal });
         await run(stopped);
         expect(map.findById(second.id)).toBe(second);
@@ -1213,14 +1213,14 @@ describe('agentic create and transform actions', () => {
 
       it('lets the user move the placeholder while it waits, and fills it in where the user put it', async () => {
         const fill = deferred<UpmadeAgenticFill>();
-        const placeholder = widget();
+        const placeholder = iframe();
         const placing = actions.perform('agent', { type: 'addObject', object: placeholder, fill: fill.promise }, { instant: true });
         await run(placing);
 
         placeholder.translateX = 500;
         map.update(placeholder);
         await run(placing);
-        fill.resolve({ content: widget('<p>Hi</p>'), apply: copyContent });
+        fill.resolve({ content: iframe('<p>Hi</p>'), apply: copyContent });
 
         await expect(settle(placing)).resolves.toMatchObject({ completed: true });
         expect(map.findById(placeholder.id)).toMatchObject({ translateX: 500, isLoading: false, html: '<p>Hi</p>' });
@@ -1228,12 +1228,12 @@ describe('agentic create and transform actions', () => {
 
       it('answers object-removed when the user deletes the placeholder while it waits', async () => {
         const fill = deferred<UpmadeAgenticFill>();
-        const placeholder = widget();
+        const placeholder = iframe();
         const placing = actions.perform('agent', { type: 'addObject', object: placeholder, fill: fill.promise }, { instant: true });
         await run(placing);
 
         map.remove((object: any) => object.id === placeholder.id);
-        fill.resolve({ content: widget('<p>Hi</p>'), apply: copyContent });
+        fill.resolve({ content: iframe('<p>Hi</p>'), apply: copyContent });
 
         await expect(settle(placing)).resolves.toMatchObject({ completed: false, reason: 'object-removed', objectIds: [placeholder.id] });
         expect(map.allObjects()).toEqual([]);
@@ -1241,7 +1241,7 @@ describe('agentic create and transform actions', () => {
 
       it("makes the user's changes to a waiting placeholder part of the action: a stop removes it, an undo after the fill too", async () => {
         const controller = new AbortController();
-        const stopped = widget();
+        const stopped = iframe();
         const stopping = actions.perform('agent', { type: 'addObject', object: stopped, fill: deferred<UpmadeAgenticFill>().promise }, { instant: true, signal: controller.signal });
         await run(stopping);
         stopped.translateX = 500;
@@ -1256,13 +1256,13 @@ describe('agentic create and transform actions', () => {
         expect(map.allObjects()).toEqual([]);
 
         const fill = deferred<UpmadeAgenticFill>();
-        const filled = widget();
+        const filled = iframe();
         const userSteps = map.undoManager!.undoStack.length;
         const placing = actions.perform('agent', { type: 'addObject', object: filled, fill: fill.promise }, { instant: true });
         await run(placing);
         filled.translateX = 500;
         map.update(filled);
-        fill.resolve({ content: widget('<p>Hi</p>'), apply: copyContent });
+        fill.resolve({ content: iframe('<p>Hi</p>'), apply: copyContent });
         await expect(settle(placing)).resolves.toMatchObject({ completed: true });
         // The move is not a step of the user's history, so their undo can't bring the empty placeholder back.
         expect(map.undoManager!.undoStack.length).toBe(userSteps);
@@ -1273,10 +1273,10 @@ describe('agentic create and transform actions', () => {
 
       it('routes only while the action waits', async () => {
         const fill = deferred<UpmadeAgenticFill>();
-        const placeholder = widget();
+        const placeholder = iframe();
         const placing = actions.perform('agent', { type: 'addObject', object: placeholder, fill: fill.promise }, { instant: true });
         await run(placing);
-        fill.resolve({ content: widget('<p>Hi</p>'), apply: copyContent });
+        fill.resolve({ content: iframe('<p>Hi</p>'), apply: copyContent });
         await settle(placing);
         const userSteps = map.undoManager!.undoStack.length;
         placeholder.translateX = 700;
@@ -1285,16 +1285,16 @@ describe('agentic create and transform actions', () => {
       });
 
       it('refuses a fill that is not a promise, and a group as the placeholder', () => {
-        expect(() => actions.perform('agent', { type: 'addObject', object: widget(), fill: {} as any })).toThrow('"fill" must be a promise.');
+        expect(() => actions.perform('agent', { type: 'addObject', object: iframe(), fill: {} as any })).toThrow('"fill" must be a promise.');
         const group = new UpmadeGroup();
-        group.addChild(widget());
+        group.addChild(iframe());
         expect(() => actions.perform('agent', { type: 'addObject', object: group, fill: deferred<UpmadeAgenticFill>().promise })).toThrow("A group can't be a placeholder.");
       });
     });
   });
 
   describe('updateIframe with a fill', () => {
-    const addWidget = async () => {
+    const addIframe = async () => {
       const iframe = new UpmadeIframeObject({ name: 'Counter', html: '<b>old</b>', translateX: 100, translateY: 100, width: 200, height: 120 });
       await perform({ type: 'addObject', object: iframe });
       return map.findById(iframe.id) as UpmadeIframeObject;
@@ -1316,7 +1316,7 @@ describe('agentic create and transform actions', () => {
     };
 
     it('shows the iframe as loading until the changes arrive, then applies them as one step', async () => {
-      const iframe = await addWidget();
+      const iframe = await addIframe();
       const undoSteps = map.getAgentUndoStackLength('agent');
       const { result, finish } = await start({ type: 'updateIframe', objectId: iframe.id });
       expect(iframe.isLoading).toBe(true);
@@ -1332,7 +1332,7 @@ describe('agentic create and transform actions', () => {
     });
 
     it('rolls the loading back when the changes do not come', async () => {
-      const iframe = await addWidget();
+      const iframe = await addIframe();
       const { result, fail } = await start({ type: 'updateIframe', objectId: iframe.id });
       expect(iframe.isLoading).toBe(true);
       fail(new Error('cancelled'));

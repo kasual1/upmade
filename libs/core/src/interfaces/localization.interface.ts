@@ -178,6 +178,11 @@ export interface UpmadeTerms {
 
   // Placeholder of an object this version can't read
   'unknownObject.message': string;
+
+  // Placeholder of a widget that can't be shown
+  'widget.missing': string;
+  'widget.failed': string;
+  'widget.reload': string;
 }
 
 /**

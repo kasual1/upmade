@@ -6,6 +6,8 @@ import { UpmadeLine } from '../objects/line.class';
 import { UpmadeSelectionBox } from '../objects/selection-box.class';
 import { UpmadeSelectionGroup } from '../objects/selection-group.class';
 import { UpmadeUnknownObject } from '../objects/unknown-object.class';
+import { UpmadeWidgetError } from '../objects/widget-error.class';
+import { UpmadeWidgetObject, type UpmadeWidgetAvailability } from '../objects/widget-object.class';
 import type { UpmadeCore } from '../core/core.class';
 import { ISyncProvider } from '../../interfaces/sync-provider.interface';
 import { UpmadeSyncConfig } from '../../interfaces/sync-config.interface';
@@ -27,6 +29,11 @@ import type { UpmadeRemoteTextCaret } from '../../interfaces/remote-cursor.inter
 import { UpmadeEventHelper } from '../../helpers/event.helper';
 import { UpmadePath } from '../objects/path.class';
 import { UPMADE_LIVE_STROKE_FIELD, UpmadeLiveStroke, UpmadeLiveStrokeHelper } from '../../helpers/live-stroke.helper';
+import type { UpmadeWidgetDataChangeEvent, UpmadeWidgetUpdateOptions, UpmadeWidgetUpdateResult } from '../../interfaces/widget-data.interface';
+import type { UpmadeWidgetErrorData } from '../../interfaces/widget-protocol.interface';
+import type { UpmadeWidgetDataChange } from './widget-data.structure';
+import { isStoredWidget, UpmadeWidgetDataStore, type UpmadeStoredWidgetData, type UpmadeWidgetDataReport } from './widget-data-store.structure';
+import { COLLABORATORS, LOCAL_USER, UpmadeWidgetHistory, type UpmadeWidgetAuthor } from './widget-history.structure';
 
 /** Per-agent history of an agentic cursor. */
 interface UpmadeAgentHistory {
@@ -68,6 +75,30 @@ const REMOTE_PENDING_BUILD_BUDGET_MS = 100;
  * is counted as build time; it delays the next build by at most a few seconds.
  */
 const REMOTE_PENDING_BUILD_MAX_DEBT_MS = 5 * REMOTE_PENDING_BUILD_BUDGET_MS;
+
+/** Transaction origins for widget data that no history records: background updates, conversions and the removal of leftovers. */
+const WIDGET_BACKGROUND_ORIGIN = 'widget';
+const WIDGET_CONVERSION_ORIGIN = 'widget-migration';
+const WIDGET_CLEANUP_ORIGIN = 'widget-cleanup';
+/** Origins of changes that are nobody's, so they don't keep anyone from undoing the creation of a widget. */
+const NEUTRAL_ORIGINS: ReadonlySet<unknown> = new Set([WIDGET_BACKGROUND_ORIGIN, WIDGET_CONVERSION_ORIGIN, WIDGET_CLEANUP_ORIGIN, 'migration', 'metadata']);
+
+/** Why a widget's data can't be changed, by its availability. */
+const READ_ONLY_REASONS: Record<UpmadeWidgetAvailability, string | undefined> = {
+  ready: undefined,
+  missing: 'is not registered, so its data can only be kept as it is',
+  newer: 'has data of a later version than the one installed',
+  outdated: 'has data of an earlier version, which has to be converted first',
+};
+
+function toWidgetErrorData(error: unknown): UpmadeWidgetErrorData {
+  if (error instanceof UpmadeWidgetError) {
+    const { code, message, path } = error;
+    return path === undefined ? { code, message } : { code, message, path };
+  }
+  console.error("[Upmade] A widget's data could not be changed:", error);
+  return { code: 'failed', message: error instanceof Error ? error.message : String(error) };
+}
 
 /** A monotonic clock in ms for the build budget. */
 const remotePendingClock = (): number => (typeof performance !== 'undefined' && typeof performance.now === 'function' ? performance.now() : Date.now());
@@ -120,6 +151,12 @@ export class UpmadeObjectMap<T extends UpmadeBaseObject<any>> {
   private _ydoc: Y.Doc | null = null;
   private _objectsMap: Y.Map<any> | null = null;
   private _metadataMap: Y.Map<any> | null = null;
+  private _widgetData: UpmadeWidgetDataStore | null = null;
+  private _widgetHistory: UpmadeWidgetHistory | null = null;
+  private _widgetDataListeners: ((event: UpmadeWidgetDataChangeEvent) => void)[] = [];
+  private _widgetDataEvents: UpmadeWidgetDataChangeEvent[] = [];
+  /** The undo step that the next update with the same group joins, as long as it is the newest one. */
+  private _openWidgetStep: { objectId: string; group: string; step: unknown } | null = null;
   private _providers: ISyncProvider[] = [];
   private _undoManager: Y.UndoManager | null = null;
   private _reviver: UpmadeReviver | null = null;
@@ -130,6 +167,8 @@ export class UpmadeObjectMap<T extends UpmadeBaseObject<any>> {
   private _idMap = new UpmadeObjectIdMap<T>();
   private _awareness: Awareness | null = null;
   private _networkSyncPromise: Promise<void> | null = null;
+  private _fullSyncPromise: Promise<boolean> | null = null;
+  private _isFullySynced = false;
   /** When true this map is a background worker: it never renders, emits, or wires awareness. */
   private _headless: boolean = false;
 
@@ -235,6 +274,22 @@ export class UpmadeObjectMap<T extends UpmadeBaseObject<any>> {
   }
 
   /**
+   * Whether every network provider has received the whole document at least once, so nothing that others did before is
+   * missing here. Unlike `whenNetworkSynced()`, a failed connection doesn't count. `true` without network providers.
+   */
+  get isFullySynced(): boolean {
+    return this._isFullySynced;
+  }
+
+  /**
+   * Resolves with `true` once `isFullySynced` is, and with `false` if a provider failed for good. Stays pending while
+   * a provider is still trying, e.g. offline.
+   */
+  whenFullySynced(): Promise<boolean> {
+    return this._fullSyncPromise ?? Promise.resolve(false);
+  }
+
+  /**
    * Whether this map runs detached from the rendered canvas.
    */
   get isHeadless(): boolean {
@@ -317,9 +372,9 @@ export class UpmadeObjectMap<T extends UpmadeBaseObject<any>> {
       const object = this._idMap.get(id);
       this._ydoc?.transact(() => {
         if (object && this.isPersistable(object)) {
-          this._objectsMap?.set(id, object.serialize());
+          this._objectsMap?.set(id, this.serializeForDocument(object));
         } else if (!object) {
-          this._objectsMap?.delete(id);
+          this.deleteFromDocument(id);
         }
       }, origin);
     }
@@ -1106,10 +1161,12 @@ export class UpmadeObjectMap<T extends UpmadeBaseObject<any>> {
     this._headless = options?.headless ?? false;
     this._reviver = new UpmadeReviver(core);
 
-    // Create a dedicated Y.Doc for this workspace
-    this._ydoc = new Y.Doc();
+    // Create a dedicated Y.Doc for this workspace. It keeps deleted maps, because undo puts restored values back into them.
+    this._ydoc = new Y.Doc({ gcFilter: item => !(item.content instanceof Y.ContentType) });
     this._objectsMap = this._ydoc.getMap('objects');
     this._metadataMap = this._ydoc.getMap('metadata');
+    this._widgetData = new UpmadeWidgetDataStore(this._ydoc);
+    this._widgetHistory = new UpmadeWidgetHistory(this._ydoc, this._objectsMap, this._widgetData);
 
     const docName = core.editorId ? `upmade-workspace-${core.editorId}-${workspaceId}` : `upmade-workspace-${workspaceId}`;
     const finalConfig = config ?? DEFAULT_SYNC_CONFIG;
@@ -1141,7 +1198,7 @@ export class UpmadeObjectMap<T extends UpmadeBaseObject<any>> {
     // marked explicitly via markUndoBoundary() in insert/remove/reset and
     // at stroke/gesture boundaries in the tools. This prevents a single
     // brush stroke from being split when the user pauses after pointerdown.
-    this._undoManager = new Y.UndoManager([this._objectsMap], {
+    this._undoManager = new Y.UndoManager([this._objectsMap, this._widgetData.map], {
       captureTimeout: Number.MAX_SAFE_INTEGER,
       trackedOrigins: new Set(['local', 'temporary']),
       ignoreRemoteMapChanges: true,
@@ -1168,12 +1225,16 @@ export class UpmadeObjectMap<T extends UpmadeBaseObject<any>> {
 
     this._undoManager.on('stack-item-added', this._stackItemAddedHandler);
     this._undoManager.on('stack-item-popped', this._stackItemPoppedHandler);
+    this._widgetHistory.track(this._undoManager);
 
     // Observe changes to objects and sync with application state
     this._objectsObserver = event => {
       this.handleObjectsChange(event);
     };
     this._objectsMap.observe(this._objectsObserver);
+    // Around the observers of the document: the objects that change with their data already find it there.
+    this._ydoc.on('beforeObserverCalls', transaction => this.refreshWidgetData(transaction));
+    this._ydoc.on('afterTransaction', transaction => this.reportWidgetData(transaction));
 
     // Separate local providers (IndexedDB, BroadcastChannel) from network providers (Hocuspocus, WebSocket)
     // Local providers are awaited so data is available immediately; network providers sync in the background
@@ -1198,14 +1259,19 @@ export class UpmadeObjectMap<T extends UpmadeBaseObject<any>> {
       console.info(`[Upmade] Workspace network providers connecting in background: ${networkProviders.length}`);
     }
     const networkConnectPromises = networkProviders.map(provider =>
-      provider.connect().catch(err => {
-        if (showSyncProviderInfo) {
-          console.error(`[Upmade] Network sync provider "${provider.constructor.name}" failed to connect:`, err);
-        }
-      }),
+      provider.connect().then(
+        () => true,
+        err => {
+          if (showSyncProviderInfo) {
+            console.error(`[Upmade] Network sync provider "${provider.constructor.name}" failed to connect:`, err);
+          }
+          return false;
+        },
+      ),
     );
     // Network sync awaited by loading overlay to show remote workspace hydration
     this._networkSyncPromise = networkConnectPromises.length > 0 ? Promise.allSettled(networkConnectPromises).then(() => undefined) : null;
+    this._fullSyncPromise = this.waitForFullSync(networkProviders, networkConnectPromises);
     this._isReady = true;
 
     // Find the first provider that exposes awareness: network providers first, then local ones that opt in
@@ -1268,7 +1334,7 @@ export class UpmadeObjectMap<T extends UpmadeBaseObject<any>> {
 
     // Run any pending schema migrations before loading data
     const quietMigrations = !core.store?.state?.debugInfo?.showMigrationInfo;
-    runMigrations(this._ydoc, this._metadataMap, { objects: this._objectsMap }, WORKSPACE_MIGRATIONS, CURRENT_WORKSPACE_SCHEMA_VERSION, { quiet: quietMigrations });
+    runMigrations(this._ydoc, this._metadataMap, { objects: this._objectsMap, widgetData: this._widgetData.map }, WORKSPACE_MIGRATIONS, CURRENT_WORKSPACE_SCHEMA_VERSION, { quiet: quietMigrations });
 
     // Load objects from Yjs
     this.loadFromYjs();
@@ -1321,43 +1387,51 @@ export class UpmadeObjectMap<T extends UpmadeBaseObject<any>> {
       return;
     }
 
-    const changedKeys = Array.from(event.keysChanged);
+    const changedKeys: string[] = [];
+    const deletedKeys: string[] = [];
+    event.keysChanged.forEach(key => (event.changes.keys.get(key)?.action === 'delete' ? deletedKeys : changedKeys).push(key));
+    this.applyStoredChanges(changedKeys, deletedKeys, origin);
+  }
+
+  /**
+   * Brings the local objects in line with the document, after changes that weren't made through this map: by
+   * collaborators, undo, redo and rollbacks.
+   *
+   * @param changedKeys - IDs of objects that were added or changed
+   * @param deletedKeys - IDs of objects that were deleted
+   * @param origin - The origin of the transaction
+   */
+  private applyStoredChanges(changedKeys: string[], deletedKeys: string[], origin: unknown): void {
     // A collaborator's finished stroke replaces what they shared while drawing it, and is reported as added.
     if (this._remotePending.size > 0) {
-      changedKeys.forEach(key => this.forgetRemotePending(key));
+      [...changedKeys, ...deletedKeys].forEach(key => this.forgetRemotePending(key));
     }
     const objectsToUpdate: any[] = [];
     const selectionGroupsToUpdate: UpmadeSelectionGroup[] = [];
-    const objectsToDelete: any[] = [];
+    const objectsToDelete = [...deletedKeys];
 
     // The reverse anchor index (targetObjectId -> anchored lines) is derived runtime
     // state that is NOT synced via Yjs. When line anchor connections arrive through a
     // remote change it must be rebuilt, otherwise getLinesAnchoredTo/updateAnchorsForObject
     // return stale/empty results on this client (e.g. anchored lines fail to follow a
     // locally-moved target, leaving selection UI and anchors visually offset).
-    let anchorIndexNeedsRebuild = false;
+    let anchorIndexNeedsRebuild = deletedKeys.some(key => this._idMap.get(key) instanceof UpmadeLine);
 
     changedKeys.forEach(key => {
-      const change = event.changes.keys.get(key);
-
-      if (change && change.action === 'delete') {
-        objectsToDelete.push(key);
-        if (this._idMap.get(key) instanceof UpmadeLine) {
-          anchorIndexNeedsRebuild = true;
-        }
-      } else {
-        const object = this.reviveStored(key, this._objectsMap?.get(key));
-        if (object) {
-          // Separate SelectionGroups to process them after regular objects
-          if (object instanceof UpmadeSelectionGroup) {
-            selectionGroupsToUpdate.push(object);
-          } else {
-            objectsToUpdate.push(object);
-            if (object instanceof UpmadeLine) {
-              anchorIndexNeedsRebuild = true;
-            }
+      const object = this.reviveStored(key, this._objectsMap?.get(key));
+      if (object) {
+        // Separate SelectionGroups to process them after regular objects
+        if (object instanceof UpmadeSelectionGroup) {
+          selectionGroupsToUpdate.push(object);
+        } else {
+          objectsToUpdate.push(object);
+          if (object instanceof UpmadeLine) {
+            anchorIndexNeedsRebuild = true;
           }
         }
+      } else if (this._idMap.get(key) instanceof UpmadeWidgetObject) {
+        // Its data is gone: someone deleted it while someone else moved it.
+        objectsToDelete.push(key);
       }
     });
 
@@ -1677,7 +1751,8 @@ export class UpmadeObjectMap<T extends UpmadeBaseObject<any>> {
 
   /**
    * Revives an object stored in the Yjs objects map. One this version can't read becomes an `UpmadeUnknownObject`, so
-   * it never keeps the others from loading. A value that is no object at all can't be shown and is left alone.
+   * it never keeps the others from loading. A value that is no object at all can't be shown and is left alone, and so
+   * is a widget without its data: it was deleted, or its data hasn't arrived yet.
    *
    * @param key - The key the object is stored under
    * @param stored - The stored value
@@ -1685,6 +1760,10 @@ export class UpmadeObjectMap<T extends UpmadeBaseObject<any>> {
    */
   private reviveStored(key: string, stored: unknown): T | null {
     if (!ObjectHelper.isPlainObject(stored)) {
+      return null;
+    }
+    const widget = isStoredWidget(stored) ? this._widgetData?.get(key) : undefined;
+    if (isStoredWidget(stored) && !widget) {
       return null;
     }
 
@@ -1699,6 +1778,10 @@ export class UpmadeObjectMap<T extends UpmadeBaseObject<any>> {
     }
     if (object instanceof UpmadeUnknownObject) {
       object.id = key;
+    }
+    if (object instanceof UpmadeWidgetObject && widget) {
+      object.id = key;
+      object.adoptData(widget.data, widget.version);
     }
     return object;
   }
@@ -1783,6 +1866,7 @@ export class UpmadeObjectMap<T extends UpmadeBaseObject<any>> {
     this.markUndoBoundary();
     this._ydoc?.transact(() => {
       this._objectsMap?.clear();
+      this._widgetData?.clear();
     }, this.writeOrigin);
   }
 
@@ -1799,10 +1883,14 @@ export class UpmadeObjectMap<T extends UpmadeBaseObject<any>> {
    * @param object - The object to insert; must have a valid `id` property
    * @param options - Optional settings for the insertion
    * @param options.pending - If `true`, keeps the object local until `commit()` is called
-   * @returns `true` if the object was successfully inserted, `false` if the object has no ID
+   * @returns `true` if the object was successfully inserted, `false` if the object has no ID, or is a widget without data
    */
   insert(object: T, options: { pending?: boolean } = {}): boolean {
     if (!object.id) {
+      return false;
+    }
+    if (object instanceof UpmadeWidgetObject && !object.hasData) {
+      console.error(`[Upmade] Widget "${object.id}" has no data and can't be added.`);
       return false;
     }
     this.quadtree.insert(object);
@@ -1816,11 +1904,8 @@ export class UpmadeObjectMap<T extends UpmadeBaseObject<any>> {
     }
 
     if (this._objectsMap && this.isPersistable(object)) {
-      const serialized = object.serialize();
       this.markUndoBoundary();
-      this._ydoc?.transact(() => {
-        this._objectsMap?.set(object.id, serialized);
-      }, this.writeOrigin);
+      this._ydoc?.transact(() => this.addToDocument(object), this.writeOrigin);
     }
 
     return true;
@@ -1846,11 +1931,8 @@ export class UpmadeObjectMap<T extends UpmadeBaseObject<any>> {
     }
 
     if (this._objectsMap && this.isPersistable(object)) {
-      const serialized = object.serialize();
       this.markUndoBoundary();
-      this._ydoc?.transact(() => {
-        this._objectsMap?.set(object.id, serialized);
-      }, this.writeOrigin);
+      this._ydoc?.transact(() => this.addToDocument(object), this.writeOrigin);
     }
     // After the write, so collaborators get the finished object before the shared one goes.
     this.endLiveStroke(objectId);
@@ -1896,6 +1978,7 @@ export class UpmadeObjectMap<T extends UpmadeBaseObject<any>> {
       this.quadtree.reindex(object);
     }
     this._idMap.set(object.id, object);
+    this.adoptWidgetData(object.id);
 
     if (pending) {
       // Written by commit(). Without a Yjs write there is no observer to rerender.
@@ -1910,7 +1993,7 @@ export class UpmadeObjectMap<T extends UpmadeBaseObject<any>> {
     }
 
     if (!localOnly && this._objectsMap && this.isPersistable(object)) {
-      const serialized = object.serialize();
+      const serialized = this.serializeForDocument(object);
 
       const routed = this.routedOrigin(object.id);
       if (routed && this._transactionDepth > 0) {
@@ -1954,9 +2037,7 @@ export class UpmadeObjectMap<T extends UpmadeBaseObject<any>> {
           this._deferredRoutedWrites.set(object.id, routed);
           continue;
         }
-        this._ydoc?.transact(() => {
-          this._objectsMap?.delete(object.id);
-        }, routed ?? this.writeOrigin);
+        this._ydoc?.transact(() => this.deleteFromDocument(object.id), routed ?? this.writeOrigin);
       }
     }
   }
@@ -1992,9 +2073,7 @@ export class UpmadeObjectMap<T extends UpmadeBaseObject<any>> {
       const origin = this.writeOrigin;
 
       // No undo boundary before the deletion, so it merges into the step of the insertion.
-      this._ydoc?.transact(() => {
-        this._objectsMap?.delete(objectId);
-      }, origin);
+      this._ydoc?.transact(() => this.deleteFromDocument(objectId), origin);
 
       const top = undoManager?.undoStack[stackLength - 1];
       if (
@@ -2082,13 +2161,310 @@ export class UpmadeObjectMap<T extends UpmadeBaseObject<any>> {
     return true;
   }
 
+  /** What is stored about an object in the document's `objects`. */
+  private serializeForDocument(object: T): unknown {
+    return object instanceof UpmadeWidgetObject ? object.serializeWithoutData() : object.serialize();
+  }
+
+  /** Writes a new object, a widget with its data. Call it in a transaction. */
+  private addToDocument(object: T): void {
+    this._objectsMap?.set(object.id, this.serializeForDocument(object));
+    if (object instanceof UpmadeWidgetObject) {
+      this._widgetHistory?.forgetAuthors(object.id);
+      this._widgetData?.add(object.id, { data: object.data, version: object.dataVersion });
+    }
+  }
+
+  /** Deletes an object with its widget data, if it has some. Call it in a transaction. */
+  private deleteFromDocument(objectId: string): void {
+    this._objectsMap?.delete(objectId);
+    this._widgetData?.delete(objectId);
+  }
+
+  // ─── Widget data ─────────────────────────────────────────────────────────────
+
+  /** The data of a widget on the board, or `null` if there is no such widget. */
+  getWidgetData(objectId: string): UpmadeStoredWidgetData | null {
+    const object = this._idMap.get(objectId);
+    return object instanceof UpmadeWidgetObject ? { data: object.data, version: object.dataVersion } : null;
+  }
+
+  /**
+   * Changes the data of a widget with JSON Merge Patches, which are applied in order and written together. Inside an
+   * agent's action the change belongs to the action; otherwise it is the user's, and an undo step of its own unless the
+   * options say something else. Nothing is written if the patches or the result aren't valid.
+   */
+  updateWidgetData(objectId: string, patches: readonly unknown[], options: UpmadeWidgetUpdateOptions = {}): UpmadeWidgetUpdateResult {
+    const store = this._widgetData;
+    const object = this._idMap.get(objectId);
+    if (!store || !(object instanceof UpmadeWidgetObject)) {
+      return { error: { code: 'gone', message: `There is no widget "${objectId}" on the board.` } };
+    }
+    const reason = this._pendingIds.has(objectId) ? 'is still being added' : READ_ONLY_REASONS[object.availability];
+    if (reason) {
+      return { error: { code: 'read-only', message: `The widget "${object.widgetId}" ${reason}.` } };
+    }
+
+    let change: UpmadeWidgetDataChange | null;
+    try {
+      change = store.prepare(objectId, patches, object.definition!.data.schema);
+    } catch (error) {
+      return { error: toWidgetErrorData(error) };
+    }
+    if (change) {
+      this.writeWidgetStep(objectId, () => store.commit(objectId, change), options);
+      // The events of a running action follow when it ends, and those of a transaction come from its caller.
+      if (!this.activeAgentOrigin && !this.routedOrigin(objectId) && this._transactionDepth === 0) {
+        this.emitObjectsChange();
+      }
+    }
+    return { patch: change?.patch ?? {} };
+  }
+
+  /**
+   * Stores data that was converted to the version of the registered widget, without an undo step. Possible only when
+   * `isFullySynced`, because an old local copy could otherwise replace what others did since, and only while the stored
+   * data is still the one that was converted.
+   *
+   * @param convertedFrom - The data that was converted, as `getWidgetData()` returned it
+   */
+  storeConvertedWidgetData(objectId: string, version: number, data: unknown, convertedFrom: unknown): UpmadeWidgetUpdateResult {
+    const store = this._widgetData;
+    const stored = this.getWidgetData(objectId);
+    if (!store || !stored || this._pendingIds.has(objectId)) {
+      return { error: { code: 'gone', message: `There is no widget "${objectId}" on the board.` } };
+    }
+    if (!this._isFullySynced) {
+      return { error: { code: 'read-only', message: 'Converted data can be stored once the board has synced.' } };
+    }
+    if (stored.version >= version || stored.data !== convertedFrom) {
+      return { error: { code: 'failed', message: 'The data has changed since it was converted.' } };
+    }
+    let change: UpmadeWidgetDataChange | null;
+    try {
+      change = store.prepareConverted(objectId, data);
+    } catch (error) {
+      return { error: toWidgetErrorData(error) };
+    }
+    this.writeWidgetData(objectId, () => store.commit(objectId, change, version), WIDGET_CONVERSION_ORIGIN);
+    this.emitObjectsChange();
+    return { patch: change?.patch ?? {} };
+  }
+
+  /**
+   * Registers a callback for every change of a widget's data, by anyone. It doesn't matter whether a synced update
+   * replaces the widget's object meanwhile. Whoever applies all patches of a widget in order has the same data, from
+   * when it appears on the board until it is removed. One that comes back starts anew with `getWidgetData()`.
+   */
+  onWidgetDataChange(callback: (event: UpmadeWidgetDataChangeEvent) => void): () => void {
+    this._widgetDataListeners.push(callback);
+    return () => {
+      this._widgetDataListeners = this._widgetDataListeners.filter(existing => existing !== callback);
+    };
+  }
+
+  /** Writes widget data as the agent whose action runs, or as the user with the undo step the options ask for. */
+  private writeWidgetStep(objectId: string, write: () => void, { group, history }: UpmadeWidgetUpdateOptions): void {
+    const agent = this.activeAgentOrigin ?? this.routedOrigin(objectId);
+    const undoManager = this._undoManager;
+    if (agent || this._transactionDepth > 0 || !undoManager) {
+      this.writeWidgetData(objectId, write, agent ?? 'local');
+      return;
+    }
+    if (history === false) {
+      this.writeWidgetData(objectId, write, WIDGET_BACKGROUND_ORIGIN);
+      return;
+    }
+
+    const { undoStack, lastChange } = undoManager;
+    // Text the user is typing meanwhile stays on top, in a step of its own that remains open.
+    const typing = this._temporaryItemsCount > 0 ? undoStack.splice(-this._temporaryItemsCount) : [];
+    try {
+      const open = this._openWidgetStep;
+      if (group !== undefined && open?.objectId === objectId && open.group === group && open.step === undoStack[undoStack.length - 1]) {
+        undoManager.lastChange = Date.now();
+      } else {
+        undoManager.stopCapturing();
+      }
+      this.writeWidgetData(objectId, write, 'local');
+      undoManager.stopCapturing();
+      this._openWidgetStep = group === undefined ? null : { objectId, group, step: undoStack[undoStack.length - 1] };
+    } finally {
+      if (typing.length > 0) {
+        undoStack.push(...typing);
+        undoManager.lastChange = lastChange;
+      }
+    }
+  }
+
+  private writeWidgetData(objectId: string, write: () => void, origin: unknown): void {
+    this._ydoc!.transact(() => {
+      write();
+      this.adoptWidgetData(objectId);
+    }, origin);
+  }
+
+  /** Gives the live object of a widget the data as it is stored now. */
+  private adoptWidgetData(objectId: string): void {
+    const object = this._idMap.get(objectId);
+    if (object instanceof UpmadeWidgetObject) {
+      const widget = this._widgetData?.get(objectId);
+      if (widget) {
+        object.adoptData(widget.data, widget.version);
+      }
+    }
+  }
+
+  /** Runs before the observers of a transaction, so they find the data as it is now. */
+  private refreshWidgetData(transaction: Y.Transaction): void {
+    const store = this._widgetData;
+    if (!store) {
+      return;
+    }
+    const ids = store.refresh(transaction);
+    transaction.meta.set(store, ids);
+    ids.forEach(id => this.adoptWidgetData(id));
+
+    const author = this.authorOf(transaction.origin);
+    if (author !== null) {
+      ids.forEach(id => this._widgetHistory?.recordAuthor(id, author));
+      transaction.changed.get(this._objectsMap as Y.AbstractType<any>)?.forEach(id => {
+        if (id !== null && store.has(id)) {
+          this._widgetHistory?.recordAuthor(id, author);
+        }
+      });
+    }
+  }
+
+  /** Runs after the observers of a transaction and tells everyone what changed. */
+  private reportWidgetData(transaction: Y.Transaction): void {
+    const store = this._widgetData;
+    const ids: Set<string> | undefined = transaction.meta.get(store);
+    if (!store || !ids || ids.size === 0) {
+      return;
+    }
+    const { origin } = transaction;
+    const agent = this.findAgentByUndoManager(origin);
+
+    // For others, the data of a widget can arrive or go without its object.
+    if (!NEUTRAL_ORIGINS.has(origin) && origin !== 'local' && origin !== 'temporary' && !(origin instanceof UpmadeAgentOrigin)) {
+      const changedKeys = Array.from(ids).filter(id => {
+        const isShown = this._idMap.has(id);
+        return !this._pendingIds.has(id) && isStoredWidget(this._objectsMap?.get(id)) && isShown !== store.has(id);
+      });
+      if (changedKeys.length > 0) {
+        this.applyStoredChanges(changedKeys, [], origin);
+      }
+    }
+
+    ids.forEach(id => {
+      if (origin instanceof UpmadeAgentOrigin) {
+        origin.recordDataChange(id);
+      }
+      const report = store.takeReport(id);
+      if (!report) {
+        return;
+      }
+      const author = this.authorOf(origin);
+      const isHistory = !!agent || origin === this._undoManager;
+      this.notifyWidgetDataChange(id, report, isHistory ? 'history' : author === COLLABORATORS ? 'remote' : author instanceof UpmadeAgentOrigin ? 'agent' : 'user');
+      if (!agent?.suppressEvents && !(origin instanceof UpmadeAgentOrigin)) {
+        this.emitWidgetDataChange(id, agent?.historyAction ? { type: 'agent', agentId: agent.origin.agentId, actionType: agent.historyAction } : undefined);
+      }
+    });
+  }
+
+  private notifyWidgetDataChange(objectId: string, { patch, data, version }: UpmadeWidgetDataReport, origin: UpmadeWidgetDataChangeEvent['origin']): void {
+    if (!this._idMap.has(objectId)) {
+      return;
+    }
+    this._widgetDataEvents.push({ objectId, patch, data, version, origin });
+    if (this._widgetDataEvents.length > 1) {
+      // A listener made this change. The others have to hear of the previous one first.
+      return;
+    }
+    while (this._widgetDataEvents.length > 0) {
+      const [event] = this._widgetDataEvents;
+      this._widgetDataListeners.forEach(listener => UpmadeEventHelper.callListener(() => listener(event), 'Widget data callback'));
+      this._widgetDataEvents.shift();
+    }
+  }
+
+  private emitObjectsChange(): void {
+    if (!this._headless) {
+      this._core?.engine.emitObjectsChange();
+    }
+  }
+
+  private emitWidgetDataChange(objectId: string, source?: UpmadeObjectChangeSource): void {
+    const object = this._idMap.get(objectId);
+    if (!object || this._headless) {
+      return;
+    }
+    const updated = [{ object, changedProperties: ['data'] }];
+    if (source) {
+      this._core?.engine.emitObjectsUpdated(updated, source);
+    } else {
+      this._core?.engine.emitObjectsUpdated(updated);
+    }
+  }
+
+  /** Who made a change, or `null` if it is nobody's. */
+  private authorOf(origin: unknown): UpmadeWidgetAuthor | null {
+    if (NEUTRAL_ORIGINS.has(origin)) {
+      return null;
+    }
+    if (origin instanceof UpmadeAgentOrigin) {
+      return origin;
+    }
+    if (origin === 'local' || origin === 'temporary' || (origin && origin === this._undoManager)) {
+      return LOCAL_USER;
+    }
+    return this.findAgentByUndoManager(origin)?.origin ?? COLLABORATORS;
+  }
+
+  /** Resolves with whether all network providers have received the whole document, see `whenFullySynced()`. */
+  private async waitForFullSync(providers: ISyncProvider[], connections: Promise<boolean>[]): Promise<boolean> {
+    const doc = this._ydoc;
+    const results = await Promise.all(
+      providers.map((provider, index) =>
+        provider.synced
+          ? provider.synced.then(
+              () => true,
+              () => false,
+            )
+          : connections[index],
+      ),
+    );
+    if (!results.every(Boolean) || this._ydoc !== doc) {
+      return false;
+    }
+    this._isFullySynced = true;
+    this.removeWidgetDataWithoutObject();
+    return true;
+  }
+
+  /** Both entries of a widget are always written together, so data that is still alone after the sync is a leftover. */
+  private removeWidgetDataWithoutObject(): void {
+    const store = this._widgetData;
+    if (!store || this._headless) {
+      return;
+    }
+    const leftovers = new Set<string>();
+    store.map.forEach((_entry, id) => leftovers.add(id));
+    this._objectsMap?.forEach((_object, id) => leftovers.delete(id));
+    if (leftovers.size > 0) {
+      this._ydoc?.transact(() => leftovers.forEach(id => store.delete(id)), WIDGET_CLEANUP_ORIGIN);
+    }
+  }
+
   /**
    * Undoes the last operation if possible.
    * Reverts the most recent change in the undo stack and emits an objects change event.
    */
   undo(): void {
     if (this._undoManager && this._undoManager.canUndo()) {
-      this._undoManager.undo();
+      this.applyUserHistory(this._undoManager, 'undo');
       this._core?.anchorManager.rebuildIndex();
       this._core?.engine.emitObjectsChange();
     }
@@ -2100,9 +2476,51 @@ export class UpmadeObjectMap<T extends UpmadeBaseObject<any>> {
    */
   redo(): void {
     if (this._undoManager && this._undoManager.canRedo()) {
-      this._undoManager.redo();
+      this.applyUserHistory(this._undoManager, 'redo');
       this._core?.anchorManager.rebuildIndex();
       this._core?.engine.emitObjectsChange();
+    }
+  }
+
+  /**
+   * Undoes or redoes the user's newest step. If nothing of it is left, e.g. because a collaborator deleted the object,
+   * the step before follows, as Yjs does it. But a step that only changed widget data is always the last one: what the
+   * person sees afterwards would otherwise have nothing to do with the widget they work in.
+   */
+  private applyUserHistory(undoManager: Y.UndoManager, direction: 'undo' | 'redo'): void {
+    const stack = direction === 'undo' ? undoManager.undoStack : undoManager.redoStack;
+    const history = this._widgetHistory!;
+    if (!stack.some(step => history.hasWidgets(step))) {
+      undoManager[direction]();
+      return;
+    }
+    let result: 'done' | 'empty' | 'refused';
+    let changesOnlyData: boolean;
+    do {
+      changesOnlyData = history.changesOnlyData(stack[stack.length - 1]);
+      result = this.applyStep(undoManager, direction, LOCAL_USER);
+    } while (result === 'empty' && !changesOnlyData && stack.length > 0);
+  }
+
+  /**
+   * Undoes or redoes the newest step of a history and no other: Yjs keeps going until a step changes something.
+   * @returns `'empty'` if nothing of the step was left, `'refused'` if it would have removed a widget that others
+   *          changed. The step is gone in both cases.
+   */
+  private applyStep(undoManager: Y.UndoManager, direction: 'undo' | 'redo', author: UpmadeWidgetAuthor): 'done' | 'empty' | 'refused' {
+    const stack = direction === 'undo' ? undoManager.undoStack : undoManager.redoStack;
+    const older = stack.splice(0, stack.length - 1);
+    const { ignoreRemoteMapChanges } = undoManager;
+    try {
+      if (!this._widgetHistory!.prepare(stack[0], direction, author)) {
+        stack.pop();
+        return 'refused';
+      }
+      undoManager.ignoreRemoteMapChanges = ignoreRemoteMapChanges || this._widgetHistory!.hasWidgets(stack[0]);
+      return undoManager[direction]() ? 'done' : 'empty';
+    } finally {
+      undoManager.ignoreRemoteMapChanges = ignoreRemoteMapChanges;
+      stack.unshift(...older);
     }
   }
 
@@ -2162,13 +2580,14 @@ export class UpmadeObjectMap<T extends UpmadeBaseObject<any>> {
     let agent = this._agents.get(cursorId);
     if (!agent) {
       const origin = new UpmadeAgentOrigin(cursorId);
-      const undoManager = new Y.UndoManager([this._objectsMap], {
+      const undoManager = new Y.UndoManager([this._objectsMap, this._widgetData!.map], {
         captureTimeout: Number.MAX_SAFE_INTEGER,
         // Track exactly this origin instance (never the class: Yjs also matches origin.constructor).
         trackedOrigins: new Set<unknown>([origin]),
         // Agent undo never overwrites keys someone else changed since.
         ignoreRemoteMapChanges: false,
       });
+      this._widgetHistory!.track(undoManager);
       agent = { origin, undoManager, historyAction: null, suppressEvents: false };
       this._agents.set(cursorId, agent);
     }
@@ -2246,7 +2665,8 @@ export class UpmadeObjectMap<T extends UpmadeBaseObject<any>> {
     agent.suppressEvents = true;
     try {
       while (undoManager.undoStack.length > 0) {
-        undoManager.undo();
+        this._widgetHistory!.keepChangedWidgets(undoManager.undoStack[undoManager.undoStack.length - 1], agent.origin);
+        this.applyStep(undoManager, 'undo', agent.origin);
       }
     } finally {
       agent.suppressEvents = false;
@@ -2314,7 +2734,9 @@ export class UpmadeObjectMap<T extends UpmadeBaseObject<any>> {
     if (items.length > 1) {
       step.insertions = Y.mergeDeleteSets(items.map(item => item.insertions));
       step.deletions = Y.mergeDeleteSets(items.map(item => item.deletions));
+      this._widgetHistory!.mergeSteps(step, items.slice(1));
     }
+    this._widgetHistory!.moveToUser(step, agent.origin, actorUndo.undoStack);
 
     // A new change invalidates what the user could redo.
     userUndo.clear(false, true);
@@ -2326,6 +2748,7 @@ export class UpmadeObjectMap<T extends UpmadeBaseObject<any>> {
     if (options.group !== undefined && below && below.meta.get(UpmadeObjectMap.ACTOR_GROUP_META) === options.group) {
       below.insertions = Y.mergeDeleteSets([below.insertions, step.insertions]);
       below.deletions = Y.mergeDeleteSets([below.deletions, step.deletions]);
+      this._widgetHistory!.mergeSteps(below, [step]);
       const merged = new Set<string>((below.meta.get(UpmadeObjectMap.AGENT_IDS_META) as string[] | undefined) ?? []);
       ids.forEach(id => merged.add(id));
       below.meta.set(UpmadeObjectMap.AGENT_IDS_META, Array.from(merged));
@@ -2376,20 +2799,17 @@ export class UpmadeObjectMap<T extends UpmadeBaseObject<any>> {
     undoManager.stopCapturing();
     const objectIds = (stack[stack.length - 1].meta.get(UpmadeObjectMap.AGENT_IDS_META) as string[] | undefined) ?? [];
 
-    // Isolate the top step: Yjs keeps popping until a step changes something, which would
-    // otherwise apply older steps that were never conflict-checked.
-    const older = stack.splice(0, stack.length - 1);
     agent.historyAction = direction;
-    let item: unknown = null;
+    let result: 'done' | 'empty' | 'refused';
     try {
-      item = direction === 'undo' ? undoManager.undo() : undoManager.redo();
+      // Never an older step, which was not conflict-checked.
+      result = this.applyStep(undoManager, direction, agent.origin);
     } finally {
       agent.historyAction = null;
-      stack.unshift(...older);
     }
 
-    if (!item) {
-      // The step was fully superseded by other changes; Yjs dropped it.
+    if (result !== 'done') {
+      // The step was fully superseded by other changes and is dropped.
       return { status: 'conflict', objectIds: [...objectIds] };
     }
 
@@ -2595,6 +3015,12 @@ export class UpmadeObjectMap<T extends UpmadeBaseObject<any>> {
     // Clear object map references
     this._objectsMap = null;
     this._metadataMap = null;
+    this._widgetData = null;
+    this._widgetHistory = null;
+    this._widgetDataListeners = [];
+    this._openWidgetStep = null;
+    this._isFullySynced = false;
+    this._fullSyncPromise = null;
 
     // Destroy Y.Doc
     if (this._ydoc) {

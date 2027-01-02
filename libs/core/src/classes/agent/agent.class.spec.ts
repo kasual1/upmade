@@ -1468,10 +1468,10 @@ describe('UpmadeAgent', () => {
       expect((await agent.observe()).totalObjects).toBe(2);
     });
 
-    it('reads and changes the code of a model-written widget through tool calls, in one undo step', async () => {
-      const widget = createModelIframe({ name: 'Counter', html: '<button>+</button>', css: 'button { color: red; }', script: 'let n = 0;' });
-      Object.assign(widget, { _core: core, translateX: 0, translateY: 0, width: 200, height: 100, scale: 1 });
-      map.insert(widget);
+    it('reads and changes the code of a model-written iframe through tool calls, in one undo step', async () => {
+      const iframe = createModelIframe({ name: 'Counter', html: '<button>+</button>', css: 'button { color: red; }', script: 'let n = 0;' });
+      Object.assign(iframe, { _core: core, translateX: 0, translateY: 0, width: 200, height: 100, scale: 1 });
+      map.insert(iframe);
       map.stopUndoCapturing();
       const appFrame = new UpmadeIframeObject({ html: '<p>App</p>', sandbox: ['allow-scripts', 'allow-same-origin'] });
       Object.assign(appFrame, { _core: core, translateX: 400, translateY: 0, width: 200, height: 100, scale: 1 });
@@ -1481,18 +1481,18 @@ describe('UpmadeAgent', () => {
       const call = async (name: string, input: unknown) =>
         JSON.parse(await settle(agent.tools({ iframes: true }).find(candidate => candidate.name === name)!.run(input)));
 
-      await expect(call('read_iframe', { objectId: widget.id })).resolves.toEqual({
+      await expect(call('read_iframe', { objectId: iframe.id })).resolves.toEqual({
         completed: true,
-        objectId: widget.id,
+        objectId: iframe.id,
         name: 'Counter',
         html: '<button>+</button>',
         css: 'button { color: red; }',
         script: 'let n = 0;',
       });
       await expect(
-        call('update_iframe', { objectId: widget.id, name: 'Tally', css: 'button { color: blue; }', edits: [{ part: 'html', find: '+', replace: 'Add' }] }),
-      ).resolves.toMatchObject({ completed: true, objectIds: [widget.id] });
-      const updated = map.findById(widget.id) as UpmadeIframeObject;
+        call('update_iframe', { objectId: iframe.id, name: 'Tally', css: 'button { color: blue; }', edits: [{ part: 'html', find: '+', replace: 'Add' }] }),
+      ).resolves.toMatchObject({ completed: true, objectIds: [iframe.id] });
+      const updated = map.findById(iframe.id) as UpmadeIframeObject;
       expect(updated.content).toEqual({ html: '<button>Add</button>', css: 'button { color: blue; }', script: 'let n = 0;' });
       expect(updated).toMatchObject({ name: 'Tally', title: 'Tally' });
 
@@ -1501,8 +1501,8 @@ describe('UpmadeAgent', () => {
       expect((map.findById(appFrame.id) as UpmadeIframeObject).html).toBe('<p>App</p>');
 
       await expect(call('undo', {})).resolves.toMatchObject({ completed: true });
-      expect((map.findById(widget.id) as UpmadeIframeObject).content.html).toBe('<button>+</button>');
-      expect((map.findById(widget.id) as UpmadeIframeObject).name).toBe('Counter');
+      expect((map.findById(iframe.id) as UpmadeIframeObject).content.html).toBe('<button>+</button>');
+      expect((map.findById(iframe.id) as UpmadeIframeObject).name).toBe('Counter');
     });
 
     it('reports refusals as results the model can act on', async () => {

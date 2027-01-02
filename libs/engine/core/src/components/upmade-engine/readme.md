@@ -41,6 +41,7 @@
 | `viewportBoundaryLeft`   | `viewport-boundary-left`   | Left boundary of the viewport in world coordinates. Objects beyond this X position cannot be panned to.                                                                                                                                                                                                                                                                                                  | `number`                              | `-Infinity` |
 | `viewportBoundaryRight`  | `viewport-boundary-right`  | Right boundary of the viewport in world coordinates. Objects beyond this X position cannot be panned to.                                                                                                                                                                                                                                                                                                 | `number`                              | `Infinity`  |
 | `viewportBoundaryTop`    | `viewport-boundary-top`    | Top boundary of the viewport in world coordinates. Objects beyond this Y position cannot be panned to.                                                                                                                                                                                                                                                                                                   | `number`                              | `-Infinity` |
+| `widgets`                | --                         | The widgets that can be used on the board: packages built with `@upmade/widget-kit`, or `{ widget, network, services }` to approve the servers and services one asks for. Widgets on the board whose package is missing keep their data and show a placeholder.                                                                                                                                          | `readonly UpmadeWidgetRegistration[]` | `undefined` |
 | `workspaces`             | --                         | Authoritative workspace catalog for this engine instance. When provided, provider-only workspaces are hidden but not deleted.                                                                                                                                                                                                                                                                            | `UpmadeWorkspace[]`                   | `undefined` |
 
 
@@ -129,6 +130,23 @@ Type: `Promise<T[]>`
 
 The added objects.
 
+### `addWidget<T extends UpmadeWidgetTypes>(widget: UpmadeWidgetDefinition<T> | string, options?: UpmadeWidgetCreateOptions<T>) => Promise<UpmadeWidgetObject<T> | null>`
+
+Adds a widget to the canvas.
+
+#### Parameters
+
+| Name      | Type                                  | Description                                                                          |
+| --------- | ------------------------------------- | ------------------------------------------------------------------------------------ |
+| `widget`  | `string \| UpmadeWidgetDefinition<T>` | - The widget, or its ID. It has to be one of `widgets`.                              |
+| `options` | `UpmadeWidgetCreateOptions<T>`        | - Its place, size, name and data. The data is merged into the widget's initial data. |
+
+#### Returns
+
+Type: `Promise<UpmadeWidgetObject<T>>`
+
+The added widget.
+
 ### `alignObjects(alignment: UpmadeAlignment) => Promise<void>`
 
 Aligns the currently selected objects according to the specified alignment.
@@ -200,6 +218,25 @@ front of its group.
 Type: `Promise<void>`
 
 
+
+### `callWidget<T extends UpmadeWidgetTypes, K extends UpmadeWidgetCallableAction<T>>(widget: UpmadeWidgetObject<T> | string, action: K, input: UpmadeWidgetActionInput<T, K>, options?: { signal?: AbortSignal; }) => Promise<UpmadeWidgetActionOutput<T, K>>`
+
+Runs one of a widget's actions. What it changes is one undo step. The widget doesn't have to be visible.
+
+#### Parameters
+
+| Name      | Type                                                                                                        | Description                                              |
+| --------- | ----------------------------------------------------------------------------------------------------------- | -------------------------------------------------------- |
+| `widget`  | `string \| UpmadeWidgetObject<T>`                                                                           | - The widget on the canvas, or its ID.                   |
+| `action`  | `K`                                                                                                         | - The name of the action.                                |
+| `input`   | `K extends keyof Part<T, "actions"> ? Part<T, "actions">[K] extends { input: infer I; } ? I : {} : unknown` | - Its input. It has to match the action's `inputSchema`. |
+| `options` | `{ signal?: AbortSignal; }`                                                                                 | - A `signal` to cancel the action.                       |
+
+#### Returns
+
+Type: `Promise<UpmadeWidgetActionOutput<T, K>>`
+
+The result of the action.
 
 ### `canExportSelectedObjectAs(format: UpmadeObjectExportFormat) => Promise<boolean>`
 
@@ -489,6 +526,23 @@ Exports the current viewport as an SVG file and triggers a browser download.
 Type: `Promise<void>`
 
 
+
+### `exportWidget<T extends UpmadeWidgetTypes>(widget: UpmadeWidgetObject<T> | string, format: UpmadeWidgetExportFormat<T>) => Promise<File>`
+
+Runs one of a widget's exports. Doesn't download the file.
+
+#### Parameters
+
+| Name     | Type                                                      | Description                              |
+| -------- | --------------------------------------------------------- | ---------------------------------------- |
+| `widget` | `string \| UpmadeWidgetObject<T>`                         | - The widget on the canvas, or its ID.   |
+| `format` | `[T["exports"]] extends [string] ? T["exports"] : string` | - The name of the export, such as `pdf`. |
+
+#### Returns
+
+Type: `Promise<File>`
+
+The file, named after the widget.
 
 ### `findObjects<T extends UpmadeBaseObject>(predicate: (obj: UpmadeBaseObject<Element>) => boolean) => Promise<T[]>`
 
@@ -1349,6 +1403,23 @@ Updates properties of an existing canvas object.
 Type: `Promise<T>`
 
 The updated object.
+
+### `updateWidget<T extends UpmadeWidgetTypes>(widget: UpmadeWidgetObject<T> | string, patch: UpmadeWidgetPatch<T["data"]>) => Promise<void>`
+
+Changes the data of a widget, as one undo step.
+
+#### Parameters
+
+| Name     | Type                                                                                                                                                      | Description                                                                              |
+| -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------- |
+| `widget` | `string \| UpmadeWidgetObject<T>`                                                                                                                         | - The widget on the canvas, or its ID.                                                   |
+| `patch`  | `T["data"] extends readonly unknown[] ? T["data"] : T["data"] extends object ? { [K in keyof T["data"]]?: UpmadeWidgetPatch<T["data"][K]>; } : T["data"]` | - What changes: objects are merged, other values are replaced, and `null` removes a key. |
+
+#### Returns
+
+Type: `Promise<void>`
+
+
 
 ### `updateWorkspace(workspace: UpmadeWorkspace) => Promise<void>`
 

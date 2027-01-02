@@ -15,6 +15,7 @@ import { UpmadeShapeTool } from "../tools/shape-tool.class";
 import { UpmadeDynamicObject } from "../objects/dynamic-object.class";
 import { UpmadeIframeObject } from "../objects/iframe.class";
 import { UpmadeUnknownObject } from "../objects/unknown-object.class";
+import { UpmadeWidgetObject } from "../objects/widget-object.class";
 import type { UpmadeCore } from "./core.class";
 import { UpmadeWorkspace } from "./workspace.class";
 import { normalizeLegacyClassName } from "../../migrations/legacy-brand";
@@ -45,7 +46,8 @@ export class UpmadeReviver {
    *
    * Supported classes:
    * - Objects: UpmadePath, UpmadeLine, UpmadeText, UpmadeShape, UpmadeImage,
-   *            UpmadeDynamicObject, UpmadeSelectionGroup, UpmadeGroup
+   *            UpmadeDynamicObject, UpmadeIframeObject, UpmadeWidgetObject, UpmadeSelectionGroup,
+   *            UpmadeGroup
    * - Workspace: UpmadeWorkspace
    * - Tools: UpmadeBrushTool, UpmadeEraserTool, UpmadeImageTool, UpmadeSelectionTool,
    *          UpmadeTextTool, UpmadeLineTool, UpmadeShapeTool
@@ -92,6 +94,9 @@ export class UpmadeReviver {
             break;
           case 'UpmadeIframeObject':
             revivedObj = UpmadeIframeObject.create(this._core).deserialize(data);
+            break;
+          case 'UpmadeWidgetObject':
+            revivedObj = UpmadeWidgetObject.create(this._core).deserialize(data);
             break;
           case 'UpmadeSelectionGroup':
             revivedObj = UpmadeSelectionGroup.create(this._core).deserialize(data);

@@ -309,7 +309,7 @@ export interface UpmadeAgenticAddObjectAction {
   object: UpmadeBaseObject<any>;
   /**
    * Places `object` as a loading placeholder (`isLoading`) and keeps the action open until this resolves with
-   * what fills it in, e.g. once a model has written a widget's code. While it waits, the user can move, resize or
+   * what fills it in, e.g. once a model has written an iframe's code. While it waits, the user can move, resize or
    * delete the placeholder. Then `content` is prepared like an added object (an image is fetched and stored),
    * `apply` copies it onto the placeholder and loading ends, all in the same step of the history. A rejection, a
    * stop or a deleted placeholder rolls the whole action back.
@@ -321,7 +321,7 @@ export interface UpmadeAgenticAddObjectAction {
 export interface UpmadeAgenticFill {
   /** The object the placeholder stands in for. It is prepared like an added object, but never inserted. */
   content: UpmadeBaseObject<any>;
-  /** Copies `content` onto the placeholder, e.g. a widget's code. Runs synchronously inside the action. */
+  /** Copies `content` onto the placeholder, e.g. an iframe's code. Runs synchronously inside the action. */
   apply(placeholder: UpmadeBaseObject<any>, content: UpmadeBaseObject<any>): void;
 }
 

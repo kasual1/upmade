@@ -1,4 +1,22 @@
 import { UpmadeTheme } from '../interfaces/theme.interface';
+import type { UpmadeWidgetContext } from '../interfaces/widget-protocol.interface';
+import { darkTheme } from '../themes/dark-theme';
+import { lightTheme } from '../themes/light-theme';
+import { UpmadeColorHelper } from './color.helper';
+
+/** Where the values that widgets get come from. */
+const WIDGET_TOKENS: Record<string, (theme: UpmadeTheme) => string | undefined> = {
+  colorBackground: theme => theme.dialog?.backgroundColor,
+  colorSurface: theme => theme.textInput?.suffixBackground,
+  colorText: theme => theme.global?.textPrimary,
+  colorTextMuted: theme => theme.textInput?.suffixColor,
+  colorBorder: theme => theme.global?.borderColor,
+  colorAccent: theme => theme.global?.primaryColor,
+  colorAccentText: theme => theme.global?.primaryTextColor,
+  colorDanger: theme => theme.notificationCard?.errorPillColor,
+  fontFamily: theme => theme.global?.fontFamily,
+  radius: theme => theme.object?.borderRadius,
+};
 
 export class ThemeHelper {
   private static readonly appliedVariableNames = new WeakMap<HTMLElement, Set<string>>();
@@ -56,6 +74,18 @@ export class ThemeHelper {
     recurse(theme as unknown as Record<string, unknown>, prefix, true);
 
     return variables;
+  }
+
+  /**
+   * The part of a theme that widgets know. What a theme doesn't define comes from the built-in light or dark theme,
+   * whichever is closer to its background.
+   */
+  static toWidgetTheme(theme: UpmadeTheme): UpmadeWidgetContext['theme'] {
+    const background = theme.dialog?.backgroundColor;
+    const isDark = background ? UpmadeColorHelper.getContrastColor(background) === '#ffffff' : theme.name === 'dark';
+    const fallback = isDark ? darkTheme : lightTheme;
+    const tokens = Object.entries(WIDGET_TOKENS).map(([name, read]) => [name, read(theme) ?? read(fallback) ?? '']);
+    return { name: theme.name, isDark, tokens: Object.fromEntries(tokens) };
   }
 
   /**

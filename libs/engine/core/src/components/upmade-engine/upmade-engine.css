@@ -243,8 +243,9 @@ p, h1, h2, h3, h4, h5, h6, blockquote, pre {
   border-radius: var(--upmade-content-border-radius);
 }
 
-/* Stands in for an object this version can't read. */
-.upmade-unknown-object {
+/* Stand in for an object this version can't read, and for a widget that can't be shown. */
+.upmade-unknown-object,
+.upmade-widget-placeholder {
   box-sizing: border-box;
   display: flex;
   flex-direction: column;
@@ -261,6 +262,16 @@ p, h1, h2, h3, h4, h5, h6, blockquote, pre {
   line-height: 1.4;
   text-align: center;
   user-select: none;
+}
+
+.upmade-widget-placeholder button {
+  padding: 4px 12px;
+  border: 1px solid var(--upmade-global-border-color, #ebebeb);
+  border-radius: 8px;
+  background-color: var(--upmade-dialog-background-color, #ffffff);
+  color: var(--upmade-global-text-primary, #333333);
+  font: inherit;
+  cursor: var(--upmade-global-pointer-cursor, pointer);
 }
 
 /* The iframe and the overlay that catches pointers while it is not interactive. */

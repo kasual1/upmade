@@ -140,6 +140,9 @@ export type ConnectionStatus = 'disconnected' | 'connecting' | 'connected' | 'sy
 export class HocuspocusSyncProvider implements ISyncProvider {
   static readonly type = 'network' as const;
   readonly type = 'network';
+  private resolveSynced: () => void;
+  /** Unlike `connect()`, it doesn't give up after a time: a later reconnection still resolves it. */
+  readonly synced = new Promise<void>(resolve => (this.resolveSynced = resolve));
   private provider: HocuspocusProvider;
   private isConnected: boolean = false;
   private isSynced: boolean = false;
@@ -218,6 +221,7 @@ export class HocuspocusSyncProvider implements ISyncProvider {
       }
       this.isSynced = true;
       this._connectionStatus = 'synced';
+      this.resolveSynced();
       if (!options?.quiet) {
         console.info(`Hocuspocus synced: ${name}`);
       }

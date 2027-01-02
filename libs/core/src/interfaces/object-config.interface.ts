@@ -14,12 +14,12 @@ import { UpmadeBaseObject } from '../classes/objects/base-object.class';
 export interface UpmadeObjectConfig {
   /**
    * Whether an object gets a titlebar. Defaults to `false`; titlebars also require the
-   * `objectTitlebar` prop. Called for every visible top-level object on every render.
+   * `objectTitlebar` prop. Widgets have one by default, also without that prop. Called for every visible top-level object on every render.
    * Objects inside a group never get their own titlebar; the group is passed in instead.
    */
   hasTitlebar?: boolean | ((object: UpmadeBaseObject) => boolean);
   /**
-   * Whether an object can be rotated. Defaults to `true`. A group can only be rotated when
+   * Whether an object can be rotated. Defaults to `true`, and to `false` for widgets. A group can only be rotated when
    * the group and all objects inside it can be rotated.
    */
   isRotatable?: boolean | ((object: UpmadeBaseObject) => boolean);

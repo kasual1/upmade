@@ -35,6 +35,13 @@ export interface ISyncProvider {
   readonly rawProvider?: unknown;
 
   /**
+   * Resolves once the provider has received the whole document for the first time, and stays pending until then, e.g.
+   * while the server can't be reached. Rejects only if that will never happen. Set it from the start. Without it, a
+   * successful `connect()` counts as synced, so providers whose `connect()` resolves earlier need it.
+   */
+  readonly synced?: Promise<void>;
+
+  /**
    * Initialize and connect the provider
    */
   connect(): Promise<void>;

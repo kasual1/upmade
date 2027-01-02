@@ -186,10 +186,16 @@ function checkChangedKeys(
   path: JsonPath,
 ): Problem[] {
   const problems: Problem[] = [];
+  const touched = new Set(patches.flatMap(patch => Object.keys(patch)));
   const { minProperties, maxProperties } = schema;
-  if (minProperties !== undefined || maxProperties !== undefined) {
+  // Counting the keys of a large object takes long, and most changes don't add or remove any.
+  const growth = [...touched].reduce(
+    (sum, key) => sum + Number(Object.hasOwn(after, key)) - Number(Object.hasOwn(before, key)),
+    0,
+  );
+  if (growth !== 0 && (minProperties !== undefined || maxProperties !== undefined)) {
     const countBefore = Object.keys(before).length;
-    const countAfter = Object.keys(after).length;
+    const countAfter = countBefore + growth;
     if (countAfter < minProperties! && countBefore >= minProperties!) {
       problems.push({ path, reason: atLeast(minProperties!, 'entry', 'entries'), certain: true });
     }
@@ -198,7 +204,7 @@ function checkChangedKeys(
     }
   }
 
-  for (const key of new Set(patches.flatMap(patch => Object.keys(patch)))) {
+  for (const key of touched) {
     const valueBefore = JsonHelper.get(before, key);
     const valueAfter = JsonHelper.get(after, key);
     const keyPath = [...path, key];

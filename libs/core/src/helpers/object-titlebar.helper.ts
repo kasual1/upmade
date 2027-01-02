@@ -1,4 +1,5 @@
 import { UpmadeBaseObject } from '../classes/objects/base-object.class';
+import { UpmadeWidgetObject } from '../classes/objects/widget-object.class';
 import { UpmadeTermKey } from '../interfaces/localization.interface';
 
 /** Viewport transform needed to place titlebars inside the world-space origin layer. */
@@ -33,8 +34,8 @@ export const UPMADE_OBJECT_TYPE_TERMS: Record<string, UpmadeTermKey> = {
 };
 
 /**
- * Resolves an object's title: the `title` resolver of the titlebar config, then the object's name, then the
- * localized label of its type. A resolver that throws or returns no text falls through to the next step.
+ * Resolves an object's title: the `title` resolver of the titlebar config, then the object's name, then the title of
+ * its widget or the localized label of its type. A resolver that throws or returns no text falls through to the next step.
  */
 export function resolveObjectTitle(
   object: UpmadeBaseObject<any>,
@@ -55,6 +56,10 @@ export function resolveObjectTitle(
 
   if (typeof object.name === 'string' && object.name.length > 0) {
     return object.name;
+  }
+
+  if (object instanceof UpmadeWidgetObject) {
+    return object.title;
   }
 
   return translate(UPMADE_OBJECT_TYPE_TERMS[object.__class__] ?? 'objectType.object');

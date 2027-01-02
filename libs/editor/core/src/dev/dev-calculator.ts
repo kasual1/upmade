@@ -1,5 +1,5 @@
-// TEMP: dev-only (see dev-chat.ts). A simple calculator iframe widget placed on the dev page's workspace at startup,
-// so there is a widget on screen to work with right away. Skip it with ?widget=0. Delete with the rest of src/dev/.
+// TEMP: dev-only (see dev-chat.ts). A simple calculator iframe placed on the dev page's workspace at startup,
+// so there is an iframe on screen to work with right away. Skip it with ?widget=0. Delete with the rest of src/dev/.
 import { UpmadeIframeObject } from '@upmade/core';
 
 const CALCULATOR_TITLE = 'Simple calculator';

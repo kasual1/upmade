@@ -147,6 +147,9 @@ function renderElement(titlebar: UpmadeResolvedTitlebar, resolved: UpmadeResolve
         </span>
       );
     case 'icon':
+      if (resolved.icon?.startsWith('data:image/')) {
+        return <img key={element.id} class="object-titlebar-icon" part={parts('titlebar-icon', element.part)} data-element-id={element.id} src={resolved.icon} alt="" draggable={false} />;
+      }
       return resolved.icon ? (
         <upmade-icon key={element.id} class="object-titlebar-icon" part={parts('titlebar-icon', element.part)} data-element-id={element.id} name={resolved.icon} size={16}></upmade-icon>
       ) : null;

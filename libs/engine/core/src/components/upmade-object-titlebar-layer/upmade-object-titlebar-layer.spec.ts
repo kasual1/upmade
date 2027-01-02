@@ -59,6 +59,17 @@ describe('UpmadeObjectTitlebarLayer', () => {
     expect(bars[0].$attrs$['aria-label']).toBe('Title a');
   });
 
+  it('draws an icon that is an image as an image, never as markup', () => {
+    const src = 'data:image/svg+xml,%3Csvg onload="alert(1)"/%3E';
+    const titlebar = createTitlebar('a');
+    titlebar.sections.left = [src, 'image'].map(icon => ({ element: { id: 'icon', type: 'icon', icon }, section: 'left', icon })) as never;
+    component.titlebars = [titlebar];
+
+    const [image, icon] = findAll(component.render(), byClass('object-titlebar-icon'));
+    expect(image).toMatchObject({ $tag$: 'img', $attrs$: { src, alt: '' } });
+    expect(icon).toMatchObject({ $tag$: 'upmade-icon', $attrs$: { name: 'image' } });
+  });
+
   it('lets the titlebars of appearing objects appear with them', () => {
     component.titlebars = [createTitlebar('a'), createTitlebar('b')];
     component.appearingOwners = new Map([['b', 3]]);

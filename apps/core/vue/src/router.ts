@@ -2,6 +2,7 @@ import { createRouter, createWebHashHistory } from 'vue-router'
 import EditorPage from './pages/e2e/EditorPage.vue'
 import EditorHocuspocusPage from './pages/e2e/EditorHocuspocusPage.vue'
 import MultiEditorPage from './pages/e2e/MultiEditorPage.vue'
+import WidgetsPage from './pages/e2e/WidgetsPage.vue'
 import WrappedEditorPage from './pages/e2e/WrappedEditorPage.vue'
 
 export const router = createRouter({
@@ -14,6 +15,7 @@ export const router = createRouter({
         { path: 'editor', component: EditorPage },
         { path: 'editor-hocuspocus', component: EditorHocuspocusPage },
         { path: 'multi-editor', component: MultiEditorPage },
+        { path: 'widgets', component: WidgetsPage },
         { path: 'wrapped-editor', component: WrappedEditorPage },
       ],
     },

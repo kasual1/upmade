@@ -4,6 +4,24 @@ import { lightTheme } from '../themes/light-theme';
 import { darkTheme } from '../themes/dark-theme';
 
 describe('ThemeHelper', () => {
+  describe('toWidgetTheme', () => {
+    it('has a value for every token in the built-in themes', () => {
+      for (const theme of [lightTheme, darkTheme]) {
+        const { name, isDark, tokens } = ThemeHelper.toWidgetTheme(theme);
+
+        expect([name, isDark]).toEqual([theme.name, theme === darkTheme]);
+        expect(Object.keys(tokens)).toHaveLength(10);
+        expect(Object.values(tokens).filter(value => typeof value !== 'string' || value === '')).toEqual([]);
+      }
+    });
+
+    it('completes a custom theme with the built-in one that fits its background', () => {
+      const theme = ThemeHelper.toWidgetTheme({ name: 'ocean', dialog: { backgroundColor: '#001020' }, global: { primaryColor: '#00ffff' } } as UpmadeTheme);
+
+      expect(theme).toMatchObject({ name: 'ocean', isDark: true, tokens: { colorBackground: '#001020', colorAccent: '#00ffff', colorText: darkTheme.global!.textPrimary } });
+    });
+  });
+
   describe('camelToKebab', () => {
     it('should return single lowercase words unchanged', () => {
       expect(ThemeHelper.camelToKebab('gap')).toBe('gap');

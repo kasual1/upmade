@@ -4,18 +4,18 @@ import { createModelIframe } from './canvas-tool-definitions';
 /** read_iframe and update_iframe with a fake actor: input checks and the edits, before the action runs. */
 
 const createActor = () => {
-  const widget = createModelIframe({ name: 'W', html: '<b>a</b><b>a</b>', css: 'p {}', script: 'go();' });
-  const core = { store: { objects: { isReady: true, findById: (id: string) => (id === widget.id ? widget : null) } } };
+  const iframe = createModelIframe({ name: 'W', html: '<b>a</b><b>a</b>', css: 'p {}', script: 'go();' });
+  const core = { store: { objects: { isReady: true, findById: (id: string) => (id === iframe.id ? iframe : null) } } };
   const actor = {
     kind: 'agent' as const,
     isAdded: true,
     _owner: core,
-    perform: jest.fn().mockResolvedValue({ completed: true, objectIds: [widget.id] }),
+    perform: jest.fn().mockResolvedValue({ completed: true, objectIds: [iframe.id] }),
     observe: jest.fn(),
     _whenIdle: jest.fn().mockResolvedValue(undefined),
     _describeObjects: jest.fn(() => []),
   };
-  return { actor, widget };
+  return { actor, iframe };
 };
 
 const run = async (actor: ReturnType<typeof createActor>['actor'], name: string, input: unknown) =>
@@ -30,34 +30,34 @@ describe('iframe tools', () => {
   });
 
   it('turns edits into the new code of the edited parts only', async () => {
-    const { actor, widget } = createActor();
+    const { actor, iframe } = createActor();
     const answer = await run(actor, 'update_iframe', {
-      objectId: widget.id,
+      objectId: iframe.id,
       edits: [
         { part: 'script', find: 'go', replace: 'start' },
         { part: 'html', find: '</b><b>', replace: '</b> <b>' },
       ],
     });
     expect(answer).toMatchObject({ completed: true });
-    expect(actor.perform).toHaveBeenCalledWith({ type: 'updateIframe', objectId: widget.id, html: '<b>a</b> <b>a</b>', css: 'p {}', script: 'start();' }, {});
+    expect(actor.perform).toHaveBeenCalledWith({ type: 'updateIframe', objectId: iframe.id, html: '<b>a</b> <b>a</b>', css: 'p {}', script: 'start();' }, {});
   });
 
   it('rejects edits that do not match exactly once, without acting', async () => {
-    const { actor, widget } = createActor();
-    expect(await run(actor, 'update_iframe', { objectId: widget.id, edits: [{ part: 'html', find: '<b>a</b>', replace: '' }] })).toMatchObject({
+    const { actor, iframe } = createActor();
+    expect(await run(actor, 'update_iframe', { objectId: iframe.id, edits: [{ part: 'html', find: '<b>a</b>', replace: '' }] })).toMatchObject({
       reason: 'invalid-input',
       message: 'edits[0].find occurs 2 times in the html. Include more surrounding code so it occurs once.',
     });
-    expect(await run(actor, 'update_iframe', { objectId: widget.id, edits: [{ part: 'css', find: 'div', replace: '' }] })).toMatchObject({
+    expect(await run(actor, 'update_iframe', { objectId: iframe.id, edits: [{ part: 'css', find: 'div', replace: '' }] })).toMatchObject({
       reason: 'invalid-input',
       message: 'edits[0].find does not occur in the css. Call read_iframe to see the current code.',
     });
-    expect(await run(actor, 'update_iframe', { objectId: widget.id, css: '', edits: [{ part: 'css', find: 'p', replace: 'q' }] })).toMatchObject({
+    expect(await run(actor, 'update_iframe', { objectId: iframe.id, css: '', edits: [{ part: 'css', find: 'p', replace: 'q' }] })).toMatchObject({
       reason: 'invalid-input',
     });
-    expect(await run(actor, 'update_iframe', { objectId: widget.id })).toMatchObject({ reason: 'invalid-input' });
-    expect(await run(actor, 'update_iframe', { objectId: widget.id, name: ' ' })).toMatchObject({ reason: 'invalid-input' });
-    expect(await run(actor, 'update_iframe', { objectId: widget.id, html: 'x'.repeat(200_001) })).toMatchObject({ reason: 'invalid-input' });
+    expect(await run(actor, 'update_iframe', { objectId: iframe.id })).toMatchObject({ reason: 'invalid-input' });
+    expect(await run(actor, 'update_iframe', { objectId: iframe.id, name: ' ' })).toMatchObject({ reason: 'invalid-input' });
+    expect(await run(actor, 'update_iframe', { objectId: iframe.id, html: 'x'.repeat(200_001) })).toMatchObject({ reason: 'invalid-input' });
     expect(actor.perform).not.toHaveBeenCalled();
   });
 
@@ -89,32 +89,32 @@ describe('iframe tools', () => {
       return { ...created, fills, begin };
     };
 
-    it('shows the widget as loading once its whole ID is written, and fills that action in', async () => {
-      const { actor, widget, fills, begin } = createLoadingActor();
+    it('shows the iframe as loading once its whole ID is written, and fills that action in', async () => {
+      const { actor, iframe, fills, begin } = createLoadingActor();
       const call = begin();
-      call.update(`{"objectId": "${widget.id.slice(0, 4)}`);
+      call.update(`{"objectId": "${iframe.id.slice(0, 4)}`);
       expect(actor.perform).not.toHaveBeenCalled();
-      call.update(`{"objectId": "${widget.id}", "edits": [`);
+      call.update(`{"objectId": "${iframe.id}", "edits": [`);
       expect(actor.perform).toHaveBeenCalledTimes(1);
-      expect(actor.perform.mock.calls[0][0]).toMatchObject({ type: 'updateIframe', objectId: widget.id, fill: expect.any(Function) });
+      expect(actor.perform.mock.calls[0][0]).toMatchObject({ type: 'updateIframe', objectId: iframe.id, fill: expect.any(Function) });
 
-      const input = { objectId: widget.id, edits: [{ part: 'script', find: 'go', replace: 'start' }] };
+      const input = { objectId: iframe.id, edits: [{ part: 'script', find: 'go', replace: 'start' }] };
       expect(JSON.parse(await call.finish(input))).toMatchObject({ completed: true });
       // The edits did not wait for the actor to be idle: its loading action is still running then.
       expect(actor._whenIdle).not.toHaveBeenCalled();
       expect(actor.perform).toHaveBeenCalledTimes(1);
-      await expect(fills[0]).resolves.toEqual({ type: 'updateIframe', objectId: widget.id, html: '<b>a</b><b>a</b>', css: 'p {}', script: 'start();' });
+      await expect(fills[0]).resolves.toEqual({ type: 'updateIframe', objectId: iframe.id, html: '<b>a</b><b>a</b>', css: 'p {}', script: 'start();' });
     });
 
     it('rolls the loading back when the input is invalid or the call is cancelled', async () => {
-      const { widget, fills, begin } = createLoadingActor();
+      const { iframe, fills, begin } = createLoadingActor();
       const invalid = begin();
-      invalid.update(`{"objectId": "${widget.id}", "name": " "`);
-      expect(JSON.parse(await invalid.finish({ objectId: widget.id, name: ' ' }))).toMatchObject({ reason: 'invalid-input' });
+      invalid.update(`{"objectId": "${iframe.id}", "name": " "`);
+      expect(JSON.parse(await invalid.finish({ objectId: iframe.id, name: ' ' }))).toMatchObject({ reason: 'invalid-input' });
       await expect(fills[0]).rejects.toThrow();
 
       const cancelled = begin();
-      cancelled.update(`{"objectId": "${widget.id}"`);
+      cancelled.update(`{"objectId": "${iframe.id}"`);
       await cancelled.cancel();
       await expect(fills[1]).rejects.toThrow();
     });

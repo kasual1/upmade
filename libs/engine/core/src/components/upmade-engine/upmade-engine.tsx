@@ -34,6 +34,18 @@ import {
   UpmadeDynamicObject,
   UpmadeFrameObject,
   UpmadeUnknownObject,
+  UpmadeWidgetObject,
+  UpmadeWidgetMethods,
+  UpmadeWidgetRegistration,
+  UpmadeWidgetDefinition,
+  UpmadeWidgetTypes,
+  UpmadeWidgetPatch,
+  UpmadeWidgetCreateOptions,
+  UpmadeWidgetActionInput,
+  UpmadeWidgetActionOutput,
+  UpmadeWidgetCallableAction,
+  UpmadeWidgetExportFormat,
+  UpmadeWidgetError,
   UpmadeWorkspace,
   WORKSPACE_EXPORT_VERSION,
   UpmadeReviver,
@@ -101,6 +113,7 @@ import {
   UpmadeCursorLabelActionEvent,
   UpmadeCursorLabelClickEvent,
   isOverlayControlEvent,
+  UPMADE_OVERLAY_CONTROL_ATTRIBUTE,
   isRemoteSelectionGroup,
   getSelectionGroupColor,
 } from '@upmade/core';
@@ -139,7 +152,7 @@ const OBJECTS_IN_VIEWPORT_CHECK_DELAY_MS = 100;
   styleUrl: 'upmade-engine.css',
   shadow: true,
 })
-export class UpmadeEngine implements UpmadeEngineHost {
+export class UpmadeEngine implements UpmadeEngineHost, UpmadeWidgetMethods {
   @Element() host!: HTMLElement;
 
   private activeImportFileInput?: HTMLInputElement;
@@ -300,6 +313,18 @@ export class UpmadeEngine implements UpmadeEngineHost {
   onObjectTitlebarChange() {
     // The titlebar manager reads this prop live, so only the render needs refreshing.
     this.core.objectTitlebarManager.resetWarnings();
+    this.core.rerender();
+  }
+
+  /**
+   * The widgets that can be used on the board: packages built with `@upmade/widget-kit`, or `{ widget, network, services }`
+   * to approve the servers and services one asks for. Widgets on the board whose package is missing keep their data and
+   * show a placeholder.
+   */
+  @Prop() widgets?: readonly UpmadeWidgetRegistration[];
+  @Watch('widgets')
+  onWidgetsChange() {
+    // The widget registry reads this prop live, and running widgets are compared with it after the render.
     this.core.rerender();
   }
 
@@ -1417,9 +1442,74 @@ export class UpmadeEngine implements UpmadeEngineHost {
     this.core.updateObject(object, updatedProperties);
     this.core.rerender();
     this.emitObjectsChange();
-    this.emitObjectsUpdated([{ object, changedProperties: Object.keys(updatedProperties) }]);
+    // The core has already reported changed widget data.
+    const isReported = (key: string) => object instanceof UpmadeWidgetObject && key === 'data';
+    const keys = Object.keys(updatedProperties);
+    if (keys.length === 0 || !keys.every(isReported)) {
+      this.emitObjectsUpdated([{ object, changedProperties: keys.filter(key => !isReported(key)) }]);
+    }
 
     return object;
+  }
+
+  /**
+   * Adds a widget to the canvas.
+   * @param widget - The widget, or its ID. It has to be one of `widgets`.
+   * @param options - Its place, size, name and data. The data is merged into the widget's initial data.
+   * @returns The added widget.
+   * @throws An `UpmadeWidgetError` if the widget isn't registered or the data doesn't match its schema.
+   */
+  @Method()
+  async addWidget<T extends UpmadeWidgetTypes>(widget: UpmadeWidgetDefinition<T> | string, options?: UpmadeWidgetCreateOptions<T>): Promise<UpmadeWidgetObject<T> | null> {
+    return this.addObject(UpmadeWidgetObject.create(this.core, widget, options));
+  }
+
+  /**
+   * Changes the data of a widget, as one undo step.
+   * @param widget - The widget on the canvas, or its ID.
+   * @param patch - What changes: objects are merged, other values are replaced, and `null` removes a key.
+   * @throws An `UpmadeWidgetError` if the data wouldn't match the widget's schema. Nothing is changed then.
+   */
+  @Method()
+  async updateWidget<T extends UpmadeWidgetTypes>(widget: UpmadeWidgetObject<T> | string, patch: UpmadeWidgetPatch<T['data']>): Promise<void> {
+    const { id } = this.core.widgetManager.getWidget(widget);
+    const { error } = this.core.store.objects.updateWidgetData(id, [patch]);
+    if (error) {
+      throw new UpmadeWidgetError(error);
+    }
+    this.core.rerender();
+  }
+
+  /**
+   * Runs one of a widget's actions. What it changes is one undo step. The widget doesn't have to be visible.
+   * @param widget - The widget on the canvas, or its ID.
+   * @param action - The name of the action.
+   * @param input - Its input. It has to match the action's `inputSchema`.
+   * @param options - A `signal` to cancel the action.
+   * @returns The result of the action.
+   * @throws An `UpmadeWidgetError` if the action fails. Nothing is changed then.
+   */
+  @Method()
+  async callWidget<T extends UpmadeWidgetTypes, K extends UpmadeWidgetCallableAction<T>>(
+    widget: UpmadeWidgetObject<T> | string,
+    action: K,
+    input: UpmadeWidgetActionInput<T, K>,
+    options?: { signal?: AbortSignal },
+  ): Promise<UpmadeWidgetActionOutput<T, K>> {
+    const { session } = this.core.widgetManager.getWidget(widget);
+    return (await session.callAction(action, input, { signal: options?.signal })) as UpmadeWidgetActionOutput<T, K>;
+  }
+
+  /**
+   * Runs one of a widget's exports. Doesn't download the file.
+   * @param widget - The widget on the canvas, or its ID.
+   * @param format - The name of the export, such as `pdf`.
+   * @returns The file, named after the widget.
+   * @throws An `UpmadeWidgetError` if the export fails.
+   */
+  @Method()
+  async exportWidget<T extends UpmadeWidgetTypes>(widget: UpmadeWidgetObject<T> | string, format: UpmadeWidgetExportFormat<T>): Promise<File> {
+    return this.core.widgetManager.getWidget(widget).session.runExport(format);
   }
 
   /**
@@ -2174,7 +2264,7 @@ export class UpmadeEngine implements UpmadeEngineHost {
     }
     try {
       const object = reviver.revive<UpmadeBaseObject<any>>(serialized);
-      return object instanceof UpmadeUnknownObject ? null : object;
+      return object instanceof UpmadeUnknownObject || (object instanceof UpmadeWidgetObject && !object.hasData) ? null : object;
     } catch (error) {
       console.error('[Upmade] An object of the import could not be read:', error);
       return null;
@@ -3016,6 +3106,7 @@ export class UpmadeEngine implements UpmadeEngineHost {
     this.core.agentManager.setDisposed(false);
     this.syncAgentHome();
     this.bindChatSession();
+    this.core.widgetManager.connect();
   }
 
   disconnectedCallback() {
@@ -3046,6 +3137,7 @@ export class UpmadeEngine implements UpmadeEngineHost {
     }
     this._previousRenderedEmbeddedObjects.forEach(object => object.unmount());
     this._previousRenderedEmbeddedObjects.clear();
+    this.core.widgetManager.disconnect();
     this._iframeSlots = [];
     this._iframeObjectsCache = null;
     this._embeddedObjectsByMap = new WeakMap();
@@ -3679,8 +3771,8 @@ export class UpmadeEngine implements UpmadeEngineHost {
   }
 
   /**
-   * Every iframe object (`UpmadeFrameObject`) of the workspace, in store order, and any other in the viewport. The
-   * workspace is only searched when an object was added, removed or replaced since the last search (see
+   * Every iframe object (`UpmadeFrameObject`) of the workspace, in store order, and any other in the viewport, except
+   * widgets that show a placeholder or haven't been visible or used yet. The workspace is only searched when an object was added, removed or replaced since the last search (see
    * `UpmadeObjectMap.revision`), not while the viewport moves.
    */
   private getIframeObjects(visibleObjects: UpmadeBaseObject<any>[]): UpmadeFrameObject[] {
@@ -3694,7 +3786,8 @@ export class UpmadeEngine implements UpmadeEngineHost {
 
     const ids = new Set(iframeObjects.map(object => object.id));
     const others = visibleObjects.filter((object): object is UpmadeFrameObject => object instanceof UpmadeFrameObject && !ids.has(object.id));
-    return others.length > 0 ? [...iframeObjects, ...others] : iframeObjects;
+    const all = others.length > 0 ? [...iframeObjects, ...others] : iframeObjects;
+    return all.filter(object => !(object instanceof UpmadeWidgetObject) || (object.session.isRunning && !object.placeholder));
   }
 
   /**
@@ -3715,7 +3808,7 @@ export class UpmadeEngine implements UpmadeEngineHost {
   }
 
   /**
-   * Renders the objects: every iframe object, in the viewport or not, in a layer of its own, then the other objects in
+   * Renders the objects: the iframe objects (see `getIframeObjects`), in the viewport or not, in a layer of its own, then the other objects in
    * the viewport.
    *
    * A browser discards the document of an iframe that leaves the DOM or moves within it, and loads it from scratch when
@@ -3731,6 +3824,7 @@ export class UpmadeEngine implements UpmadeEngineHost {
    */
   private renderObjects(visibleObjects: UpmadeBaseObject<any>[], iframeObjects: UpmadeFrameObject[], renderObject: (object: UpmadeBaseObject<any>) => unknown) {
     const visibleIds = new Set(visibleObjects.map(object => object.id));
+    const iframeIds = new Set(iframeObjects.map(object => object.id));
     return [
       <div key="upmade-iframe-layer" class="upmade-iframe-layer">
         {this.assignIframeSlots(iframeObjects).map((object, index) => (
@@ -3739,7 +3833,7 @@ export class UpmadeEngine implements UpmadeEngineHost {
           </div>
         ))}
       </div>,
-      ...visibleObjects.filter(object => !(object instanceof UpmadeFrameObject)).map(renderObject),
+      ...visibleObjects.filter(object => !iframeIds.has(object.id)).map(renderObject),
     ];
   }
 
@@ -3782,11 +3876,11 @@ export class UpmadeEngine implements UpmadeEngineHost {
 
   /**
    * Whether an inserted object can be shown, so its appear animation can start: an iframe once its document loaded
-   * (it is invisible until then) or while it shows its loading placeholder; other objects at once.
+   * (it is invisible until then) or while it shows a placeholder; other objects at once.
    */
   private isReadyToAppear(object: UpmadeBaseObject<any>): boolean {
     if (object instanceof UpmadeFrameObject) {
-      return object.isLoading || object.isDocumentLoaded;
+      return object.isLoading || object.isDocumentLoaded || (object instanceof UpmadeWidgetObject && object.placeholder !== null);
     }
     if (object instanceof UpmadeGroup && !object.isLoading) {
       // A group (and its titlebar) appears with its children.
@@ -3937,6 +4031,57 @@ export class UpmadeEngine implements UpmadeEngineHost {
     if (focused?.tagName === 'IFRAME' && focused.closest('.upmade-iframe-slot[inert]')) {
       focused.blur();
     }
+    this.core.widgetManager.update();
+  }
+
+  /** What stands in for an object that can't be shown. It can be selected, moved and removed like any other. */
+  private renderPlaceholder(
+    object: UpmadeBaseObject<any>,
+    opacity: string,
+    { name, message, ref, action }: { name: string; message: UpmadeTermKey; ref?: (element?: HTMLDivElement) => void; action?: unknown },
+  ) {
+    return (
+      <div
+        ref={ref}
+        class={name}
+        style={{
+          position: 'absolute',
+          left: '0',
+          top: '0',
+          width: object.totalWidth + 'px',
+          height: object.totalHeight + 'px',
+          transform: object.rotationDegrees !== 0 ? `rotate(${object.rotationDegrees}deg)` : undefined,
+          transformOrigin: object.rotationDegrees !== 0 ? `${object.totalWidth / 2}px ${object.totalHeight / 2}px` : undefined,
+          opacity,
+          pointerEvents: object.markedForRemoval ? 'none' : 'auto',
+        }}
+      >
+        <upmade-icon name="info" size={24}></upmade-icon>
+        <span>{this.core.localizationManager.translate(message)}</span>
+        {action}
+      </div>
+    );
+  }
+
+  private renderWidgetPlaceholder(widget: UpmadeWidgetObject, opacity: string) {
+    const messages: Record<NonNullable<UpmadeWidgetObject['placeholder']>, UpmadeTermKey> = {
+      missing: 'widget.missing',
+      newer: 'unknownObject.message',
+      failed: 'widget.failed',
+    };
+    const { placeholder } = widget;
+    return (
+      placeholder &&
+      this.renderPlaceholder(widget, opacity, {
+        name: 'upmade-widget-placeholder',
+        message: messages[placeholder],
+        action: placeholder === 'failed' && (
+          <button type="button" {...{ [UPMADE_OVERLAY_CONTROL_ATTRIBUTE]: '' }} onClick={() => widget.session.reload()}>
+            {this.core.localizationManager.translate('widget.reload')}
+          </button>
+        ),
+      })
+    );
   }
 
   render() {
@@ -4012,11 +4157,18 @@ export class UpmadeEngine implements UpmadeEngineHost {
       return 'auto';
     };
 
+    // A widget starts when it is visible for the first time, and runs from then on.
+    visibleObjects.forEach(object => {
+      if (object instanceof UpmadeWidgetObject) {
+        object.session.start();
+      }
+    });
+
     // Iframe objects are rendered wherever they are, so they stay mounted until they are removed (see `renderObjects`).
     // Other embedded objects are rendered, and mounted, while they are in the viewport.
     const iframeObjects = this.getIframeObjects(visibleObjects);
     const renderedEmbeddedObjects = new Map<string, { unmount(): void }>();
-    [...iframeObjects, ...visibleObjects].forEach(object => {
+    [...iframeObjects, ...visibleObjects.filter(object => !(object instanceof UpmadeFrameObject))].forEach(object => {
       if (ObjectHelper.isUpmadeEmbeddedObject(object)) {
         renderedEmbeddedObjects.set(object.id, object);
       }
@@ -4349,7 +4501,9 @@ export class UpmadeEngine implements UpmadeEngineHost {
                   ></div>
                 )}
 
-                {object instanceof UpmadeFrameObject && (
+                {object instanceof UpmadeWidgetObject && this.renderWidgetPlaceholder(object, effectiveOpacityString)}
+
+                {object instanceof UpmadeFrameObject && !(object instanceof UpmadeWidgetObject && object.placeholder) && (
                   <div
                     // Invisible until the iframe has loaded its first document, then it fades in with its content
                     // instead of showing an empty frame first.
@@ -4537,26 +4691,12 @@ export class UpmadeEngine implements UpmadeEngineHost {
                     );
                   })()}
 
-                {object instanceof UpmadeUnknownObject && (
-                  <div
-                    ref={el => el && object.mount(el)}
-                    class="upmade-unknown-object"
-                    style={{
-                      position: 'absolute',
-                      left: '0',
-                      top: '0',
-                      width: object.totalWidth + 'px',
-                      height: object.totalHeight + 'px',
-                      transform: object.rotationDegrees !== 0 ? `rotate(${object.rotationDegrees}deg)` : undefined,
-                      transformOrigin: object.rotationDegrees !== 0 ? `${object.totalWidth / 2}px ${object.totalHeight / 2}px` : undefined,
-                      opacity: effectiveOpacityString,
-                      pointerEvents: object.markedForRemoval ? 'none' : 'auto',
-                    }}
-                  >
-                    <upmade-icon name="info" size={24}></upmade-icon>
-                    <span>{this.core.localizationManager.translate('unknownObject.message')}</span>
-                  </div>
-                )}
+                {object instanceof UpmadeUnknownObject &&
+                  this.renderPlaceholder(object, effectiveOpacityString, {
+                    name: 'upmade-unknown-object',
+                    message: 'unknownObject.message',
+                    ref: element => element && object.mount(element),
+                  })}
 
                 {object.isLoading && !(object instanceof UpmadeSelectionGroup) && !(object instanceof UpmadeSelectionBox) && (
                   <div

@@ -56,6 +56,16 @@ export class UpmadeWidgetDataMap {
     this._taken = this._data;
   }
 
+  /** A frozen copy of data that can be stored. Throws a `JsonError` if it isn't a plain JSON object. */
+  static copy(data: unknown): JsonObject {
+    return copyObject(data);
+  }
+
+  /** A frozen copy of a merge patch for such data. Throws a `JsonError` if it isn't a plain JSON object. */
+  static copyPatch(patch: unknown): JsonObject {
+    return copyObject(patch, true);
+  }
+
   /** The stored form of new data. Throws a `JsonError` if it isn't a plain JSON object. */
   static create(data: unknown): Y.Map<unknown> {
     const map = new Y.Map<unknown>();
@@ -78,7 +88,7 @@ export class UpmadeWidgetDataMap {
    * there is nothing left to change. Throws a `JsonError` if they aren't plain JSON.
    */
   prepare(patches: readonly unknown[]): UpmadeWidgetDataChange | null {
-    const checked = patches.map(patch => copyObject(patch, true));
+    const checked = patches.map(UpmadeWidgetDataMap.copyPatch);
     const before = this._data;
     const merged = checked.reduce(JsonHelper.applyPatch, before);
     const patch = JsonHelper.diff(before, merged, JsonHelper.touchedKeys(checked));

@@ -9,14 +9,14 @@
 //   ?fallback=a,b        models tried when it is overloaded (default: GEMINI_FALLBACK_MODELS from .env, else a lite chain)
 //   ?instant             agents skip the cursor animation
 //   ?log=0               no request/answer logging in the console
-//   ?widget=0            no calculator widget placed on the workspace at startup (see dev-calculator.ts)
+//   ?widget=0            no calculator placed on the workspace at startup (see dev-calculator.ts)
 import { Env } from '@stencil/core';
 import { UPMADE_DEFAULT_OBJECT_TITLEBAR, UpmadeChatSession, UpmadeIframeObject } from '@upmade/core';
 import { addDevCalculator } from './dev-calculator';
 import { createGeminiTransport } from './gemini-transport';
 
 const INSTRUCTIONS = `You draw on a whiteboard. Look at the canvas before you change it. Build anything interactive or \
-data-like, such as a weather card, a timer or a chart, as a widget with create_iframe.`;
+data-like, such as a weather card, a timer or a chart, with create_iframe.`;
 
 /** What a real chat server would add to the app's instructions. */
 const SERVER_INSTRUCTIONS = `You work on an infinite whiteboard through the tools you are given. When the user's message \

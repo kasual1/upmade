@@ -15,6 +15,8 @@ import { UpmadeIconRegistry } from '../registries/icon-registry.class';
 import { UpmadeObjectTitlebarConfig } from '../../interfaces/object-titlebar.interface';
 import { UpmadeObjectConfig } from '../../interfaces/object-config.interface';
 import { UpmadeObjectConfigManager } from './object-config.manager';
+import { WidgetPeer, createDefinition, useSameRealmClone } from '../../__fixtures__/widget-board';
+import { UpmadeShape } from '../objects/shape.class';
 
 describe('UpmadeObjectTitlebarManager', () => {
   const terms: Record<string, string> = {
@@ -106,6 +108,7 @@ describe('UpmadeObjectTitlebarManager', () => {
         },
       },
       rerender: jest.fn(),
+      widgetManager: { hasWidgets: false },
       localizationManager: {
         translate: jest.fn((key: string) => terms[key] ?? key),
       },
@@ -119,6 +122,46 @@ describe('UpmadeObjectTitlebarManager', () => {
 
   afterEach(() => {
     jest.restoreAllMocks();
+  });
+
+  describe('widgets', () => {
+    let peer: WidgetPeer;
+    let restoreClone: () => void;
+
+    const resolve = () => peer.core.objectTitlebarManager.resolveTitlebars(peer.map.allObjects());
+
+    beforeEach(async () => {
+      restoreClone = useSameRealmClone();
+      peer = await WidgetPeer.create('me', { widgets: [createDefinition({ icon: 'data:image/svg+xml,%3Csvg/%3E', title: { en: 'Checklist', de: 'Liste' } })] });
+      peer.core.addObject(UpmadeShape.create(peer.core));
+    });
+
+    afterEach(() => {
+      peer.close();
+      restoreClone();
+    });
+
+    it('have a titlebar with their icon and title without any configuration, other objects do not', () => {
+      expect(resolve()).toEqual([]);
+      const widget = peer.add();
+
+      expect(resolve()).toEqual([expect.objectContaining({ owner: widget })]);
+      expect(resolve()[0].sections.left).toMatchObject([{ icon: 'data:image/svg+xml,%3Csvg/%3E' }, { text: 'Checklist' }]);
+
+      peer.core.localizationManager.setLocale('de');
+      expect(resolve()[0].context.title).toBe('Liste');
+      widget.name = 'Trip';
+      expect(resolve()[0].context.title).toBe('Trip');
+    });
+
+    it('use the configured titlebar, and have none if the configuration says so', () => {
+      peer.add();
+      peer.engine.objectTitlebar = { left: [{ id: 'text', type: 'text', text: 'Mine' }] };
+      expect(resolve().map(({ sections }) => sections.left[0].text)).toEqual(['Mine']);
+
+      peer.engine.objectConfig = { hasTitlebar: false };
+      expect(resolve()).toEqual([]);
+    });
   });
 
   describe('configuration', () => {

@@ -20,8 +20,8 @@ export interface IndexedDBOptions {
 export class IndexedDBSyncProvider implements ISyncProvider {
   static readonly type = 'local' as const;
   readonly type = 'local';
+  readonly synced: Promise<void>;
   private provider: IndexeddbPersistence;
-  private isConnected: boolean = false;
   private readonly doc: Y.Doc;
   /** Names this document's database had under the library's former names, newest first, if it uses the default name. */
   private readonly legacyDbNames: readonly string[];
@@ -31,18 +31,11 @@ export class IndexedDBSyncProvider implements ISyncProvider {
     this.doc = doc;
     this.legacyDbNames = options?.name ? [] : toLegacyDocumentNames(dbName);
     this.provider = new IndexeddbPersistence(dbName, doc);
+    this.synced = this.provider.whenSynced.then(() => this.importLegacyDocuments());
   }
 
   async connect(): Promise<void> {
-    if (this.isConnected) {
-      return;
-    }
-
-    await new Promise<void>(resolve => {
-      this.provider.on('synced', () => resolve());
-    });
-    await this.importLegacyDocuments();
-    this.isConnected = true;
+    await this.synced;
   }
 
   /**
@@ -62,7 +55,6 @@ export class IndexedDBSyncProvider implements ISyncProvider {
 
   disconnect(): void {
     // IndexedDB doesn't need explicit disconnect
-    this.isConnected = false;
   }
 
   async reconnect(): Promise<void> {
@@ -74,6 +66,5 @@ export class IndexedDBSyncProvider implements ISyncProvider {
     if (this.provider) {
       this.provider.destroy();
     }
-    this.isConnected = false;
   }
 }

@@ -115,6 +115,17 @@ import {
   UpmadeChatChipSource,
   isObjectReferenceable,
   resolveObjectTitle,
+  UpmadeWidgetObject,
+  UpmadeWidgetMethods,
+  UpmadeWidgetRegistration,
+  UpmadeWidgetDefinition,
+  UpmadeWidgetTypes,
+  UpmadeWidgetPatch,
+  UpmadeWidgetCreateOptions,
+  UpmadeWidgetActionInput,
+  UpmadeWidgetActionOutput,
+  UpmadeWidgetCallableAction,
+  UpmadeWidgetExportFormat,
 } from "@upmade/core";
 import { UpmadeChatSession, isUpmadeChatSession } from "@upmade/core";
 import { UpmadeChatBoxMode } from "../upmade-chat-box/upmade-chat-box";
@@ -127,7 +138,7 @@ import { UpmadeChatChips } from "../../utils/chat/chat-chips.class";
   styleUrl: "upmade-editor.css",
   shadow: false,
 })
-export class UpmadeEditor {
+export class UpmadeEditor implements UpmadeWidgetMethods {
   @Element() host!: HTMLElement;
 
   @Prop({ mutable: true }) scaleMax: number = ABSOLUTE_SCALE_MAX;
@@ -379,6 +390,20 @@ export class UpmadeEditor {
       action: () => this.engineRef.delete(),
     },
   ];
+
+  /**
+   * The widgets that can be used on the board: packages built with `@upmade/widget-kit`, or `{ widget, network, services }`
+   * to approve the servers and services one asks for. Widgets on the board whose package is missing keep their data and
+   * show a placeholder.
+   */
+  @Prop() widgets?: readonly UpmadeWidgetRegistration[];
+  @Watch("widgets")
+  onWidgetsChange() {
+    // At once instead of with the next render, so that `addWidget()` can follow in the next line.
+    if (this.engineRef) {
+      this.engineRef.widgets = this.widgets;
+    }
+  }
 
   /**
    * Configures how objects behave, in one place for all objects: which objects get a titlebar,
@@ -1022,6 +1047,69 @@ export class UpmadeEditor {
     updatedProperties: Partial<T>,
   ): Promise<T | null> {
     return this.engineRef.updateObject(object, updatedProperties);
+  }
+
+  /**
+   * Adds a widget to the canvas.
+   * @param widget - The widget, or its ID. It has to be one of `widgets`.
+   * @param options - Its place, size, name and data. The data is merged into the widget's initial data.
+   * @returns The added widget.
+   * @throws An `UpmadeWidgetError` if the widget isn't registered or the data doesn't match its schema.
+   */
+  @Method()
+  async addWidget<T extends UpmadeWidgetTypes>(
+    widget: UpmadeWidgetDefinition<T> | string,
+    options?: UpmadeWidgetCreateOptions<T>,
+  ): Promise<UpmadeWidgetObject<T> | null> {
+    return this.engineRef.addWidget(widget, options);
+  }
+
+  /**
+   * Changes the data of a widget, as one undo step.
+   * @param widget - The widget on the canvas, or its ID.
+   * @param patch - What changes: objects are merged, other values are replaced, and `null` removes a key.
+   * @throws An `UpmadeWidgetError` if the data wouldn't match the widget's schema. Nothing is changed then.
+   */
+  @Method()
+  async updateWidget<T extends UpmadeWidgetTypes>(
+    widget: UpmadeWidgetObject<T> | string,
+    patch: UpmadeWidgetPatch<T["data"]>,
+  ): Promise<void> {
+    return this.engineRef.updateWidget(widget, patch);
+  }
+
+  /**
+   * Runs one of a widget's actions. What it changes is one undo step. The widget doesn't have to be visible.
+   * @param widget - The widget on the canvas, or its ID.
+   * @param action - The name of the action.
+   * @param input - Its input. It has to match the action's `inputSchema`.
+   * @param options - A `signal` to cancel the action.
+   * @returns The result of the action.
+   * @throws An `UpmadeWidgetError` if the action fails. Nothing is changed then.
+   */
+  @Method()
+  async callWidget<T extends UpmadeWidgetTypes, K extends UpmadeWidgetCallableAction<T>>(
+    widget: UpmadeWidgetObject<T> | string,
+    action: K,
+    input: UpmadeWidgetActionInput<T, K>,
+    options?: { signal?: AbortSignal },
+  ): Promise<UpmadeWidgetActionOutput<T, K>> {
+    return this.engineRef.callWidget(widget, action, input, options);
+  }
+
+  /**
+   * Runs one of a widget's exports. Doesn't download the file.
+   * @param widget - The widget on the canvas, or its ID.
+   * @param format - The name of the export, such as `pdf`.
+   * @returns The file, named after the widget.
+   * @throws An `UpmadeWidgetError` if the export fails.
+   */
+  @Method()
+  async exportWidget<T extends UpmadeWidgetTypes>(
+    widget: UpmadeWidgetObject<T> | string,
+    format: UpmadeWidgetExportFormat<T>,
+  ): Promise<File> {
+    return this.engineRef.exportWidget(widget, format);
   }
 
   @Method()
@@ -3526,6 +3614,7 @@ export class UpmadeEditor {
             debugInfo={this.debugInfo}
             globalContextMenuItems={this.globalContextMenuItems}
             objectContextMenuItems={this.objectContextMenuItems}
+            widgets={this.widgets}
             objectTitlebar={this.objectTitlebar}
             objectConfig={this.objectConfig}
             tools={tools}

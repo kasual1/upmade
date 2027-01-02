@@ -12,6 +12,7 @@
   },
   "dependencies": {
     "@upmade/vue-editor": "file:../../../libs/editor/vue/dist",
+    "@upmade/widget-checklist": "file:../../widgets/checklist",
     "vue": "^3.5.26",
     "vue-router": "^5.0.7"
   },

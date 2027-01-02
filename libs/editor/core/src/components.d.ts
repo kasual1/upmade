@@ -5,7 +5,7 @@
  * It contains typing information for all components that exist in this project.
  */
 import { HTMLStencilElement, JSXBase } from "@stencil/core/internal";
-import { ActiveWorkspaceChangeEvent, ConfigurableTool, ContextMenuItem, EditorIsReadyEvent, IUpmadeDialogCloseEvent, IUpmadeIsPublicChangeEvent, IUpmadeMasterDetailItem, IUpmadeMasterDetailSelectEvent, IUpmadeMenuItem, IUpmadeMenuItemSelectEvent, IUpmadeMenuItemToggleChildMenuEvent, IUpmadeUser, LineArrowConfig, LocaleCode, LoginEvent, ObjectsAddedEvent, ObjectsRemovedEvent, ObjectsUpdatedEvent, ThemeAwareColor, ThemeName, ToolDisplayValues, UpmadeAgent, UpmadeAgentsChangeEvent, UpmadeAlignment, UpmadeAssetStorageConfig, UpmadeBaseObject, UpmadeBaseTool, UpmadeBrushToolConfig, UpmadeChatBoxChip, UpmadeChatSession, UpmadeCursorLabelAction, UpmadeCursorLabelActionEvent, UpmadeCursorLabelClickEvent, UpmadeDebugInfo, UpmadeDialogCloseReason, UpmadeFontMap, UpmadeGroup, UpmadeLineToolConfig, UpmadeLocale, UpmadeLoginConfig, UpmadeLoginProvider, UpmadeNotification, UpmadeObjectConfig, UpmadeObjectElementClickEvent, UpmadeObjectElementHighlight, UpmadeObjectElementHoverEvent, UpmadeObjectElementInfo, UpmadeObjectElementPickEvent, UpmadeObjectElementPickingOptions, UpmadeObjectExportFormat, UpmadeObjectTitlebarActionEvent, UpmadeObjectTitlebarConfig, UpmadeRemoteAgentPresence, UpmadeSettingsConfig, UpmadeShapeToolConfig, UpmadeShortcut, UpmadeSvgIconMap, UpmadeSyncConfig, UpmadeTermKey, UpmadeTermVars, UpmadeTextToolConfig, UpmadeTheme, UpmadeTitlebarMenuItem, UpmadeToolbarItem, UpmadeUndoState, UpmadeViewportState, UpmadeWorkspace } from "@upmade/core";
+import { ActiveWorkspaceChangeEvent, ConfigurableTool, ContextMenuItem, EditorIsReadyEvent, IUpmadeDialogCloseEvent, IUpmadeIsPublicChangeEvent, IUpmadeMasterDetailItem, IUpmadeMasterDetailSelectEvent, IUpmadeMenuItem, IUpmadeMenuItemSelectEvent, IUpmadeMenuItemToggleChildMenuEvent, IUpmadeUser, LineArrowConfig, LocaleCode, LoginEvent, ObjectsAddedEvent, ObjectsRemovedEvent, ObjectsUpdatedEvent, ThemeAwareColor, ThemeName, ToolDisplayValues, UpmadeAgent, UpmadeAgentsChangeEvent, UpmadeAlignment, UpmadeAssetStorageConfig, UpmadeBaseObject, UpmadeBaseTool, UpmadeBrushToolConfig, UpmadeChatBoxChip, UpmadeChatSession, UpmadeCursorLabelAction, UpmadeCursorLabelActionEvent, UpmadeCursorLabelClickEvent, UpmadeDebugInfo, UpmadeDialogCloseReason, UpmadeFontMap, UpmadeGroup, UpmadeLineToolConfig, UpmadeLocale, UpmadeLoginConfig, UpmadeLoginProvider, UpmadeNotification, UpmadeObjectConfig, UpmadeObjectElementClickEvent, UpmadeObjectElementHighlight, UpmadeObjectElementHoverEvent, UpmadeObjectElementInfo, UpmadeObjectElementPickEvent, UpmadeObjectElementPickingOptions, UpmadeObjectExportFormat, UpmadeObjectTitlebarActionEvent, UpmadeObjectTitlebarConfig, UpmadeRemoteAgentPresence, UpmadeSettingsConfig, UpmadeShapeToolConfig, UpmadeShortcut, UpmadeSvgIconMap, UpmadeSyncConfig, UpmadeTermKey, UpmadeTermVars, UpmadeTextToolConfig, UpmadeTheme, UpmadeTitlebarMenuItem, UpmadeToolbarItem, UpmadeUndoState, UpmadeViewportState, UpmadeWidgetActionInput, UpmadeWidgetActionOutput, UpmadeWidgetCallableAction, UpmadeWidgetCreateOptions, UpmadeWidgetDefinition, UpmadeWidgetExportFormat, UpmadeWidgetObject, UpmadeWidgetPatch, UpmadeWidgetRegistration, UpmadeWidgetTypes, UpmadeWorkspace } from "@upmade/core";
 import { BrushStyleOption } from "./components/upmade-brush-style/upmade-brush-style";
 import { UpmadeChatBoxAgent, UpmadeChatBoxAgentItem, UpmadeChatBoxAgentMentionItem, UpmadeChatBoxAgentMentionSelectEvent, UpmadeChatChipsChangeEvent, UpmadeChatContextConfig } from "./utils/chat/chat-box.interface";
 import { UpmadeChatBoxMode } from "./components/upmade-chat-box/upmade-chat-box";
@@ -16,7 +16,7 @@ import { FontOption } from "./components/upmade-font-family/upmade-font-family";
 import { LineEndingType } from "./components/upmade-line-endings/upmade-line-endings";
 import { UpmadePillTab } from "./components/upmade-pill-tabs/upmade-pill-tabs";
 import { ShapeFillType } from "./components/upmade-shape-fill/upmade-shape-fill";
-export { ActiveWorkspaceChangeEvent, ConfigurableTool, ContextMenuItem, EditorIsReadyEvent, IUpmadeDialogCloseEvent, IUpmadeIsPublicChangeEvent, IUpmadeMasterDetailItem, IUpmadeMasterDetailSelectEvent, IUpmadeMenuItem, IUpmadeMenuItemSelectEvent, IUpmadeMenuItemToggleChildMenuEvent, IUpmadeUser, LineArrowConfig, LocaleCode, LoginEvent, ObjectsAddedEvent, ObjectsRemovedEvent, ObjectsUpdatedEvent, ThemeAwareColor, ThemeName, ToolDisplayValues, UpmadeAgent, UpmadeAgentsChangeEvent, UpmadeAlignment, UpmadeAssetStorageConfig, UpmadeBaseObject, UpmadeBaseTool, UpmadeBrushToolConfig, UpmadeChatBoxChip, UpmadeChatSession, UpmadeCursorLabelAction, UpmadeCursorLabelActionEvent, UpmadeCursorLabelClickEvent, UpmadeDebugInfo, UpmadeDialogCloseReason, UpmadeFontMap, UpmadeGroup, UpmadeLineToolConfig, UpmadeLocale, UpmadeLoginConfig, UpmadeLoginProvider, UpmadeNotification, UpmadeObjectConfig, UpmadeObjectElementClickEvent, UpmadeObjectElementHighlight, UpmadeObjectElementHoverEvent, UpmadeObjectElementInfo, UpmadeObjectElementPickEvent, UpmadeObjectElementPickingOptions, UpmadeObjectExportFormat, UpmadeObjectTitlebarActionEvent, UpmadeObjectTitlebarConfig, UpmadeRemoteAgentPresence, UpmadeSettingsConfig, UpmadeShapeToolConfig, UpmadeShortcut, UpmadeSvgIconMap, UpmadeSyncConfig, UpmadeTermKey, UpmadeTermVars, UpmadeTextToolConfig, UpmadeTheme, UpmadeTitlebarMenuItem, UpmadeToolbarItem, UpmadeUndoState, UpmadeViewportState, UpmadeWorkspace } from "@upmade/core";
+export { ActiveWorkspaceChangeEvent, ConfigurableTool, ContextMenuItem, EditorIsReadyEvent, IUpmadeDialogCloseEvent, IUpmadeIsPublicChangeEvent, IUpmadeMasterDetailItem, IUpmadeMasterDetailSelectEvent, IUpmadeMenuItem, IUpmadeMenuItemSelectEvent, IUpmadeMenuItemToggleChildMenuEvent, IUpmadeUser, LineArrowConfig, LocaleCode, LoginEvent, ObjectsAddedEvent, ObjectsRemovedEvent, ObjectsUpdatedEvent, ThemeAwareColor, ThemeName, ToolDisplayValues, UpmadeAgent, UpmadeAgentsChangeEvent, UpmadeAlignment, UpmadeAssetStorageConfig, UpmadeBaseObject, UpmadeBaseTool, UpmadeBrushToolConfig, UpmadeChatBoxChip, UpmadeChatSession, UpmadeCursorLabelAction, UpmadeCursorLabelActionEvent, UpmadeCursorLabelClickEvent, UpmadeDebugInfo, UpmadeDialogCloseReason, UpmadeFontMap, UpmadeGroup, UpmadeLineToolConfig, UpmadeLocale, UpmadeLoginConfig, UpmadeLoginProvider, UpmadeNotification, UpmadeObjectConfig, UpmadeObjectElementClickEvent, UpmadeObjectElementHighlight, UpmadeObjectElementHoverEvent, UpmadeObjectElementInfo, UpmadeObjectElementPickEvent, UpmadeObjectElementPickingOptions, UpmadeObjectExportFormat, UpmadeObjectTitlebarActionEvent, UpmadeObjectTitlebarConfig, UpmadeRemoteAgentPresence, UpmadeSettingsConfig, UpmadeShapeToolConfig, UpmadeShortcut, UpmadeSvgIconMap, UpmadeSyncConfig, UpmadeTermKey, UpmadeTermVars, UpmadeTextToolConfig, UpmadeTheme, UpmadeTitlebarMenuItem, UpmadeToolbarItem, UpmadeUndoState, UpmadeViewportState, UpmadeWidgetActionInput, UpmadeWidgetActionOutput, UpmadeWidgetCallableAction, UpmadeWidgetCreateOptions, UpmadeWidgetDefinition, UpmadeWidgetExportFormat, UpmadeWidgetObject, UpmadeWidgetPatch, UpmadeWidgetRegistration, UpmadeWidgetTypes, UpmadeWorkspace } from "@upmade/core";
 export { BrushStyleOption } from "./components/upmade-brush-style/upmade-brush-style";
 export { UpmadeChatBoxAgent, UpmadeChatBoxAgentItem, UpmadeChatBoxAgentMentionItem, UpmadeChatBoxAgentMentionSelectEvent, UpmadeChatChipsChangeEvent, UpmadeChatContextConfig } from "./utils/chat/chat-box.interface";
 export { UpmadeChatBoxMode } from "./components/upmade-chat-box/upmade-chat-box";
@@ -407,6 +407,14 @@ export namespace Components {
         "addObject": <T extends UpmadeBaseObject>(object: T) => Promise<T | null>;
         "addObjects": <T extends UpmadeBaseObject>(objects: T[]) => Promise<T[]>;
         /**
+          * Adds a widget to the canvas.
+          * @param widget - The widget, or its ID. It has to be one of `widgets`.
+          * @param options - Its place, size, name and data. The data is merged into the widget's initial data.
+          * @returns The added widget.
+          * @throws An `UpmadeWidgetError` if the widget isn't registered or the data doesn't match its schema.
+         */
+        "addWidget": <T extends UpmadeWidgetTypes>(widget: UpmadeWidgetDefinition<T> | string, options?: UpmadeWidgetCreateOptions<T>) => Promise<UpmadeWidgetObject<T> | null>;
+        /**
           * Agents to put on the board, e.g. `[new UpmadeAgent({ id: 'helper', name: 'Helper' })]`. Each one that is not on the board is added once the editor is ready, as with `addAgent()`. When a new array leaves out an agent this property added, that agent is removed, as with `removeAgent()`. Agents added otherwise, with `addAgent()` or by the user in the chat box, are never removed by it. Set a new array to change it: changes inside the array are not seen.
          */
         "agents"?: UpmadeAgent[];
@@ -419,6 +427,16 @@ export namespace Components {
         "beginSceneBootstrap": () => Promise<void>;
         "bringForward": (object?: UpmadeBaseObject<any>) => Promise<void>;
         "bringToFront": (object?: UpmadeBaseObject<any>) => Promise<void>;
+        /**
+          * Runs one of a widget's actions. What it changes is one undo step. The widget doesn't have to be visible.
+          * @param widget - The widget on the canvas, or its ID.
+          * @param action - The name of the action.
+          * @param input - Its input. It has to match the action's `inputSchema`.
+          * @param options - A `signal` to cancel the action.
+          * @returns The result of the action.
+          * @throws An `UpmadeWidgetError` if the action fails. Nothing is changed then.
+         */
+        "callWidget": <T extends UpmadeWidgetTypes, K extends UpmadeWidgetCallableAction<T>>(widget: UpmadeWidgetObject<T> | string, action: K, input: UpmadeWidgetActionInput<T, K>, options?: { signal?: AbortSignal; }) => Promise<UpmadeWidgetActionOutput<T, K>>;
         "canExportSelectedObjectAs": (format: UpmadeObjectExportFormat) => Promise<boolean>;
         "centerAllObjects": (animate?: boolean) => Promise<boolean>;
         "centerObjectInViewport": (object: UpmadeBaseObject) => Promise<UpmadeBaseObject<HTMLElement | SVGElement>>;
@@ -506,6 +524,14 @@ export namespace Components {
         "exportSelectedObject": (format: UpmadeObjectExportFormat) => Promise<void>;
         "exportViewportAsPng": () => Promise<void>;
         "exportViewportAsSvg": () => Promise<void>;
+        /**
+          * Runs one of a widget's exports. Doesn't download the file.
+          * @param widget - The widget on the canvas, or its ID.
+          * @param format - The name of the export, such as `pdf`.
+          * @returns The file, named after the widget.
+          * @throws An `UpmadeWidgetError` if the export fails.
+         */
+        "exportWidget": <T extends UpmadeWidgetTypes>(widget: UpmadeWidgetObject<T> | string, format: UpmadeWidgetExportFormat<T>) => Promise<File>;
         /**
           * The locale used to resolve terms missing from the active locale.
           * @default "en"
@@ -757,6 +783,13 @@ export namespace Components {
         "undo": () => Promise<void>;
         "ungroup": (groups: UpmadeGroup[]) => Promise<UpmadeBaseObject<any>[]>;
         "updateObject": <T extends UpmadeBaseObject>(object: T, updatedProperties: Partial<T>) => Promise<T | null>;
+        /**
+          * Changes the data of a widget, as one undo step.
+          * @param widget - The widget on the canvas, or its ID.
+          * @param patch - What changes: objects are merged, other values are replaced, and `null` removes a key.
+          * @throws An `UpmadeWidgetError` if the data wouldn't match the widget's schema. Nothing is changed then.
+         */
+        "updateWidget": <T extends UpmadeWidgetTypes>(widget: UpmadeWidgetObject<T> | string, patch: UpmadeWidgetPatch<T["data"]>) => Promise<void>;
         "updateWorkspace": (workspace: UpmadeWorkspace) => Promise<void>;
         "user"?: IUpmadeUser;
         /**
@@ -783,6 +816,10 @@ export namespace Components {
           * @default -Infinity
          */
         "viewportBoundaryTop": number;
+        /**
+          * The widgets that can be used on the board: packages built with `@upmade/widget-kit`, or `{ widget, network, services }` to approve the servers and services one asks for. Widgets on the board whose package is missing keep their data and show a placeholder.
+         */
+        "widgets"?: readonly UpmadeWidgetRegistration[];
         /**
           * Authoritative workspace catalog for this editor instance. When provided, provider-only workspaces are hidden but not deleted.
          */
@@ -3052,6 +3089,10 @@ declare namespace LocalJSX {
           * @default -Infinity
          */
         "viewportBoundaryTop"?: number;
+        /**
+          * The widgets that can be used on the board: packages built with `@upmade/widget-kit`, or `{ widget, network, services }` to approve the servers and services one asks for. Widgets on the board whose package is missing keep their data and show a placeholder.
+         */
+        "widgets"?: readonly UpmadeWidgetRegistration[];
         /**
           * Authoritative workspace catalog for this editor instance. When provided, provider-only workspaces are hidden but not deleted.
          */

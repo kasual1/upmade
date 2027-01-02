@@ -67,9 +67,10 @@ export interface UpmadeTitlebarText extends UpmadeTitlebarElementBase {
   tone?: 'default' | 'muted' | 'strong';
 }
 
-/** Displays a non-interactive icon from the icon registry. */
+/** Displays a non-interactive icon. */
 export interface UpmadeTitlebarIcon extends UpmadeTitlebarElementBase {
   type: 'icon';
+  /** An icon from the icon registry, or an image as a `data:image/` URL. */
   icon: UpmadeTitlebarValue<UpmadeIconName>;
 }
 

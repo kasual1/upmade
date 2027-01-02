@@ -152,7 +152,7 @@ export interface UpmadeCanvasToolPlaceholder<I = any> {
    * and size are not known yet). Called as the input streams in, until it returns an object.
    */
   create(input: Partial<I>, ctx: UpmadeCanvasToolInputContext): UpmadeBaseObject<any> | null;
-  /** Copies the object `execute` adds onto the placeholder, e.g. a widget's code. Runs inside the action. */
+  /** Copies the object `execute` adds onto the placeholder, e.g. an iframe's code. Runs inside the action. */
   fill(placeholder: UpmadeBaseObject<any>, content: UpmadeBaseObject<any>): void;
 }
 
@@ -180,8 +180,8 @@ export const AGENT_TOOL_REASON_HINTS: Record<UpmadeAgenticActionFailureReason | 
   'invalid-target': 'Unknown ID, a child inside a group, or the wrong kind of object. Call observe_canvas and use top-level IDs.',
   'engine-disconnected': 'The canvas is not available right now. Try again later.',
   'element-interaction-failed':
-    'The message says why. If the widget is not mounted, it is too far outside the view: bring it into view (fit_viewport) and try again. ' +
-    'Otherwise call inspect_elements to check the widget and its elements, then try again or tell the user.',
+    'The message says why. If the iframe is not mounted, it is too far outside the view: bring it into view (fit_viewport) and try again. ' +
+    'Otherwise call inspect_elements to check the iframe and its elements, then try again or tell the user.',
 };
 
 /** Hints that read differently for an actor working as the user. */

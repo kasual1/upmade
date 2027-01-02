@@ -5,6 +5,7 @@ import type { UpmadeObjectElementClickEvent, UpmadeObjectElementHoverEvent, Upma
 import type { UpmadeObjectTitlebarActionEvent, UpmadeObjectTitlebarConfig, UpmadeObjectTitlebarMenuState } from './object-titlebar.interface';
 import type { UpmadeObjectChangeSource } from './object-change-event.interface';
 import type { UpmadeCursorLabelActionEvent, UpmadeCursorLabelClickEvent } from './cursor-label.interface';
+import type { UpmadeWidgetRegistration } from './widget.interface';
 
 /**
  * The part of the `<upmade-engine>` component that {@link UpmadeCore} and its managers use.
@@ -18,6 +19,8 @@ export interface UpmadeEngineHost {
   objectTitlebar?: UpmadeObjectTitlebarConfig;
   /** Object behavior configuration of the engine, see the `objectConfig` prop. */
   objectConfig?: UpmadeObjectConfig;
+  /** The widgets that can be used on the board, see the `widgets` prop. */
+  widgets?: readonly UpmadeWidgetRegistration[];
   /** Counter that the core increments to rerender the engine. */
   forceUpdate: number;
   /** The engine's viewport. */

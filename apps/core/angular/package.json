@@ -19,6 +19,7 @@
     "@angular/router": "^22.0.0",
     "@lucide/angular": "^1.27.0",
     "@upmade/angular-editor": "file:../../../libs/editor/angular/dist/lib",
+    "@upmade/widget-checklist": "file:../../widgets/checklist",
     "rxjs": "~7.8.0",
     "tslib": "^2.3.0",
     "zone.js": "~0.15.0"

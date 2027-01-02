@@ -2,6 +2,7 @@ import { Routes } from '@angular/router';
 import { EditorPageComponent } from './e2e/editor-page.component';
 import { EditorHocuspocusPageComponent } from './e2e/editor-hocuspocus-page.component';
 import { MultiEditorPageComponent } from './e2e/multi-editor-page.component';
+import { WidgetsPageComponent } from './e2e/widgets-page.component';
 import { WrappedEditorPageComponent } from './e2e/wrapped-editor-page.component';
 
 export const routes: Routes = [
@@ -12,6 +13,7 @@ export const routes: Routes = [
       { path: 'editor', component: EditorPageComponent },
       { path: 'editor-hocuspocus', component: EditorHocuspocusPageComponent },
       { path: 'multi-editor', component: MultiEditorPageComponent },
+      { path: 'widgets', component: WidgetsPageComponent },
       { path: 'wrapped-editor', component: WrappedEditorPageComponent },
     ],
   },

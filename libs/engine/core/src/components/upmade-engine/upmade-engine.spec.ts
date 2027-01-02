@@ -108,6 +108,7 @@ describe('UpmadeEngine', () => {
       resetWarnings: jest.fn(),
     },
     objectAppearManager: new UpmadeObjectAppearManager(),
+    widgetManager: { connect: jest.fn(), disconnect: jest.fn(), update: jest.fn() },
     objectTitlebarManager: {
       config: undefined,
       getOwnerFromEvent: jest.fn().mockReturnValue(null),

@@ -54,6 +54,7 @@ export interface WebSocketOptions {
 export class WebSocketSyncProvider implements ISyncProvider {
   static readonly type = 'network' as const;
   readonly type = 'network';
+  readonly synced: Promise<void>;
   private provider: WebsocketProvider;
   private isConnected: boolean = false;
   private _quiet: boolean = false;
@@ -79,6 +80,8 @@ export class WebSocketSyncProvider implements ISyncProvider {
       disableBc: true,
     });
 
+    // Connected comes earlier, see connect().
+    this.synced = new Promise(resolve => this.provider.on('sync', (synced: boolean) => synced && resolve()));
     this._quiet = options?.quiet ?? false;
     this.setupEventListeners();
     if (!this._quiet) {

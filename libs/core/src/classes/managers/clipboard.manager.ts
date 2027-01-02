@@ -6,6 +6,7 @@ import { UpmadeSelectionGroup } from '../objects/selection-group.class';
 import { UpmadeGroup } from '../objects/group.class';
 import { UpmadeLine } from '../objects/line.class';
 import { UpmadeUnknownObject } from '../objects/unknown-object.class';
+import { UpmadeWidgetObject } from '../objects/widget-object.class';
 import { UpmadeZOrderHelper } from '../../helpers/z-order.helper';
 import { UpmadeReviver } from '../core/reviver.class';
 import { UpmadePasteIntentProviderRegistry } from '../registries/paste-intent-provider.registry';
@@ -124,9 +125,16 @@ export class UpmadeClipboardManager {
   private reviveClipboardObject(serialized: SerializedClipboardObject): UpmadeBaseObject<any> | null {
     const reviver = new UpmadeReviver(this._core);
     const { __children__, ...objectData } = serialized;
-    const revived = reviver.revive<UpmadeBaseObject<any>>(objectData);
+    let revived: UpmadeBaseObject<any>;
+    try {
+      revived = reviver.revive<UpmadeBaseObject<any>>(objectData);
+    } catch (error) {
+      // The clipboard can hold anything.
+      console.error('[Upmade] A copied object could not be read:', error);
+      return null;
+    }
 
-    if (!revived || revived instanceof UpmadeUnknownObject) {
+    if (!revived || revived instanceof UpmadeUnknownObject || (revived instanceof UpmadeWidgetObject && !revived.hasData)) {
       return null;
     }
 
