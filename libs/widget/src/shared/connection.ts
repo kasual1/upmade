@@ -7,6 +7,8 @@ export interface WidgetPort {
   onmessage: ((event: MessageEvent) => void) | null;
   postMessage(message: unknown): void;
   close(): void;
+  /** From the test host, because Node.js can't import the blobs that browsers can. */
+  importResource?(name: string): Promise<unknown>;
 }
 
 interface Settle<Result> {

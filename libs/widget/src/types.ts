@@ -59,6 +59,7 @@ export interface UpmadeWidgetAction {
   description: string;
   /** The input, always an object. */
   inputSchema: UpmadeJsonSchema;
+  /** The result. Agents read at most 50,000 characters of it, so let them ask for a part of something long. */
   outputSchema?: UpmadeJsonSchema;
   /** An action with `readOnlyHint` can't change the data. */
   annotations?: { readOnlyHint?: boolean };
@@ -85,7 +86,10 @@ export interface UpmadeWidgetConfig<T extends UpmadeWidgetTypes> {
   size: { width: number; height: number; minWidth?: number; minHeight?: number };
   /** The code that runs in the iframe, relative to this file. */
   entry: string;
-  /** Large files loaded on demand, e.g. `{ pdf: './src/pdf.ts', 'inter.ttf': './fonts/Inter.ttf' }`. */
+  /**
+   * Large files loaded on demand, e.g. `{ pdf: './src/pdf.ts', 'inter.ttf': './fonts/Inter.ttf' }`. Without `./` at
+   * the start it is a file in an npm package: `{ 'engine.wasm': 'library/dist/engine.wasm' }`.
+   */
   resources?: { [K in T['resources'] & string]: string };
   /** `version` is a whole number from 1. Raise it with a migration when the shape of the data changes. */
   data: { version: number; schema: UpmadeJsonSchema; initial: T['data'] };
@@ -213,7 +217,10 @@ export interface UpmadeWidgetClientOptions<T extends UpmadeWidgetTypes> {
    * same result every time, so no random ids.
    */
   migrations?: { [toVersion: number]: (data: any) => any };
-  /** One handler per action. An error's message goes to the caller. Don't wait for layout or animation frames. */
+  /**
+   * One handler per action. It returns JSON, of which agents read at most 50,000 characters. An error's message goes to
+   * the caller. Don't wait for layout or animation frames.
+   */
   actions?: {
     [K in Names<T, 'actions'>]: (
       input: Input<T, 'actions', K>,
@@ -244,8 +251,11 @@ export interface UpmadeWidgetClient<T extends UpmadeWidgetTypes> {
    * Connects an `<input>`, a `<textarea>` or a `contenteditable` element (as plain text) to one text in the data,
    * e.g. `bindText(title, ['items', id, 'text'])`. Keeps the caret in place, waits for input methods, makes each
    * focus session one undo step and sends Ctrl+Z to the board. Returns a function that ends it.
+   *
+   * With a `group`, typing shares its undo step with other updates of this group that come right before or after it,
+   * e.g. with the update that created the text.
    */
-  bindText(element: HTMLElement, path: readonly string[]): () => void;
+  bindText(element: HTMLElement, path: readonly string[], options?: { group?: string }): () => void;
   /** Describes the widget's content to agents in at most 300 characters. Kept in memory, never stored. */
   setSummary(text: string): void;
   resources: {

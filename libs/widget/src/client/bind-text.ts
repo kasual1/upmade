@@ -149,7 +149,12 @@ function preferPlainText(element: HTMLElement): void {
   }
 }
 
-export function bindText(element: HTMLElement, path: readonly string[], binding: TextBinding): () => void {
+export function bindText(
+  element: HTMLElement,
+  path: readonly string[],
+  binding: TextBinding,
+  sharedGroup?: string,
+): () => void {
   const isInput = element.matches('input, textarea');
   const field = isInput ? inputField(element as HTMLInputElement) : editableField(element);
 
@@ -193,7 +198,7 @@ export function bindText(element: HTMLElement, path: readonly string[], binding:
       return;
     }
     value = shown = text;
-    group ??= `text-${newId()}`;
+    group ??= sharedGroup ?? `text-${newId()}`;
     binding.update(path.reduceRight<unknown>((inner, key) => ({ [key]: inner }), text) as UpmadeWidgetJsonPatch, {
       group,
     });

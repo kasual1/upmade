@@ -17,6 +17,7 @@
     "dist/"
   ],
   "scripts": {
+    "dev": "upmade-widget dev",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "check": "upmade-widget check",

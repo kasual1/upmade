@@ -46,8 +46,11 @@ export interface UpmadeWidgetTestHostOptions<T extends UpmadeWidgetTypes = any> 
       context: { objectId: string; caller: 'user' | 'agent' | 'app'; signal: AbortSignal },
     ) => Async<unknown>;
   };
-  /** The definition's resources by name. Needed if the definition comes from `widget.config.ts` and isn't built. */
-  resources?: { [name: string]: string | Uint8Array<ArrayBuffer> | Blob };
+  /**
+   * The definition's resources by name. Needed if the definition comes from `widget.config.ts` and isn't built. Files
+   * are their content. Scripts are functions that return their exports: `{ pdf: () => import('./pdf') }`.
+   */
+  resources?: { [name: string]: string | Uint8Array<ArrayBuffer> | Blob | (() => Async<object>) };
   /** The port of a widget in an iframe. Without it, the next `connect()` on this page is connected. */
   port?: MessagePort;
 }
@@ -67,13 +70,18 @@ export interface UpmadeWidgetTestHost<T extends UpmadeWidgetTypes = any> {
   ready(): Promise<void>;
   /** Resolves when the widget has sent all its updates and the board has answered them. */
   settled(): Promise<void>;
+  /** Calls `fn` with the data after every change on the board. Returns a function that ends it. */
+  onDataChange(fn: (data: Readonly<T['data']>) => void): () => void;
   /** Changes the data like a colleague (`'remote'`, the default), an agent, or the app (`'user'`). */
   update(patch: UpmadeWidgetPatch<T['data']>, origin?: 'remote' | 'agent' | 'user'): void;
   /** Changes what the widget knows about its surroundings, e.g. `setContext({ readOnly: true })`. */
   setContext(changes: Partial<UpmadeWidgetContext>): void;
   undo(): void;
   redo(): void;
-  /** Runs an action, writes its changes and returns its result. Rejects with the handler's message if it fails. */
+  /**
+   * Runs an action, writes its changes and returns its result. Rejects with the handler's message if it fails. The
+   * caller is an agent if `caller` is omitted, so `undo()` doesn't undo the changes.
+   */
   callAction<K extends UpmadeWidgetActionName<T>>(
     name: K,
     input: UpmadeWidgetActionInput<T, K>,
@@ -126,6 +134,10 @@ function withReaders(blob: Blob): Blob {
     : Object.assign(blob, { text: read('readAsText'), arrayBuffer: read('readAsArrayBuffer') });
 }
 
+/** Imports the text of a script. Needs Node.js or a browser; Jest without ES modules can't do it. */
+const importText = (script: string): Promise<unknown> =>
+  import(/* @vite-ignore */ /* webpackIgnore: true */ `data:text/javascript,${encodeURIComponent(script)}`);
+
 /**
  * Plays the board for one widget, in unit tests and without a browser. Create it before the widget's code runs:
  *
@@ -166,9 +178,17 @@ export function createTestHost<T extends UpmadeWidgetTypes = any>(
   const assets = new Map<string, Blob>();
   const downloads: { name: string; blob: Blob }[] = [];
   const running = new Set<'agent' | 'app'>();
+  const dataListeners = new Set<(data: T['data']) => void>();
 
   let setReady!: () => void;
   const isReady = new Promise<void>(resolve => (setReady = resolve));
+
+  const setData = (next: Data) => {
+    if (next !== data) {
+      data = next;
+      dataListeners.forEach(listener => listener(data as T['data']));
+    }
+  };
 
   /** The difference to what the page was told last. */
   const report = (): UpmadeWidgetJsonPatch => {
@@ -205,7 +225,7 @@ export function createTestHost<T extends UpmadeWidgetTypes = any>(
     if (next !== data && step) {
       history.record(data, next, step.group);
     }
-    data = next;
+    setData(next);
   };
 
   const sendChange = (origin: ChangeOrigin) => {
@@ -216,7 +236,7 @@ export function createTestHost<T extends UpmadeWidgetTypes = any>(
   };
 
   const travel = (action: 'undo' | 'redo') => {
-    data = history[action](data);
+    setData(history[action](data));
     sendChange('history');
     updateHistoryContext();
   };
@@ -231,10 +251,20 @@ export function createTestHost<T extends UpmadeWidgetTypes = any>(
   };
 
   const loadResource = async (name: string): Promise<Blob> => {
-    const loader = definition.resources?.[name];
+    // A path, if the definition isn't built.
+    const loader: unknown = definition.resources?.[name];
     const content = resources[name] ?? (typeof loader === 'function' ? await loader() : undefined);
     if (content === undefined) {
-      throw new UpmadeWidgetError({ code: 'not-found', message: `The widget has no resource "${name}".` });
+      const message = loader
+        ? `The definition isn't built, so createTestHost() needs the resource "${name}" in "resources".`
+        : `The widget has no resource "${name}".`;
+      throw new UpmadeWidgetError({ code: 'not-found', message });
+    }
+    if (typeof content === 'function') {
+      throw new UpmadeWidgetError({
+        code: 'failed',
+        message: `"${name}" is a function in this test, which only import() can use. load() needs the file's content.`,
+      });
     }
     return content instanceof Blob ? content : new Blob([content as string]);
   };
@@ -278,6 +308,10 @@ export function createTestHost<T extends UpmadeWidgetTypes = any>(
     port = options.port;
   } else {
     [port, pagePort] = createPortPair();
+    pagePort.importResource = async name => {
+      const script = resources[name];
+      return typeof script === 'function' ? script() : importText(await (await loadResource(name)).text());
+    };
     scope[portKey] = pagePort;
   }
 
@@ -290,7 +324,7 @@ export function createTestHost<T extends UpmadeWidgetTypes = any>(
     requests: {
       async 'ui/initialize'() {
         if (storedVersion < currentVersion) {
-          data = await convert(data, storedVersion);
+          setData(await convert(data, storedVersion));
           // The board is read-only until the converted data is stored.
           sentContext = { ...context, readOnly: true };
         } else {
@@ -375,6 +409,10 @@ export function createTestHost<T extends UpmadeWidgetTypes = any>(
     },
     assets,
     downloads,
+    onDataChange(fn) {
+      dataListeners.add(fn);
+      return () => void dataListeners.delete(fn);
+    },
     ready: () => isReady,
     async settled() {
       const quiet = UPMADE_WIDGET_LIMITS.updateInterval * 1.5;

@@ -11,8 +11,8 @@ export function App({ onReady }: { onReady: () => void }) {
   useEffect(onReady, [onReady]);
 
   const addOnEnter = ({ key, nativeEvent, currentTarget: input }: KeyboardEvent<HTMLInputElement>) => {
-    // With an input method, Enter also confirms a word.
-    if (key === 'Enter' && !nativeEvent.isComposing && input.value.trim()) {
+    // With an input method, Enter also confirms a word. All browsers give it the code 229 then.
+    if (key === 'Enter' && nativeEvent.keyCode !== 229 && input.value.trim()) {
       widget.data.update(addItems(widget.data.get(), [input.value.trim()]));
       input.value = '';
     }

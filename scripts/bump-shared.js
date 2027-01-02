@@ -135,12 +135,12 @@ function bump(bumpVersion) {
     console.log(`Updated ${packageJson.name} package to version ${newVersion}`);
   });
 
-  // @upmade/widget, its kit, and the widgets built with both
+  // @upmade/widget, its kit, which has the engine in its dev server, and the widgets built with both
   ['widget', 'widgetKit', 'widgetDocument', 'widgetSpreadsheet'].forEach((key) => {
     const packageJson = readJson(paths[key]);
     packageJson.version = newVersion;
     for (const field of ['dependencies', 'devDependencies']) {
-      for (const name of ['@upmade/widget', '@upmade/widget-kit']) {
+      for (const name of ['@upmade/core', '@upmade/engine', '@upmade/widget', '@upmade/widget-kit']) {
         if (packageJson[field]?.[name]) {
           packageJson[field][name] = `^${newVersion}`;
         }

@@ -26,6 +26,7 @@ apps/core/_e2e/blob-report/
 apps/demos/_e2e/test-results/
 apps/demos/_e2e/playwright-report/
 apps/demos/_e2e/blob-report/
+libs/widget-kit/_e2e/playwright-report/
 test-results/
 tools/starter-smoke/.validation/
 

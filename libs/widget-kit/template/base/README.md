@@ -30,6 +30,7 @@ It starts as a small list of tasks. Replace what you don't need.
 
 | Command             | What it does                                    |
 | ------------------- | ----------------------------------------------- |
+| `npm run dev`       | Shows the widget on a board while you change it |
 | `npm run typecheck` | Checks the types                                |
 | `npm test`          | Runs the tests                                  |
 | `npm run check`     | Checks the definition, its schemas and the size |

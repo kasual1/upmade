@@ -25,6 +25,7 @@ describe('upmade-widget', () => {
     [['toString'], 'There is no command "toString".'],
     [['build', '--fast'], "Unknown option '--fast'"],
     [['init', '--id'], "Option '--id <value>' argument missing"],
+    [['dev', 'now'], "Unexpected argument 'now'"],
   ])('shows them also for %j', async (args, problem) => {
     const { code, log, warning } = await runIn('.', ...args);
     expect(code).toBe(1);
@@ -57,8 +58,7 @@ Boards store the id. If you want another one, change it in widget.config.ts befo
 Next:
   cd acme-widget-polls
   npm install
-  npm test
-  npm run build`);
+  npm run dev`);
     expect(existsSync(path.join(root, 'acme-widget-polls/src/App.vue'))).toBe(true);
     expect((await runIn(root, 'init', 'acme-widget-polls')).warning).toMatch(/^Error: .* already has \.gitignore, /);
   });
@@ -67,9 +67,7 @@ Next:
     const root = await createFolder();
     const { code, log } = await runIn(root, 'init', '--name', '@acme/polls', '--id', 'acme.poll');
     expect(code).toBe(0);
-    expect(log).toBe(
-      'Created @acme/polls: "Poll" with the id acme.poll.\n\nNext:\n  npm install\n  npm test\n  npm run build',
-    );
+    expect(log).toBe('Created @acme/polls: "Poll" with the id acme.poll.\n\nNext:\n  npm install\n  npm run dev');
     expect(JSON.parse(await readFile(path.join(root, 'package.json'), 'utf8')).name).toBe('@acme/polls');
   });
 
@@ -81,6 +79,14 @@ Next:
     const root = await createFolder();
     expect(await runIn(root, 'init', ...args)).toEqual({ code: 1, log: '', warning: `Error: ${problem}` });
     expect(existsSync(path.join(root, 'a'))).toBe(false);
+  });
+
+  it.each(['x', '-1', '1.5', '70000'])("doesn't start the dev server on port %s", async port => {
+    expect(await runIn('.', 'dev', `--port=${port}`)).toEqual({
+      code: 1,
+      log: '',
+      warning: `Error: "${port}" is not a port.`,
+    });
   });
 
   it('checks the package in the current folder', async () => {

@@ -3,6 +3,7 @@ import { createDeclarations } from './declarations.js';
 import { generateWidget } from './generate.js';
 import { collectLicenses } from './licenses.js';
 import { loadWidgetConfig, type LoadedWidget } from './load-config.js';
+import { withNodeEnv } from './node-env.js';
 import { checkPackageJson, readPackageJson, type PackageJson } from './package-json.js';
 
 /** A widget package whose definitions are valid. */
@@ -11,26 +12,16 @@ export interface WidgetPackage {
   packageJson: PackageJson;
   version: string;
   configFile: string;
+  /** The files that `widget.config.ts` imports, without npm packages. */
+  configDependencies: string[];
   widgets: LoadedWidget[];
 }
 
-/** Vite and its plugins read NODE_ENV. Bundles are always made for production. */
-async function inProduction<T>(run: () => Promise<T>): Promise<T> {
-  const { NODE_ENV } = process.env;
-  process.env.NODE_ENV = 'production';
-  try {
-    return await run();
-  } finally {
-    if (NODE_ENV === undefined) {
-      delete process.env.NODE_ENV;
-    } else {
-      process.env.NODE_ENV = NODE_ENV;
-    }
-  }
-}
-
 /** Reads `package.json` and `widget.config.ts` in `root`. */
-export async function loadWidgetPackage(root: string): Promise<WidgetPackage> {
+export async function loadWidgetPackage(
+  root: string,
+  nodeEnv: 'production' | 'development' = 'production',
+): Promise<WidgetPackage> {
   const packageJson = await readPackageJson(root);
   if (!packageJson) {
     throw new UpmadeWidgetBuildError([`There is no package.json in ${root}. Run this in the folder of your widget.`]);
@@ -39,10 +30,10 @@ export async function loadWidgetPackage(root: string): Promise<WidgetPackage> {
   if (!version) {
     throw new UpmadeWidgetBuildError(['package.json needs a "version".']);
   }
-  const { file, widgets } = await inProduction(() =>
+  const { file, dependencies, widgets } = await withNodeEnv(nodeEnv, () =>
     loadWidgetConfig(root, { official: name?.startsWith('@upmade/') ?? false }),
   );
-  return { root, packageJson, version, configFile: file, widgets };
+  return { root, packageJson, version, configFile: file, configDependencies: dependencies, widgets };
 }
 
 /** Where the files of a widget are, relative to a folder that all widgets of the package share. */
@@ -54,7 +45,7 @@ export function bundlePackage(
   widgetPackage: WidgetPackage,
 ): Promise<{ files: Map<string, string>; warnings: string[] }> {
   const { root, packageJson, version, configFile, widgets } = widgetPackage;
-  return inProduction(async () => {
+  return withNodeEnv('production', async () => {
     const declarations = createDeclarations(root, configFile);
     const warnings = checkPackageJson(packageJson);
 

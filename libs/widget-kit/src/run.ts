@@ -1,10 +1,11 @@
 import type { Command, CommandContext } from './commands/command.js';
 import { build } from './commands/build.js';
 import { check } from './commands/check.js';
+import { dev } from './commands/dev.js';
 import { init } from './commands/init.js';
 import { UpmadeWidgetBuildError } from './errors.js';
 
-const commands: Record<string, Command> = { init, check, build };
+const commands: Record<string, Command> = { init, dev, check, build };
 
 const describe = (name: string, { summary, options = {} }: Command) =>
   [
@@ -19,7 +20,7 @@ ${Object.entries(commands)
   .map(([name, command]) => describe(name, command))
   .join('\n')}
 
-Run "check" and "build" in the folder of your widget package.`;
+Run "dev", "check" and "build" in the folder of your widget package.`;
 
 /** Runs the command line and returns the exit code. */
 export async function run([name, ...args]: string[], context: CommandContext): Promise<number> {

@@ -12,8 +12,8 @@ onMounted(() => widget.bindText(title.value!, ['title']));
 
 function addOnEnter(event: KeyboardEvent) {
   const input = event.currentTarget as HTMLInputElement;
-  // With an input method, Enter also confirms a word.
-  if (!event.isComposing && input.value.trim()) {
+  // With an input method, Enter also confirms a word. All browsers give it the code 229 then.
+  if (event.keyCode !== 229 && input.value.trim()) {
     widget.data.update(addItems(widget.data.get(), [input.value.trim()]));
     input.value = '';
   }

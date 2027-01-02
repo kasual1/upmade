@@ -39,12 +39,14 @@ export const definition = (id: string, changes = ''): string => `defineWidget({
 export const config = (changes = ''): string =>
   `import { defineWidget } from '@upmade/widget';\nexport const widget = ${definition('acme.test', changes)};\n`;
 
-/** Creates a temporary folder with an installed `@upmade/widget`. */
+/** Creates a temporary folder with the packages for authors installed. */
 export async function createFolder(): Promise<string> {
   const root = await realpath(await mkdtemp(path.join(tmpdir(), 'upmade-widget-')));
   folders.push(root);
   await mkdir(path.join(root, 'node_modules/@upmade'), { recursive: true });
-  await symlink(path.join(LIBS, 'widget'), path.join(root, 'node_modules/@upmade/widget'), 'junction');
+  for (const name of ['widget', 'widget-kit']) {
+    await symlink(path.join(LIBS, name), path.join(root, 'node_modules/@upmade', name), 'junction');
+  }
   return root;
 }
 

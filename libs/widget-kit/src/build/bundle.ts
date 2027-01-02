@@ -2,6 +2,7 @@ import path from 'node:path';
 import { stripVTControlCharacters } from 'node:util';
 import { build, createLogger, type InlineConfig, type Logger, type Plugin, type Rollup } from 'vite';
 import { UpmadeWidgetBuildError } from '../errors.js';
+import { describeError } from './describe-error.js';
 import { findEvals } from './eval.js';
 import { inlineWorkers } from './inline-workers.js';
 import { resourceUrls } from './resource-urls.js';
@@ -12,15 +13,21 @@ export interface BundleOptions {
   resources: ReadonlyMap<string, string>;
   /** Keeps the exports of the file. Used for the scripts in `resources`. */
   keepExports?: boolean;
+  /** For authors while they work: readable code with a source map. */
+  isDevelopment?: boolean;
 }
 
 export interface Bundle {
-  /** One minified ES module without imports. */
+  /** One ES module without imports. */
   script: string;
   css: string;
   /** The files that are part of the bundle. */
   files: Set<string>;
+  /** The files that decide what the bundle is: also `vite.config`, and modules without any code in it. */
+  dependencies: Set<string>;
   warnings: string[];
+  /** In development only. The names of the sources are relative to `root`. */
+  map?: Rollup.SourceMap;
 }
 
 const STYLES = /\.(?:css|less|pcss|postcss|sass|scss|sss|styl|stylus)$/;
@@ -38,10 +45,13 @@ const withoutQuery = (id: string) => id.replace(/[?#].*$/, '');
 const toDisplayPath = (root: string, file: string) =>
   file.includes('/node_modules/') ? file.slice(file.lastIndexOf('/node_modules/') + 14) : path.relative(root, file);
 
-/** Notes the files that end up in the bundle. */
-function collectFiles(files: Set<string>): Plugin {
+/** Notes the files that end up in the bundle, and those it depends on. */
+function collectFiles(files: Set<string>, dependencies: Set<string>): Plugin {
   return {
     name: 'upmade-widget:collect-files',
+    configResolved(config) {
+      config.configFileDependencies.forEach(file => dependencies.add(file));
+    },
     generateBundle(_options, bundle) {
       for (const output of Object.values(bundle)) {
         if (output.type === 'chunk') {
@@ -53,6 +63,7 @@ function collectFiles(files: Set<string>): Plugin {
         }
       }
       for (const file of this.getWatchFiles().map(withoutQuery)) {
+        dependencies.add(file);
         if (STYLES.test(file)) {
           files.add(file);
         }
@@ -68,15 +79,19 @@ function createWarningLogger(warnings: string[]): Logger {
 }
 
 /** Bundles a file of the widget with Vite and the author's `vite.config`, if there is one. */
-export async function bundle(file: string, { root, resources, keepExports = false }: BundleOptions): Promise<Bundle> {
+export async function bundle(
+  file: string,
+  { root, resources, keepExports = false, isDevelopment = false }: BundleOptions,
+): Promise<Bundle> {
   const files = new Set<string>();
+  const dependencies = new Set<string>();
   const evals = new Set<string>();
   const warnings: string[] = [];
   const name = path.relative(root, file);
-  const plugins = () => [inlineWorkers(), resourceUrls(resources), collectFiles(files), findEvals(evals)];
+  const plugins = () => [inlineWorkers(), resourceUrls(resources), collectFiles(files, dependencies), findEvals(evals)];
   const config: InlineConfig = {
     root,
-    mode: 'production',
+    mode: isDevelopment ? 'development' : 'production',
     customLogger: createWarningLogger(warnings),
     publicDir: false,
     plugins: plugins(),
@@ -85,7 +100,8 @@ export async function bundle(file: string, { root, resources, keepExports = fals
     build: {
       write: false,
       lib: false,
-      sourcemap: false,
+      minify: !isDevelopment,
+      sourcemap: isDevelopment && 'hidden',
       modulePreload: false,
       cssCodeSplit: false,
       assetsInlineLimit: asset => {
@@ -95,7 +111,12 @@ export async function bundle(file: string, { root, resources, keepExports = fals
       rollupOptions: {
         input: file,
         preserveEntrySignatures: keepExports ? 'strict' : false,
-        output: { format: 'es', inlineDynamicImports: true },
+        output: {
+          format: 'es',
+          inlineDynamicImports: true,
+          sourcemapPathTransform: (source, map) =>
+            path.relative(root, path.resolve(path.dirname(map), source)).replaceAll('\\', '/'),
+        },
         onLog(level, log, next) {
           if (!IGNORED_LOGS.has(log.code)) {
             next(level, log);
@@ -109,8 +130,7 @@ export async function bundle(file: string, { root, resources, keepExports = fals
   try {
     output = [(await build(config)) as Rollup.RollupOutput | Rollup.RollupOutput[]].flat().at(-1)!.output;
   } catch (error) {
-    const message = stripVTControlCharacters((error as Error).message);
-    throw new UpmadeWidgetBuildError([`${name} can't be bundled. ${message}`], { cause: error });
+    throw new UpmadeWidgetBuildError([describeError(error, file, root)], { cause: error });
   }
 
   const [chunk, ...others] = output;
@@ -123,8 +143,9 @@ export async function bundle(file: string, { root, resources, keepExports = fals
       source => `${name} imports "${source}". A widget can't load code from elsewhere, so it has to be bundled.`,
     ),
     ...others
-      .filter(asset => !isStyles(asset))
+      .filter(asset => !isStyles(asset) && asset.fileName !== chunk.sourcemapFileName)
       .map(asset => `${name} needs the file ${asset.fileName}. A widget can't load files, so they have to be inlined.`),
+    ...(keepExports && css ? [`${name} imports styles, but a resource can't bring any. Import them in "entry".`] : []),
   ];
   if (problems.length) {
     throw new UpmadeWidgetBuildError(problems);
@@ -141,5 +162,5 @@ export async function bundle(file: string, { root, resources, keepExports = fals
       `The styles of ${name} load ${address}, which doesn't work in a widget. Put the file into the package.`,
     );
   }
-  return { script: chunk.code, css, files, warnings };
+  return { script: chunk.code, css, files, dependencies, warnings, map: chunk.map ?? undefined };
 }

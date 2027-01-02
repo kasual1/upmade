@@ -6,8 +6,7 @@ The command line for widgets of the [Upmade](https://upmade.io/) infinite canvas
 npx @upmade/widget-kit init acme-widget-checklist
 cd acme-widget-checklist
 npm install
-npm test
-npm run build
+npm run dev
 ```
 
 It needs Node.js 22.12 or later.
@@ -15,11 +14,12 @@ It needs Node.js 22.12 or later.
 | Command                       | What it does                                         |
 | ----------------------------- | ---------------------------------------------------- |
 | `upmade-widget init [folder]` | Creates a widget package                             |
+| `upmade-widget dev`           | Shows the widgets on a board while you change them   |
 | `upmade-widget check`         | Checks the definitions, their schemas and the sizes  |
 | `upmade-widget build`         | Builds the widgets of `widget.config.ts` into `dist` |
 | `upmade-widget help`          | Shows all commands and options                       |
 
-`check` and `build` run in the folder of the package. All commands end with the exit code 0 if they succeed and 1 if they don't.
+`dev`, `check` and `build` run in the folder of the package. All commands end with the exit code 0 if they succeed and 1 if they don't.
 
 ## The package of a widget
 
@@ -27,6 +27,7 @@ It needs Node.js 22.12 or later.
 acme-widget-checklist/
   package.json
   widget.config.ts     the definition
+  widget.dev.ts        optional, services and servers for `dev`
   vite.config.ts       optional, for plugins and other settings
   src/main.ts          the code in the iframe
   samples/v1.json      data of older versions, for tests
@@ -49,11 +50,51 @@ Creates a package with a small list of tasks, which has shared data, an action, 
 | `--title`     | What people see                                            | From the id: "Checklist"                                                   |
 | `--framework` | `vanilla`, `react`, `vue` or `svelte`                      | `vanilla`                                                                  |
 
+## upmade-widget dev
+
+Opens a page with your widget on a real board. When you save a file, the widget is loaded again and its data stays, also when you reload the page. If the new code can't be bundled, the board keeps the last code that worked, and the page and the terminal show the file, the line and the reason.
+
+| Option   | What it sets                                                 | Without it                         |
+| -------- | ------------------------------------------------------------ | ---------------------------------- |
+| `--port` | The port                                                     | 5190, or the next one that is free |
+| `--host` | The address to listen on. `0.0.0.0` is every network you use | Only your computer                 |
+| `--open` | Opens the page in the browser                                | It prints the address              |
+
+Like on every board, click the widget to select it before you use it. Next to the board are four panels:
+
+- **Data** shows the data while it changes. Edit it as JSON and apply it with Ctrl+Enter. "Load…" brings back the initial data and the data of older versions from `samples`, so you can watch your migrations.
+- **Actions** runs an action with one of its examples or with your own JSON, as an agent or as the app, and shows the result with its time and size. Below it are the exports as downloads.
+- **Setup** sets the size and the name, makes the widget read-only, and switches services and servers off.
+- **Log** has errors with the lines of your source files, what the widget writes to the console, and all messages between the widget and the board. It also warns when the widget tries something that no board allows, such as `alert()`, `localStorage` or a server it hasn't declared.
+
+"Second board" shows the same widget for somebody else. Choose a delay or "Offline" to see what happens when two people change the same thing.
+
+A few things differ from an app. The code is bundled for development, so it is larger and slower, and libraries such as React check more. `dev` doesn't check types, which your editor and `build` do. And it can't show how the widget looks among the objects, tools and shortcuts of the app.
+
+### Services and servers
+
+A widget that declares `permissions` gets them from the app. In `dev`, they come from `widget.dev.ts`, which isn't part of the package. It has the same shape as the registration in an app:
+
+```ts
+import { defineDev } from '@upmade/widget-kit/dev';
+import { ratesWidget } from './widget.config';
+
+export default defineDev({
+  widget: ratesWidget,
+  network: ['api.acme.com'],
+  services: {
+    'currency-rates': async ({ base }) => ({ usd: base === 'EUR' ? 1.08 : 1 }),
+  },
+});
+```
+
+The services run in the page, so they can't use Node.js. In a package with several widgets, export one result of `defineDev()` for each.
+
 ## upmade-widget check
 
 Finds everything `build` would complain about, and looks closer at the definition. It writes nothing.
 
-- **Errors** don't work on a board: a schema that isn't valid JSON Schema 2020-12, `data.initial` or an entry of `examples` that doesn't match its schema, code that can't be bundled.
+- **Errors** don't work on a board: a schema that isn't valid JSON Schema 2020-12 or that refers to itself for the same value, `data.initial` or an entry of `examples` that doesn't match its schema, code that can't be bundled.
 - **Warnings** should be looked at: keywords and formats that the board doesn't know, `uniqueItems` on long lists, an action that is hardly described, much code, or more than 20,000 characters that agents have to read.
 - **Hints** would be good to have: an example of the data of each older version.
 
@@ -87,7 +128,7 @@ Checks the definitions and reports everything that is wrong with them at once. T
 | `index.js`                 | The definitions, without the widget's code. Works in the browser and in Node.js |
 | `index.d.ts`, `types/`     | The definitions' types, with your own types                                     |
 | `content.js`               | The bundled code and styles, loaded when the widget is first shown              |
-| `resources/`               | One file for each entry in `resources`, loaded on demand                        |
+| `resources/`               | One script for each entry in `resources`, loaded on demand                      |
 | `THIRD_PARTY_LICENSES.txt` | The licenses of what others wrote                                               |
 
 With several widgets, `content.js` and `resources/` are in a folder per widget, named like its id. The next build removes the files of the last one. Other files in `dist` stay.
@@ -108,11 +149,17 @@ A widget can't load anything from the web, so the build puts everything into one
 Put what the widget doesn't need at its start into `resources`:
 
 ```ts
-resources: { pdf: './src/pdf.ts', 'inter.ttf': './fonts/Inter.ttf' },
+resources: {
+  pdf: './src/pdf.ts',
+  'inter.ttf': './fonts/Inter.ttf',
+  'engine.wasm': '@acme/engine/dist/engine.wasm',
+},
 ```
 
+- Paths of your own files start with `./`. Everything else is a file in an npm package: the package's name and then the path in it, as you see it in `node_modules`. It doesn't matter whether the package lists the file in its `exports`.
+
 - A script (`.ts`, `.tsx`, `.js`, ...) is bundled on its own and keeps its exports. Load it with `await widget.resources.import('pdf')`. It has its own copy of everything it imports, and it can't import styles.
-- Any other file stays as it is, up to 32 MB. `await widget.resources.load('inter.ttf')` returns its bytes.
+- Any other file comes back as it is, up to 32 MB. `await widget.resources.load('inter.ttf')` returns its bytes. The package has it compressed, so a WebAssembly file of 2.4 MB becomes a script of 1.1 MB.
 - Such a file is never bundled a second time. If a library has `new URL('engine.wasm', import.meta.url)` for a file in your `resources`, that address can't be loaded. Pass the bytes to the library instead, such as `init(await widget.resources.load('engine.wasm'))`.
 
 ### React, Vue, Svelte

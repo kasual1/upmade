@@ -327,6 +327,26 @@ describe('sending updates', () => {
       ['upmade/history', 'redo'],
     ]);
   });
+
+  it('sends everything before the board gets a shortcut', async () => {
+    const page = new EventTarget();
+    Object.assign(globalThis, { addEventListener: page.addEventListener.bind(page) });
+    try {
+      const { widget, updates } = await createCrossingHost();
+      const press = async (keys: object) => {
+        page.dispatchEvent(Object.assign(new Event('keydown'), keys));
+        await arrive();
+      };
+      void widget.data.update({ title: '1' });
+      void widget.data.update({ title: '2' });
+      await press({ key: 'a' });
+      expect(updates()).toHaveLength(1);
+      await press({ key: 'z', ctrlKey: true });
+      expect(updates()).toHaveLength(2);
+    } finally {
+      delete (globalThis as Partial<typeof globalThis>).addEventListener;
+    }
+  });
 });
 
 describe('actions', () => {
@@ -620,6 +640,25 @@ describe('the board’s services', () => {
     expect(reference).toEqual({ $asset: '0' });
     await expect(widget.assets.get(reference)).resolves.toBe(blob);
     await expect(widget.resources.load('words')).resolves.toEqual(new TextEncoder().encode('words'));
+  });
+
+  it('tell the board about the latest changes before they load a file', async () => {
+    const order: string[] = [];
+    createRawHost(initial(), {
+      'upmade/data/update': ({ patches: [patch] }) => {
+        order.push('update');
+        return { patch: patch! };
+      },
+      'upmade/assets/get': () => {
+        order.push('get');
+        return { blob: new Blob(['image']) };
+      },
+    });
+    const widget = await connect<Checklist>();
+    void widget.data.update({ title: 'A' });
+    void widget.data.update({ title: 'B' });
+    await widget.assets.get({ $asset: 'x' });
+    expect(order).toEqual(['update', 'update', 'get']);
   });
 
   it('download files', async () => {

@@ -192,20 +192,40 @@ function checkChild(child: unknown, path: string, report: Report): void {
   }
 }
 
-/** References that only lead to further references and never to a schema. */
+/** The schemas that have to fit the same value as this one, with the reference that leads to them, if it is one. */
+function getSchemasOfSameValue(
+  node: Schema,
+  lookup: Record<string, Schema | boolean>,
+): { target: Schema | boolean | undefined; reference?: string }[] {
+  const { $ref: reference, allOf = [], anyOf = [], oneOf = [], dependentSchemas = {} } = node;
+  return [
+    ...(reference === undefined ? [] : [{ target: lookup[node.__absolute_ref__ ?? reference], reference }]),
+    ...[...allOf, ...anyOf, ...oneOf, ...Object.values(dependentSchemas)].map(target => ({ target })),
+    ...[node.if, node.then, node.else, node.not].map(target => ({ target })),
+  ];
+}
+
+/** References that lead back to themselves without a step into the value, so checking a value would never end. */
 function findCircularReferences(lookup: Record<string, Schema | boolean>): Set<string> {
   const circular = new Set<string>();
-  for (const node of Object.values(lookup)) {
-    const visited = new Set<unknown>();
-    for (let target: Schema | boolean | undefined = node; typeof target === 'object' && target.$ref;) {
-      if (visited.has(target)) {
-        circular.add(target.$ref);
-        break;
-      }
-      visited.add(target);
-      target = lookup[target.__absolute_ref__ ?? target.$ref];
+  const finished = new Set<Schema>();
+  const visit = (node: Schema | boolean | undefined, parents: { node: Schema; reference?: string }[]) => {
+    if (typeof node !== 'object' || finished.has(node)) {
+      return;
     }
-  }
+    for (const { target, reference } of getSchemasOfSameValue(node, lookup)) {
+      const path = [...parents, { node, reference }];
+      const start = path.findIndex(parent => parent.node === target);
+      if (start < 0) {
+        visit(target, path);
+      } else {
+        // A schema can't contain itself, so at least one of these steps is a reference.
+        circular.add(path.slice(start).find(step => step.reference !== undefined)!.reference!);
+      }
+    }
+    finished.add(node);
+  };
+  Object.values(lookup).forEach(node => visit(node, []));
   return circular;
 }
 

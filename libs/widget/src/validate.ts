@@ -155,7 +155,11 @@ export function validateWidgetConfig(config: unknown, options: UpmadeWidgetValid
       if (isBuilt) {
         check(typeof resource === 'function', `resources.${name}`, 'must be a function that loads the file.');
       } else {
-        check(isRelativePath(resource), `resources.${name}`, 'must be a relative path, such as "./src/pdf.ts".');
+        check(
+          isRelativePath(resource),
+          `resources.${name}`,
+          'must be a relative path, such as "./src/pdf.ts", or a file in an npm package, such as "library/engine.wasm".',
+        );
       }
     }
   }

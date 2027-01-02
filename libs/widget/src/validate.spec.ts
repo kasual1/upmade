@@ -61,6 +61,8 @@ describe('validateWidgetConfig', () => {
   });
 
   const invalidId = 'id must be lowercase and have a dot, such as "acme.checklist".';
+  const invalidResource =
+    'resources.pdf must be a relative path, such as "./src/pdf.ts", or a file in an npm package, such as "library/engine.wasm".';
   it.each([
     ['id', 'checklist', invalidId],
     ['id', 'Acme.checklist', invalidId],
@@ -79,7 +81,9 @@ describe('validateWidgetConfig', () => {
     ['entry', '/src/main.ts', 'entry must be a relative path, such as "./src/main.ts".'],
     ['entry', 'https://acme.com/main.js', 'entry must be a relative path, such as "./src/main.ts".'],
     ['resources', { '../x': './x.ts' }, 'resources.../x must have a name that matches ^[a-zA-Z0-9][a-zA-Z0-9._-]*$.'],
-    ['resources', { pdf: 1 }, 'resources.pdf must be a relative path, such as "./src/pdf.ts".'],
+    ['resources', { pdf: 1 }, invalidResource],
+    ['resources', { pdf: '/src/pdf.ts' }, invalidResource],
+    ['resources', { pdf: 'https://acme.com/pdf.js' }, invalidResource],
     ['data.version', 1.5, 'data.version must be a whole number from 1.'],
     ['data.version', 0, 'data.version must be a whole number from 1.'],
     ['data.schema', undefined, 'data.schema must be a JSON Schema.'],

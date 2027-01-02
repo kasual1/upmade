@@ -21,6 +21,10 @@
       "types": "./dist/index.d.ts",
       "import": "./dist/index.js"
     },
+    "./dev": {
+      "types": "./dist/dev/define-dev.d.ts",
+      "import": "./dist/dev/define-dev.js"
+    },
     "./package.json": "./package.json"
   },
   "files": [
@@ -39,9 +43,10 @@
     "directory": "libs/widget-kit"
   },
   "scripts": {
-    "build": "rimraf dist && tsc -p tsconfig.build.json",
-    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "build": "rimraf dist && tsc -p tsconfig.build.json && node build-page.mjs",
+    "typecheck": "tsc -p tsconfig.json --noEmit && tsc -p page --noEmit",
     "test": "node --experimental-vm-modules ../../node_modules/jest/bin/jest.js --maxWorkers=2",
+    "e2e": "playwright test --config=_e2e/playwright.config.ts",
     "clean": "rimraf dist node_modules",
     "release": "npm publish"
   },
@@ -54,7 +59,10 @@
   "devDependencies": {
     "@types/jest": "^29.5.14",
     "@types/node": "^22.14.1",
+    "@upmade/core": "^0.7.3",
+    "@upmade/engine": "^0.7.3",
     "jest": "^29.7.0",
-    "ts-jest": "^29.4.4"
+    "ts-jest": "^29.4.4",
+    "yjs": "^13.6.27"
   }
 }

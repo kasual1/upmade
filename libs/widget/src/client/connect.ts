@@ -3,6 +3,7 @@ import {
   UPMADE_WIDGET_PROTOCOL_VERSION,
   type UpmadeWidgetHostNotifications,
   type UpmadeWidgetHostRequests,
+  type UpmadeWidgetJsonPatch,
   type UpmadeWidgetNotifications,
   type UpmadeWidgetRequests,
 } from '../protocol';
@@ -18,7 +19,7 @@ import type {
 } from '../types';
 import { bindText } from './bind-text';
 import { takePort } from './port';
-import { SharedData, StagedData } from './shared-data';
+import { SharedData, StagedData, type UpdateOptions } from './shared-data';
 
 declare const SDK_VERSION: string;
 
@@ -172,6 +173,9 @@ export async function connect<T extends UpmadeWidgetTypes>(
       (await connection.request('upmade/resources/get', { name })).blob;
 
     const importResource = async (name: string): Promise<unknown> => {
+      if (port.importResource) {
+        return port.importResource(name);
+      }
       const url = URL.createObjectURL(new Blob([await loadResource(name)], { type: 'text/javascript' }));
       try {
         return await import(/* @vite-ignore */ /* webpackIgnore: true */ url);
@@ -196,15 +200,18 @@ export async function connect<T extends UpmadeWidgetTypes>(
       ready: () => connection.notify('upmade/ready', {}),
       undo,
       redo,
-      bindText: (element, path) =>
-        bindText(element, path, {
+      bindText(element, path, { group } = {}) {
+        const binding = {
           get: client.data.get,
-          update: (patch, updateOptions) => void client.data.update(patch, updateOptions),
+          update: (patch: UpmadeWidgetJsonPatch, updateOptions: UpdateOptions) =>
+            void client.data.update(patch, updateOptions),
           subscribe: client.data.subscribe,
           undo,
           redo,
           isReadOnly: () => context.readOnly,
-        }),
+        };
+        return bindText(element, path, binding, group);
+      },
       setSummary(text) {
         const next = text.slice(0, UPMADE_WIDGET_LIMITS.summary);
         if (next !== summary) {
@@ -223,7 +230,11 @@ export async function connect<T extends UpmadeWidgetTypes>(
       },
       assets: {
         put: async blob => ({ $asset: (await connection.request('upmade/assets/put', { blob })).id }),
-        get: async ({ $asset }) => (await connection.request('upmade/assets/get', { id: $asset })).blob,
+        async get({ $asset }) {
+          // The board only gives out files that the data refers to, so it has to know the latest changes.
+          shared.flush();
+          return (await connection.request('upmade/assets/get', { id: $asset })).blob;
+        },
       },
       files: {
         save: async (blob, name) => void (await connection.request('ui/download-file', { blob, name })),
@@ -254,6 +265,8 @@ export async function connect<T extends UpmadeWidgetTypes>(
             () => context.readOnly,
           );
           globalThis.addEventListener?.('pagehide', () => shared.flush());
+          // The board handles its keys, such as undo, in a later listener. Earlier changes have to be there by then.
+          globalThis.addEventListener?.('keydown', event => void ((event.ctrlKey || event.metaKey) && shared.flush()), true);
           connection.notify('ui/notifications/initialized', {});
           resolve(client as unknown as UpmadeWidgetClient<T>);
         },

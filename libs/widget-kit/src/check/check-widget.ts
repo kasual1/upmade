@@ -69,7 +69,7 @@ function getSize(files: Map<string, string>, prefix: string): number {
 }
 
 /** Checks all schemas of a widget, and the values that have to match them. */
-function checkSchemas({ data, actions, permissions }: UpmadeWidgetDefinition, report: Report): void {
+export function checkSchemas({ data, actions, permissions }: UpmadeWidgetDefinition, report: Report): void {
   const checkData = checkSchema(data.schema, 'data.schema', report);
   report.problems.push(...(checkData?.(data.initial, 'data.initial') ?? []));
 

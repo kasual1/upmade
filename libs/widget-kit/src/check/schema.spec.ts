@@ -65,6 +65,16 @@ describe('the keywords of a schema', () => {
     ]);
   });
 
+  it('can refer to themselves for the values inside', () => {
+    const { checkValue, problems } = check({
+      $ref: '#/$defs/folder',
+      $defs: { folder: { type: 'object', properties: { folders: { items: { $ref: '#/$defs/folder' } } } } },
+    });
+    expect(problems).toEqual([]);
+    expect(checkValue!({ folders: [{ folders: [] }] }, 'data')).toEqual([]);
+    expect(checkValue!({ folders: [{ folders: [1] }] }, 'data')).not.toEqual([]);
+  });
+
   it.each([undefined, 5000])('warn about long lists of unique items (maxItems: %s)', maxItems => {
     expect(check({ type: 'array', uniqueItems: true, ...(maxItems && { maxItems }) }).warnings).toEqual([
       'schema.uniqueItems is slow for long lists. Add a "maxItems" of at most 1000, or use an object with ids in place of the list.',
@@ -94,6 +104,15 @@ describe('the keywords of a schema', () => {
     [
       { $defs: { a: { $ref: '#/$defs/b' }, b: { $ref: '#/$defs/a' } } },
       /^schema has the reference "#\/\$defs\/[ab]", which leads back to itself\.$/,
+    ],
+    [
+      { $defs: { a: { allOf: [{ type: 'object' }, { $ref: '#/$defs/a' }] } } },
+      /^schema has the reference "#\/\$defs\/a", which leads back to itself\.$/,
+    ],
+    [{ anyOf: [{ type: 'string' }, { not: { $ref: '#' } }] }, /^schema has the reference "#", which leads back/],
+    [
+      { if: { $ref: '#/$defs/a' }, $defs: { a: { dependentSchemas: { b: { $ref: '#' } } } } },
+      /^schema has the reference "#(\/\$defs\/a)?", which leads back to itself\.$/,
     ],
     [{ $defs: { a: { $id: 'https://a.test' }, b: { $id: 'https://a.test' } } }, /^schema can't be used\. Duplicate/],
   ])('must be valid: %j', (schema, problem) => {

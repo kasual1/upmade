@@ -118,6 +118,20 @@ describe('bindText', () => {
     expect(host.context.canUndo).toBe(false);
   });
 
+  it('shares an undo step with the updates of its group', async () => {
+    void widget.data.update({ items: { b: { text: '', done: false, order: 2 } } }, { group: 'new' });
+    const element = create('<input>');
+    widget.bindText(element, ['items', 'b', 'text'], { group: 'new' });
+    element.focus();
+    element.value = 'Bread';
+    fire(element, 'input');
+    await host.settled();
+    expect(host.data.items['b']!.text).toBe('Bread');
+    host.undo();
+    expect(host.data.items['b']).toBeUndefined();
+    expect(host.context.canUndo).toBe(false);
+  });
+
   it.each([
     ['Ctrl+Z', { key: 'z', ctrlKey: true }, 'undo'],
     ['Cmd+Z', { key: 'z', metaKey: true }, 'undo'],

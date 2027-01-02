@@ -226,6 +226,33 @@ describe('createTestHost', () => {
     await expect(widget.resources.load('words')).resolves.toEqual(new TextEncoder().encode('built'));
   });
 
+  it('imports scripts that the test passes as functions', async () => {
+    const load = jest.fn(async () => ({ count: (text: string) => text.length }));
+    const widget = await start({ resources: { code: load } });
+    const code = await widget.resources.import('code');
+    expect(code.count('abc')).toBe(3);
+    await widget.resources.import('code');
+    expect(load).toHaveBeenCalledTimes(1);
+    await expect(widget.resources.load('code')).rejects.toThrow('"code" is a function in this test');
+    await expect(widget.resources.import('words')).rejects.toThrow(
+      'The definition isn\'t built, so createTestHost() needs the resource "words" in "resources".',
+    );
+  });
+
+  it('tells the test about every change of the data', async () => {
+    const widget = await start();
+    const titles: string[] = [];
+    const stop = host.onDataChange(({ title }) => titles.push(title));
+    await widget.data.update({ title: 'Mine' });
+    await widget.data.update({ title: 'Mine' });
+    host.update({ title: 'Theirs' });
+    host.undo();
+    await host.callAction('add_items', { texts: ['Bread'] });
+    stop();
+    host.update({ title: 'Later' });
+    expect(titles).toEqual(['Mine', 'Theirs', 'Theirs']);
+  });
+
   it('provides services and tells them who calls', async () => {
     const translate = jest.fn(async ({ text }: { text: string }) => ({ text: text.toUpperCase() }));
     const widget = await start(

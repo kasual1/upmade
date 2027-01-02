@@ -46,6 +46,6 @@ export const init: Command = {
         'Boards store the id. If you want another one, change it in widget.config.ts before anybody uses the widget.',
       );
     }
-    log(`\nNext:${folder && `\n  cd ${folder}`}\n  npm install\n  npm test\n  npm run build`);
+    log(`\nNext:${folder && `\n  cd ${folder}`}\n  npm install\n  npm run dev`);
   },
 };

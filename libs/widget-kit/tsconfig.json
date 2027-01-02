@@ -13,6 +13,6 @@
     "skipLibCheck": true,
     "types": ["jest", "node"]
   },
-  "include": ["src"],
+  "include": ["src", "_e2e"],
   "exclude": ["node_modules"]
 }

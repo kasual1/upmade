@@ -10,6 +10,17 @@ This package has the widget format, its types and the client that runs inside a 
 | `@upmade/widget/client`  | the code in the iframe | `connect`, `newId`, `orderBetween`, `sortByOrder`, `diff` |
 | `@upmade/widget/testing` | your tests             | `createTestHost`, which plays the part of the board       |
 
+The command line [`@upmade/widget-kit`](https://www.npmjs.com/package/@upmade/widget-kit) creates a widget package, shows it on a board while you work on it, and builds it:
+
+```sh
+npx @upmade/widget-kit init acme-widget-checklist
+cd acme-widget-checklist
+npm install
+npm run dev
+```
+
+**Contents:** [Example](#example-a-checklist) · [Definition](#definition) · [Data](#data) · [Undo](#undo) · [Versions of the data](#versions-of-the-data) · [Agents](#agents) · [Exports and files](#exports-and-files) · [Services and servers](#services-and-servers) · [The page](#the-page) · [Performance](#performance) · [Tests](#tests) · [Limits](#limits) · [Errors](#errors) · [Supported versions](#supported-versions) · [Security](#security) · [Publish](#publish)
+
 ## Example: a checklist
 
 One interface describes the widget. The definition, the code in the iframe and the app share it.
@@ -115,47 +126,259 @@ render(widget.data.get());
 widget.ready();
 ```
 
+## Definition
+
+`defineWidget` takes these fields and throws an error that lists everything that is wrong. `validateWidgetConfig(config)` returns the same list as texts.
+
+| Field         | What it is                                                                                                                  |
+| ------------- | --------------------------------------------------------------------------------------------------------------------------- |
+| `id`          | Such as `acme.checklist`, at most 64 characters. Boards store it, so it never changes. `upmade.` is reserved                |
+| `title`       | What people see, at most 60 characters                                                                                      |
+| `description` | One sentence for people and agents, at most 200 characters                                                                  |
+| `icon`        | Optional. A `data:image/` URL, or the name of a built-in icon                                                               |
+| `size`        | `width` and `height` of a new widget in pixels. Optional: `minWidth`, `minHeight`                                           |
+| `entry`       | The code that runs in the iframe, relative to this file                                                                     |
+| `resources`   | Optional. [Large files](#exports-and-files) that are loaded when they are needed                                            |
+| `data`        | `version`, `schema` and `initial`. See [Data](#data)                                                                        |
+| `actions`     | Optional. What agents and the app can do. See [Agents](#agents)                                                             |
+| `exports`     | Optional. Formats people can download, each with `title`, `extension` and `mimeType`                                        |
+| `agents`      | Optional. `instructions` for agents, at most 4,000 characters, and how they use the `data`: `'write'`, `'read'` or `'none'` |
+| `permissions` | Optional. Servers and functions of the app. See [Services and servers](#services-and-servers)                               |
+
+- Texts can be one string, or one per language: `{ en: 'Checklist', de: 'Checkliste' }`. `en` is required then. It is what agents read, and what people see if their language is missing.
+- Schemas are JSON Schema 2020-12. If you use `oneOf`, give all branches a property with a different `const`, such as `kind`. Error messages are much clearer then.
+
 ## Data
 
-- The data is JSON without `null`, except inside arrays. In an update, `null` removes a key.
-- `data.update(patch)` takes only what changes, as a JSON Merge Patch: `{ items: { [id]: { done: true } } }`.
-- Objects are merged, arrays are replaced as a whole. Keep things that several people edit in an object by id, with an `order` to sort by. `newId()` makes the ids, `orderBetween(a, b)` finds a place between two neighbours and `sortByOrder(items)` sorts.
-- The data you get is frozen. Parts that didn't change stay the same object, so `===` tells you what to draw again.
+The data is JSON that the board stores and syncs. Its shape decides what happens when several people work at the same time, so plan it first.
+
+- **Objects with ids, not arrays.** Objects are merged, arrays are replaced as a whole. If two people add a task at once, `items: { [id]: task }` keeps both and `items: task[]` keeps one. Use an array only for values that belong together, such as a point `[x, y]`.
+- **Flat, with small values.** Two people can change `text` and `done` of the same task, because these are separate values. If both change the same value, the last change wins.
+- **An `order` to sort by.** The keys of an object have no fixed order. `newId()` makes ids, `orderBetween(a, b)` finds a place between two neighbours and `sortByOrder(items)` sorts.
+- **No `null`,** except inside arrays. In an update, `null` removes a key.
+- **Only what everybody shares.** Keep the selection, the scroll position and open tabs in variables. Keep files as [assets](#exports-and-files), not as text in the data.
+
+```ts
+function moveToStart(id: string) {
+  const [first] = sortByOrder(widget.data.get().items);
+  widget.data.update({ items: { [id]: { order: orderBetween(undefined, first?.[1].order) } } });
+}
+```
+
+`data.update(patch)` takes only what changes, as a JSON Merge Patch. To get from one state to another, use `diff(from, to)`.
+
 - An update shows at once. If the board refuses it, the change is rolled back and `subscribe` reports it with the origin `rejected`.
-- Each update is one undo step. Give updates that belong together, such as those of one drag, the same `group`. Use `history: false` for changes nobody wants to undo.
-- Connect text fields with `bindText`. It keeps the caret in place when somebody else types, and sends Ctrl+Z to the board.
-- To change the shape of the data, raise `data.version` and pass a migration to `connect`: `migrations: { 2: data => ({ ... }) }`. A migration must give the same result every time.
+- The board checks the whole result against your schema. Two changes that are fine on their own can still be wrong together, such as two people who each add the last allowed entry. So draw the data even if it breaks a rule of yours.
+- The data you get is frozen. Parts that didn't change stay the same object, so `===` tells you what to draw again. `subscribe` also gives you the `patch` with exactly what changed.
 
-## Actions
+## Undo
 
-- Agents and the app call actions. Describe what an action does and returns, because agents choose by the description.
-- The changes of an action are written in one step when it succeeds. If it throws, none of them are. The error's message goes to the caller, so say what to do instead.
+Each update is one step that the person can undo with Ctrl+Z. Undo never overwrites what somebody else changed later.
+
+- Updates in a row with the same `group` are one step. Take a new group for each drag, so that two drags are two steps.
+- Use `history: false` for changes nobody wants to undo, such as fetched prices.
+- Connect text fields with `bindText`. It keeps the caret in place when somebody else types, waits for input methods, and makes one step of the typing. With a `group`, the step includes the update that created the text:
+
+```ts
+function addTask(input: HTMLInputElement) {
+  const id = newId();
+  const group = newId();
+  widget.data.update({ items: { [id]: { text: '', done: false, order: 1 } } }, { group });
+  widget.bindText(input, ['items', id, 'text'], { group });
+  input.focus();
+}
+```
+
+Ctrl+Z in a text field without `bindText` belongs to the browser.
+
+## Versions of the data
+
+Boards keep data for years. A new optional field is no problem. For every other change of the shape, raise `data.version` and pass a migration to `connect`. This one turns a list of texts into tasks with ids:
+
+```ts
+const widget = await connect<Checklist>({
+  migrations: {
+    2: ({ title, tasks }: { title: string; tasks: string[] }) => ({
+      title,
+      items: Object.fromEntries(tasks.map((text, i) => [`task-${i}`, { text, done: false, order: i }])),
+    }),
+  },
+});
+```
+
+- `migrations[2]` turns version 1 into version 2. Keep all of them: old data runs through one after the other.
+- Several people may open the board at once, so a migration has to give the same result every time. Don't use `newId()`, the time or the language in it.
+- Save an example of each old version as `samples/v1.json` and convert it in a [test](#tests). `upmade-widget dev` can load the samples too.
+- While old data is being converted, `widget.context.readOnly` is `true`.
+- Who still has an older version of your widget sees a placeholder for newer data. The data stays as it is.
+
+## Agents
+
+An agent first reads the guide of your widget: the instructions, the actions with their inputs and examples, the format of the data and the exports. Then it changes the data directly or calls actions.
+
+`agents.data` decides about the direct way:
+
+| Value               | Agents                          | For                                                     |
+| ------------------- | ------------------------------- | ------------------------------------------------------- |
+| `'write'` (default) | Read and change the data        | Data that explains itself, such as a checklist          |
+| `'read'`            | Read it, change it with actions | Data with rules that a schema can't express             |
+| `'none'`            | Only use actions                | Data that is hard to read, such as the cells of a table |
+
+Good actions are like good functions:
+
+- **Do a whole task.** `add_items` with many texts is better than `add_item`. Each call costs time and money.
+- **Describe what it does and returns,** and when to use it. Agents choose by the description. Add `examples` for inputs that aren't obvious.
+- **Take what an agent knows.** That is a name or a position, rather than an internal id. If ids are needed, return them from another action.
+- **Report what an agent can't see.** It gets no picture of your widget. If texts are cut off, a formula has an error or nothing was found, return it: `{ added: 24, tooLong: ['Shipping address'] }`.
+- **Fail with a way out.** The message of an error goes to the agent: `There is no sheet "Costs". The sheets are "Budget" and "Plan".`
+
+An agent reads at most 50,000 characters of a result. Let it ask for a part, such as a range or a page. `setSummary('3 of 8 tasks done')` tells agents what is in the widget before they open it.
+
+How actions run:
+
+- The changes of an action are written in one step when it succeeds. If it throws, none of them are.
 - After the first `await`, use the `data` from the second argument. `widget.data` belongs to the person again.
-- Don't wait for layout or `requestAnimationFrame`. Browsers pause both outside the visible area.
-- An action has 30 seconds, or `timeoutMs`, at most 300 seconds. An export has 120 seconds.
+- An action has 30 seconds, or `timeoutMs`, at most 300 seconds. Then `signal` is aborted. Pass it to `fetch` and to services.
+- Don't wait for layout, `ResizeObserver` or `requestAnimationFrame`. Browsers pause them outside the visible area.
 - An action with `annotations: { readOnlyHint: true }` can't change the data.
 
-## The iframe
+The names of tasks, cells and pages are content that anybody may have written. Return them as values, and don't repeat them inside instructions.
 
-- Bundle everything. The widget can't load scripts, styles or images from the web. Put large files into `resources` and load them with `widget.resources.load(name)` or `widget.resources.import(name)`.
-- `<form>` can't be submitted, links can't open a new tab, and `localStorage` doesn't work. Use click handlers, and the data for everything that should last.
-- Use the CSS variables of the board's theme, for example `var(--upmade-color-background)`, `var(--upmade-color-text)` and `var(--upmade-color-accent)`. `data-upmade-theme` on `<html>` is `light` or `dark`.
-- `widget.context` has the locale, the size and whether the widget is `readOnly` or `active`. `widget.onContextChange(fn)` reports changes.
-- Servers and functions of the app go into `permissions`, each with a reason. The app decides, so the widget has to work without them: ask `widget.services.has(name)`.
+## Exports and files
 
-## Errors
+People find the `exports` of the definition in the widget's titlebar. The handler gets the data and returns a `Blob`. It has 120 seconds. To offer a download from a button of your own, call `widget.files.save(blob, 'tasks.txt')`.
 
-Rejected promises carry an `UpmadeWidgetError` with a `code`, a `message` and, for wrong data, a `path` such as `/items/a/text`.
+**Assets** are files that belong to the board, such as photos. Put the reference into the data as it is. The board copies and exports the file together with the widget.
 
-| Code          | Meaning                                                                 |
-| ------------- | ----------------------------------------------------------------------- |
-| `invalid`     | The data doesn't match the schema or isn't JSON.                        |
-| `too-large`   | An update is larger than 1 MB, the data than 8 MB or a file than 32 MB. |
-| `read-only`   | The widget can't be changed now, or the action is read-only.            |
-| `gone`        | The widget was deleted, or the action has ended.                        |
-| `not-found`   | There is no such resource or asset.                                     |
-| `not-allowed` | The app doesn't provide the service.                                    |
-| `failed`      | Anything else. The message says what.                                   |
+```ts
+async function setPhoto(file: File) {
+  widget.data.update({ photo: await widget.assets.put(file) });
+}
+
+async function showPhoto(image: HTMLImageElement) {
+  const { photo } = widget.data.get();
+  if (photo) {
+    const url = URL.createObjectURL(await widget.assets.get(photo));
+    image.onload = () => URL.revokeObjectURL(url);
+    image.src = url;
+  }
+}
+```
+
+A widget can only read files that it has stored itself or that its data refers to. If a colleague has just added one, `get` waits up to 30 seconds for it.
+
+**Resources** are large files of your package, such as fonts, WebAssembly or the code that writes a PDF. Name them in the definition: `resources: { pdf: './src/pdf.ts', 'inter.ttf': './fonts/Inter.ttf' }`. Everything else is in one script that each widget on a board loads at its start.
+
+```ts
+async function toPdf(text: string): Promise<Blob> {
+  const [{ createPdf }, font] = await Promise.all([widget.resources.import('pdf'), widget.resources.load('inter.ttf')]);
+  return createPdf(text, font);
+}
+```
+
+## Services and servers
+
+A widget can't reach any server by itself. Ask for what you need in `permissions`, each with a reason. The app decides, so the widget has to work without it.
+
+```ts
+// src/permissions.ts
+import type { UpmadeWidgetConfig } from '@upmade/widget';
+
+export interface Rates {
+  data: { base: string };
+  services: { 'currency-rates': { input: { base: string }; output: { usd: number } } };
+}
+
+export const permissions: UpmadeWidgetConfig<Rates>['permissions'] = {
+  services: {
+    'currency-rates': {
+      reason: 'Shows prices in other currencies.',
+      inputSchema: { type: 'object', required: ['base'], properties: { base: { type: 'string' } } },
+      outputSchema: { type: 'object', required: ['usd'], properties: { usd: { type: 'number' } } },
+    },
+  },
+  network: [{ host: 'api.acme.com', reason: 'Loads the public price list.' }],
+};
+```
+
+**Services** are functions of the app. Use them for everything that needs a key or an account. The app checks inputs and results against the schemas. Files can be part of both. In a schema, a file is an object with `type` and `size`.
+
+```ts
+async function loadRate(base: string, signal?: AbortSignal) {
+  if (!widget.services.has('currency-rates')) {
+    return null;
+  }
+  return (await widget.services.call('currency-rates', { base }, { signal })).usd;
+}
+```
+
+**Servers** are reached with `fetch` or `WebSocket` over https. List each host by its name, with a port if it isn't the usual one.
+
+- The server sees `Origin: null` and no cookies. It has to answer with `Access-Control-Allow-Origin: *`.
+- Load images with `fetch` and show them as a `blob:` URL. `<img src="https://…">` is blocked.
+- Everybody can read the code of a widget. Never put an API key into it.
+
+## The page
+
+A widget is a page in a sandboxed iframe. Most of the web works as usual. This doesn't:
+
+| Doesn't work                                   | Use instead                                         |
+| ---------------------------------------------- | --------------------------------------------------- |
+| Scripts, styles, fonts and images from the web | Import them, so the kit puts them into the bundle   |
+| `localStorage`, cookies, IndexedDB             | The data, or a variable                             |
+| `alert()`, `confirm()`, `prompt()`             | Your own HTML, or `<dialog>`                        |
+| Submitting a `<form>`, links that open a page  | Click and key handlers, and text that can be copied |
+| `navigator.clipboard`                          | The `copy` and `paste` events                       |
+| `eval()`, `new Function()`                     | Code in the bundle                                  |
+| An iframe inside the widget                    |                                                     |
+
+### Input
+
+People select a widget with a click and then use it. `widget.context.active` tells you whether it is selected.
+
+- The titlebar moves the widget. An element with `data-upmade-drag` does too.
+- Escape leaves the widget. If a menu or an editor of yours is open, close it and call `preventDefault()`, and the widget stays selected.
+- Scrolling moves the board when nothing below the pointer can scroll. Ctrl+wheel zooms the board.
+- A right click opens the menu of the board. Call `preventDefault()` to show your own.
+- Enter also confirms a word in an input method, for example in Japanese. Ignore keys with `event.keyCode === 229`. Safari reports `isComposing` too late for that.
+
+A page can be loaded again at any time. What isn't in the data is lost then.
+
+### Look
+
+The theme of the board comes as CSS variables, and changes while the widget is open. `<html data-upmade-theme>` is `light` or `dark`.
+
+| Variable                                              | For                                        |
+| ----------------------------------------------------- | ------------------------------------------ |
+| `--upmade-color-background`, `--upmade-color-surface` | The page, and areas on it such as toolbars |
+| `--upmade-color-text`, `--upmade-color-text-muted`    | Texts                                      |
+| `--upmade-color-border`                               | Lines                                      |
+| `--upmade-color-accent`, `--upmade-color-accent-text` | Buttons and the text on them               |
+| `--upmade-color-danger`                               | Errors                                     |
+| `--upmade-font-family`, `--upmade-radius`             | The font, and rounded corners              |
+
+The size of a widget can be anything from its minimum size up. Use container or media queries, and let long content scroll. `widget.context.theme`, `size` and `readOnly` have the same in code, and `widget.onContextChange(fn)` reports changes. Hide or disable controls while `readOnly` is `true`.
+
+### Language
+
+`widget.context.locale` is the language of the board, such as `de-AT`. `<html lang>` is set to it. Use it for your texts and with `Intl`, and watch for changes. Store numbers and dates in the data without a language: `1234.5`, `2026-01-31`.
+
+### Accessibility
+
+- Use real buttons, labels and headings. Give buttons with an icon an `aria-label`.
+- Everything has to work with the keyboard, with a visible focus. Return the focus when a dialog closes.
+- Keep a contrast of at least 4.5 to 1 in both themes. Don't show a state by color alone.
+- Respect `prefers-reduced-motion`.
+
+## Performance
+
+- Every copy of a widget on a board runs its own code. Keep it small, and move what isn't needed at the start to `resources`. `upmade-widget check` warns from 1 MB.
+- Draw only what changed. The `patch` in `subscribe` has the ids.
+- `Object.keys` and `Object.entries` are slow on objects with many thousand entries. Build an index once and update it from the `patch`.
+- Updates are sent at most every 50 milliseconds, so you can call `update` while the pointer moves.
+- Everybody who has the board open runs the widget. A timer that writes to the data does so once per person. Write only if the value is old or different, and use `history: false`.
+- Move long calculations to a worker, so the page stays usable.
+- Large data makes a board slower to load and to sync. 10,000 entries with two fields each take about 0.8 MB.
 
 ## Tests
 
@@ -179,9 +402,103 @@ host.data.items; // {}
 
 Without `caller`, an agent calls the action. Its changes are not among the steps the person can undo.
 
-The test host checks that the data is JSON, but not your schema. Pass `validate` to refuse data in a test. To test in a real iframe, pass the `MessagePort` that the page sends as `port`.
+- `createTestHost(definition, { data, dataVersion: 1 })` starts with old data and runs your migrations.
+- `onDataChange(fn)` reports every change on the board. `setContext({ readOnly: true })` changes what the widget knows.
+- `services` are functions by name. `resources` are needed if the definition comes from `widget.config.ts`: `{ pdf: () => import('./pdf'), 'inter.ttf': bytes }`.
+- The test host checks that the data is JSON, but not your schema. Pass `validate` to refuse data in a test. `upmade-widget check` checks the schemas, the initial data and the examples.
+- To test in a real iframe, pass the `MessagePort` that the page sends as `port`.
+- Look at the widget with `upmade-widget dev`: with a second person and a slow network, in both themes, in the smallest size, and with an agent as the caller of your actions.
 
-`validateWidgetConfig(config)` returns everything that is wrong with a definition as a list of texts.
+## Limits
+
+| What                                         | Limit                                    |
+| -------------------------------------------- | ---------------------------------------- |
+| The data of a widget, as JSON                | 8,000,000 characters                     |
+| One update, or all updates of an action      | 1,000,000 characters                     |
+| One message, such as the result of an action | 2,000,000 characters                     |
+| What an agent reads of a result or the data  | 50,000 characters                        |
+| One file                                     | 32,000,000 bytes                         |
+| Messages to the board                        | 2,000 in a second                        |
+| `setSummary`                                 | 300 characters                           |
+| An action                                    | 30 seconds, with `timeoutMs` at most 300 |
+| An export                                    | 120 seconds                              |
+| `ready()`                                    | 30 seconds after an action has started   |
+
+A widget that sends larger messages or more of them is stopped. The client takes care of most of this: it refuses an update that is too large and sends quick updates together.
+
+## Errors
+
+Rejected promises carry an `UpmadeWidgetError` with a `code`, a `message` and, for wrong data, a `path` such as `/items/a/text`. A refused `data.update` is also written to the console, so you can ignore its promise.
+
+| Code          | Meaning                                                               |
+| ------------- | --------------------------------------------------------------------- |
+| `invalid`     | The data, an input or a result doesn't match its schema or isn't JSON |
+| `too-large`   | Something is over a limit                                             |
+| `read-only`   | The widget can't be changed now, or the action is read-only           |
+| `gone`        | The widget was deleted, or the action has ended                       |
+| `not-found`   | There is no such resource or asset                                    |
+| `not-allowed` | The app doesn't provide the service                                   |
+| `failed`      | Anything else. The message says what                                  |
+
+## Supported versions
+
+| What                            | Version | Upmade         |
+| ------------------------------- | ------- | -------------- |
+| Widget format (`apiVersion`)    | 1       | 0.7.4 or later |
+| Messages between page and board | 1       | 0.7.4 or later |
+
+- All apps and people who open a board with widgets need Upmade 0.7.4 or later. Update all of them before you register the first widget.
+- New optional fields don't change the version of the format. Upmade supports the current format and the one before it. A widget for a newer format shows that it needs a newer version of Upmade.
+
+## Security
+
+A widget is code of somebody else on a board with other people's work. This is what holds it back:
+
+- It runs in an iframe with an origin of its own. It can't read the app's page, cookies or storage, nor other objects on the board. It knows its data, its name and size, the theme and the language.
+- It can only reach the servers that the app has approved, and only call the services that the app provides. What a board contains never adds permissions.
+- The board checks every change, and stops a widget that floods it with messages.
+
+This is a strong guard, but not a wall. It doesn't prevent that
+
+- a widget opens another page in its own iframe, with data in the address. An app stops this with `frame-src` in its own content security policy.
+- an approved server gets everything the widget knows.
+- a widget shows something false, such as a form that asks for a password.
+- an endless loop makes the whole page slow, or freezes it in some browsers.
+
+So register only widgets you trust, and look at what has changed before you update them. As an author, ask for no more than you need. In a service with consequences, such as sending an email, the app should ask the person first: an agent may be the caller.
+
+## Publish
+
+```json
+{
+  "name": "@acme/widget-checklist",
+  "version": "1.0.0",
+  "license": "MIT",
+  "keywords": ["upmade-widget"],
+  "type": "module",
+  "exports": { ".": { "types": "./dist/index.d.ts", "import": "./dist/index.js" } },
+  "files": ["dist/"],
+  "dependencies": { "@upmade/widget": ">=0.7.4 <2" }
+}
+```
+
+- The keyword `upmade-widget` lets people find the widget on npm.
+- `@upmade/widget` is the only package in `dependencies`. The kit bundles everything else, so it belongs in `devDependencies`. Never depend on the engine or the editor.
+- Put a `LICENSE` file next to `package.json`. The build collects the licenses of bundled packages in `dist/THIRD_PARTY_LICENSES.txt`.
+- New data version: a new minor version of the package is enough, because the widget converts old data. But people with the older package can't use converted widgets. Say so in your changelog. A new `id` makes a new widget.
+
+Before you publish:
+
+- [ ] `upmade-widget check --strict` has no complaints, and the tests pass.
+- [ ] There is a sample and a test for each old version of the data.
+- [ ] Two people can use it at the same time, also when one is offline for a while.
+- [ ] Undo takes back one thing at a time, and never somebody else's work.
+- [ ] An agent can do the main task with the guide alone.
+- [ ] It works without its services and servers.
+- [ ] It looks right in both themes, in the smallest size and with long texts.
+- [ ] It works with the keyboard alone, and with an input method.
+- [ ] It works in Chrome, Firefox and Safari.
+- [ ] The README says what it does, which permissions it asks for and why.
 
 ## License
 

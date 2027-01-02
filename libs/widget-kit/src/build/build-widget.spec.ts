@@ -230,6 +230,17 @@ export default { resolve: { alias: { 'large-library': fileURLToPath(new URL('./s
 });
 
 describe('resources', () => {
+  it('can be used by the built widget in unit tests', async () => {
+    const root = await createPackage({
+      'src/main.ts': probe("[(await widget.resources.import('math')).half(3), (await widget.resources.load('raw')).length]"),
+      'src/math.ts': 'export const half = (value: number) => value / 2;',
+      'src/raw.bin': 'abc',
+      'widget.config.ts': probeConfig("resources: { math: './src/math.ts', raw: './src/raw.bin' }"),
+    });
+    await buildWidget({ root });
+    expect(await runProbe(root)).toEqual([1.5, 3]);
+  });
+
   it('are scripts with their exports or bytes, loaded on demand', async () => {
     const bytes = Uint8Array.from({ length: 1000 }, (_, index) => index % 256);
     const root = await createPackage({
@@ -256,10 +267,29 @@ report({ double: math.double(4), name: math.default, isBytes: bytes instanceof U
     expect(result).toEqual({ double: 8, name: 'math', isBytes: true, bytes: [...bytes] });
   });
 
+  it('are compressed where that makes them smaller', async () => {
+    const text = 'text '.repeat(1000);
+    const root = await createPackage({
+      'widget.config.ts': config(`resources: { text: './src/a.txt', image: './src/a.png' }`),
+      'src/a.txt': text,
+      'src/a.png': PNG,
+    });
+    const { files } = await buildWidget({ root });
+    expect(files.find(file => file.path === 'resources/text.js')!.size).toBeLessThan(600);
+    expect(await read(root, 'dist/resources/image.js')).toContain(PNG.toString('base64'));
+    const result = await runInNode(
+      root,
+      `import { widget } from './dist/index.js';
+const toText = bytes => Buffer.from(bytes).toString('base64');
+report([toText(await widget.resources.text()), toText(await widget.resources.image())]);`,
+    );
+    expect(result).toEqual([Buffer.from(text).toString('base64'), PNG.toString('base64')]);
+  });
+
   it('are not in the bundles as well', async () => {
     const root = await createPackage({
       'widget.config.ts': config(
-        `resources: { engine: './src/engine.ts', 'add.wasm': './node_modules/adder/add.wasm' }`,
+        `resources: { engine: './src/engine.ts', 'add.wasm': 'adder/add.wasm' }`,
       ),
       // Like the output of wasm-bindgen: the URL is only used without an argument.
       'node_modules/adder/index.js': `export default async function init(source) {
@@ -274,6 +304,7 @@ export const other = new URL('other.wasm', import.meta.url);`,
         name: 'adder',
         version: '1.0.0',
         type: 'module',
+        exports: './index.js',
         license: 'MIT',
       }),
       'src/engine.ts': `export { default, other } from 'adder';`,
@@ -292,6 +323,29 @@ report([add(1, 2), await init().catch(error => String(error.cause))]);`,
     expect(result).toEqual([3, expect.stringContaining('unknown scheme')]);
   });
 
+  it('can be files in npm packages', async () => {
+    const root = await createPackage({
+      'widget.config.ts': config(`resources: { font: '@scope/fonts/a b.ttf' }`),
+      'node_modules/@scope/fonts/a b.ttf': 'font',
+    });
+    await buildWidget({ root });
+    const result = await runInNode(
+      root,
+      `import { widget } from './dist/index.js'; report(new TextDecoder().decode(await widget.resources.font()));`,
+    );
+    expect(result).toBe('font');
+
+    await writeFiles(root, {
+      'widget.config.ts': config(`resources: { a: '@scope/fonts/b.ttf', main: 'src/main.ts', fs: 'fs' }`),
+    });
+    const hint = 'which no installed npm package has. Start the paths of your own files with "./".';
+    expect(await fail(root)).toEqual([
+      `widget: resources.a points to @scope/fonts/b.ttf, ${hint}`,
+      `widget: resources.main points to src/main.ts, ${hint}`,
+      `widget: resources.fs points to fs, ${hint}`,
+    ]);
+  });
+
   it("can't bring styles", async () => {
     const root = await createPackage({
       'widget.config.ts': config(`resources: { extra: './src/extra.ts' }`),
@@ -299,7 +353,7 @@ report([add(1, 2), await init().catch(error => String(error.cause))]);`,
       'src/extra.css': 'a { color: red }',
     });
     expect(await fail(root)).toEqual([
-      "src/extra.ts imports styles, but a resource can't bring any. Import them in src/main.ts.",
+      `src/extra.ts imports styles, but a resource can't bring any. Import them in "entry".`,
     ]);
   });
 });
@@ -515,8 +569,9 @@ Of the script
 
 describe("a build that can't work", () => {
   it.each([
-    ['a syntax error', 'const a = ;', /^src\/main\.ts can't be bundled\. .*Unexpected ";"/s],
-    ['a missing file', `import './nowhere';`, /^src\/main\.ts can't be bundled\. .*"\.\/nowhere"/s],
+    ['a syntax error', '\nconst a = ;', /^src\/main\.ts:2:11: Unexpected ";"\n1 .*\n2 .*const a = ;\n/],
+    ['a missing file', `import './nowhere';`, /^src\/main\.ts: Could not resolve "\.\/nowhere" from /],
+    ['a missing package', `import 'nowhere';`, /^src\/main\.ts: Could not resolve "nowhere"\. Is the package installed\?$/],
     [
       'code from the web',
       `import a from 'https://acme.com/a.js'; console.log(a);`,
@@ -542,7 +597,8 @@ describe("a build that can't work", () => {
     [
       'a config with an error',
       { 'widget.config.ts': `throw new Error('Boom');` },
-      "widget.config.ts can't be loaded. Boom",
+      // Jest has its own stack traces, without the source maps that lead to the right line.
+      expect.stringMatching(/^widget\.config\.ts:\d+:\d+: Boom$/),
     ],
     [
       'an empty config',

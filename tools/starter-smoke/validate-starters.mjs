@@ -9,6 +9,7 @@ import { parseTemplate } from '@angular/compiler';
 import ts from 'typescript';
 import { compileScript, compileTemplate, parse as parseVue } from '@vue/compiler-sfc';
 import { runBrowserSmoke } from './browser-smoke.mjs';
+import { smokeWidgetDevServer } from './widget-dev-smoke.mjs';
 
 // Packs the publishable Upmade packages, adds each starter in fixtures/ to its own temporary app and checks
 // that every starter compiles against the packed packages and runs in a browser. Also creates and builds widgets
@@ -366,12 +367,14 @@ async function smokeWidgetPackages(packed) {
       install(archives(['widget', 'widget-kit']), widgetDirectory, '--no-save');
       for (const script of ['typecheck', 'test', 'build']) run('npm', ['run', script], widgetDirectory, 120_000);
       run('npm', ['run', 'check', '--', '--strict'], widgetDirectory, 120_000);
+      await smokeWidgetDevServer(widgetDirectory, framework);
       const pack = run('npm', ['pack', '--json'], widgetDirectory);
       install([path.join(widgetDirectory, normalizePackResult(JSON.parse(pack)).filename)], appDirectory);
       names.push(name);
     }
     run('node', ['smoke.mjs', ...names], appDirectory, 60_000);
-    console.log(`Smoke-tested packed @upmade/widget-kit: created, checked, tested and built a widget for 4 frameworks, and `
+    console.log(`Smoke-tested packed @upmade/widget-kit: created, checked, tested, built and `
+      + `changed a widget in the dev server for 4 frameworks, and `
       + `loaded ${names.length} widget packages.`);
   } finally {
     await rm(directory, { recursive: true, force: true });
