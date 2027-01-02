@@ -8,9 +8,9 @@ Angular demo pages are standalone Angular components that back demo routes in `a
 
 | Category | Path template |
 |---|---|
-| Example demos | `apps/demos/angular/src/app/examples/<example-name>.component.ts` |
-| Fundamentals demos | `apps/demos/angular/src/app/fundamentals/<topic>/<topic>-<focus>.component.ts` |
-| Other guides | Follow existing folder conventions under `apps/demos/angular/src/app/` |
+| Example demos | `apps/demos/angular/src/app/pages/examples/<example-name>.component.ts` |
+| Fundamentals demos | `apps/demos/angular/src/app/pages/fundamentals/<topic>/<topic>-<focus>.component.ts` |
+| Other guides | Follow existing folder conventions under `apps/demos/angular/src/app/pages/` |
 
 ## Naming Convention
 
@@ -43,9 +43,9 @@ Every new Angular demo component must be registered in `apps/demos/angular/src/a
 
 Apply Angular theme by default:
 
-1. Import `customAngularTheme`.
-2. Set `themes = [customAngularTheme]`.
-3. Bind `[theme]="'angular-theme'"` and `[themes]="themes"`.
+1. Import `angularThemeLight` and `angularThemeDark` from `apps/demos/angular/src/app/const/angular-theme-light.ts` and `angular-theme-dark.ts`.
+2. Set `themes = [angularThemeLight, angularThemeDark]`.
+3. Bind `theme="light"` and `[themes]="themes"`.
 
 Skip framework theme only when the demo intentionally needs a neutral baseline (for example theming-focused pages).
 

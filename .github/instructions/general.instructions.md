@@ -7,11 +7,15 @@ Upmade is a monorepo containing the core library and its framework-specific wrap
 
 - **`libs/core`**: `@upmade/core`, a plain TypeScript package (no Stencil) holding the business logic, canvas entities, providers, managers, helpers, interfaces, themes and locales. `@upmade/engine` and `@upmade/editor` depend on it and keep it external in their builds, so apps get one copy of every class.
 - **`libs/server`**: `@upmade/server`, a dependency-free server package (no browser code, no Node-only APIs) that answers the chat box's requests: `createChatHandler()` plus `anthropic()`, `openai()` and `gemini()` adapters that convert Upmade's chat protocol to each provider's API and stream the answer back. Runs on Node (`handler.node(req, res)`) and on Web-standard runtimes (`handler(request)`).
+- **`libs/widget`**: `@upmade/widget`, a dependency-free package for people who build widgets: `defineWidget()`, the client that runs inside the widget (`./client`) and a board for tests (`./testing`). It has its own copy of the format and the messages in `libs/core/src/interfaces/widget*.interface.ts`. `npm test` there fails when the copies differ.
+- **`libs/widget-kit`**: `@upmade/widget-kit`, the `upmade-widget` command (`init`, `dev`, `check`, `build`).
+- **`libs/widgets/document`**, **`libs/widgets/spreadsheet`**: The official widgets, `@upmade/widget-document` and `@upmade/widget-spreadsheet`.
 - **`libs/engine/core`**: The engine Stencil library with the engine component and its internal child components. It imports all logic from `@upmade/core` and re-exports it.
 - **`libs/engine/angular`**, **`libs/engine/react`**, **`libs/engine/vue`**: Framework-specific wrapper package slots for engine-only consumption.
 - **`libs/editor/core`**: The editor package slot for the higher-level UI shell.
 - **`libs/editor/angular`**, **`libs/editor/react`**, **`libs/editor/vue`**: Framework-specific wrapper libraries for editor consumption.
 - **`apps/demos/*`**: Demo applications for each framework, useful for testing and showcasing features.
+- **`apps/widgets/*`**: Small widgets for demos, docs and tests. Private packages, never published.
 - **`apps/core/*`**: Core harness applications for e2e testing framework integrations.
 - **`apps/website`**: The Docusaurus-based documentation website.
 
@@ -52,6 +56,6 @@ The logic lives in `libs/core/src`; the Stencil components live in `libs/engine/
 ### Theming
 Upmade uses a CSS custom property (CSS variables) based theming system. All themeable properties are defined as `--upmade-*` CSS variables in component stylesheets.
 
-- **Theme Interface Generation**: Run `node scripts/generate-theme-interface.js` to scan all CSS and TSX files for `--upmade-*` variables and automatically generate/update the `UpmadeTheme` interface in `libs/core/src/interfaces/theme.interface.ts`. This groups variables by category (e.g., toolbar, menu, dialog).
+- **Theme Interface Generation**: Run `node scripts/generate-theme-interface.js` to find all `--upmade-*` variables in the sources and add the missing ones to the `UpmadeTheme` interface in `libs/core/src/interfaces/theme.interface.ts`, grouped by category (e.g., toolbar, menu, dialog). It keeps what is there and only reports keys that nothing reads.
 - **Theme Definitions**: Theme presets are defined in `libs/core/src/themes/` (e.g., `light-theme.ts`, `dark-theme.ts`) and implement the `UpmadeTheme` interface.
 - **Adding New Theme Variables**: When adding new CSS variables to components, re-run the generation script and update the theme files accordingly.

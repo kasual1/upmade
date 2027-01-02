@@ -198,8 +198,8 @@ readonly objectConfig: UpmadeObjectConfig = {
 
 | Option | Default | Meaning |
 |---|---|---|
-| `hasTitlebar` | `false` | Whether a top-level object or group gets a titlebar. The bar's content comes from `objectTitlebar` (see the titlebar section of theming-and-context-menus.md); grouped children are never asked |
-| `isRotatable` | `true` | Whether the selection shows the rotation handle and can be rotated by dragging it |
+| `hasTitlebar` | `false`, `true` for widgets | Whether a top-level object or group gets a titlebar. The bar's content comes from `objectTitlebar` (see the titlebar section of theming-and-context-menus.md); grouped children are never asked |
+| `isRotatable` | `true`, `false` for widgets | Whether the selection shows the rotation handle and can be rotated by dragging it |
 | `isResizable` | `true` | Whether the selection shows the resize handles and can be resized by dragging them |
 
 - `isRotatable` / `isResizable` **combine** with the object's own `isRotatable` / `isResizable` flags: a gesture is allowed only when both allow it, so either one can forbid. Use the persisted flag for a rule that belongs to one object and must sync (`await editor.updateObject(obj, { isRotatable: false })`); use `objectConfig` for app-wide rules.
@@ -211,7 +211,7 @@ readonly objectConfig: UpmadeObjectConfig = {
 
 ## Names and titlebars
 
-Every object constructor accepts `name`, the default title of its titlebar. Which objects get a bar is decided by `objectConfig.hasTitlebar` (see above); the bar's content comes from the `[objectTitlebar]` input (see the titlebar section of theming-and-context-menus.md). Without both, nothing is rendered.
+Every object constructor accepts `name`, the default title of its titlebar. Which objects get a bar is decided by `objectConfig.hasTitlebar` (see above); the bar's content comes from the `[objectTitlebar]` input (see the titlebar section of theming-and-context-menus.md). Without both, only widgets have a bar.
 
 ```ts
 const frame = new UpmadeShape({

@@ -1,6 +1,6 @@
 # @upmade/core
 
-The framework-agnostic core of [Upmade](https://upmade.io/): objects, tools, sync and asset providers, themes, locales and helpers.
+The framework-agnostic core of [Upmade](https://upmade.io/): objects, widgets, tools, sync and asset providers, themes, locales and helpers.
 
 You don't install this package yourself. `@upmade/engine` and `@upmade/editor` depend on it, and `@upmade/engine` and the Angular, React and Vue wrappers re-export its API, so keep importing from those packages.
 

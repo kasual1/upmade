@@ -32,6 +32,8 @@ Handlers manage specific categories of user interaction that are independent of 
 | `rotation.handler` | Object rotation |
 | `hover.handler` | Cursor changes on hover |
 | `context-menu.handler` | Right-click menu logic |
+| `line-handle.handler` | Dragging the ends of a line |
+| `widget-input.handler` | Keys, wheel, menu and drags that a widget reports, because browsers don't pass them on from an iframe |
 
 ## Conventions
 

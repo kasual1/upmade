@@ -2,7 +2,7 @@
 
 ## Location
 
-`libs/core/src/**/*.spec.ts` (logic, run with `npm run test -w libs/core`) and `libs/engine/core/src/components/**/*.spec.ts` (components, run with `stencil test --spec`)
+`libs/core/src/**/*.spec.ts` (logic, run with `npm run test -w libs/core`) and `libs/{engine,editor}/core/src/**/*.spec.ts` (components, run with `stencil test --spec`). The packages `libs/server`, `libs/widget`, `libs/widget-kit` and `libs/widgets/*` have their own Jest setups (`npm test -w <folder>`), see [widgets.md](widgets.md)
 
 ## Purpose
 
@@ -46,7 +46,7 @@ Provide reliable, maintainable Jest tests for core library logic while staying r
 - Otherwise prefer assertions on state changes and emitted events.
 
 9. **Keep theming tests aligned with CSS variable changes**
-- When adding/removing/renaming `--upmade-*` variables, regenerate `interfaces/theme.interface.ts` and update `themes/light-theme.ts` and `themes/dark-theme.ts` first.
+- When adding/removing/renaming `--upmade-*` variables, run the theme generator and update `themes/light-theme.ts` and `themes/dark-theme.ts` first.
 - Then adjust related tests that assert flattened variable totals or generated theme keys (for example `helpers/theme.helper.spec.ts`).
 
 ## Refactor-Resilient Test Checklist

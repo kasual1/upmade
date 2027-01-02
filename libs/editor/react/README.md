@@ -88,6 +88,7 @@ Upmade is composed of a small set of core concepts that work together to power y
 - **[Workspaces](https://upmade.io/docs/react/fundamentals/workspaces/)** — Containers that manage an entire canvas collection, view state, and editor configuration.
 - **[Theming](https://upmade.io/docs/react/customization/themes/)** — Built-in light and dark themes with full CSS variable customization to match your brand.
 - **[Collaboration](https://upmade.io/docs/react/advanced/collaboration/)** — Real-time multi-user sync powered by Yjs CRDTs with pluggable transport providers.
+- **[Widgets](https://upmade.io/docs/react/advanced/widgets/)** — Small apps on the board, such as documents and spreadsheets, that come as npm packages and that people and AI agents use together.
 
 Learn more in the [full documentation](https://upmade.io/docs/react/getting-started/basic-usage/).
 

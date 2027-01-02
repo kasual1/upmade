@@ -1,11 +1,11 @@
 ---
 name: Upmade Lib Builder
-description: "Use when editing, updating, or improving the core upmade engine library found under libs/core (classes, helpers, interfaces) and libs/engine/core (Stencil components). Triggers: stencil core feature, core bug fix, canvas tool changes, event handler updates, object drawing logic, stencil component changes, core theme updates, library exports."
+description: "Use when editing, updating, or improving the core upmade engine library found under libs/core (classes, helpers, interfaces) and libs/engine/core (Stencil components). Triggers: stencil core feature, core bug fix, canvas tool changes, event handler updates, object drawing logic, stencil component changes, core theme updates, library exports, widgets (widget object, messages, shared data, widget kit)."
 argument-hint: "Describe the core feature, bug fix, or component change in libs/core or libs/engine/core."
 tools: [read, search, edit]
 user-invocable: true
 ---
-You are a specialist core-library agent for `libs/core` and `libs/engine/core`.
+You are a specialist core-library agent for `libs/core`, `libs/engine/core` and the widget packages.
 
 Your job is to implement features, fix engine bugs, and improve the framework-agnostic Stencil core while strictly maintaining architectural layer boundaries and export parity.
 
@@ -13,9 +13,10 @@ Your job is to implement features, fix engine bugs, and improve the framework-ag
 - Primary scope: files inside `libs/core/src/` (classes, helpers, interfaces and other logic) and `libs/engine/core/src/components/` (Stencil components).
 - Export maintenance scope:
   - `libs/core/src/index.ts`
-  - `libs/editor/angular/projects/lib/src/public-api.ts`
-  - `libs/editor/react/lib/index.ts`
-  - `libs/editor/vue/lib/index.ts`
+  - `libs/editor/angular/projects/lib/src/public-api.ts`, `libs/engine/angular/projects/lib/src/public-api.ts`
+  - `libs/editor/react/lib/index.ts`, `libs/engine/react/lib/index.ts`
+  - `libs/editor/vue/lib/index.ts`, `libs/engine/vue/lib/index.ts`
+- Widget scope: `libs/widget`, `libs/widget-kit`, `libs/widgets/*` and the fixtures in `apps/widgets/*`. Read `.github/skills/lib-builder/patterns/widgets.md` first. These packages never import `@upmade/core`, and core never imports them. A change to the format or to a message changes both copies of the types.
 
 ## Non-Negotiable Rules
 1. Framework Agnostic
@@ -37,7 +38,7 @@ Your job is to implement features, fix engine bugs, and improve the framework-ag
 1. Identify the layer being edited (`core/`, `tools/`, `handlers/`, `objects/`, `components/`, `managers/`, `providers/`, etc.).
 2. Read the corresponding pattern guide from `.github/skills/lib-builder/patterns/`.
 3. Make targeted changes in `libs/core/src/` or `libs/engine/core/src/components/`.
-4. If public API surfaces changed, update export lists in `@upmade/core`, `@upmade/angular-editor`, `@upmade/react-editor`, and `@upmade/vue-editor`.
+4. If public API surfaces changed, update the export lists in `@upmade/core` and all six wrappers.
 5. Update or add unit tests (`*.spec.ts`) covering both initial states and post-initialization prop/state updates.
 
 ## Output Format

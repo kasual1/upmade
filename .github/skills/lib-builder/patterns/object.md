@@ -74,7 +74,13 @@ override deserialize(data: Record<string, unknown>): void {
 
 ## Revival
 
-The `UpmadeReviver` uses `__class__` to reconstruct the correct instance during deserialization (e.g., from Yjs doc or localStorage).
+The `UpmadeReviver` uses `__class__` to reconstruct the correct instance during deserialization (e.g., from Yjs doc or localStorage). A new class has to be added there.
+
+An object with a `__class__` the reviver doesn't know, for example from a later version, becomes an `UpmadeUnknownObject`. It keeps the stored value, saves it unchanged except for its place, size, layer and name, and shows a placeholder. So:
+
+- Boards with a new type of object stay readable in this version and later ones, and nothing is lost when people work on them
+- Code that goes through all objects has to expect unknown ones. They can be moved and deleted, but not copied. JSON exports contain them as they are stored, imports skip them, and both warn
+- A later version that adds a type must accept objects whose place or size was changed by a version that didn't know the type
 
 ## Rendering
 
@@ -92,7 +98,7 @@ Objects receive a DOM element ref via `mount(el)` for direct DOM access when nee
 
 ## Objects With an Iframe
 
-Objects that show a page in an iframe extend `UpmadeFrameObject` (`frame-object.class.ts`, abstract), as `UpmadeIframeObject` does. The base mounts the iframe, loads and reveals the page, switches pointer events with `setIsInteractive()`, and hands the iframe to the instance that replaces the object. Subclasses define:
+Objects that show a page in an iframe extend `UpmadeFrameObject` (`frame-object.class.ts`, abstract), as `UpmadeIframeObject` and `UpmadeWidgetObject` do (for widgets, see [widgets.md](widgets.md)). The base mounts the iframe, loads and reveals the page, switches pointer events with `setIsInteractive()`, and hands the iframe to the instance that replaces the object. Subclasses define:
 
 | Member | Purpose |
 |--------|---------|

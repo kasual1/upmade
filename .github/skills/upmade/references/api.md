@@ -1,6 +1,6 @@
 # Upmade component API
 
-Source version: @upmade/engine and @upmade/editor 0.7.0-preview.8.
+Source version: @upmade/engine and @upmade/editor 0.7.3.
 
 Generated from Stencil docs JSON. For framework bindings, use the matching setup and events references.
 
@@ -42,6 +42,7 @@ Generated from Stencil docs JSON. For framework bindings, use the matching setup
 | viewportBoundaryLeft | number |  | Left boundary of the viewport in world coordinates. Objects beyond this X position cannot be panned to. |
 | viewportBoundaryRight | number |  | Right boundary of the viewport in world coordinates. Objects beyond this X position cannot be panned to. |
 | viewportBoundaryTop | number |  | Top boundary of the viewport in world coordinates. Objects beyond this Y position cannot be panned to. |
+| widgets | readonly UpmadeWidgetRegistration[] |  | The widgets that can be used on the board: packages built with \`@upmade/widget-kit\`, or \`{ widget, network, services }\` to approve the servers and services one asks for. Widgets on the board whose package is missing keep their data and show a placeholder. |
 | workspaces | UpmadeWorkspace[] |  | Authoritative workspace catalog for this engine instance. When provided, provider-only workspaces are hidden but not deleted. |
 
 ### Methods
@@ -51,11 +52,13 @@ Generated from Stencil docs JSON. For framework bindings, use the matching setup
 | addAgent | addAgent(agent: UpmadeAgent) => Promise<UpmadeAgent> | Adds an agent and shows its cursor. Adding the same agent again does nothing. An agent belongs to one editor at a time; an agent of an editor that was removed from the page moves here. |
 | addObject | addObject<T extends UpmadeBaseObject>(object: T) => Promise<T \| null> | Adds a new object to the canvas. The object will be assigned an ID, core reference, and z-index automatically. |
 | addObjects | addObjects<T extends UpmadeBaseObject>(objects: T[]) => Promise<T[]> | Adds multiple objects to the canvas in a single batch operation. All objects are inserted within one Yjs transaction (single undo step), triggering only one rerender cycle. Intended for programmatic streaming scenarios where per-object overhead would cause stutter. |
+| addWidget | addWidget<T extends UpmadeWidgetTypes>(widget: UpmadeWidgetDefinition<T> \| string, options?: UpmadeWidgetCreateOptions<T>) => Promise<UpmadeWidgetObject<T> \| null> | Adds a widget to the canvas. |
 | alignObjects | alignObjects(alignment: UpmadeAlignment) => Promise<void> | Aligns the currently selected objects according to the specified alignment. |
 | backToContent | backToContent() => Promise<boolean> | Pans and zooms the viewport to fit the nearest content, with padding. Useful when the user has panned away from all objects. |
 | beginSceneBootstrap | beginSceneBootstrap() => Promise<void> | Starts a scene bootstrap phase by hiding the scene immediately. |
 | bringForward | bringForward(object?: UpmadeBaseObject<any>) => Promise<void> | Moves an object, or each selected layer, one layer forward in the z-order, past the next layer above it. A group is one layer: all of its children move together. A grouped object moves within its group. |
 | bringToFront | bringToFront(object?: UpmadeBaseObject<any>) => Promise<void> | Moves an object, or the selected layers, to the very front of the z-order, keeping the relative order of the moved layers. A group moves together with all of its children; a grouped object moves to the front of its group. |
+| callWidget | callWidget<T extends UpmadeWidgetTypes, K extends UpmadeWidgetCallableAction<T>>(widget: UpmadeWidgetObject<T> \| string, action: K, input: UpmadeWidgetActionInput<T, K>, options?: { signal?: AbortSignal; }) => Promise<UpmadeWidgetActionOutput<T, K>> | Runs one of a widget's actions. What it changes is one undo step. The widget doesn't have to be visible. |
 | canExportSelectedObjectAs | canExportSelectedObjectAs(format: UpmadeObjectExportFormat) => Promise<boolean> | Checks whether the currently selected object supports a specific export format. Returns false when none or multiple objects are selected. |
 | cancelImportFromFile | cancelImportFromFile() => Promise<void> | Cancels an active file picker opened by importFromFile. |
 | centerAllObjects | centerAllObjects(animate?: boolean) => Promise<boolean> | Pans and zooms the viewport to fit ALL objects on the canvas, including those not currently rendered. Calculates the combined bounding box of all objects and centers the viewport to show them. |
@@ -74,10 +77,11 @@ Generated from Stencil docs JSON. For framework bindings, use the matching setup
 | downloadAsJson | downloadAsJson(filename?: string) => Promise<void> | Exports the current workspace as a JSON file and triggers a browser download. |
 | enable | enable() => Promise<void> | Re-enables user interaction after a call to \`disable()\`. |
 | endSceneBootstrap | endSceneBootstrap() => Promise<void> | Ends a scene bootstrap phase by fading the scene back in. |
-| exportAsJson | exportAsJson() => Promise<string> | Exports the current workspace and all its objects as a JSON string. The exported data includes workspace metadata (id, name, viewport) and all canvas objects. |
+| exportAsJson | exportAsJson() => Promise<string> | Exports the current workspace and all its objects as a JSON string. The exported data includes workspace metadata (id, name, viewport) and all canvas objects. Unknown objects are exported as they are stored. A warning names them, as the export may lack some of their data. |
 | exportSelectedObject | exportSelectedObject(format: UpmadeObjectExportFormat) => Promise<void> | Exports the currently selected object in the requested format and triggers a file download. Only supports single selection. |
 | exportViewportAsPng | exportViewportAsPng() => Promise<void> | Exports the current viewport as a PNG file and triggers a browser download. |
 | exportViewportAsSvg | exportViewportAsSvg() => Promise<void> | Exports the current viewport as an SVG file and triggers a browser download. |
+| exportWidget | exportWidget<T extends UpmadeWidgetTypes>(widget: UpmadeWidgetObject<T> \| string, format: UpmadeWidgetExportFormat<T>) => Promise<File> | Runs one of a widget's exports. Doesn't download the file. |
 | findObjects | findObjects<T extends UpmadeBaseObject>(predicate: (obj: UpmadeBaseObject<Element>) => boolean) => Promise<T[]> | Returns all objects that match the given predicate function. Excludes internal selection-related objects (selection groups and selection boxes). |
 | getActiveWorkspace | getActiveWorkspace() => Promise<UpmadeWorkspace> | Returns the currently active workspace. |
 | getAgent | getAgent(id: string) => Promise<UpmadeAgent \| null> | Returns an added agent by its ID. |
@@ -91,6 +95,7 @@ Generated from Stencil docs JSON. For framework bindings, use the matching setup
 | getObjectById | getObjectById<T extends UpmadeBaseObject>(id: string) => Promise<T \| null> | Retrieves a canvas object by its unique ID. |
 | getObjectsInViewport | getObjectsInViewport() => Promise<UpmadeBaseObject[]> | Returns all objects currently visible within the viewport bounds. |
 | getObjectsTotalCount | getObjectsTotalCount() => Promise<number> | Returns the total number of objects on the canvas. |
+| getRegisteredWidgets | getRegisteredWidgets() => Promise<UpmadeWidgetInfo[]> | The widgets of the \`widgets\` prop that can be used, with their texts in the active locale, e.g. for an own insert menu. |
 | getRemoteAgents | getRemoteAgents() => Promise<UpmadeRemoteAgentPresence[]> | Returns the agents of collaborators, as shared through presence. |
 | getResolvedTerms | getResolvedTerms() => Promise<Partial<Record<UpmadeTermKey, string>>> | Resolves every known term key for the active locale into a flat map. Useful for UI layers that need to localize many strings at once. |
 | getScreenshot | getScreenshot(format?: "png" \| "svg") => Promise<string \| null> | Captures a screenshot of the current viewport as a data URL. |
@@ -104,8 +109,8 @@ Generated from Stencil docs JSON. For framework bindings, use the matching setup
 | hideContextMenu | hideContextMenu() => Promise<void> | Hides the context menu and resets any associated selection state. |
 | highlightObjectElements | highlightObjectElements(objectId: string, highlights: UpmadeObjectElementHighlight[]) => Promise<void> | Highlights elements inside an object's content, replacing its previous highlights. Highlights are local: they are neither saved nor shown to collaborators. |
 | importFromFile | importFromFile() => Promise<void> | Opens a file picker dialog and imports the selected JSON file into the workspace. This method creates a hidden file input, triggers the browser's file chooser, reads the selected JSON file, and imports it using importFromJson. |
-| importFromJson | importFromJson(json: string) => Promise<void> | Imports a workspace from a JSON string into a new workspace. Creates a new workspace with the imported data and automatically switches to it. |
-| loadObjectsFromJson | loadObjectsFromJson(json: string) => Promise<number> | Loads objects from a workspace JSON string into the current workspace. Unlike importFromJson, this does not create a new workspace - it adds objects to the existing one. Useful for initializing a workspace with pre-existing content after the editor is ready. |
+| importFromJson | importFromJson(json: string) => Promise<void> | Imports a workspace from a JSON string into a new workspace. Creates a new workspace with the imported data and automatically switches to it. Objects this version can't read are skipped with a warning. |
+| loadObjectsFromJson | loadObjectsFromJson(json: string) => Promise<number> | Loads objects from a workspace JSON string into the current workspace. Unlike importFromJson, this does not create a new workspace - it adds objects to the existing one. Useful for initializing a workspace with pre-existing content after the editor is ready. Objects this version can't read are skipped with a warning. |
 | loadSettings | loadSettings() => Promise<Partial<UpmadeSettingsConfig> \| null> | Loads the persisted settings object from localStorage. |
 | loadSharedWorkspace | loadSharedWorkspace(token: string) => Promise<void> | Loads a shared workspace by token. If the workspace exists locally, it switches to it. If it doesn't exist, it adds it to the local workspaces list and then switches to it. |
 | openContextMenu | openContextMenu(options: { x: number; y: number; objectId?: string; }) => Promise<void> | Programmatically opens the context menu at a specified world-coordinate position. If \`objectId\` is provided and found, the object context menu is shown for that object. If no \`objectId\` is provided but a selection group already exists, the object context menu is shown. Otherwise, the global context menu is shown. |
@@ -115,7 +120,7 @@ Generated from Stencil docs JSON. For framework bindings, use the matching setup
 | queryObjectElements | queryObjectElements(objectId: string, selector: string, limit?: number) => Promise<UpmadeObjectElementInfo[]> | Describes the elements inside an object's content that match a CSS selector, in document order. The object must be mounted, which an iframe object is until it is removed, also outside the viewport. |
 | redo | redo() => Promise<void> | Redoes the last undone action. |
 | registerLocales | registerLocales(locales: UpmadeLocale[]) => Promise<void> | Registers additional locale definitions (with optional partial term overrides). |
-| registerTool | registerTool(toolName: string, toolClass: any, toolConfig?: UpmadeTextToolConfig \| UpmadeBrushToolConfig \| UpmadeLineToolConfig \| UpmadeShapeToolConfig) => Promise<UpmadeBaseTool \| null> | Registers a new drawing tool with the engine. |
+| registerTool | registerTool(toolName: string, toolClass: any, toolConfig?: UpmadeToolConfig) => Promise<UpmadeBaseTool \| null> | Registers a new drawing tool with the engine. |
 | reinitSync | reinitSync() => Promise<void> | Reinitializes sync by performing a full teardown and re-initialization. Destroys the current Yjs documents and providers, then rebuilds everything from the current syncConfig. Data reloads from IndexedDB nearly instantly. Call this after updating the syncConfig prop (e.g. after authentication state changes). |
 | removeAgent | removeAgent(agent: UpmadeAgent \| string, options?: { immediate?: boolean; }) => Promise<boolean> | Removes an agent: its running action is rolled back, its queued actions resolve with \`'agent-removed'\`, and its cursor and history are dropped. The agent can be added again. With an \`agentHome\` (in the editor: the chat box), the cursor first flies back behind it; the promise resolves once the agent is gone. \`immediate: true\` removes it at once. |
 | removeObject | removeObject<T extends UpmadeBaseObject>(object: T) => Promise<T \| null> | Removes an object from the canvas. |
@@ -137,6 +142,7 @@ Generated from Stencil docs JSON. For framework bindings, use the matching setup
 | undo | undo() => Promise<void> | Undoes the last action. |
 | ungroup | ungroup(groups: UpmadeGroup[]) => Promise<UpmadeBaseObject<any>[]> | Ungroups the given groups. Their children become individual objects again and keep their stacking order; the children of a nested group stay in its parent group. All groups are dissolved in a single undoable step. Groups are resolved by id, so stale references work. Entries that are not an \`UpmadeGroup\` or not in the active workspace are skipped with a console warning. Dissolved groups in the selection are replaced by their children. To ungroup the current selection, pass the \`UpmadeGroup\` objects from \`await getSelectedObjects()\`. |
 | updateObject | updateObject<T extends UpmadeBaseObject>(object: T, updatedProperties: Partial<T>) => Promise<T \| null> | Updates properties of an existing canvas object. |
+| updateWidget | updateWidget<T extends UpmadeWidgetTypes>(widget: UpmadeWidgetObject<T> \| string, patch: UpmadeWidgetPatch<T["data"]>) => Promise<void> | Changes the data of a widget, as one undo step. |
 | updateWorkspace | updateWorkspace(workspace: UpmadeWorkspace) => Promise<void> | Applies a workspace as declared and emits a \`workspacesChange\` event. Metadata and viewport are always applied. When \`workspace.objects\` is set it is treated as the complete desired object set (\`undefined\` leaves objects untouched, \`[]\` removes them all); updating objects of a non-active workspace requires a configured sync provider. |
 | worldToScreen | worldToScreen(x: number, y: number) => Promise<{ x: number; y: number; }> | Converts world coordinates to screen-relative pixel coordinates. |
 | zoomIn | zoomIn(factor: number, duration: number) => Promise<void> | Zooms in by a fixed step, centered on the current viewport center, with a smooth animation. |
@@ -185,14 +191,14 @@ Generated from Stencil docs JSON. For framework bindings, use the matching setup
 | assetStorageConfig | UpmadeAssetStorageConfig |  |  |
 | chatBoxAgentId | string |  | The agent the chat box's prompts start addressed to, selected above the chat box. Either the \`id\` of an item of \`chatBoxAgentItems\` (e.g. \`'pink'\`): a new agent of that item joins the board as when it is picked with "Add agent", or the one there already is selected. Or the ID of a local agent on the board, e.g. one of \`agents\`: it is selected. An ID that matches neither yet waits until it does, e.g. until an agent of \`agents\` is on the board. Applied once the editor is ready and the chat box shows, and whenever this prop changes; the user can pick another agent or let go of it. |
 | chatBoxAgentItems | UpmadeChatBoxAgentItem[] |  | The agents the chat box offers to add, with "Add agent" above it (see \`isChatBoxAddAgentVisible\`). Each pick adds a new agent of the item to the board, named after its \`label\` (a term key or plain text), in its \`color\` and with its \`shape\` as its face. Its ID is \`upmade-chat-box-agent-<id>\`, with \`-2\`, \`-3\` and so on while that is taken. Defaults to pink, green and yellow (\`UPMADE_DEFAULT_CHAT_BOX_AGENT_ITEMS\`). \`[]\` offers none; agents on the board can still be addressed. Of items with the same \`id\`, only the first is used. Set a new array to change it: changes inside the array are not seen. Agents on the board keep their name, colour and face. |
-| chatBoxMenuItems | IUpmadeMenuItem<any>[] |  | Items of the chat box's "+" menu, left of the input. An item with \`children\` drills down: the menu stays open and slides in its children (any depth) with a back button. Defaults to "Objects", "File" and "Mention" (\`UPMADE_DEFAULT_CHAT_BOX_MENU_ITEMS\`): "Objects" (\`UPMADE_CHAT_BOX_MENU_SELECTION_ITEM\`) turns chips for the selected objects on or off (\`isSelectionReferenced\`) and shows a check mark while they are on. "File" (\`UPMADE_CHAT_BOX_MENU_FILE_ITEM\`) does nothing of its own: handle it in \`chatBoxMenuItemSelect\`. "Mention" (\`UPMADE_CHAT_BOX_MENU_MENTION_ITEM\`) types \`@\` into the chat box, which opens its \`@\` menu; it shows only while \`@\` mentions are on (\`chatContext.agentMentions\`). Agents are not in this menu: they are added with "Add agent" above the chat box. An item's \`action\` runs with its parent when it is picked. \`[]\` hides the "+". |
+| chatBoxMenuItems | IUpmadeMenuItem<any>[] |  | Items of the chat box's "+" menu, left of the input. An item with \`children\` drills down: the menu stays open and slides in its children (any depth) with a back button. Defaults to "Objects", "File", "Mention" and "Widgets" (\`UPMADE_DEFAULT_CHAT_BOX_MENU_ITEMS\`): "Objects" (\`UPMADE_CHAT_BOX_MENU_SELECTION_ITEM\`) turns chips for the selected objects on or off (\`isSelectionReferenced\`) and shows a check mark while they are on. "File" (\`UPMADE_CHAT_BOX_MENU_FILE_ITEM\`) does nothing of its own: handle it in \`chatBoxMenuItemSelect\`. "Mention" (\`UPMADE_CHAT_BOX_MENU_MENTION_ITEM\`) types \`@\` into the chat box, which opens its \`@\` menu; it shows only while \`@\` mentions are on (\`chatContext.agentMentions\`). "Widgets" (\`UPMADE_CHAT_BOX_MENU_WIDGETS_ITEM\`) adds a widget to the middle of the board; it is the widget itself if only one can be inserted, and hidden without any. Agents are not in this menu: they are added with "Add agent" above the chat box. An item's \`action\` runs with its parent when it is picked. \`[]\` hides the "+". |
 | chatBoxMode | "collapsed" \| "expanded" |  | Initial chat box mode. A collapsed chat box expands automatically when its text overflows one row. |
 | chatBoxValue | string |  | Text to put in the chat box, e.g. a suggested prompt. It is put there when the chat box appears and whenever this prop changes; the user can edit it, and sending a prompt clears it as usual. |
 | chatContext | UpmadeChatContextConfig |  | Configures the references of the next prompt and the chips that show them above the chat box. With \`isSelectionReferenced\` on, elements picked inside a selected object replace its reference with one per element. The agent the prompts are addressed to shows above the chat box, not among these chips. |
 | chatSession | UpmadeChatSession |  | A chat session the chat box sends its prompts to, with the chat box chips as what they refer to. A prompt to the addressed agent goes to \`forAgent(agent)\` instead. While the prompt of the addressed agent runs, or without one the session's own, the chat box shows its progress and its stop button stops it; other agents keep working. Call \`preventDefault()\` on \`chatSubmit\` to send a prompt yourself. |
 | cursorTarget | HTMLElement |  | The element to use as the target for the cursor. Defaults to the editor container if not set. |
 | customFonts | { [x: string]: UpmadeFontRegistration; } |  | Registers fonts for runtime usage (for example custom object rendering). Text-tool config tooltip options are controlled via toolbarItems[].config.availableFonts. |
-| customSvgIcons | Partial<Record<"info" \| "type" \| "image" \| "download" \| "command" \| "cursor" \| "square" \| "x" \| "copy" \| "check" \| "arrowUp" \| "pen" \| "arrow" \| "arrowUpFromDot" \| "arrowDownFromDot" \| "highlighter" \| "eraser" \| "shapes" \| "shapeRectangle" \| "shapeEllipse" \| "shapeTriangle" \| "imageOff" \| "bot" \| "atSign" \| "chevronDown" \| "chevronUp" \| "chevronLeft" \| "chevronRight" \| "chevronsLeft" \| "paste" \| "cut" \| "delete" \| "bringToFront" \| "sendToBack" \| "selectAll" \| "file" \| "upload" \| "undo" \| "redo" \| "plus" \| "play" \| "minus" \| "ellipsisVertical" \| "group" \| "ungroup" \| "moveVertical" \| "hand" \| "handGrab" \| "mousePointer" \| "pointer" \| "settings" \| "share" \| "palette" \| "ordering" \| "layoutTemplate" \| "align" \| "alignStartHorizontal" \| "alignCenterHorizontal" \| "alignEndHorizontal" \| "alignStartVertical" \| "alignCenterVertical" \| "alignEndVertical" \| "viewport" \| "logOut" \| "usersRound" \| "google" \| "facebook" \| "github" \| "braces" \| "heart", string>> & Record<string, string> |  |  |
+| customSvgIcons | Partial<Record<"info" \| "type" \| "image" \| "download" \| "command" \| "cursor" \| "square" \| "x" \| "copy" \| "check" \| "arrowUp" \| "pen" \| "arrow" \| "arrowUpFromDot" \| "arrowDownFromDot" \| "highlighter" \| "eraser" \| "shapes" \| "shapeRectangle" \| "shapeEllipse" \| "shapeTriangle" \| "imageOff" \| "bot" \| "atSign" \| "chevronDown" \| "chevronUp" \| "chevronLeft" \| "chevronRight" \| "chevronsLeft" \| "paste" \| "cut" \| "delete" \| "bringToFront" \| "sendToBack" \| "selectAll" \| "file" \| "upload" \| "undo" \| "redo" \| "refresh" \| "plus" \| "play" \| "minus" \| "ellipsisVertical" \| "group" \| "ungroup" \| "moveVertical" \| "hand" \| "handGrab" \| "mousePointer" \| "pointer" \| "settings" \| "share" \| "palette" \| "ordering" \| "layoutTemplate" \| "align" \| "alignStartHorizontal" \| "alignCenterHorizontal" \| "alignEndHorizontal" \| "alignStartVertical" \| "alignCenterVertical" \| "alignEndVertical" \| "viewport" \| "logOut" \| "usersRound" \| "google" \| "facebook" \| "github" \| "braces" \| "heart", string>> & Record<string, string> |  |  |
 | debugInfo | UpmadeDebugInfo |  |  |
 | editorId | string |  | Optional unique identifier for namespacing storage keys across multiple editor instances. |
 | fallbackLocale | "de" \| "en" \| "fr" \| string & {} |  | The locale used to resolve terms missing from the active locale. |
@@ -222,7 +228,7 @@ Generated from Stencil docs JSON. For framework bindings, use the matching setup
 | syncConfig | UpmadeSyncConfig |  |  |
 | theme | "dark" \| "light" \| string & {} |  |  |
 | themes | UpmadeTheme[] |  |  |
-| toolbarItems | UpmadeToolbarItem[] |  |  |
+| toolbarItems | UpmadeToolbarItem[] |  | The tools of the toolbar. \`createWidgetToolbarItem()\`, part of the default, offers the registered widgets and is hidden without any. Add it to an own list, or \`createWidgetToolbarItem(widget)\` for a single one. |
 | user | IUpmadeUser |  |  |
 | userCursorActions | UpmadeCursorLabelAction[] |  | Buttons after the name or status on collaborators' cursor labels, e.g. to follow a user. None by default. Clicks call the action's \`onClick\` and emit \`cursorLabelAction\`. |
 | userStatus | string |  | What the current user is doing, e.g. \`'typing…'\` or a message they typed. Collaborators see it in place of the user's name on the cursor label, like an agent's status; unset or \`''\` shows the name. |
@@ -230,6 +236,7 @@ Generated from Stencil docs JSON. For framework bindings, use the matching setup
 | viewportBoundaryLeft | number |  |  |
 | viewportBoundaryRight | number |  |  |
 | viewportBoundaryTop | number |  |  |
+| widgets | readonly UpmadeWidgetRegistration[] |  | The widgets that can be used on the board: packages built with \`@upmade/widget-kit\`, or \`{ widget, network, services }\` to approve the servers and services one asks for. Widgets on the board whose package is missing keep their data and show a placeholder. |
 | workspaces | UpmadeWorkspace[] |  | Authoritative workspace catalog for this editor instance. When provided, provider-only workspaces are hidden but not deleted. |
 
 ### Methods
@@ -240,11 +247,13 @@ Generated from Stencil docs JSON. For framework bindings, use the matching setup
 | addChatReferences | addChatReferences(items: (string \| UpmadeBaseObject \| UpmadeChatBoxChip)[]) => Promise<void> | Adds references to the next prompt, each shown as a chip above the chat box. Pass an object or its ID for a reference built like those of the selection, or a chip of your own. Added references stay until the user closes their chips or they are removed with \`removeChatReferences()\` or replaced with \`setChatReferences()\`. Objects that don't exist or can't be referenced are skipped. |
 | addObject | addObject<T extends UpmadeBaseObject>(object: T) => Promise<T \| null> |  |
 | addObjects | addObjects<T extends UpmadeBaseObject>(objects: T[]) => Promise<T[]> |  |
+| addWidget | addWidget<T extends UpmadeWidgetTypes>(widget: UpmadeWidgetDefinition<T> \| string, options?: UpmadeWidgetCreateOptions<T>) => Promise<UpmadeWidgetObject<T> \| null> | Adds a widget to the canvas. |
 | alignObjects | alignObjects(alignment: UpmadeAlignment) => Promise<void> |  |
 | backToContent | backToContent() => Promise<boolean> |  |
 | beginSceneBootstrap | beginSceneBootstrap() => Promise<void> |  |
 | bringForward | bringForward(object?: UpmadeBaseObject<any>) => Promise<void> |  |
 | bringToFront | bringToFront(object?: UpmadeBaseObject<any>) => Promise<void> |  |
+| callWidget | callWidget<T extends UpmadeWidgetTypes, K extends UpmadeWidgetCallableAction<T>>(widget: UpmadeWidgetObject<T> \| string, action: K, input: UpmadeWidgetActionInput<T, K>, options?: { signal?: AbortSignal; }) => Promise<UpmadeWidgetActionOutput<T, K>> | Runs one of a widget's actions. What it changes is one undo step. The widget doesn't have to be visible. |
 | canExportSelectedObjectAs | canExportSelectedObjectAs(format: UpmadeObjectExportFormat) => Promise<boolean> |  |
 | centerAllObjects | centerAllObjects(animate?: boolean) => Promise<boolean> |  |
 | centerObjectInViewport | centerObjectInViewport(object: UpmadeBaseObject) => Promise<UpmadeBaseObject<HTMLElement \| SVGElement>> |  |
@@ -273,6 +282,7 @@ Generated from Stencil docs JSON. For framework bindings, use the matching setup
 | exportSelectedObject | exportSelectedObject(format: UpmadeObjectExportFormat) => Promise<void> |  |
 | exportViewportAsPng | exportViewportAsPng() => Promise<void> |  |
 | exportViewportAsSvg | exportViewportAsSvg() => Promise<void> |  |
+| exportWidget | exportWidget<T extends UpmadeWidgetTypes>(widget: UpmadeWidgetObject<T> \| string, format: UpmadeWidgetExportFormat<T>) => Promise<File> | Runs one of a widget's exports. Doesn't download the file. |
 | findObjects | findObjects<T extends UpmadeBaseObject>(predicate: (obj: UpmadeBaseObject<Element>) => boolean) => Promise<T[]> |  |
 | getActiveWorkspace | getActiveWorkspace() => Promise<UpmadeWorkspace> |  |
 | getAgent | getAgent(id: string) => Promise<UpmadeAgent \| null> | Returns an added agent by its ID. |
@@ -314,7 +324,7 @@ Generated from Stencil docs JSON. For framework bindings, use the matching setup
 | redo | redo() => Promise<void> |  |
 | registerFonts | registerFonts(fonts: UpmadeFontMap) => Promise<void> | Registers custom fonts for the editor runtime. |
 | registerLocales | registerLocales(locales: UpmadeLocale[]) => Promise<void> | Registers additional locale definitions (with optional partial term overrides). |
-| registerTool | registerTool(toolName: string, toolClass: any, toolConfig?: UpmadeTextToolConfig \| UpmadeBrushToolConfig \| UpmadeLineToolConfig \| UpmadeShapeToolConfig) => Promise<UpmadeBaseTool \| null> |  |
+| registerTool | registerTool(toolName: string, toolClass: any, toolConfig?: UpmadeTextToolConfig \| UpmadeBrushToolConfig \| UpmadeLineToolConfig \| UpmadeShapeToolConfig \| UpmadeWidgetToolConfig) => Promise<UpmadeBaseTool \| null> |  |
 | reinitSync | reinitSync() => Promise<void> |  |
 | removeAgent | removeAgent(agent: UpmadeAgent \| string, options?: { immediate?: boolean; }) => Promise<boolean> | Removes an agent: its running action is rolled back, its queued actions resolve with \`'agent-removed'\`, and its cursor and history are dropped. The agent can be added again. While the chat box shows, the cursor first flies back behind it; the promise resolves once the agent is gone. \`immediate: true\` removes it at once. |
 | removeChatReferences | removeChatReferences(ids: string[]) => Promise<void> | Removes references by ID, as if the user closed their chips: a reference of the selection stays hidden until its object is selected again, and the reference of a picked element forgets that element. |
@@ -338,6 +348,7 @@ Generated from Stencil docs JSON. For framework bindings, use the matching setup
 | undo | undo() => Promise<void> |  |
 | ungroup | ungroup(groups: UpmadeGroup[]) => Promise<UpmadeBaseObject<any>[]> |  |
 | updateObject | updateObject<T extends UpmadeBaseObject>(object: T, updatedProperties: Partial<T>) => Promise<T \| null> |  |
+| updateWidget | updateWidget<T extends UpmadeWidgetTypes>(widget: UpmadeWidgetObject<T> \| string, patch: UpmadeWidgetPatch<T["data"]>) => Promise<void> | Changes the data of a widget, as one undo step. |
 | updateWorkspace | updateWorkspace(workspace: UpmadeWorkspace) => Promise<void> |  |
 | worldToScreen | worldToScreen(x: number, y: number) => Promise<{ x: number; y: number; }> |  |
 | zoomIn | zoomIn(factor?: number, duration?: number) => Promise<void> |  |

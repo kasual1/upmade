@@ -31,6 +31,12 @@ export class MyHelper {
 | `KeyboardHelper` | Key detection, modifier keys |
 | `HtmlHelper` | DOM utilities |
 | `EventHelper` | Event creation and dispatch utilities |
+| `JsonHelper`, `JsonSchemaHelper` | JSON values, merge patches, JSON Pointers, checks against a JSON Schema |
+| `LocalizationHelper` | Placeholders in terms, texts in several languages |
+| `UpmadeAssetHelper`, `UpmadeDownloadHelper` | References to stored files, file names and downloads |
+| `UpmadeWidgetDocumentHelper`, `UpmadeWidgetInfoHelper`, `UpmadeWidgetCardHelper` | The page of a widget, what menus show of it, its picture in exports |
+
+The folder has more of them. Look there before you write a new one.
 
 ## Conventions
 

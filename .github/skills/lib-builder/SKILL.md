@@ -1,6 +1,6 @@
 ---
 name: lib-builder
-description: "Add features, fix bugs, or edit existing code in the Upmade engine core library. Covers tools, handlers, objects, components, themes, helpers, providers, and managers. Use when working inside libs/core/src/ or libs/engine/core/src/."
+description: "Add features, fix bugs, or edit existing code in the Upmade engine core library. Covers tools, handlers, objects, widgets, components, themes, helpers, providers, and managers. Use when working inside libs/core/src/, libs/engine/core/src/, libs/editor/core/src/, libs/widget/, libs/widget-kit/ or libs/widgets/."
 argument-hint: "Describe the feature, bug fix, or change to make in the stencil core"
 ---
 
@@ -13,21 +13,22 @@ argument-hint: "Describe the feature, bug fix, or change to make in the stencil 
 - Adding or modifying CSS variables / theming
 - Integrating a new sync or asset provider
 - Extending or wiring the localization system (`UpmadeLocalizationManager`, `engine.t()`, resolved UI term props)
+- Changing how widgets work, on the board or in the packages for widget authors
 
 ## Architecture Overview
 
-Logic lives in `libs/core/src/` (`@upmade/core`, plain TypeScript, no Stencil). The chat server package `libs/server` (`@upmade/server`) is separate: it runs on servers, mirrors the chat protocol types of `libs/core/src/interfaces/chat-session.interface.ts` (kept in sync by `libs/server/compat/protocol.compat.ts`) and must not import `@upmade/core`. Stencil components live in `libs/engine/core/src/components/` and import logic from `'@upmade/core'`, never by relative path. Locations below are relative to `libs/core/src/`, except components.
+Logic lives in `libs/core/src/` (`@upmade/core`, plain TypeScript, no Stencil). The chat server package `libs/server` (`@upmade/server`) is separate: it runs on servers, mirrors the chat protocol types of `libs/core/src/interfaces/chat-session.interface.ts` (kept in sync by `libs/server/compat/protocol.compat.ts`) and must not import `@upmade/core`. The widget packages (`libs/widget`, `libs/widget-kit`, `libs/widgets/*`) are separate in the same way, see [widgets.md](patterns/widgets.md). Stencil components live in `libs/engine/core/src/components/` and import logic from `'@upmade/core'`, never by relative path. Locations below are relative to `libs/core/src/`, except components.
 
 | Layer | Location | Responsibility |
 |-------|----------|----------------|
 | Core | `classes/core/` | Orchestration, state (`UpmadeStore`), viewport, workspace management |
 | Tools | `classes/tools/` | User interaction instruments (brush, eraser, shape, etc.) |
 | Handlers | `classes/handlers/` | Event handling (keyboard, hover, context-menu, resize, move) |
-| Objects | `classes/objects/` | Drawable canvas entities (path, shape, text, image, group) |
+| Objects | `classes/objects/` | Drawable canvas entities (path, shape, text, image, group, iframe, widget) |
 | Managers | `classes/managers/` | Cross-cutting concerns (theme, cursor, anchor) |
 | Providers | `classes/providers/` | External integrations (sync backends, asset storage) |
-| Registries | `classes/registries/` | Lookup tables (tool registry, icon registry) |
-| Structures | `classes/structures/` | Algorithms & data (quadtree, object map, app state map) |
+| Registries | `classes/registries/` | Lookup tables (tool registry, icon registry, widget registry) |
+| Structures | `classes/structures/` | Algorithms & data (quadtree, object map, app state map, widget data) |
 | Components | `components/` | Stencil Web Components (editor, engine, UI controls) |
 | Helpers | `helpers/` | Pure static utilities (geometry, color, theme, alignment) |
 | Themes | `themes/` | Built-in theme presets (light, dark) |
@@ -82,6 +83,7 @@ Select the relevant pattern based on what you're working on:
 | [object-config.md](patterns/object-config.md) | Maintaining the `objectConfig` prop (`hasTitlebar`, `isRotatable`, `isResizable`): resolution rules, enforcement in handles and handlers, adding new options |
 | [object-titlebar.md](patterns/object-titlebar.md) | Maintaining object titlebars: config, owner resolution, world-space render layer, pointer integration, and `titlebar` theme tokens |
 | [iframe-element-bridge.md](patterns/iframe-element-bridge.md) | Maintaining element hover/click/pick events, picking, highlights, queries and agent cursor element targets (`agent.moveTo({ objectId, selector })`) of `UpmadeIframeObject`: page script, host bridge, message protocol, untrusted-message validation, and extending `UpmadeElementAwareObject` to other objects |
+| [widgets.md](patterns/widgets.md) | Maintaining widgets (`widgets` prop, `UpmadeWidgetObject`, `@upmade/widget`, `@upmade/widget-kit`): parts, messages, stored data, undo, rules that must not break, adding a message, an action option, a theme token or a text |
 | [unit-tests.md](patterns/unit-tests.md) | Adding/updating Jest specs, fixing flaky tests, or adapting tests after refactors |
 | [reactivity-and-wrappers.md](patterns/reactivity-and-wrappers.md) | Debugging or preventing prop timing bugs between Stencil core and Angular/React/Vue wrappers |
 
@@ -123,10 +125,10 @@ export {
 1. **No framework code** — `@upmade/engine` is framework-agnostic; never import Angular/React/Vue
 2. **Serialization** — objects that persist must implement `serialize()` / `deserialize()` and set `__class__`
 3. **State changes** — go through `UpmadeStore`; never mutate state directly
-4. **CSS variables** — prefix all with `--upmade-`; run `node scripts/generate-theme-interface.js` after adding new ones
+4. **CSS variables** — prefix all with `--upmade-`; run `node scripts/generate-theme-interface.js` after adding new ones. It adds them to the theme interface and keeps what is there
 5. **Strict typing** — avoid `any`; use `unknown` at boundaries
 6. **Test coverage** — add/update `*.spec.ts` for logic changes
-7. **Theme contract + tests move together** — when CSS variables are added/removed/renamed, regenerate `interfaces/theme.interface.ts`, update `themes/light-theme.ts` and `themes/dark-theme.ts` with matching keys, and adjust related unit tests (for example theme variable-count assertions)
+7. **Theme contract + tests move together** — when CSS variables are added/removed/renamed, run the generator for `interfaces/theme.interface.ts` (it only adds keys, so rename and remove them by hand), update `themes/light-theme.ts` and `themes/dark-theme.ts` with matching keys, and adjust related unit tests (for example theme variable-count assertions)
 8. **No one-time prop snapshots for runtime collaborators** — if a component creates long-lived helpers/handlers/managers from `@Prop()` values, keep those collaborators synchronized with `@Watch()` handlers
 9. **Design for late-bound wrapper inputs** — Angular/React/Vue wrappers may apply prop updates after `componentDidLoad`; component behavior must still reflect latest props
 10. **Test post-initialization updates** — add at least one unit test that updates props after initialization and asserts the runtime collaborator receives new values

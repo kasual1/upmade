@@ -133,6 +133,8 @@ readonly toolbarItems: UpmadeToolbarItem[] = [
 
 Rules:
 - Each entry: unique `name`, `type: 'tool' | 'config'`, the tool **class** (not instance), an `icon` name, optional `config`.
+- `label` is the accessible name and the tooltip, a term key or plain text. `iconSrc` is an image URL in place of `icon`.
+- Registered widgets show up in the default toolbar only. Add `createWidgetToolbarItem()` to a list of your own, see [Widgets](../widgets.md#register).
 - `isDefault: true` marks the tool active on startup (use exactly one).
 - The same tool class can appear multiple times under different names/configs.
 - `subOptions` adds a per-control option picker, e.g. the shape tool's shape switcher: `{ id, icon, label, value: ShapeType.Ellipse, toolProperty: 'shapeType' }`.

@@ -37,8 +37,8 @@ Use this pattern whenever demo pages are created, moved, or ported across Angula
 
 3. Router locations:
 - Angular: `apps/demos/angular/src/app/app.routes.ts`
-- React: `apps/demos/react/src/App.tsx`
-- Vue: `apps/demos/vue/src/router.ts`
+- React: `apps/demos/react/src/demo-routes.ts`
+- Vue: `apps/demos/vue/src/demo-routes.ts`
 
 ## Docs Integration Checks
 

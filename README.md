@@ -37,6 +37,17 @@ It gives you a framework-neutral whiteboard foundation for creating interactive,
 - [React](https://upmade.io/docs/react/getting-started/quick-start/)
 - [Vue](https://upmade.io/docs/vue/getting-started/quick-start/)
 
+## Widgets
+
+Widgets are small apps on the board that come as npm packages. People use them together, and so do AI agents.
+
+- [`@upmade/widget-document`](./libs/widgets/document/README.md): designed pages and label sheets, with PDF export
+- [`@upmade/widget-spreadsheet`](./libs/widgets/spreadsheet/README.md): cells with formulas, with export as CSV and for Excel
+- [`@upmade/widget-kit`](./libs/widget-kit/README.md): creates, shows, checks and builds a widget of your own
+- [`@upmade/widget`](./libs/widget/README.md): the format of widgets, and the guide for authors
+
+Read how to use them in [Angular](https://upmade.io/docs/angular/advanced/widgets/), [React](https://upmade.io/docs/react/advanced/widgets/) and [Vue](https://upmade.io/docs/vue/advanced/widgets/).
+
 ## Support us
 
 Upmade is an MIT-licensed open source project. If you like the idea of a framework-agnostic infinite canvas library and want to support our work, please consider becoming a [sponsor](https://github.com/sponsors/kasual1).

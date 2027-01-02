@@ -18,11 +18,13 @@ Primary touchpoints:
 
 ## Maintainer Mental Model
 
-The titlebar configuration is declared once (left / center / right element arrays) and applies to every object; it only describes content and appearance. Which objects get a bar is `objectConfig.hasTitlebar` (a boolean or `(object) => boolean`, default `false`), resolved by `UpmadeObjectConfigManager.hasTitlebar`. There is no per-object persisted flag, so apps that toggle bars per object keep their own state, read it inside `hasTitlebar` and pass a new `objectConfig` object. The persisted, synced `name` is the default title.
+The titlebar configuration is declared once (left / center / right element arrays) and applies to every object; it only describes content and appearance. Which objects get a bar is `objectConfig.hasTitlebar` (a boolean or `(object) => boolean`, default `true` for widgets and `false` for everything else), resolved by `UpmadeObjectConfigManager.hasTitlebar`. There is no per-object persisted flag, so apps that toggle bars per object keep their own state, read it inside `hasTitlebar` and pass a new `objectConfig` object. The persisted, synced `name` is the default title.
+
+Widgets have a bar without any configuration: `getConfig(object)` returns `UPMADE_DEFAULT_OBJECT_TITLEBAR` for an `UpmadeWidgetObject` when `objectTitlebar` is unset, and `isEnabled` is true as soon as the board has a widget. Anything that depends on the configuration of a bar goes through `getConfig(owner)`, never `this.config` alone.
 
 Flow on every engine render:
 1. `getMetrics(computedStyle)` reads `--upmade-titlebar-height` and `--upmade-titlebar-offset` (px only)
-2. `store.getObjectsInViewport(getCullingPadding(metrics))` widens the render query by the bar band, only while `objectTitlebar` is set (padding `0` otherwise, so the default query is unchanged)
+2. `store.getObjectsInViewport(getCullingPadding(metrics))` widens the render query by the bar band, only while `isEnabled` (`objectTitlebar` is set, or there are widgets; padding `0` otherwise, so the default query is unchanged)
 3. `resolveTitlebars(visibleObjects)` picks owners, computes anchors and evaluates every element into an `UpmadeResolvedTitlebar`; also ends a title edit or closes a menu that is no longer valid
 4. `<ObjectTitlebarLayer>` renders the bars inside `#origin`; buttons and menu buttons call back into `invokeElement` through the layer's `elementClick` prop
 
@@ -37,25 +39,27 @@ Flow on every engine render:
 ## Owner and Active Resolution
 
 - Owners are candidates that are not `markedForRemoval`, not an `UpmadeSelectionGroup` / `UpmadeSelectionBox`, not listed in any candidate group's `childIds` (top-level only), and for which `core.objectConfigManager.hasTitlebar(candidate)` is `true`. That check is the last condition of the filter, so the app's function is never called for removed objects, grouped children or selection objects
-- Failure handling lives in the object config manager: a throw, a thenable or a non-boolean result resolves to `false` (the `hasTitlebar` default), and throws/thenables warn once per option with a `[UpmadeObjectConfig]` prefix. The titlebar manager has no try/catch of its own for this
-- When `objectConfigManager.isConfigured('hasTitlebar')` is `false`, `getOwners` returns `[]` before scanning candidates and, only while `objectTitlebar` is set (`isEnabled`), logs a one-time `console.info` hint guarded by `_hasReportedMissingHasTitlebar`. `resetWarnings()` re-arms both `_warnedElements` and `_hasReportedMissingHasTitlebar`
+- Failure handling lives in the object config manager: a throw, a thenable or a non-boolean result resolves to the default of `hasTitlebar` for this object, and throws/thenables warn once per option with a `[UpmadeObjectConfig]` prefix. The titlebar manager has no try/catch of its own for this
+- When `objectConfigManager.isConfigured('hasTitlebar')` is `false`, only widgets can be owners: `getOwners` returns `[]` if no candidate is one. Only while `objectTitlebar` is set, it also logs a one-time `console.info` hint guarded by `_hasReportedMissingHasTitlebar`. `resetWarnings()` re-arms both `_warnedElements` and `_hasReportedMissingHasTitlebar`
 - `hasTitlebar` is asked about the candidate only, never about a group's children (unlike `isRotatable` / `isResizable`, which require all descendants)
 - A group's bounds contain its children, so a visible child's group is always a candidate; children never render their own bar, and the group gets one only if `hasTitlebar` returns `true` for it (no special group rules)
 - Active = the owner itself, or anything nested inside it, is in `store.selectionGroup.objectIds` (walk child → parent through `childIds`, guarded against cycles)
-- Title resolution order: title element `text` > `config.title(object)` > `object.name` > localized `objectType.*` term (`objectType.object` fallback). Add a term in every locale file when a new object class needs its own label
+- Title resolution order: title element `text` > `config.title(object)` > `object.name` > the title of a widget > localized `objectType.*` term (`objectType.object` fallback). Add a term in every locale file when a new object class needs its own label
 
 ## Element Evaluation
 
 - `UpmadeTitlebarValue<T>` is `T | (context) => T`, evaluated synchronously on every render
 - `evaluate()` wraps callbacks in try/catch, rejects thenables, and returns the fallback (`false` for booleans); failures go through `warnOnce(elementId)` so a broken callback does not flood the console. `resetWarnings()` runs on config change
 - Button and menu `label` / `tooltip` and menu item `label` go through `localizationManager.translate`, which returns unknown keys verbatim, so plain strings work
-- `invokeElement(ownerId, section, elementId, event, anchor: HTMLElement)` re-resolves owner and element by id and honors `isDisabled`. A button runs `action` in try/catch, then always emits `objectTitlebarAction`; a menu toggles the open menu (see Menus). It is a no-op while the store is disabled
+- `invokeElement(ownerId, section, elementId, event, anchor: HTMLElement)` re-resolves owner and element by id and honors `isDisabled` and `isBusy`. A button runs `action` in try/catch, then always emits `objectTitlebarAction`; a menu toggles the open menu (see Menus). It is a no-op while the store is disabled
+- `isBusy` on buttons and menus shows a spinner in place of the icon (`aria-busy`, `aria-disabled`) and blocks the element meanwhile. It is a value like `isDisabled`: whoever changes the state behind it calls `core.rerender()`
+- An `icon` element takes a registered icon name or a `data:image/` URL. URLs are drawn with `<img>`, never as markup
 - Keep `context.children` a lazy getter — resolving group children scans the store
 
 ## Menus
 
 - A `menu` element (`UpmadeTitlebarMenu`) renders as a button (`aria-haspopup="menu"`, `aria-expanded`); its `items` are `UpmadeTitlebarValue<UpmadeTitlebarMenuItem[]>`. Clicking it goes through `invokeElement` → private `toggleMenu`, which closes the menu if this element's menu is already open, otherwise records `_openMenu` (`ownerId`, `elementId`, `section`, resolved `items`, `anchor` button, `anchorRect`, `viewport` at open, `isActive` at open)
-- Only one menu is open at a time; the state lives only in `UpmadeObjectTitlebarManager._openMenu`. The engine renders no menu: every change emits `objectTitlebarMenuStateChange` with `menuState` (`UpmadeObjectTitlebarMenuState`, `{ isVisible: false, items: [] }` when closed) and rerenders, so `isMenuOpen` drives the pressed state of the menu button
+- Only one menu is open at a time; the state lives only in `UpmadeObjectTitlebarManager._openMenu`. The engine renders no menu (the default titlebar leaves out its menu elements outside of `upmade-editor`): every change emits `objectTitlebarMenuStateChange` with `menuState` (`UpmadeObjectTitlebarMenuState`, `{ isVisible: false, items: [] }` when closed) and rerenders, so `isMenuOpen` drives the pressed state of the menu button
 - `resolveMenuItems` evaluates `items`, drops hidden menu items, translates `label` and evaluates `isDisabled`. Failures warn once under the menu's `elementId`
 - Menus also open on inactive titlebars, because clicking a titlebar button never changes the selection. `resolveTitlebars` calls `closeMenu()` when `isMenuStillValid` fails: the camera moved (`viewport` differs), the owner's bar or the menu element is no longer rendered (owner removed or deselected under `visibility: 'active'`, titlebar hidden, element hidden), the bar is being renamed, or the owner was selected or deselected after opening (`titlebar.isActive !== menu.isActive`). The menu also closes when the titlebar config is removed (`resolveTitlebars` without config), when renaming starts (`startTitleEditing`), and when the context menu opens (`emitContextMenuStateChange` in the engine)
 - `selectMenuItem(menuItemId)` re-resolves owner, menu and menu items with a live context (so a menu item disabled since opening cannot be selected), ignores hidden, disabled and unknown ids, then calls `closeMenu()`, runs the menu item's `action(context, menuItem)` in try/catch and emits `objectTitlebarAction` with `elementId` = menu id, `menuItemId` and the stored `anchorRect`. A missing owner or menu element just closes the menu. No-op while the store is disabled
@@ -112,13 +116,12 @@ Two DOM markers drive everything (constants exported from the manager):
 ## Rules
 
 - Never put `class="object"` (or anything matched by `getObjectFromPointerEvent(event, '.object')`) on titlebar elements
-- Never write wildcard custom-property names such as `--upmade-titlebar-*` in `libs/**/src` files, including comments: the theme generator scans every `.ts`, `.tsx` and `.css` file and would emit a bogus token
 - Keep dynamic values synchronous; do not add promise support to `evaluate()` here or in the object config manager
-- `objectConfig.hasTitlebar` is the only per-object switch: a boolean or a function that receives just the object, with no bars by default. Do not add a persisted opt-in flag, array shorthands, helper functions or a second switch on `objectTitlebar` for it
+- `objectConfig.hasTitlebar` is the only per-object switch: a boolean or a function that receives just the object, with bars only on widgets by default. Do not add a persisted opt-in flag, array shorthands, helper functions or a second switch on `objectTitlebar` for it
 - Keep the manager framework-agnostic and free of DOM writes; the layer is a functional component fed by resolved data
 - New object fields shared by all types go on `UpmadeBaseObject` and, if settable at construction, into each object config interface and constructor (as `name` is); `serialize()` / `deserialize()` pick them up automatically
 - Never add `protected` or `private` members to `UpmadeBaseObject` (or other public object classes): Vue's `ref()` unwrapping drops non-public members, so objects kept in a `ref` would no longer type-check as `UpmadeBaseObject`. Put shared construction logic in a static helper instead
-- New public symbols must be exported from the core barrel (`libs/core/src/index.ts`) and all three wrapper `index.ts` / `public-api.ts` files
+- New public symbols must be exported from the core barrel (`libs/core/src/index.ts`) and all six wrapper `index.ts` / `public-api.ts` files
 
 ## Testing Matrix
 
@@ -133,7 +136,8 @@ Two DOM markers drive everything (constants exported from the manager):
 
 - Config still read live; watcher only resets warnings and rerenders
 - `objectConfigManager.hasTitlebar` evaluated last, only for top-level candidates; failures reported once by the object config manager, a missing `hasTitlebar` reported once by the titlebar manager
-- Render query padding is `0` when `objectTitlebar` is unset
+- Render query padding is `0` when `objectTitlebar` is unset and the board has no widget
+- Widgets keep their default bar when nothing is configured, and get the exports with `UPMADE_WIDGET_EXPORT_TITLEBAR_ELEMENTS`
 - No titlebar element carries the `object` class; controls carry the control attribute, surfaces the owner attribute
 - Titlebar presses go through `selectObjects` / toggle + `moveHandler` only
 - Bars excluded from bounds, hit tests and screenshots

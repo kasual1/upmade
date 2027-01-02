@@ -5,13 +5,13 @@
 `libs/core/src/interfaces/localization.interface.ts`
 `libs/core/src/classes/managers/localization.manager.ts`
 `libs/core/src/locales/`
-`libs/engine/core/src/components/core/upmade-engine/`
-`libs/engine/core/src/components/core/upmade-editor/`
-`libs/engine/core/src/components/ui/`
+`libs/core/src/helpers/localization.helper.ts`
+`libs/engine/core/src/components/upmade-engine/`
+`libs/editor/core/src/components/`
 
 ## Purpose
 
-Upmade localization is built around named term keys and a per-editor localization manager. Built-in locales define the default English, German, and French strings; consumers can register custom locales or override subsets of terms.
+Upmade localization is built around named term keys and a per-editor localization manager. Built-in locales define the strings in English, German, French, Portuguese, Spanish, Polish, Dutch and Italian (`en`, `de`, `fr`, `pt`, `es`, `pl`, `nl`, `it`); consumers can register custom locales or override subsets of terms.
 
 ## Core Model
 
@@ -46,9 +46,14 @@ After resolution, `{placeholder}` tokens are interpolated with the provided valu
 
 1. Add the key to `UpmadeTerms` in `interfaces/localization.interface.ts`
 2. Add the English fallback value in `locales/en-locale.ts`
-3. Add matching translations to `locales/de-locale.ts` and `locales/fr-locale.ts`
+3. Add matching translations to all other files in `locales/`. `localization.manager.spec.ts` fails if one lacks a key
 4. Resolve the new key in `upmade-editor` so UI components receive the translated string through props
 5. Prefer namespaced, dotted keys such as `settings.general.theme.label`
+6. List the new keys on the localization terms page of the website docs, and in the release notes: apps with a locale of their own have to add them
+
+## Texts That Aren't Terms
+
+Titles and descriptions of a widget come with the widget, as `UpmadeLocalizedText`: a string, or one string per language. Resolve them with `LocalizationHelper.resolveText(text, locale)`, which falls back from `de-AT` to `de` to `en`. Labels that apps pass in, such as `label` of a toolbar item or titlebar button, go through `translate()`: a term key is translated, any other text is shown as it is.
 
 ## Component Wiring Rules
 

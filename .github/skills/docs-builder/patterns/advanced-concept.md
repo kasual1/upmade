@@ -41,10 +41,10 @@ Keep examples focused. Do not turn an Advanced page into a complete application 
 
 - Every `<LiveDemo>` must have descriptive text explaining the focused behavior it demonstrates.
 - Use the framework-specific demo repository URL and source path.
-- Angular demos belong under `apps/demos/angular/src/app/advanced/<concept>/` and use kebab-case `.component.ts` filenames.
+- Angular demos belong under `apps/demos/angular/src/app/pages/advanced/<concept>/` and use kebab-case `.component.ts` filenames.
 - React demos belong under `apps/demos/react/src/pages/advanced/<concept>/` and use PascalCase `Page.tsx` filenames.
 - Vue demos belong under `apps/demos/vue/src/pages/advanced/<concept>/` and use PascalCase `Page.vue` filenames.
-- Demo routes must use `/advanced/<concept>-<focus>` and be registered in the matching framework router.
+- Demo routes must use `/advanced/<concept>/<focus>` and be registered in the matching framework router.
 - `repoFiles` must point to files that exist at the current path. Never leave references to the old `concepts/` directories after moving a page.
 - Do not duplicate the demo source in a Markdown code block below `<LiveDemo>`.
 
@@ -53,8 +53,8 @@ Keep examples focused. Do not turn an Advanced page into a complete application 
 ```jsx
 <LiveDemo
   repoUrl="https://github.com/kasual1/upmade/tree/main/apps/demos/angular"
-  demoPath="/advanced/<concept>-<focus>"
-  repoFiles={['src/app/advanced/<concept>/<concept>-<focus>.component.ts']}
+  demoPath="/advanced/<concept>/<focus>"
+  repoFiles={['src/app/pages/advanced/<concept>/<concept>-<focus>.component.ts']}
 />
 ```
 
@@ -63,7 +63,7 @@ Keep examples focused. Do not turn an Advanced page into a complete application 
 ```jsx
 <LiveDemo
   repoUrl="https://github.com/kasual1/upmade/tree/main/apps/demos/react"
-  demoPath="/advanced/<concept>-<focus>"
+  demoPath="/advanced/<concept>/<focus>"
   repoFiles={['src/pages/advanced/<concept>/<ConceptFocusPage.tsx']}
 />
 ```
@@ -73,7 +73,7 @@ Keep examples focused. Do not turn an Advanced page into a complete application 
 ```jsx
 <LiveDemo
   repoUrl="https://github.com/kasual1/upmade/tree/main/apps/demos/vue"
-  demoPath="/advanced/<concept>-<focus>"
+  demoPath="/advanced/<concept>/<focus>"
   repoFiles={['src/pages/advanced/<concept>/<ConceptFocusPage.vue']}
 />
 ```
@@ -81,8 +81,8 @@ Keep examples focused. Do not turn an Advanced page into a complete application 
 ## Framework Integration
 
 - Angular routes belong in `apps/demos/angular/src/app/app.routes.ts` under the `advanced` route group.
-- React routes belong in `apps/demos/react/src/App.tsx` with matching imports and `/advanced/...` paths.
-- Vue routes belong in `apps/demos/vue/src/router.ts` with matching imports and `/advanced/...` paths.
+- React routes belong in `apps/demos/react/src/demo-routes.ts` with matching imports and `/advanced/...` paths.
+- Vue routes belong in `apps/demos/vue/src/demo-routes.ts` with matching imports and `/advanced/...` paths.
 - React and Vue prose should refer to `<UpmadeEditor>`, not `<upmade-editor>`.
 - Vue documentation snippets that show component or template markup use `html` fences.
 - Keep Angular as the source of truth, then port structure and meaning to React and Vue with framework-specific syntax.

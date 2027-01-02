@@ -39,7 +39,7 @@ Every option answers one yes/no question per object. Callers never read `engine.
 | function returning a thenable | `fallback`, warns once for the option |
 | function throwing | `fallback`, warns once for the option |
 
-- Defaults: `hasTitlebar` → `false`; `isRotatable` / `isResizable` → `true`
+- Defaults: `hasTitlebar` → `false`; `isRotatable` / `isResizable` → `true`. Widgets are the exception: `hasTitlebar` → `true` and `isRotatable` → `false`. A function of the app replaces these defaults, so it has to say what widgets get
 - Warnings go through `warnOnce(key)` into `_warnedKeys` (one `console.warn` per option, prefixed `[UpmadeObjectConfig]`); `resetWarnings()` clears the set
 - `isConfigured(key)` reports whether the app set an option at all; the titlebar manager uses it to skip owner resolution and log its one-time hint
 - `hasTitlebar(object)` evaluates the object only — no descendant walk

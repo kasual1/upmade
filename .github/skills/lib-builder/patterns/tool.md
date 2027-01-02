@@ -14,6 +14,7 @@ import { UpmadeCore } from '../core/core.class';
 
 export class MyTool extends UpmadeBaseTool {
   override name = 'my-tool';
+  override toolType = 'my-tool' as const;
 
   constructor(core: UpmadeCore) {
     super(core);
@@ -34,9 +35,19 @@ export class MyTool extends UpmadeBaseTool {
 | `serialize()` | Return plain object for persistence |
 | `deserialize(data)` | Restore state from plain object |
 
+`toolType` is how the rest of the code recognizes a tool, because it survives minification. Add a new one to `UpmadeToolType` in `interfaces/tool-type.interface.ts`.
+
+## Existing Tools
+
+| Tool | `toolType` | Notes |
+|------|------------|-------|
+| `UpmadeSelectionTool` | `selection` | Select, move, resize, rotate |
+| `UpmadeBrushTool`, `UpmadeEraserTool`, `UpmadeLineTool`, `UpmadeShapeTool`, `UpmadeTextTool`, `UpmadeImageTool` | `brush`, `eraser`, `line`, `shape`, `text`, `image` | |
+| `UpmadeWidgetTool` | `widget` | Places the widget in its `widget` property: a click in its own size, a drag in the size that was dragged. Toolbar items for it come from `createWidgetToolbarItem()`, see [widgets.md](widgets.md) |
+
 ## Lifecycle
 
-1. Tool is registered via `UpmadeToolRegistry`
+1. Tool is registered via `UpmadeToolRegistry`, which creates it
 2. User selects tool → `onActivate()` called
 3. Pointer events dispatched to active tool
 4. User switches tool → `onDeactivate()` called
@@ -70,12 +81,14 @@ override deserialize(data: Record<string, unknown>): void {
 
 ## Tool Configuration
 
-If the tool has user-configurable options (color, size, opacity), expose them as public properties and serialize/deserialize them. The toolbar UI binds to these properties.
+If the tool has user-configurable options (color, size, opacity), expose them as public properties and serialize/deserialize them. The toolbar UI binds to these properties. The type of the options goes into `UpmadeToolConfig` in `interfaces/tool.interface.ts` and into `UpmadeToolbarItem.config`.
 
 ## Registration
 
-Tools are registered in the tool registry, typically from the editor component:
+The registry takes the class and creates the tool:
 
 ```typescript
-core.toolRegistry.register('my-tool', new MyTool(core));
+core.toolRegistry.registerTool('my-tool', MyTool);
 ```
+
+The editor registers the tools of its `toolbarItems`. An item names its tool, and can have an `icon` or an `iconSrc` (an image as a URL), and a `label` (a term key or any other text) as its accessible name and tooltip. Without a `label`, the name is made from `name`.

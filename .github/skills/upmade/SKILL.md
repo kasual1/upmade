@@ -1,8 +1,8 @@
 ---
 name: upmade
-description: 'Integrate the Upmade infinite canvas (upmade-editor or upmade-engine) in Angular, React, or Vue. Use when installing @upmade/angular-editor, @upmade/react-editor, or @upmade/vue-editor; adding a whiteboard or drawing canvas; creating objects; configuring object behavior with objectConfig (titlebars, rotation, resizing); controlling the viewport; registering tools; configuring themes, object titlebars, workspaces, persistence, or collaboration; adding agents (UpmadeAgent) that code or an LLM drives; connecting the chat box to an LLM with UpmadeChatSession and @upmade/server.'
+description: 'Integrate the Upmade infinite canvas (upmade-editor or upmade-engine) in Angular, React, or Vue. Use when installing @upmade/angular-editor, @upmade/react-editor, or @upmade/vue-editor; adding a whiteboard or drawing canvas; creating objects; configuring object behavior with objectConfig (titlebars, rotation, resizing); controlling the viewport; registering tools; configuring themes, object titlebars, workspaces, persistence, or collaboration; adding widgets (@upmade/widget-document, @upmade/widget-spreadsheet, or an own widget built with @upmade/widget-kit); adding agents (UpmadeAgent) that code or an LLM drives; connecting the chat box to an LLM with UpmadeChatSession and @upmade/server.'
 metadata:
-  upmade-version: '0.7.0-preview.8'
+  upmade-version: '0.7.3'
 ---
 
 # Upmade
@@ -32,6 +32,7 @@ Use these demo areas as good examples for the corresponding task:
 | Collaboration, dynamic objects, import/export and user management | [Advanced](../../../apps/demos/angular/src/app/pages/advanced/) | [Advanced](../../../apps/demos/react/src/pages/advanced/) | [Advanced](../../../apps/demos/vue/src/pages/advanced/) |
 | Agents driven by code (`UpmadeAgent`: cursor, animated actions, own undo history, presence for collaborators, LLM tools via `agent.tools()` / `agent.observe()`) | [Agents](../../../apps/demos/angular/src/app/pages/advanced/agents/) | [Agents](../../../apps/demos/react/src/pages/advanced/agents/) | [Agents](../../../apps/demos/vue/src/pages/advanced/agents/) |
 | Chat box connected to an LLM (`UpmadeChatSession` bound with `chatSession`, working as the user or as an agent, scripted transport) | [Chat sessions](../../../apps/demos/angular/src/app/pages/advanced/chat-sessions/) | [Chat sessions](../../../apps/demos/react/src/pages/advanced/chat-sessions/) | [Chat sessions](../../../apps/demos/vue/src/pages/advanced/chat-sessions/) |
+| Widgets on the board: documents and spreadsheets, control from code, agents, app services | [Widgets](../../../apps/demos/angular/src/app/pages/advanced/widgets/) | [Widgets](../../../apps/demos/react/src/pages/advanced/widgets/) | [Widgets](../../../apps/demos/vue/src/pages/advanced/widgets/) |
 | Themes, fonts, icons, localization and object titlebars | [Customization](../../../apps/demos/angular/src/app/pages/customization/) | [Customization](../../../apps/demos/react/src/pages/customization/) | [Customization](../../../apps/demos/vue/src/pages/customization/) |
 | Complete product-style integrations | [Examples](../../../apps/demos/angular/src/app/pages/examples/) | [Examples](../../../apps/demos/react/src/pages/examples/) | [Examples](../../../apps/demos/vue/src/pages/examples/) |
 
@@ -46,10 +47,11 @@ In particular, start with `quick-start` or `basic-usage`, then compare the focus
 - Use `{ light: '#1f2937', dark: '#f3f4f6' }` for theme-aware colors, not a plain color string.
 - `setViewport`, `panTo`, and `zoomTo` move the camera. Convert pointer coordinates with `screenToWorld` before placing objects.
 - Use a distinct `editorId` per instance when multiple canvases can exist. Persistence is opt-in via `syncConfig`.
+- Before you register the first widget, all apps and clients that open the same boards need Upmade 0.7.4 or later.
 
 ## Read only what the task needs
 
-After choosing a framework, open the corresponding file under `./references/<framework>/`:
+After choosing a framework, open the corresponding file under `./references/<framework>/`. Widgets have [one file for all frameworks](./references/widgets.md).
 
 | Task | Reference |
 | --- | --- |
@@ -61,5 +63,6 @@ After choosing a framework, open the corresponding file under `./references/<fra
 | Workspaces, persistence and collaboration | `workspaces-and-persistence.md` |
 | Themes, context menus and object titlebar content (`objectTitlebar`) | `theming-and-context-menus.md` |
 | End-to-end examples | `recipes.md` |
+| Widgets: install and register, add, update, call and export them, agents, services and servers, titlebar, and building an own widget | [`../widgets.md`](./references/widgets.md) |
 
-For current component props, methods, and events, consult [the generated API reference](./references/api.md); for object and provider APIs, use package types and the framework references. After implementation, run the application's typecheck or build and verify that the canvas has a visible size and reaches its ready event.
+For current component props, methods, and events, consult [the generated API reference](./references/api.md); for object and provider APIs, use package types and the framework references; for writing a widget, use `node_modules/@upmade/widget/README.md`. After implementation, run the application's typecheck or build and verify that the canvas has a visible size and reaches its ready event.

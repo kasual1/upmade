@@ -20,7 +20,7 @@ argument-hint: "Describe the doc page to create or edit"
 When working with docs-builder:
 
 1. Write and refine content for Angular exclusively.
-2. Reference Angular demo components in `apps/demos/angular/src/app/examples/`.
+2. Reference Angular demo components in `apps/demos/angular/src/app/pages/examples/`.
 3. Use Angular-specific code snippets, imports, and patterns.
 4. Do **not** attempt to create or update React/Vue docs — that is handled by a dedicated translation step.
 
@@ -35,7 +35,7 @@ This separation ensures consistency: one authoritative source is written once, t
 | `apps/website/docs/vue/` | Vue docs (translated from Angular — do not edit directly) |
 | `apps/website/sidebars.ts` | Sidebar navigation config |
 | `apps/website/src/components/LiveDemo/` | `<LiveDemo>` component for embedded previews |
-| `apps/demos/angular/src/app/examples/` | Actual Angular example source code |
+| `apps/demos/angular/src/app/pages/examples/` | Actual Angular example source code |
 
 ## Documentation Categories
 
@@ -51,6 +51,22 @@ structure, and the route mirrors the file path exactly (no `slug`/`id` frontmatt
 | Examples | `examples/` | Progressive step-by-step guides showing feature usage |
 | API Reference | `api-reference/` | Generated or hand-written API surfaces |
 | License | `license.md` (framework docs root) | Licensing information |
+
+## Widgets
+
+| What | Where |
+|------|-------|
+| Concept page for apps that use widgets | `advanced/widgets.md` |
+| Reference | `api-reference/editor.md` and `engine.md` (prop and methods), `objects.md` (widget object), `tools.md`, `agent.md`, `types.md`, `theme-tokens.md`, `localization-terms.md` |
+| Guide for people who build a widget | `libs/widget/README.md`, not the website. Its examples are compiled by `libs/widget/src/readme.spec.ts` |
+| The `upmade-widget` command | `libs/widget-kit/README.md` |
+| What each official widget stores and can do | `libs/widgets/document/README.md`, `libs/widgets/spreadsheet/README.md` |
+| Demos | `/advanced/widgets/...`, see "Widgets" in the `demo-builder` skill |
+
+- "Widget" only means this feature. Write "generated UI" for an interface that a model writes, and "iframe" for `UpmadeIframeObject`.
+- Name 0.7.4 as the version that brings widgets, and say that all apps need it before the first widget is registered.
+- Link to the READMEs instead of repeating them: an app developer needs to register and control widgets, not to build one.
+- A change to widgets usually changes `.github/skills/upmade/references/widgets.md` too.
 
 ## Patterns
 
@@ -74,7 +90,7 @@ For runnable demo implementation under `apps/demos/**`, use the `demo-builder` s
 Apply these rules whenever docs include `<LiveDemo>` (especially during Angular -> React/Vue translation):
 
 1. Treat `demoPath` as a runtime contract.
-- `demoPath` must resolve in the target demo app router (`react/src/App.tsx`, `vue/src/router.ts`, `angular/src/app/app.routes.ts`).
+- `demoPath` must resolve in the target demo app router (`react/src/demo-routes.ts`, `vue/src/demo-routes.ts`, `angular/src/app/app.routes.ts`).
 - If the route does not exist, create it before finishing docs edits.
 
 2. Keep `repoFiles` and actual demo file paths in sync.

@@ -83,7 +83,7 @@ If you change `syncConfig` after init (e.g. after login), call `await editor.rei
 - Pass the current user for presence: `[user]="currentUser"` with `IUpmadeUser` shape `{ id, displayName?, firstName?, lastName?, email?, profileImageUrl?, color?, isGuest? }`; show others via `[activeUsers]`. The editor treats `isGuest: true` (or no user) as logged out.
 - Live remote cursors/presence arrive on `(awarenessChange)` → `Map<number, Record<string, any>>`.
 - Shared/public workspaces: `await editor.loadSharedWorkspace(token)`; observe `(isPublicChange)`.
-- Image/file binaries are stored via `[assetStorageConfig]` (`UpmadeAssetStorageConfig`); default is IndexedDB-backed. HTTP/presigned-URL providers exist for server storage.
+- The files of images and widgets are stored via `[assetStorageConfig]` (`UpmadeAssetStorageConfig`); default is IndexedDB-backed. HTTP/presigned-URL providers exist for server storage. A server has to accept every type of file that the widgets on the board store, with up to 32 MB each.
 
 ## Import / Export
 
@@ -108,4 +108,5 @@ await editor.exportViewportAsSvg();
 - Decide persistence **up front** via `[syncConfig]`; don't rely on the default (none).
 - One IndexedDB namespace per `editorId` — distinct ids keep boards separate, a shared id makes two views of the same board.
 - `loadObjectsFromJson` merges into the current workspace; `importFromJson` creates a new one. Pick deliberately.
+- Before you register the first [widget](../widgets.md), all clients of the board need Upmade 0.7.4 or later. A provider class of your own needs a `synced` promise if its `connect()` resolves before it has the server's data.
 - Treat tokens as functions (`token: () => Promise<string>`) so reconnects always get a fresh credential.

@@ -24,7 +24,7 @@ Examples:
 
 ## Routing Registration
 
-Register every new demo route in `apps/demos/vue/src/router.ts`.
+Register every new demo route in `apps/demos/vue/src/demo-routes.ts`.
 
 1. Import page component.
 2. Add route entry.
@@ -45,9 +45,9 @@ Use `<UpmadeEditor>` from `@upmade/vue-editor`. Do not use `<upmade-editor>` dir
 
 Apply Vue framework theme by default:
 
-1. Import `customVueTheme` from `apps/demos/vue/src/const/custom-vue-theme.ts`.
-2. Set `theme="vue-theme"`.
-3. Set `:themes="[customVueTheme]"`.
+1. Import `vueThemeLight` and `vueThemeDark` from `apps/demos/vue/src/const/vue-theme-light.ts` and `vue-theme-dark.ts`.
+2. Set `theme="light"`.
+3. Pass both as `:themes`, in a constant of the setup script.
 
 Skip only for intentionally neutral/theming-baseline demos.
 
@@ -74,6 +74,6 @@ When a page uses `UpmadeDynamicObject`:
 
 If the demo is embedded in docs:
 
-1. `demoPath` must match `apps/demos/vue/src/router.ts` route.
+1. `demoPath` must match `apps/demos/vue/src/demo-routes.ts` route.
 2. `repoFiles` must match real file locations.
 3. Use `.vue` file paths in docs.

@@ -2,19 +2,15 @@
 
 ## Location
 
-`libs/engine/core/src/components/`
-
-Organized into:
-- `core/` — upmade-editor, upmade-engine, awareness
-- `ui/` — reusable UI controls (context menu, dialogs, dropdowns)
-- `shared/` — shared sub-components
+- `libs/engine/core/src/components/` — `upmade-engine`, cursors and presence, `upmade-icon`, the titlebar layer
+- `libs/editor/core/src/components/` — `upmade-editor` and its UI controls: toolbar, menus (`upmade-menu`, `upmade-context-menu`, `upmade-titlebar-menu`, `upmade-widget-menu`), dialogs, chat box, inputs
 
 ## Stencil Component Structure
 
 Each component lives in its own folder:
 
 ```
-components/ui/upmade-my-component/
+components/upmade-my-component/
 ├── upmade-my-component.tsx    # Component logic
 ├── upmade-my-component.css    # Styles (uses CSS variables)
 └── upmade-my-component.spec.ts  # Tests (optional)
@@ -77,8 +73,8 @@ All styling must use `--upmade-*` CSS custom properties with fallback values:
 ```
 
 After adding new CSS variables:
-1. Run `node scripts/generate-theme-interface.js`
-2. Add values to `themes/light-theme.ts` and `themes/dark-theme.ts`
+1. Run `node scripts/generate-theme-interface.js`, which adds them to the theme interface
+2. Add values to `themes/light-theme.ts` and `themes/dark-theme.ts` in `libs/core/src`
 
 ## Conventions
 
@@ -137,4 +133,4 @@ Test expectation for this pattern:
 | Accesses UpmadeCore | Yes | No |
 | Contains business logic | Yes | No |
 | Reusable outside editor | No | Yes |
-| Location | `components/core/` | `components/ui/` |
+| Examples | `upmade-engine`, `upmade-editor` | `upmade-menu`, `upmade-widget-menu` |

@@ -24,10 +24,10 @@ Examples:
 
 ## Routing Registration
 
-Register every new demo route in `apps/demos/react/src/App.tsx`.
+Register every new demo route in `apps/demos/react/src/demo-routes.ts`.
 
 1. Import page component.
-2. Add matching `<Route path="..." element={<... />} />`.
+2. Add an entry to `demoRoutes`: `path`, `title`, `category`, `context` and `component`.
 3. Keep route path aligned with docs `demoPath`.
 
 ## Component Baseline
@@ -42,9 +42,9 @@ Register every new demo route in `apps/demos/react/src/App.tsx`.
 
 Apply React framework theme by default:
 
-1. Import `customReactTheme` from `apps/demos/react/src/const/custom-react-theme.ts`.
-2. Set `theme="react-theme"`.
-3. Set `themes={[customReactTheme]}`.
+1. Import `reactThemeLight` and `reactThemeDark` from `apps/demos/react/src/const/react-theme-light.ts` and `react-theme-dark.ts`.
+2. Set `theme="light"`.
+3. Pass both as `themes`, in an array outside the component.
 
 Skip only for demos intentionally showing neutral/default theme behavior.
 
@@ -69,6 +69,6 @@ When a page uses `UpmadeDynamicObject`:
 
 If the demo is embedded in docs:
 
-1. `demoPath` must match `apps/demos/react/src/App.tsx` route.
+1. `demoPath` must match `apps/demos/react/src/demo-routes.ts` route.
 2. `repoFiles` must match real file locations.
 3. Use `.tsx` file paths in docs.

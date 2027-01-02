@@ -16,6 +16,11 @@ Managers handle cross-cutting concerns that span multiple components or tools. T
 | `UpmadeCursorManager` | Cursor style changes based on state/tool |
 | `UpmadeAnchorManager` | Anchor point management for transforms |
 | `UpmadeLocalizationManager` | Locale registration, term resolution, interpolation, and fallback selection |
+| `UpmadeClipboardManager` | Copy, cut, paste, and strategies for pasted content |
+| `UpmadeObjectConfigManager`, `UpmadeObjectTitlebarManager` | See [object-config.md](object-config.md) and [object-titlebar.md](object-titlebar.md) |
+| `UpmadeObjectAppearManager` | Lets new objects appear once their content is there |
+| `UpmadeAgentManager`, `UpmadeAgenticActionManager`, `UpmadeAgenticCursorManager` | Agents, their actions and their cursors |
+| `UpmadeWidgetManager`, `UpmadeWidgetExportManager` | Running widgets, and their exports. See [widgets.md](widgets.md) |
 
 ## Structure
 

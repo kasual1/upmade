@@ -40,6 +40,17 @@ Always treat this as cross-framework behavior, not framework-specific behavior:
 
 If the bug appears in one wrapper demo, validate the core fix in Stencil and avoid wrapper-only workarounds.
 
+## Props That Are Read Live
+
+`objectConfig`, `objectTitlebar` and `widgets` have no copy in core: the manager or registry reads them from the engine each time, and the watcher only rerenders. Prefer this over a watcher that passes the value on.
+
+`widgets` has two more rules:
+
+- Apps often pass a new array with every render. The registry checks an entry again only when the entry itself is another object, and the editor updates its menus only when what they show has changed. Don't compare arrays, and don't reload widgets because the array is new.
+- Definitions are frozen and compared by identity. Vue's `ref()` leaves frozen objects alone, so a definition must stay frozen. Vue doesn't see `push()` on a plain array: apps assign a new one.
+
+Running widgets outlive their objects. A synced change replaces the object instance, and `loadFromYjs()` replaces all of them, but the iframes stay. State of something that runs belongs to a manager by object ID, not to the object.
+
 ## Readiness Contract
 
 `isReady` must only emit after the initial workspace is initialized, its seed objects are loaded, and the resulting scene has completed its first render. Consumers must be able to call selection, context-menu, and screenshot/export APIs directly from an `isReady` handler.

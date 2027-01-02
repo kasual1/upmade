@@ -109,7 +109,7 @@ On touch devices, the engine's `(longpress)` event (payload: `PointerEvent`) is 
 
 ## Object titlebars
 
-An optional bar above objects (Framer / Claude-design style). Its content and appearance are declared **once** with the `[objectTitlebar]` input (on `upmade-editor` and `upmade-engine`) and are the same for every object. Which objects get a bar is decided by `hasTitlebar` in the `[objectConfig]` input (see the object configuration section of objects.md), and each bar is titled by the object's `name`. Leaving `[objectTitlebar]` unset turns the feature off; without `objectConfig.hasTitlebar` no bar renders. Pass both inputs.
+An optional bar above objects (Framer / Claude-design style). Its content and appearance are declared **once** with the `[objectTitlebar]` input (on `upmade-editor` and `upmade-engine`) and are the same for every object. Which objects get a bar is decided by `hasTitlebar` in the `[objectConfig]` input (see the object configuration section of objects.md), and each bar is titled by the object's `name`. [Widgets](../widgets.md#titlebar-and-rotation) have a bar without any of this. For all other objects, leaving `[objectTitlebar]` unset turns the feature off, and without `objectConfig.hasTitlebar` no bar renders. Pass both inputs.
 
 Define both configs as stable component fields (not inline template literals) and handle buttons through the `(objectTitlebarAction)` output (see events.md):
 
@@ -118,7 +118,7 @@ import { signal } from '@angular/core';
 import { UpmadeObjectConfig, UpmadeObjectTitlebarActionEvent, UpmadeObjectTitlebarConfig } from '@upmade/angular-editor';
 
 readonly objectConfig: UpmadeObjectConfig = {
-  hasTitlebar: object => object.__class__ === 'UpmadeShape',   // without it no bar renders
+  hasTitlebar: object => object.__class__ === 'UpmadeShape',   // without it only widgets have a bar
 };
 
 readonly objectTitlebar: UpmadeObjectTitlebarConfig = {
@@ -147,11 +147,11 @@ onTitlebarAction(e: CustomEvent<UpmadeObjectTitlebarActionEvent>) {
 
 The proxies set inputs outside `NgZone`, so a button's `action` callback runs **outside the Angular zone**. Prefer the `(objectTitlebarAction)` output (runs in the zone) for state changes, or wrap the work in `this.ngZone.run(() => …)` inside `action`.
 
-`UPMADE_DEFAULT_OBJECT_TITLEBAR` is a ready-made preset (type icon + title); pass it as the titlebar config (or spread it to change options) and pick the objects with `objectConfig`, e.g. `{ hasTitlebar: object => object.__class__ === 'UpmadeGroup' }`.
+`UPMADE_DEFAULT_OBJECT_TITLEBAR` is a ready-made preset (type icon + title, and the exports of widgets); pass it as the titlebar config (or spread it to change options) and pick the objects with `objectConfig`, e.g. `{ hasTitlebar: object => object.__class__ === 'UpmadeGroup' }`.
 
 `objectConfig.hasTitlebar` is `true` / `false` for every object, or a plain function `(object) => boolean` that receives just the object:
 
-- **Default: no bars.** Without `objectConfig.hasTitlebar` nothing renders, and the engine logs a one-time `console.info` hint while `[objectTitlebar]` is set. `hasTitlebar: true` gives every top-level object a bar.
+- **Default: only widgets.** Without `objectConfig.hasTitlebar` no other object has a bar, and the engine logs a one-time `console.info` hint while `[objectTitlebar]` is set. `hasTitlebar: true` gives every top-level object a bar.
 - Called **synchronously for every visible top-level object on every render**: keep it pure and cheap. Only `true` shows a bar; a non-boolean result, a throw or a returned promise counts as `false` (a throw or promise warns once).
 - Grouped children are never passed in and never get their own bar; the group is passed instead and gets a bar only if `hasTitlebar` returns `true` for it (no special group rules; its children are not asked).
 - Check types with `object.__class__` (`'UpmadeGroup'`, `'UpmadeShape'`, `'UpmadeText'`, `'UpmadeImage'`, `'UpmadePath'`, `'UpmadeLine'`, `'UpmadeIframeObject'`, `'UpmadeDynamicObject'`). `instanceof` against the classes your Upmade package exports works too.
@@ -190,9 +190,9 @@ Elements — every element needs a stable `id` (used in events and as `data-elem
 |---|---|---|
 | `title` | `text?`, `isEditable?` | Resolved title: element `text` > `config.title(object)` > `object.name` > localized type label. `isEditable: true` (or a function of the context) lets users rename the object: clicking the title of the active bar of the only selected object again opens an input; Enter/blur stores the trimmed value in `name` (one undo step, emits `objectsUpdated` with `['name']`), Escape cancels, empty clears the name (default title). Not editable with a `text` override |
 | `text` | `text`, `tone?` (`'default'` \| `'muted'` \| `'strong'`) | Arbitrary text, e.g. a size |
-| `icon` | `icon` | Registry icon name (`[customSvgIcons]` extend it) |
-| `button` | `icon?`, `label?`, `tooltip?`, `variant?` (`'ghost'` \| `'filled'` \| `'outlined'`), `isDisabled?`, `isPressed?`, `action?(context, event)` | Never selects or drags; always emits `objectTitlebarAction`. `label` / `tooltip` take term keys or plain strings |
-| `menu` | `icon?`, `label?`, `tooltip?`, `variant?`, `isDisabled?`, `items` (`UpmadeTitlebarMenuItem[]` or a function of the context) | Button that opens a menu (rendered by the editor). Menu items: `id`, `label` (term key or string), `icon?`, `isVisible?`, `isDisabled?`, `action?(context, menuItem)`. Selecting one closes the menu and emits `objectTitlebarAction` with `elementId` = menu id and `menuItemId`. Closes on camera move, when the object is selected or deselected, when its titlebar is hidden, on renaming, or when the context menu opens |
+| `icon` | `icon` | Registry icon name (`[customSvgIcons]` extend it), or an image as a `data:image/` URL |
+| `button` | `icon?`, `label?`, `tooltip?`, `variant?` (`'ghost'` \| `'filled'` \| `'outlined'`), `isDisabled?`, `isBusy?`, `isPressed?`, `action?(context, event)` | Never selects or drags; always emits `objectTitlebarAction`. `label` / `tooltip` take term keys or plain strings |
+| `menu` | `icon?`, `label?`, `tooltip?`, `variant?`, `isDisabled?`, `isBusy?`, `items` (`UpmadeTitlebarMenuItem[]` or a function of the context) | Button that opens a menu (rendered by the editor). Menu items: `id`, `label` (term key or string), `icon?`, `isVisible?`, `isDisabled?`, `action?(context, menuItem)`. Selecting one closes the menu and emits `objectTitlebarAction` with `elementId` = menu id and `menuItemId`. Closes on camera move, when the object is selected or deselected, when its titlebar is hidden, on renaming, or when the context menu opens |
 | `spacer` / `separator` | — | Flexible space / thin divider |
 
 Any value may be a function `(context) => value`. It runs **synchronously on every render**: keep it pure and cheap; promises are not supported (they resolve to the fallback and warn once). The context has `object`, `objectType`, `children`, `isActive`, `title`, `size` (world units), `contentSize` (`object.width` / `height`, e.g. a frame's `1200`), `barWidth` (screen px) and `t(key, vars)`.

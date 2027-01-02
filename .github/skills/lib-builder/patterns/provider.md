@@ -5,7 +5,7 @@
 `libs/core/src/classes/providers/`
 
 Organized into:
-- `assets/` — Asset storage/retrieval (images, files)
+- `assets/` — Asset storage/retrieval (images, and files of widgets)
 - `sync/` — Real-time collaboration backends
 
 ## Sync Providers
@@ -32,15 +32,18 @@ Organized into:
 
 ### Interface
 
-All sync providers implement a common interface (`UpmadeSyncProvider` or similar contract):
+All sync providers implement `ISyncProvider` (`interfaces/sync-provider.interface.ts`):
 
-```typescript
-interface SyncProvider {
-  connect(): void | Promise<void>;
-  disconnect(): void;
-  destroy(): void;
-}
-```
+| Member | Purpose |
+|--------|---------|
+| `type` | `'local'` or `'network'`, see below |
+| `connect()` | Connects. Resolves when the provider can be used |
+| `disconnect()`, `reconnect()`, `destroy()` | Lifecycle |
+| `synced` (optional) | Promise that resolves once the provider has received the whole document for the first time. Stays pending until then, e.g. while the server can't be reached. Rejects only if that will never happen. Set from the start |
+| `awareness` (optional) | Yjs awareness, if supported |
+| `rawProvider` (optional) | The transaction origin of the changes it applies |
+
+`synced` and `connect()` are different things: `connect()` may resolve earlier, or give up after a time. Without `synced`, a successful `connect()` counts as synced. `UpmadeObjectMap` combines both for all providers: `isFullySynced` is true once nothing stored can be missing any more, and `whenFullySynced()` waits for it (`false` if a provider failed for good). Use them, not `whenNetworkSynced()`, before you write something that is derived from the whole document, such as the converted data of a widget or the removal of leftovers.
 
 ### Existing Implementations
 
@@ -70,22 +73,27 @@ Rules when touching this path:
 ### Creating a New Sync Provider
 
 ```typescript
-import { UpmadeCore } from '../../core/core.class';
+import * as Y from 'yjs';
+import { ISyncProvider } from '../../../interfaces/sync-provider.interface';
 
-export class MySyncProvider {
-  private readonly _core: UpmadeCore;
+export class MySyncProvider implements ISyncProvider {
+  readonly type = 'network';
+  readonly synced: Promise<void>;
 
-  constructor(core: UpmadeCore, config: MyProviderConfig) {
-    this._core = core;
-    // initialize connection
+  constructor(docName: string, doc: Y.Doc, options?: MyProviderOptions) {
+    // bind to the Yjs doc, resolve `synced` with the first complete sync
   }
 
-  connect(): void {
-    // establish connection, bind to Yjs doc
+  async connect(): Promise<void> {
+    // establish connection
   }
 
   disconnect(): void {
     // graceful shutdown
+  }
+
+  async reconnect(): Promise<void> {
+    // after network changes
   }
 
   destroy(): void {
@@ -98,18 +106,21 @@ export class MySyncProvider {
 
 ### Purpose
 
-Resolve and store binary assets (images) referenced by objects on the canvas.
+Resolve and store files referenced by objects on the canvas: the images of `UpmadeImage`, and any type of file in the data of widgets (`{ $asset: id }`, up to 32 MB each).
 
 ### Structure
 
 - `asset-resolver.class.ts` — Main resolver that delegates to configured storage backend
 - Storage backends configured via `UpmadeAssetStorageConfig`
+- `resolve(id)` returns a URL for the page. `fetchBlob(id)` returns the bytes, for exports and for widgets, which can't load URLs of the page. Both keep a local copy of what a remote had
+- `helpers/asset.helper.ts` finds the references in the data of a widget and maps MIME types to the `kind` of an asset
+
+Don't assume that an asset is an image. A backend that only accepts some file types has to say so with an error that has a `status`, so that the resolver stops retrying (see `getAssetRequestRetryPolicy`).
 
 ## Conventions
 
 - File name: `<backend>-sync-provider.class.ts` or `<name>.class.ts`
-- Providers receive `UpmadeCore` + a typed config object
+- Sync providers are created with the document's name, its `Y.Doc` and their options. They know nothing about `UpmadeCore`
 - Must handle connection lifecycle (connect, disconnect, destroy)
 - Must be resilient to network failures (reconnect logic)
-- Sync providers bind to the Yjs document from `this._core.store`
 - Never block the main thread — use async where needed
