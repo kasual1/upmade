@@ -47,9 +47,12 @@ describe('createWidgetPackage', () => {
     await buildWidget({ root });
     const result = await runInNode(
       root,
-      `import { labelMakerWidget } from './dist/index.js'; report([labelMakerWidget.id, labelMakerWidget.title]);`,
+      `import { createRequire } from 'node:module';
+import { labelMakerWidget } from 'acme-labels';
+const { resolve } = createRequire(process.cwd() + '/app.cjs');
+report([labelMakerWidget.id, labelMakerWidget.title, resolve('acme-labels')]);`,
     );
-    expect(result).toEqual(['acme.label-maker', `Anna's \\ "labels"`]);
+    expect(result).toEqual(['acme.label-maker', `Anna's \\ "labels"`, path.join(root, 'dist', 'index.js')]);
   });
 
   it('writes nothing if a file is already there', async () => {

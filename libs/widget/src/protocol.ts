@@ -84,8 +84,8 @@ export type UpmadeWidgetInput =
 
 /** Notifications from the widget to the board. */
 export interface UpmadeWidgetNotifications {
-  /** From the start script, when the document has loaded. */
-  'upmade/loaded': Record<string, never>;
+  /** From the start script, which answers whether its page is still there. `check` comes from the question. */
+  'upmade/loaded': { check: string };
   'ui/notifications/initialized': Record<string, never>;
   'upmade/ready': Record<string, never>;
   'upmade/history': { action: 'undo' | 'redo' };

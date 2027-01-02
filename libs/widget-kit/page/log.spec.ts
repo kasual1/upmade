@@ -32,6 +32,13 @@ describe('Log', () => {
     }
     expect(log.entries).toHaveLength(500);
     expect(log.entries.at(-1)!.title).toBe('599');
+
+    log.add({ origin: 'You', level: 'error', title: 'Boom' });
+    for (let i = 0; i < 600; i++) {
+      send(log, 'sent', { method: `a/${i}` });
+    }
+    expect(log.entries).toHaveLength(500);
+    expect(titles(log)).toContain('Boom');
   });
 
   it('shows an answer with its request', () => {
@@ -94,4 +101,5 @@ it('explains errors and warnings in the words of authors', () => {
       '[Upmade] Widget "a.b" runs without these services:\n- a: B.\nTo provide them, register the widget as { widget,\n services: {} }.',
     ),
   ).toBe('Widget "a.b" runs without these services:\n- a: B.\nwidget.dev.ts can provide them.');
+  expect(explainWarning('[Upmade] No remote asset storage provider was found.')).toBeNull();
 });

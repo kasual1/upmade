@@ -143,7 +143,8 @@ export async function bundle(
       source => `${name} imports "${source}". A widget can't load code from elsewhere, so it has to be bundled.`,
     ),
     ...others
-      .filter(asset => !isStyles(asset) && asset.fileName !== chunk.sourcemapFileName)
+      // In development, Vite also writes source maps of workers, which nothing loads.
+      .filter(asset => !isStyles(asset) && !asset.fileName.endsWith('.js.map'))
       .map(asset => `${name} needs the file ${asset.fileName}. A widget can't load files, so they have to be inlined.`),
     ...(keepExports && css ? [`${name} imports styles, but a resource can't bring any. Import them in "entry".`] : []),
   ];

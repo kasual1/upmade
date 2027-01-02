@@ -3,7 +3,8 @@ import path from 'node:path';
 import type { UpmadeWidgetDefinition } from '@upmade/widget';
 import { bundlePackage, getWidgetFolder, loadWidgetPackage } from '../build/widget-package.js';
 import { UpmadeWidgetBuildError } from '../errors.js';
-import { checkSchema, type Report } from './schema.js';
+import { ICONS } from './icons.js';
+import { checkSchema, findObjectLists, type Report } from './schema.js';
 
 /** In characters. Agents choose actions by their descriptions. */
 const SHORT_DESCRIPTION = 20;
@@ -35,7 +36,7 @@ export async function checkWidget(root: string): Promise<Report & { widgets: Che
     const { definition } = widget;
     const folder = getWidgetFolder(widgetPackage, widget);
     const own: Report = { problems: [], warnings: [], hints: [] };
-    checkSchemas(definition, own);
+    checkDefinition(definition, own);
     await checkSamples(root, `samples/${folder}`, definition.data.version, own);
     const guide = getGuideSize(definition);
     if (guide > LARGE_GUIDE) {
@@ -68,10 +69,24 @@ function getSize(files: Map<string, string>, prefix: string): number {
     .reduce((size, [, content]) => size + Buffer.byteLength(content), 0);
 }
 
-/** Checks all schemas of a widget, and the values that have to match them. */
-export function checkSchemas({ data, actions, permissions }: UpmadeWidgetDefinition, report: Report): void {
+/** Checks the icon and all schemas of a widget, and the values that have to match them. */
+export function checkDefinition({ icon, data, actions, permissions }: UpmadeWidgetDefinition, report: Report): void {
+  if (icon !== undefined && !icon.startsWith('data:') && !ICONS.has(icon)) {
+    report.warnings.push(
+      `icon is "${icon}", but there is no built-in icon with this name, so people see the default one. See https://upmade.io/docs/react/api-reference/icons/ for the names.`,
+    );
+  }
+
   const checkData = checkSchema(data.schema, 'data.schema', report);
-  report.problems.push(...(checkData?.(data.initial, 'data.initial') ?? []));
+  if (checkData) {
+    report.problems.push(...checkData(data.initial, 'data.initial'));
+    const lists = findObjectLists(data.schema, 'data.schema');
+    if (lists.length) {
+      report.hints.push(
+        `${lists.join(', ')} ${lists.length > 1 ? 'are lists' : 'is a list'} of objects. If two people change the same list at once, one of them loses their change. Objects with ids keep both, see "Data" in the readme of @upmade/widget.`,
+      );
+    }
+  }
 
   for (const [name, { description, inputSchema, outputSchema, examples = [] }] of Object.entries(actions ?? {})) {
     const path = `actions.${name}`;

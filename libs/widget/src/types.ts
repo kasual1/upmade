@@ -264,7 +264,7 @@ export interface UpmadeWidgetClient<T extends UpmadeWidgetTypes> {
   setSummary(text: string): void;
   resources: {
     /** Loads one of the definition's `resources` as bytes. */
-    load(name: T['resources'] & string): Promise<Uint8Array>;
+    load(name: T['resources'] & string): Promise<Uint8Array<ArrayBuffer>>;
     /** Loads a script from the definition's `resources` once and returns its exports. */
     import(name: T['resources'] & string): Promise<any>;
   };

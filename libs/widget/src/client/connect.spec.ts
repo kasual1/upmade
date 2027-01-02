@@ -216,6 +216,30 @@ describe('data', () => {
     expect(seen).toEqual(['first A', 'second A', 'first B', 'second B']);
   });
 
+  it.each([
+    ['accepts', false],
+    ['refuses', true],
+  ])('ends a loop of updates in a listener that the page %s', async (_name, readOnly) => {
+    const { widget, connection } = await createCrossingHost();
+    connection.notify('ui/notifications/host-context-changed', { readOnly });
+    await arrive();
+    let calls = 0;
+    const end = widget.data.subscribe(() => void widget.data.update({ title: String(++calls) }));
+    void widget.data.update({ title: '0' });
+    await arrive();
+    expect(calls).toBe(1001);
+    expect(warn).toHaveBeenLastCalledWith(
+      expect.any(String),
+      expect.objectContaining({ message: expect.stringMatching(/^One change caused more than 1000 updates in data\.subscribe\(\)/) }),
+    );
+
+    end();
+    connection.notify('ui/notifications/host-context-changed', { readOnly: false });
+    await arrive();
+    void widget.data.update({ title: 'Last' });
+    expect(widget.data.get().title).toBe('Last');
+  });
+
   it('goes on after a listener threw', async () => {
     const error = jest.spyOn(console, 'error').mockImplementation(() => {});
     const { widget } = await createCrossingHost();

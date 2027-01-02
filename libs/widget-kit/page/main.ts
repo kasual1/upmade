@@ -491,12 +491,11 @@ for (const level of ['error', 'warn'] as const) {
   console[level] = (...values: unknown[]) => {
     write(...values);
     if (typeof values[0] === 'string' && values[0].startsWith('[Upmade]')) {
-      const title = values.map(value => (value instanceof Error ? value.message : String(value))).join(' ');
-      app?.log.add({
-        origin: 'Board',
-        level: level === 'error' ? 'error' : 'warning',
-        title: explainWarning(title),
-      });
+      const text = values.map(value => (value instanceof Error ? value.message : String(value))).join(' ');
+      const title = explainWarning(text);
+      if (title !== null) {
+        app?.log.add({ origin: 'Board', level: level === 'error' ? 'error' : 'warning', title });
+      }
     }
   };
 }

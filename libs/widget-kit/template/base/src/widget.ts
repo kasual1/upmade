@@ -1,4 +1,4 @@
-import { connect, newId, sortByOrder } from '@upmade/widget/client';
+import { connect, newId, sortByOrder, type UpmadeWidgetClient } from '@upmade/widget/client';
 import type { WidgetTypes } from './types';
 
 type Data = WidgetTypes['data'];
@@ -11,8 +11,11 @@ export function addItems({ items }: Data, texts: string[]) {
   };
 }
 
-/** The connection to the board, with the actions and exports of widget.config.ts. */
-export const widget = await connect<WidgetTypes>({
+/**
+ * The connection to the board, with the actions and exports of widget.config.ts. It has its type written out, because
+ * TypeScript can't find it if an action or export uses `widget` itself, e.g. to load a resource.
+ */
+export const widget: UpmadeWidgetClient<WidgetTypes> = await connect<WidgetTypes>({
   actions: {
     add_items({ texts }, { data }) {
       data.update(addItems(data.get(), texts));

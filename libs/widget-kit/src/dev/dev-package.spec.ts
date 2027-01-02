@@ -60,6 +60,16 @@ describe('DevPackage', () => {
     expect(dev.getOptions()).toBe('');
   });
 
+  it('bundles workers', async () => {
+    const { dev } = await start({
+      'src/main.ts': `import First from './worker?worker';
+console.log(new First(), new Worker(new URL('./worker.ts', import.meta.url), { type: 'module' }));`,
+      'src/worker.ts': "postMessage('from the worker');",
+    });
+    expect(dev.state.problems).toEqual([]);
+    expect(dev.getContent('acme.test')!.script).toContain('from the worker');
+  });
+
   it('gives a widget a new revision only if something in it has changed', async () => {
     const { dev, write } = await start({
       'src/main.ts': "import { name } from './name';\nconsole.log(name);",

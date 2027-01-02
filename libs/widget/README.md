@@ -84,10 +84,10 @@ The code in the iframe connects to the board, shows the data and writes changes.
 
 ```ts
 // src/main.ts
-import { connect, newId, sortByOrder } from '@upmade/widget/client';
+import { connect, newId, sortByOrder, type UpmadeWidgetClient } from '@upmade/widget/client';
 import type { Checklist } from './types';
 
-const widget = await connect<Checklist>({
+const widget: UpmadeWidgetClient<Checklist> = await connect<Checklist>({
   actions: {
     add_items({ texts }, { data }) {
       const last = Math.max(0, ...Object.values(data.get().items).map(item => item.order));
@@ -126,6 +126,8 @@ render(widget.data.get());
 widget.ready();
 ```
 
+Write the type of `widget` down as here. TypeScript can't find it by itself once an action or export uses `widget`, for example to load a resource or to call a service.
+
 ## Definition
 
 `defineWidget` takes these fields and throws an error that lists everything that is wrong. `validateWidgetConfig(config)` returns the same list as texts.
@@ -135,7 +137,7 @@ widget.ready();
 | `id`          | Such as `acme.checklist`, at most 64 characters. Boards store it, so it never changes. `upmade.` is reserved                |
 | `title`       | What people see, at most 60 characters                                                                                      |
 | `description` | One sentence for people and agents, at most 200 characters                                                                  |
-| `icon`        | Optional. A `data:image/` URL, or the name of a built-in icon                                                               |
+| `icon`        | Optional. A `data:image/` URL, or the name of a [built-in icon](https://upmade.io/docs/react/api-reference/icons/)           |
 | `size`        | `width` and `height` of a new widget in pixels. Optional: `minWidth`, `minHeight`                                           |
 | `entry`       | The code that runs in the iframe, relative to this file                                                                     |
 | `resources`   | Optional. [Large files](#exports-and-files) that are loaded when they are needed                                            |
@@ -170,6 +172,7 @@ function moveToStart(id: string) {
 - An update shows at once. If the board refuses it, the change is rolled back and `subscribe` reports it with the origin `rejected`.
 - The board checks the whole result against your schema. Two changes that are fine on their own can still be wrong together, such as two people who each add the last allowed entry. So draw the data even if it breaks a rule of yours.
 - The data you get is frozen. Parts that didn't change stay the same object, so `===` tells you what to draw again. `subscribe` also gives you the `patch` with exactly what changed.
+- `subscribe` reports your own updates too. If its listener updates the data, it should only do so when something is different, or each update causes the next one. After 1,000 of them in a row, the next one is refused.
 
 ## Undo
 
@@ -196,7 +199,7 @@ Ctrl+Z in a text field without `bindText` belongs to the browser.
 Boards keep data for years. A new optional field is no problem. For every other change of the shape, raise `data.version` and pass a migration to `connect`. This one turns a list of texts into tasks with ids:
 
 ```ts
-const widget = await connect<Checklist>({
+const widget: UpmadeWidgetClient<Checklist> = await connect<Checklist>({
   migrations: {
     2: ({ title, tasks }: { title: string; tasks: string[] }) => ({
       title,
@@ -208,8 +211,10 @@ const widget = await connect<Checklist>({
 
 - `migrations[2]` turns version 1 into version 2. Keep all of them: old data runs through one after the other.
 - Several people may open the board at once, so a migration has to give the same result every time. Don't use `newId()`, the time or the language in it.
+- Somebody may change the data offline with the older version while others convert it. These changes arrive later as they are, and no migration runs for them. So your page has to cope with items in the older format, for example with one that lacks a new field. Keep the old names of fields in a migration where possible.
 - Save an example of each old version as `samples/v1.json` and convert it in a [test](#tests). `upmade-widget dev` can load the samples too.
 - While old data is being converted, `widget.context.readOnly` is `true`.
+- Keep migrations quick, because the whole app can stand still while one runs. If the converted data doesn't arrive within 30 seconds, the board stops the widget and the data stays as it is.
 - Who still has an older version of your widget sees a placeholder for newer data. The data stays as it is.
 
 ## Agents
@@ -248,7 +253,7 @@ The names of tasks, cells and pages are content that anybody may have written. R
 
 People find the `exports` of the definition in the widget's titlebar. The handler gets the data and returns a `Blob`. It has 120 seconds. To offer a download from a button of your own, call `widget.files.save(blob, 'tasks.txt')`.
 
-**Assets** are files that belong to the board, such as photos. Put the reference into the data as it is. The board copies and exports the file together with the widget.
+**Assets** are files that belong to the board, such as photos. Put the reference into the data as it is. The board copies and exports the file together with the widget. A reference is an object with one field: `photo?: { $asset: string }` in the types, and `{ type: 'object', required: ['$asset'], properties: { $asset: { type: 'string' } } }` in the schema. The board creates the id in it. Don't make up your own, because the board only loads files with ids of this form.
 
 ```ts
 async function setPhoto(file: File) {
@@ -274,11 +279,16 @@ async function toPdf(text: string): Promise<Blob> {
   const [{ createPdf }, font] = await Promise.all([widget.resources.import('pdf'), widget.resources.load('inter.ttf')]);
   return createPdf(text, font);
 }
+
+async function useFont(): Promise<void> {
+  const font = new FontFace('Inter', await widget.resources.load('inter.ttf'));
+  document.fonts.add(await font.load());
+}
 ```
 
 ## Services and servers
 
-A widget can't reach any server by itself. Ask for what you need in `permissions`, each with a reason. The app decides, so the widget has to work without it.
+A widget can't load data from a server by itself. Ask for what you need in `permissions`, each with a reason. The app decides, so the widget has to work without it.
 
 ```ts
 // src/permissions.ts
@@ -322,15 +332,16 @@ async function loadRate(base: string, signal?: AbortSignal) {
 
 A widget is a page in a sandboxed iframe. Most of the web works as usual. This doesn't:
 
-| Doesn't work                                   | Use instead                                         |
-| ---------------------------------------------- | --------------------------------------------------- |
-| Scripts, styles, fonts and images from the web | Import them, so the kit puts them into the bundle   |
-| `localStorage`, cookies, IndexedDB             | The data, or a variable                             |
-| `alert()`, `confirm()`, `prompt()`             | Your own HTML, or `<dialog>`                        |
-| Submitting a `<form>`, links that open a page  | Click and key handlers, and text that can be copied |
-| `navigator.clipboard`                          | The `copy` and `paste` events                       |
-| `eval()`, `new Function()`                     | Code in the bundle                                  |
-| An iframe inside the widget                    |                                                     |
+| Doesn't work                                   | Use instead                                                                                 |
+| ---------------------------------------------- | ------------------------------------------------------------------------------------------- |
+| Scripts, styles, fonts and images from the web | Import them, so the kit puts them into the bundle                                           |
+| `localStorage`, cookies, IndexedDB             | The data, or a variable                                                                     |
+| `alert()`, `confirm()`, `prompt()`             | Your own HTML, or `<dialog>`                                                                |
+| Submitting a `<form>`                          | Click and key handlers                                                                      |
+| Links to other pages                           | The address as text that can be copied. Links to a place in the page, such as `#help`, work |
+| `navigator.clipboard`                          | The `copy` and `paste` events                                                               |
+| `eval()`, `new Function()`                     | Code in the bundle                                                                          |
+| An iframe inside the widget                    |                                                                                             |
 
 ### Input
 
@@ -382,7 +393,7 @@ The size of a widget can be anything from its minimum size up. Use container or 
 
 ## Tests
 
-`createTestHost` plays the part of the board in Node.js or jsdom. Create it before the widget connects.
+`createTestHost` plays the part of the board in Node.js or jsdom. Create it before the widget connects. Use one per test file: a file that was imported before doesn't run again. Or call `vi.resetModules()` in Vitest, or `jest.resetModules()` in Jest, before the next one.
 
 ```ts
 import { createTestHost } from '@upmade/widget/testing';
@@ -418,10 +429,12 @@ Without `caller`, an agent calls the action. Its changes are not among the steps
 | One message, such as the result of an action | 2,000,000 characters                     |
 | What an agent reads of a result or the data  | 50,000 characters                        |
 | One file                                     | 32,000,000 bytes                         |
+| The files that a widget stores in a minute   | 300 files and 2,000,000,000 bytes        |
 | Messages to the board                        | 2,000 in a second                        |
 | `setSummary`                                 | 300 characters                           |
 | An action                                    | 30 seconds, with `timeoutMs` at most 300 |
 | An export                                    | 120 seconds                              |
+| The answer with converted data               | 30 seconds                               |
 | `ready()`                                    | 30 seconds after an action has started   |
 
 A widget that sends larger messages or more of them is stopped. The client takes care of most of this: it refuses an update that is too large and sends quick updates together.
@@ -455,17 +468,18 @@ Rejected promises carry an `UpmadeWidgetError` with a `code`, a `message` and, f
 A widget is code of somebody else on a board with other people's work. This is what holds it back:
 
 - It runs in an iframe with an origin of its own. It can't read the app's page, cookies or storage, nor other objects on the board. It knows its data, its name and size, the theme and the language.
-- It can only reach the servers that the app has approved, and only call the services that the app provides. What a board contains never adds permissions.
+- It can only load data from the servers that the app has approved, and only call the services that the app provides. What a board contains never adds permissions.
 - The board checks every change, and stops a widget that floods it with messages.
 
-This is a strong guard, but not a wall. It doesn't prevent that
+This is a guard, not full isolation. It doesn't prevent that
 
-- a widget opens another page in its own iframe, with data in the address. An app stops this with `frame-src` in its own content security policy.
+- a widget sends out what it knows, by putting it into an address that the browser loads. With `frame-src` in its own content security policy, an app keeps the widget from opening other pages in its iframe, but no policy stops every way.
 - an approved server gets everything the widget knows.
+- a widget takes the keyboard focus. The selected widget can do this at any time. If another one does, the board gives the focus back, and stops the widget when that happens more than 10 times in 10 minutes. Until then, the widget may see a few keys that are meant for something else.
 - a widget shows something false, such as a form that asks for a password.
 - an endless loop makes the whole page slow, or freezes it in some browsers.
 
-So register only widgets you trust, and look at what has changed before you update them. As an author, ask for no more than you need. In a service with consequences, such as sending an email, the app should ask the person first: an agent may be the caller.
+So register only widgets you trust with the data of the board, and look at what has changed before you update them. As an author, ask for no more than you need. In a service with consequences, such as sending an email, the app should ask the person first: an agent may be the caller.
 
 ## Publish
 
@@ -476,7 +490,7 @@ So register only widgets you trust, and look at what has changed before you upda
   "license": "MIT",
   "keywords": ["upmade-widget"],
   "type": "module",
-  "exports": { ".": { "types": "./dist/index.d.ts", "import": "./dist/index.js" } },
+  "exports": { ".": { "types": "./dist/index.d.ts", "default": "./dist/index.js" } },
   "files": ["dist/"],
   "dependencies": { "@upmade/widget": ">=0.7.4 <2" }
 }
@@ -484,6 +498,8 @@ So register only widgets you trust, and look at what has changed before you upda
 
 - The keyword `upmade-widget` lets people find the widget on npm.
 - `@upmade/widget` is the only package in `dependencies`. The kit bundles everything else, so it belongs in `devDependencies`. Never depend on the engine or the editor.
+- The types of your definition are not bundled. If they use another package, for example with `z.infer` from Zod, apps without it lose them, and `build` warns you. Write these types by hand.
+- Use `default` in `exports`, not `import`, so that `require()` and Jest find the package too. In Jest, apps have to transform it like other packages with ES modules.
 - Put a `LICENSE` file next to `package.json`. The build collects the licenses of bundled packages in `dist/THIRD_PARTY_LICENSES.txt`.
 - New data version: a new minor version of the package is enough, because the widget converts old data. But people with the older package can't use converted widgets. Say so in your changelog. A new `id` makes a new widget.
 

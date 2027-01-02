@@ -7,16 +7,18 @@ const EXAMPLES = join(__dirname, 'readme');
 
 /** What the shorter examples use without declaring it. */
 const GLOBALS = `
-import type { connect as Connect, newId as NewId, orderBetween as OrderBetween, sortByOrder as SortByOrder, UpmadeWidgetClient } from '@upmade/widget/client';
+import type { connect as Connect, newId as NewId, orderBetween as OrderBetween, sortByOrder as SortByOrder, UpmadeWidgetClient as Client } from '@upmade/widget/client';
+import type { UpmadeWidgetTypes } from '@upmade/widget';
 import type { Checklist as List } from './src/types';
 import type { Rates } from './src/permissions';
 declare global {
   type Checklist = List;
+  type UpmadeWidgetClient<T extends UpmadeWidgetTypes> = Client<T>;
   const connect: typeof Connect;
   const newId: typeof NewId;
   const orderBetween: typeof OrderBetween;
   const sortByOrder: typeof SortByOrder;
-  const widget: UpmadeWidgetClient<{
+  const widget: Client<{
     data: List['data'] & { photo?: { $asset: string } };
     services: Rates['services'];
     resources: 'pdf' | 'inter.ttf';

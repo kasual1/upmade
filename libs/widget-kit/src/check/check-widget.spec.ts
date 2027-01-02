@@ -1,8 +1,10 @@
 import { existsSync } from 'node:fs';
 import path from 'node:path';
+import { defaultIcons } from '@upmade/core';
 import { buildWidget } from '../build/build-widget.js';
 import { config, createChecklist, createPackage, definition, removePackages } from '../test-utils/package.js';
 import { checkWidget } from './check-widget.js';
+import { ICONS } from './icons.js';
 
 /** Changes the whole definition, with code. */
 const configWith = (data: string, rest = '') => config(change(data, rest));
@@ -70,6 +72,32 @@ describe('checkWidget', () => {
       expect.stringMatching(/^src\/main\.ts imports "https:\/\/acme\.com\/a\.js"\./),
     ]);
     expect(widgets).toEqual([{ id: 'acme.test', guide: expect.any(Number) }]);
+  });
+
+  it('knows the built-in icons', async () => {
+    expect([...ICONS].sort()).toEqual(Object.keys(defaultIcons).sort());
+    const check = async (icon: string) =>
+      (await checkWidget(await createPackage({ 'widget.config.ts': config(`icon: '${icon}'`) }))).warnings;
+    expect(await check('kanban')).toEqual([expect.stringMatching(/^icon is "kanban", but there is no built-in icon /)]);
+    expect(await check('check')).toEqual([]);
+    expect(await check('data:image/svg+xml,<svg/>')).toEqual([]);
+  });
+
+  it('hints at lists of objects in the data, which people overwrite for each other', async () => {
+    const list = `{ type: 'array', items: { type: 'object' } }`;
+    const root = await createPackage({
+      'widget.config.ts': configWith(
+        `version: 1, schema: { type: 'object', properties: { tasks: ${list} } }, initial: { tasks: [] }`,
+        `actions: {
+          go: { description: 'Goes there and returns nothing.', inputSchema: { type: 'object', properties: { a: ${list} } }, outputSchema: ${list} },
+        }`,
+      ),
+    });
+    expect(await checkWidget(root)).toMatchObject({
+      problems: [],
+      warnings: [],
+      hints: [expect.stringMatching(/^data\.schema\.properties\.tasks is a list of objects\. /)],
+    });
   });
 
   it('warns about a long guide for agents, unless they do not get the data', async () => {

@@ -6,7 +6,7 @@ import { bundle, type Bundle } from '../build/bundle.js';
 import { getResourceFiles, isScript, toManifest } from '../build/generate.js';
 import type { LoadedWidget } from '../build/load-config.js';
 import { getWidgetFolder, loadWidgetPackage, type WidgetPackage } from '../build/widget-package.js';
-import { checkSchemas } from '../check/check-widget.js';
+import { checkDefinition } from '../check/check-widget.js';
 import type { Report } from '../check/schema.js';
 import { UpmadeWidgetBuildError } from '../errors.js';
 import { getScriptUrl, type DevContent, type DevSource, type DevState, type DevWidget } from './protocol.js';
@@ -204,7 +204,7 @@ export class DevPackage {
     this.reports = new Map();
     for (const { definition } of this.widgetPackage.widgets) {
       const report: Report = { problems: [], warnings: [], hints: [] };
-      checkSchemas(definition, report);
+      checkDefinition(definition, report);
       this.reports.set(definition.id, report);
     }
     const ids = [...this.reports.keys()];

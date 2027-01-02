@@ -66,7 +66,7 @@ export interface UpmadeWidgetTestHost<T extends UpmadeWidgetTypes = any> {
   readonly assets: Map<string, Blob>;
   /** What the widget downloaded with `files.save()`. */
   readonly downloads: { name: string; blob: Blob }[];
-  /** Resolves when the widget has called `ready()`. */
+  /** Resolves when the widget has called `ready()`. Rejects if none has connected after three seconds. */
   ready(): Promise<void>;
   /** Resolves when the widget has sent all its updates and the board has answered them. */
   settled(): Promise<void>;
@@ -93,6 +93,9 @@ export interface UpmadeWidgetTestHost<T extends UpmadeWidgetTypes = any> {
   /** Ends the connection. Call it after each test. */
   dispose(): void;
 }
+
+/** How long `ready()` waits for `connect()`, in milliseconds. Less than most test runners give a test. */
+const CONNECT_TIME = 3000;
 
 const defaultContext = (definition: UpmadeWidgetDefinition): UpmadeWidgetContext => ({
   theme: {
@@ -170,6 +173,7 @@ export function createTestHost<T extends UpmadeWidgetTypes = any>(
   let reported = data;
   let context: UpmadeWidgetContext = { ...defaultContext(definition), ...options.context };
   let sentContext = context;
+  let isConnected = false;
   /** Changes before the page has its first data are sent once it has. */
   let isInitialized = false;
   let summary = '';
@@ -182,6 +186,27 @@ export function createTestHost<T extends UpmadeWidgetTypes = any>(
 
   let setReady!: () => void;
   const isReady = new Promise<void>(resolve => (setReady = resolve));
+  const waitUntilReady = async () => {
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const isMissing = new Promise<never>((_resolve, reject) => {
+      timer = setTimeout(() => {
+        if (!isConnected) {
+          reject(
+            new Error(
+              'No widget has called connect() since createTestHost(). A file runs only when it is imported for the ' +
+                'first time. Use one test host per test file, or call vi.resetModules() or jest.resetModules() ' +
+                'before the next one.',
+            ),
+          );
+        }
+      }, CONNECT_TIME);
+    });
+    try {
+      await Promise.race([isReady, isMissing]);
+    } finally {
+      clearTimeout(timer);
+    }
+  };
 
   const setData = (next: Data) => {
     if (next !== data) {
@@ -291,7 +316,7 @@ export function createTestHost<T extends UpmadeWidgetTypes = any>(
     signal?.addEventListener('abort', abort, { once: true });
     try {
       limit(UPMADE_WIDGET_LIMITS.readyTime, 'The widget did not call ready() in time.');
-      await Promise.race([isReady, aborted]);
+      await Promise.race([waitUntilReady(), aborted]);
       limit(time, 'The widget took too long.');
       return await Promise.race([run(controller.signal), aborted]);
     } finally {
@@ -323,6 +348,7 @@ export function createTestHost<T extends UpmadeWidgetTypes = any>(
   >(port, {
     requests: {
       async 'ui/initialize'() {
+        isConnected = true;
         if (storedVersion < currentVersion) {
           setData(await convert(data, storedVersion));
           // The board is read-only until the converted data is stored.
@@ -413,7 +439,7 @@ export function createTestHost<T extends UpmadeWidgetTypes = any>(
       dataListeners.add(fn);
       return () => void dataListeners.delete(fn);
     },
-    ready: () => isReady,
+    ready: waitUntilReady,
     async settled() {
       const quiet = UPMADE_WIDGET_LIMITS.updateInterval * 1.5;
       const started = Date.now();

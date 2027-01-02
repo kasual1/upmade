@@ -7,12 +7,15 @@ export const dev: Command = {
   summary: 'Shows the widgets on a board and updates them when a file changes.',
   options: {
     '--port': 'The port. 5190 when omitted, or the next one that is free.',
-    '--host': 'The address to listen on, such as 0.0.0.0. Only this computer when omitted.',
+    '--host': 'The address to listen on. All networks without a value, only this computer when omitted.',
     '--open': 'Opens the page in the browser.',
   },
   async run(args, { cwd, log, warn }) {
     const { values } = parseArgs({
-      args,
+      // Vite also takes the option without a value, and says so in the terminal.
+      args: args.map((arg, index) =>
+        arg === '--host' && (args[index + 1] ?? '-').startsWith('-') ? '--host=0.0.0.0' : arg,
+      ),
       options: { port: { type: 'string' }, host: { type: 'string' }, open: { type: 'boolean' } },
     });
     const port = values.port === undefined ? undefined : Number(values.port);

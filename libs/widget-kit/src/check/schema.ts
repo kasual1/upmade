@@ -133,6 +133,18 @@ export function checkSchema(schema: object, path: string, report: Report): Value
   };
 }
 
+/** Where a schema has lists of objects. It must be one that `checkSchema` can use. */
+export function findObjectLists(schema: object, path: string): string[] {
+  const lookup = dereference(JSON.parse(JSON.stringify(schema)) as Schema);
+  const allowsObjects = (node: unknown): boolean =>
+    isObject(node) &&
+    ([node['type']].flat().includes('object') ||
+      getSchemasOfSameValue(node, lookup).some(({ target }) => allowsObjects(target)));
+  return Object.entries(lookup)
+    .filter(([, node]) => typeof node === 'object' && allowsObjects(node.items))
+    .map(([uri]) => path + decodeURIComponent(uri.slice(uri.indexOf('#') + 1)).replaceAll('/', '.'));
+}
+
 function checkKeywords(schema: Record<string, unknown>, path: string, report: Report): void {
   const { problems, warnings } = report;
   for (const [keyword, value] of Object.entries(schema)) {

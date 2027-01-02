@@ -30,8 +30,16 @@ export type SendUpdate = (
 
 /** So many updates go out at once at most, which keeps a loop of updates below the board's message limit. */
 const MAX_BURST = 50;
+/** So many changes may follow from one another at once. More are an endless loop, which would freeze the board. */
+const MAX_NESTED = 1000;
 
 const length = (patch: UpmadeWidgetJsonPatch): number => JSON.stringify(patch).length;
+
+const endlessLoop = () =>
+  new UpmadeWidgetError({
+    code: 'failed',
+    message: `One change caused more than ${MAX_NESTED} updates in data.subscribe(). An update there must not always cause the next one.`,
+  });
 
 const tooLarge = () =>
   new UpmadeWidgetError({ code: 'too-large', message: 'The change is larger than 1 MB. Split it into several.' });
@@ -52,7 +60,10 @@ export class SharedData {
   private updates: OpenUpdate[] = [];
   private timer: ReturnType<typeof setTimeout> | undefined;
   private readonly listeners = new Set<(change: Change) => void>();
+  /** The change that the listeners get right now, and those that wait. */
   private readonly changes: Change[] = [];
+  /** How many changes listeners have caused since the last one that came from elsewhere. */
+  private nested = 0;
 
   constructor(
     data: Data,
@@ -72,6 +83,10 @@ export class SharedData {
   }
 
   update(patch: unknown, { group, history }: UpdateOptions = {}): Promise<void> {
+    if (this.nested >= MAX_NESTED) {
+      // Listeners don't hear of it, or the loop would go on.
+      return logged(Promise.reject(endlessLoop()));
+    }
     let copy: UpmadeWidgetJsonPatch;
     let size: number;
     try {
@@ -84,7 +99,12 @@ export class SharedData {
         throw tooLarge();
       }
     } catch (error) {
-      void Promise.resolve().then(() => this.emit({}, 'rejected'));
+      const report = () => this.emit({}, 'rejected');
+      if (this.changes.length) {
+        report();
+      } else {
+        void Promise.resolve().then(report);
+      }
       return logged(Promise.reject(error));
     }
     return logged(
@@ -211,9 +231,11 @@ export class SharedData {
 
   /** Changes caused by a listener wait until all listeners know the current one. */
   private emit(patch: UpmadeWidgetJsonPatch, origin: UpmadeWidgetChangeOrigin): void {
-    const isNested = this.changes.length > 0;
-    this.changes.push({ data: this.visible, patch, origin });
-    while (!isNested && this.changes.length) {
+    if (this.changes.push({ data: this.visible, patch, origin }) > 1) {
+      this.nested++;
+      return;
+    }
+    while (this.changes.length) {
       for (const listener of [...this.listeners]) {
         try {
           listener(this.changes[0]!);
@@ -223,6 +245,7 @@ export class SharedData {
       }
       this.changes.shift();
     }
+    this.nested = 0;
   }
 }
 

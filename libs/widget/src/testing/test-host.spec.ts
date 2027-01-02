@@ -312,6 +312,30 @@ describe('createTestHost', () => {
     });
   });
 
+  describe('without a widget', () => {
+    beforeEach(() => void jest.useFakeTimers());
+    afterEach(() => void jest.useRealTimers());
+
+    it('says why nothing happens', async () => {
+      host = createTestHost(checklistWidget);
+      const waiting = Promise.allSettled([host.ready(), host.callAction('count', {}), host.runExport('txt')]);
+      await jest.advanceTimersByTimeAsync(3000);
+      for (const result of await waiting) {
+        expect(result).toMatchObject({ reason: { message: expect.stringMatching(/^No widget has called connect\(\)/) } });
+      }
+    });
+
+    it('waits longer if a widget has connected', async () => {
+      host = createTestHost(checklistWidget);
+      const ready = host.ready();
+      await jest.advanceTimersByTimeAsync(2000);
+      const widget = await connect<Checklist>();
+      await jest.advanceTimersByTimeAsync(5000);
+      widget.ready();
+      await expect(ready).resolves.toBeUndefined();
+    });
+  });
+
   it('works over the port of a real iframe', async () => {
     host = createTestHost(checklistWidget, { port: openChannel() });
     const widget = await connect<Checklist>({ actions, exports: { txt: ({ data }) => new Blob([data.title]) } });

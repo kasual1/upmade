@@ -250,13 +250,33 @@ test('says what a widget does that no board allows, and where errors come from',
   await expect(log).toContainText('src/tool.ts:2:');
   await click('link');
   await widget.getByRole('link').click();
-  await expect(log).toContainText("The link to https://acme.test/ doesn't work.");
+  await expect(log.getByText('https://acme.test/', { exact: false })).toHaveText(/^The link to https:\/\/acme\.test\/ doesn't work/);
 
   await page.getByLabel('Show').selectOption('Messages');
   await expect(log).toContainText(/Widget → board: upmade\/data\/update \(\d+ ms\)/);
   await expect(log).not.toContainText('Boom');
   await page.getByRole('button', { name: 'Clear' }).click();
   await expect(log).not.toContainText('upmade/data/update');
+});
+
+test('runs workers and stores files without complaints', async ({ page, start }) => {
+  const { open } = await start(
+    await createPackage({
+      'src/main.ts': `import { connect } from '@upmade/widget/client';
+const widget = await connect();
+const worker = new Worker(new URL('./worker.ts', import.meta.url), { type: 'module' });
+worker.onmessage = async ({ data }) => {
+  const file = await widget.assets.get(await widget.assets.put(new Blob([data])));
+  document.body.textContent = await file.text();
+};
+worker.postMessage(20);
+widget.ready();
+`,
+      'src/worker.ts': "onmessage = ({ data }) => postMessage(data * 2 + ' from the worker');",
+    }),
+  );
+  await expect((await open()).locator('body')).toHaveText('40 from the worker');
+  await expect(page.getByRole('tab', { name: /^Log/ })).toHaveText('Log');
 });
 
 test('provides the services and servers of widget.dev.ts', async ({ page, start }) => {

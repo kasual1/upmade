@@ -30,7 +30,11 @@ for (const level of ['debug', 'error', 'info', 'log', 'warn'] as const) {
   const write = console[level].bind(console);
   console[level] = (...values: unknown[]) => {
     write(...values);
-    report({ kind: 'console', level, text: values.map(toText).join(' ') });
+    const text = values.map(toText).join(' ');
+    // The listener below reports these links too, with those that the board leaves to the browser.
+    if (!text.startsWith('[Upmade widget] The link to ')) {
+      report({ kind: 'console', level, text });
+    }
   };
 }
 

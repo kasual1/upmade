@@ -57,7 +57,7 @@ Opens a page with your widget on a real board. When you save a file, the widget 
 | Option   | What it sets                                                 | Without it                         |
 | -------- | ------------------------------------------------------------ | ---------------------------------- |
 | `--port` | The port                                                     | 5190, or the next one that is free |
-| `--host` | The address to listen on. `0.0.0.0` is every network you use | Only your computer                 |
+| `--host` | The address to listen on. Without one, every network you use | Only your computer                 |
 | `--open` | Opens the page in the browser                                | It prints the address              |
 
 Like on every board, click the widget to select it before you use it. Next to the board are four panels:
@@ -95,8 +95,8 @@ The services run in the page, so they can't use Node.js. In a package with sever
 Finds everything `build` would complain about, and looks closer at the definition. It writes nothing.
 
 - **Errors** don't work on a board: a schema that isn't valid JSON Schema 2020-12 or that refers to itself for the same value, `data.initial` or an entry of `examples` that doesn't match its schema, code that can't be bundled.
-- **Warnings** should be looked at: keywords and formats that the board doesn't know, `uniqueItems` on long lists, an action that is hardly described, much code, or more than 20,000 characters that agents have to read.
-- **Hints** would be good to have: an example of the data of each older version.
+- **Warnings** should be looked at: keywords, formats and icons that the board doesn't know, `uniqueItems` on long lists, an action that is hardly described, types that need a package which apps don't install, much code, or more than 20,000 characters that agents have to read.
+- **Hints** are worth a thought: a list of objects in the data, where the changes of one person can replace those of another, or a missing example of the data of an older version.
 
 With `--strict`, warnings are errors. Hints never are.
 
@@ -198,7 +198,7 @@ Your file has to export the names that the library imports, for example `export 
 
 ### Types
 
-The types of `widget.config.ts` become part of the package, so the build also fails if they have errors. It uses the options in your `tsconfig.json`.
+The types of `widget.config.ts` become part of the package, so the build also fails if they have errors. It uses the options in your `tsconfig.json`. Types from other npm packages aren't copied. `build` warns about them, because apps don't install these packages with your widget.
 
 ## In a script
 

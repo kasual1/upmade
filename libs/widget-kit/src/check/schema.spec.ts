@@ -1,4 +1,4 @@
-import { checkSchema, type Report } from './schema.js';
+import { checkSchema, findObjectLists, type Report } from './schema.js';
 
 const check = (schema: object) => {
   const report: Report = { problems: [], warnings: [], hints: [] };
@@ -160,4 +160,22 @@ describe('a value', () => {
     expect(mistakes).toHaveLength(4);
     expect(mistakes[3]).toBe('value has 2 more mistakes like these.');
   });
+});
+
+it('finds lists of objects, also behind references', () => {
+  const schema = {
+    type: 'object',
+    properties: {
+      points: { type: 'array', items: { type: 'number' } },
+      'a/b': { type: 'array', items: { $ref: '#/$defs/task' } },
+      blocks: { type: 'array', items: { oneOf: [{ type: 'string' }, { $ref: '#/$defs/task' }] } },
+    },
+    additionalProperties: { type: 'array', items: { type: ['object', 'string'] } },
+    $defs: { task: { type: 'object', properties: { tags: { type: 'array', items: { type: 'string' } } } } },
+  };
+  expect(findObjectLists(schema, 'schema')).toEqual([
+    'schema.properties.a~1b',
+    'schema.properties.blocks',
+    'schema.additionalProperties',
+  ]);
 });

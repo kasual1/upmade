@@ -44,7 +44,7 @@ export function explainRefusal(refusal: Refusal, detail: string, declaredHosts: 
     case 'window':
       return `A widget can't open windows${detail && `, such as ${detail}`}.`;
     case 'link':
-      return `The link to ${detail} doesn't work. A widget can't open pages, and the board loads it again when it leaves its own.`;
+      return `The link to ${detail} doesn't work, because a widget can't open other pages. Show the address as text that can be copied.`;
     case 'form':
       return 'Browsers don\'t submit forms in a widget. Handle the click and the Enter key, and use <button type="button">.';
     case 'connect-src': {
@@ -66,9 +66,11 @@ export function explainRefusal(refusal: Refusal, detail: string, declaredHosts: 
   }
 }
 
-/** Names the place where authors do what the board tells apps to do. */
-export const explainWarning = (text: string): string =>
-  text.replace('[Upmade] ', '').replace(/\nTo .*register the widget as [^]*/, '\nwidget.dev.ts can provide them.');
+/** Names the place where authors do what the board tells apps to do. `null` if it has nothing to do with widgets. */
+export const explainWarning = (text: string): string | null =>
+  text.includes('asset storage provider')
+    ? null
+    : text.replace('[Upmade] ', '').replace(/\nTo .*register the widget as [^]*/, '\nwidget.dev.ts can provide them.');
 
 /** What to do about an error that only happens in widgets. */
 export function explainError(message: string): string | undefined {
@@ -102,7 +104,12 @@ export class Log {
       return last;
     }
     const added = { ...entry, count: 1, revision: 0, time: new Date() };
-    this.entries = [...this.entries.slice(1 - MAX_ENTRIES), added];
+    if (this.entries.length === MAX_ENTRIES) {
+      // Messages go first, or many of them would push out the error that explains them.
+      const oldest = Math.max(0, this.entries.findIndex(({ level }) => level === 'message'));
+      this.entries = this.entries.filter((_, index) => index !== oldest);
+    }
+    this.entries = [...this.entries, added];
     this.changed();
     return added;
   }

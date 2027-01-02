@@ -451,6 +451,35 @@ helper();`,
     expect(await read(root, 'dist/types/src/items/item.d.ts')).toContain(`import('./text.js').Text`);
   });
 
+  it('must not need packages that apps do not install', async () => {
+    const library = (name: string) => ({
+      [`node_modules/${name}/package.json`]: JSON.stringify({ name, version: '1.0.0', types: 'index.d.ts' }),
+      [`node_modules/${name}/index.d.ts`]: 'export interface Text { text: string }',
+    });
+    const types = {
+      'widget.config.ts': `import { defineWidget } from '@upmade/widget';
+import type { Types } from './src/types';
+export const widget = defineWidget<Types>(${definition('acme.test').slice('defineWidget('.length, -1)});`,
+      'src/types.ts': `import type { Text } from '@acme/schema';
+import type { Text as Point } from 'geometry';
+export interface Types { data: { [id: string]: Text | Point } }`,
+    };
+    const root = await createPackage({ ...types, ...library('@acme/schema'), ...library('@types/geometry') });
+    const reason = `which apps don't install with your widget, so they lose its types. Write the types without it, or put it into "dependencies".`;
+    expect((await buildWidget({ root })).warnings).toEqual([
+      `dist/types/src/types.d.ts imports "@acme/schema", ${reason}`,
+      `dist/types/src/types.d.ts imports "@types/geometry", ${reason}`,
+    ]);
+
+    await writeFiles(root, {
+      'package.json': packageJson({
+        dependencies: { '@upmade/widget': '*', '@acme/schema': '1' },
+        peerDependencies: { '@types/geometry': '1' },
+      }),
+    });
+    expect((await buildWidget({ root })).warnings).toEqual([]);
+  });
+
   it('must fit', async () => {
     const root = await createPackage({
       'widget.config.ts': `import { defineWidget } from '@upmade/widget';

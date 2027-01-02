@@ -89,6 +89,13 @@ Next:
     });
   });
 
+  it.each([[['--host', '--port=x']], [['--port=x', '--host']], [['--host', '0.0.0.0', '--port=x']]])(
+    'takes a host with and without an address for the dev server: %j',
+    async args => {
+      expect((await runIn('.', 'dev', ...args)).warning).toBe('Error: "x" is not a port.');
+    },
+  );
+
   it('checks the package in the current folder', async () => {
     const root = await createPackage({
       'widget.config.ts': config(

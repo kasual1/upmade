@@ -46,8 +46,8 @@ export function bundlePackage(
 ): Promise<{ files: Map<string, string>; warnings: string[] }> {
   const { root, packageJson, version, configFile, widgets } = widgetPackage;
   return withNodeEnv('production', async () => {
-    const declarations = createDeclarations(root, configFile);
-    const warnings = checkPackageJson(packageJson);
+    const declarations = createDeclarations(root, configFile, packageJson);
+    const warnings = [...checkPackageJson(packageJson), ...declarations.warnings];
 
     const definitions: string[] = [];
     const sources = new Set<string>();
@@ -65,7 +65,7 @@ export function bundlePackage(
     return {
       files: new Map([
         ['index.js', `import { defineWidget } from '@upmade/widget';\n\n${definitions.join('\n\n')}\n`],
-        ...declarations,
+        ...declarations.files,
         ...files,
         ...(licenses.text ? [['THIRD_PARTY_LICENSES.txt', licenses.text] as const] : []),
       ]),
