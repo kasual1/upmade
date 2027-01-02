@@ -3,6 +3,7 @@ import { UpmadeIconName } from '../classes/registries/icon-registry.class';
 import { ShapeType } from '../enums/shape-type.enum';
 import { ThemeAwareColor } from '../constants/color-palette.constants';
 import { UpmadeFontRegistration } from './font.interface';
+import { UpmadeTermKey } from './localization.interface';
 
 export interface UpmadeToolbarSubOption {
   id: string;
@@ -16,10 +17,14 @@ export interface UpmadeToolbarItem {
   type: 'tool' | 'config' | 'separator';
   tool?: (new (...args: any[]) => UpmadeBaseTool) | UpmadeBaseTool;
   icon?: UpmadeIconName;
+  /** An image shown in place of `icon`, as a URL. */
+  iconSrc?: string;
+  /** Accessible name and tooltip: a term key, or any other text. Without it, the name is made from `name`. */
+  label?: UpmadeTermKey | (string & NonNullable<unknown>);
   isDefault?: boolean;
   isDisabled?: boolean | (() => boolean | Promise<boolean>);
   name: string;
-  config?: UpmadeTextToolConfig | UpmadeBrushToolConfig | UpmadeLineToolConfig | UpmadeShapeToolConfig;
+  config?: UpmadeTextToolConfig | UpmadeBrushToolConfig | UpmadeLineToolConfig | UpmadeShapeToolConfig | UpmadeWidgetToolConfig;
   subOptions?: UpmadeToolbarSubOption[];
 }
 
@@ -64,4 +69,9 @@ export interface UpmadeShapeToolConfig {
   fontFamily: string;
   palette: ThemeAwareColor[];
   sizes?: number[];
+}
+
+export interface UpmadeWidgetToolConfig {
+  /** The `id` of the widget to place. */
+  widget: string;
 }

@@ -70,6 +70,18 @@ describe('UpmadeObjectTitlebarLayer', () => {
     expect(icon).toMatchObject({ $tag$: 'upmade-icon', $attrs$: { name: 'image' } });
   });
 
+  it('shows that a button is busy in place of its icon', () => {
+    const titlebar = createTitlebar('a');
+    (titlebar.sections.right[0] as any).isBusy = true;
+    component.titlebars = [titlebar];
+
+    const host = component.render();
+    const [button] = findAll(host, node => node.$tag$ === 'button');
+    expect(button.$attrs$).toMatchObject({ 'aria-busy': 'true', 'aria-disabled': 'true', 'aria-label': 'Play' });
+    expect(findAll(button, byClass('object-titlebar-spinner'))).toHaveLength(1);
+    expect(findAll(button, node => node.$tag$ === 'upmade-icon')).toHaveLength(0);
+  });
+
   it('lets the titlebars of appearing objects appear with them', () => {
     component.titlebars = [createTitlebar('a'), createTitlebar('b')];
     component.appearingOwners = new Map([['b', 3]]);

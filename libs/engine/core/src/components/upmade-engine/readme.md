@@ -693,6 +693,16 @@ Type: `Promise<number>`
 
 
 
+### `getRegisteredWidgets() => Promise<UpmadeWidgetInfo[]>`
+
+The widgets of the `widgets` prop that can be used, with their texts in the active locale, e.g. for an own insert menu.
+
+#### Returns
+
+Type: `Promise<UpmadeWidgetInfo[]>`
+
+
+
 ### `getRemoteAgents() => Promise<UpmadeRemoteAgentPresence[]>`
 
 Returns the agents of collaborators, as shared through presence.
@@ -1044,17 +1054,17 @@ Type: `Promise<void>`
 
 
 
-### `registerTool(toolName: string, toolClass: any, toolConfig?: UpmadeTextToolConfig | UpmadeBrushToolConfig | UpmadeLineToolConfig | UpmadeShapeToolConfig) => Promise<UpmadeBaseTool | null>`
+### `registerTool(toolName: string, toolClass: any, toolConfig?: UpmadeToolConfig) => Promise<UpmadeBaseTool | null>`
 
 Registers a new drawing tool with the engine.
 
 #### Parameters
 
-| Name         | Type                                                                                             | Description                                                     |
-| ------------ | ------------------------------------------------------------------------------------------------ | --------------------------------------------------------------- |
-| `toolName`   | `string`                                                                                         | - Unique identifier for the tool (e.g., 'brush', 'eraser').     |
-| `toolClass`  | `any`                                                                                            | - Constructor class extending `UpmadeBaseTool`.                 |
-| `toolConfig` | `UpmadeTextToolConfig \| UpmadeBrushToolConfig \| UpmadeLineToolConfig \| UpmadeShapeToolConfig` | - Optional initial configuration to apply to the tool instance. |
+| Name         | Type                                                                                                                       | Description                                                     |
+| ------------ | -------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------- |
+| `toolName`   | `string`                                                                                                                   | - Unique identifier for the tool (e.g., 'brush', 'eraser').     |
+| `toolClass`  | `any`                                                                                                                      | - Constructor class extending `UpmadeBaseTool`.                 |
+| `toolConfig` | `UpmadeTextToolConfig \| UpmadeBrushToolConfig \| UpmadeLineToolConfig \| UpmadeShapeToolConfig \| UpmadeWidgetToolConfig` | - Optional initial configuration to apply to the tool instance. |
 
 #### Returns
 

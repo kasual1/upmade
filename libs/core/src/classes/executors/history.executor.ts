@@ -30,7 +30,9 @@ function createHistoryExecutor(direction: 'undo' | 'redo'): UpmadeAgenticActionE
       // Objects the step touched that still exist are checked, so agent history never
       // changes objects the user or a collaborator is working on.
       const ids = map.peekAgentObjectIds(run.cursorId, direction).filter(id => !!map.findById(id));
-      return { targetIds: ids, referenceIds: [] };
+      // Widget data can be changed by several at once, and a step never replaces what others wrote since.
+      const checkLevel = map.changesOnlyWidgetData(run.cursorId, direction) ? 'existence' : 'full';
+      return { targetIds: ids, referenceIds: [], checkLevel };
     },
 
     async execute(run: UpmadeAgenticActionRun) {

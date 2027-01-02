@@ -18,6 +18,7 @@ import { UpmadeLineTool } from '../tools/line-tool.class';
 import { UpmadeSelectionTool } from '../tools/selection-tool.class';
 import { UpmadeTextTool } from '../tools/text-tool.class';
 import { UpmadeShapeTool } from '../tools/shape-tool.class';
+import { UpmadeWidgetTool } from '../tools/widget-tool.class';
 
 jest.mock('../objects/path.class');
 jest.mock('../objects/line.class');
@@ -40,6 +41,7 @@ jest.mock('../tools/line-tool.class');
 jest.mock('../tools/selection-tool.class');
 jest.mock('../tools/text-tool.class');
 jest.mock('../tools/shape-tool.class');
+jest.mock('../tools/widget-tool.class');
 
 describe('UpmadeReviver', () => {
   let reviver: UpmadeReviver;
@@ -414,6 +416,13 @@ describe('UpmadeReviver', () => {
 
         expect(UpmadeImageTool).toHaveBeenCalledWith(mockCore);
         expect(result).toBeInstanceOf(UpmadeImageTool);
+      });
+
+      it('should revive an UpmadeWidgetTool', () => {
+        const result = reviver.revive({ __class__: 'UpmadeWidgetTool' });
+
+        expect(UpmadeWidgetTool).toHaveBeenCalledWith(mockCore);
+        expect(result).toBeInstanceOf(UpmadeWidgetTool);
       });
 
       it('should revive an UpmadeSelectionTool', () => {

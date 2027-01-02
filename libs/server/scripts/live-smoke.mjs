@@ -43,6 +43,17 @@ const TOOLS = [
     inputSchema: { type: 'object', properties: {} },
   },
 ];
+/** A tool whose `input` can have any keys, as call_widget of the canvas tools. */
+const callWidget = input => ({
+  name: 'call_widget',
+  description: "Runs one of a widget's actions. The action add_items takes the input {\"texts\": [\"…\"]}.",
+  inputSchema: {
+    type: 'object',
+    properties: { action: { type: 'string', description: 'Name of the action.' }, input },
+    required: ['action', 'input'],
+    additionalProperties: false,
+  },
+});
 const PROMPT = 'Call get_time once, then answer with the time it returns.';
 const TIME_RESULT = '{"time":"12:00"}';
 const THINKING = { thinking: { type: 'adaptive' } };
@@ -77,6 +88,29 @@ for (const [provider, envKeys, model] of [
 ]) {
   add(provider, envKeys, `tool round trip (${model().model})`, async report => {
     await roundTrip(report, { model: model() });
+  });
+  add(provider, envKeys, `free input of a widget's action (${model().model})`, async report => {
+    const text = 'Add the tasks "Pack" and "Say \\"hi\\" to Zoë" with one call of call_widget.';
+    const messages = [{ role: 'user', parts: [{ type: 'text', text }] }];
+    const inputFor = async (number, schema) => {
+      const { message, stopReason } = await step(report, number, model(), messages, undefined, [callWidget(schema)]);
+      const call = message.parts.find(part => part.type === 'tool-call');
+      expect(call, `Step ${number} made no tool call (${stopReason}): ${quote(textOf(message))}`, number);
+      return call.input.input;
+    };
+
+    const input = await inputFor(1, { type: 'string', description: "The action's input. A JSON object, written as a string." });
+    expect(typeof input === 'string', `The input is no string: ${JSON.stringify(input)}`, 1);
+    const { texts } = JSON.parse(input);
+    expect(texts?.length === 2 && texts[1].includes('Zoë'), `The input is not what was asked for: ${input}`, 1);
+
+    // The canvas tools don't rely on this, but take objects too.
+    try {
+      const open = await inputFor(2, { type: 'object', description: "The action's input." });
+      report.note(`declared as an open object, the input arrives as ${JSON.stringify(open)}`);
+    } catch (error) {
+      report.note(`declared as an open object, it fails: ${messageOf(error)}`);
+    }
   });
 }
 
@@ -208,7 +242,7 @@ async function roundTrip(
  * Sends one model step through the handler, as createHttpTransport() would, and reads the NDJSON answer. With
  * `answerFrom`, the step must have moved on to that fallback model.
  */
-async function step(report, number, model, messages, answerFrom) {
+async function step(report, number, model, messages, answerFrom, tools = TOOLS) {
   const usage = [];
   const retries = [];
   const errors = [];
@@ -233,7 +267,7 @@ async function step(report, number, model, messages, answerFrom) {
       { step: number, rejected },
     );
   };
-  const body = { version: 1, messages, tools: TOOLS, mode: 'user' };
+  const body = { version: 1, messages, tools, mode: 'user' };
   const response = await chat(
     new Request('http://localhost/api/chat', {
       method: 'POST',

@@ -51,12 +51,43 @@ export const UPMADE_OBJECT_TYPE_ICONS: Record<string, UpmadeIconName> = {
   UpmadeDynamicObject: 'braces',
 };
 
-/** Default titlebar: the icon of the object's type or widget, followed by its title. */
+const getWidgetExports = ({ object, objectType }: UpmadeObjectTitlebarContext) => (objectType === 'UpmadeWidgetObject' ? (object as UpmadeWidgetObject).exports : []);
+const isWidgetExporting = ({ object }: UpmadeObjectTitlebarContext) => (object as UpmadeWidgetObject).isExporting;
+
+/**
+ * Exports of widgets: a button for the only one, a menu for several, nothing for other objects. Part of the default
+ * titlebar; add them to the sections of an own one. The menu needs a host that shows it, such as `upmade-editor`.
+ */
+export const UPMADE_WIDGET_EXPORT_TITLEBAR_ELEMENTS: readonly UpmadeTitlebarElement[] = [
+  {
+    id: 'widget-export',
+    type: 'button',
+    icon: 'upload',
+    tooltip: 'menu.export',
+    minBarWidth: 100,
+    isVisible: context => getWidgetExports(context).length === 1,
+    isBusy: isWidgetExporting,
+    action: context => void (context.object as UpmadeWidgetObject).downloadExport(getWidgetExports(context)[0].id),
+  },
+  {
+    id: 'widget-exports',
+    type: 'menu',
+    icon: 'upload',
+    tooltip: 'menu.export',
+    minBarWidth: 100,
+    isVisible: context => getWidgetExports(context).length > 1,
+    isBusy: isWidgetExporting,
+    items: context => getWidgetExports(context).map(({ id, title }) => ({ id, label: title, action: ({ object }) => void (object as UpmadeWidgetObject).downloadExport(id) })),
+  },
+];
+
+/** Default titlebar: the icon of the object's type or widget, its title, and the exports of a widget. */
 export const UPMADE_DEFAULT_OBJECT_TITLEBAR: UpmadeObjectTitlebarConfig = {
   left: [
     { id: 'type-icon', type: 'icon', icon: ({ object, objectType }) => (object instanceof UpmadeWidgetObject ? object.icon : UPMADE_OBJECT_TYPE_ICONS[objectType]) ?? 'square' },
     { id: 'title', type: 'title' },
   ],
+  right: [...UPMADE_WIDGET_EXPORT_TITLEBAR_ELEMENTS],
 };
 
 /** The open titlebar menu. */
@@ -88,6 +119,7 @@ export interface UpmadeResolvedTitlebarElement {
   label?: string;
   tooltip?: string;
   isDisabled?: boolean;
+  isBusy?: boolean;
   isPressed?: boolean;
   /** Whether a title element can be edited to rename its object. */
   isEditable?: boolean;
@@ -140,6 +172,11 @@ export class UpmadeObjectTitlebarManager {
   /** Whether objects can have titlebars: they are configured, or there are widgets, which have them by default. */
   get isEnabled(): boolean {
     return !!this.config || this._core.widgetManager.hasWidgets;
+  }
+
+  /** Whether the editor is around the engine. It shows the menus of the default titlebar, which only emit events here. */
+  private get isInEditor(): boolean {
+    return !!this._core.engine.host?.closest?.('upmade-editor');
   }
 
   /** The configuration for one object. Widgets have the default titlebar if nothing is configured. */
@@ -523,7 +560,7 @@ export class UpmadeObjectTitlebarManager {
     }
 
     const context = this.createLiveContext(owner);
-    if (this.evaluate(element.isDisabled, context, false, element.id)) {
+    if (this.evaluate(element.isDisabled, context, false, element.id) || this.evaluate(element.isBusy, context, false, element.id)) {
       return;
     }
 
@@ -681,6 +718,9 @@ export class UpmadeObjectTitlebarManager {
     const resolved: UpmadeResolvedTitlebarElement[] = [];
 
     for (const element of elements) {
+      if (element.type === 'menu' && !this.config && !this.isInEditor) {
+        continue;
+      }
       const showWhen = element.showWhen ?? 'always';
       if ((showWhen === 'active' && !context.isActive) || (showWhen === 'inactive' && context.isActive)) {
         continue;
@@ -715,6 +755,7 @@ export class UpmadeObjectTitlebarManager {
             label: element.label === undefined ? undefined : this.translate(element.label),
             tooltip: element.tooltip === undefined ? undefined : this.translate(element.tooltip),
             isDisabled: this.evaluate(element.isDisabled, context, false, element.id),
+            isBusy: this.evaluate(element.isBusy, context, false, element.id),
             isPressed: this.evaluate(element.isPressed, context, false, element.id),
           });
           break;
@@ -726,6 +767,7 @@ export class UpmadeObjectTitlebarManager {
             label: element.label === undefined ? undefined : this.translate(element.label),
             tooltip: element.tooltip === undefined ? undefined : this.translate(element.tooltip),
             isDisabled: this.evaluate(element.isDisabled, context, false, element.id),
+            isBusy: this.evaluate(element.isBusy, context, false, element.id),
             isMenuOpen: this._openMenu?.ownerId === context.object.id && this._openMenu.elementId === element.id,
           });
           break;

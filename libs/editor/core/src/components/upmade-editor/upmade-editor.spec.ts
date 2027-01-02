@@ -108,6 +108,7 @@ describe('UpmadeEditor', () => {
       removeAgent: jest.fn().mockResolvedValue(true),
       getAgent: jest.fn().mockResolvedValue(null),
       getAgents: jest.fn().mockResolvedValue([]),
+      getRegisteredWidgets: jest.fn().mockResolvedValue([]),
     };
 
     component.engineRef = mockEngine as any;
@@ -135,11 +136,12 @@ describe('UpmadeEditor', () => {
       expect(mockEngine.getAgents).toHaveBeenCalled();
     });
 
-    it('ships the chat box "+" menu with the selection, file and mention items: agents are added from the agents row and the @ menu', () => {
+    it('ships the chat box "+" menu with the selection, file, mention and widgets items: agents are added from the agents row and the @ menu', () => {
       expect(component.chatBoxMenuItems.map(item => [item.id, item.label, item.icon])).toEqual([
         ['selection', 'chatBox.menu.selection', 'mousePointer'],
         ['file', 'chatBox.menu.file', 'file'],
         ['mention', 'chatBox.menu.mention', 'atSign'],
+        ['widgets', 'toolbar.widgets', 'layoutTemplate'],
       ]);
       expect(component.chatBoxMenuItems.every(item => !item.action && !item.children)).toBe(true);
     });
@@ -2071,6 +2073,89 @@ describe('UpmadeEditor', () => {
       component.widgets = [widget];
       component.onWidgetsChange();
       expect(mockEngine.widgets).toEqual([widget]);
+    });
+
+    describe('insert menus', () => {
+      const checklist = { id: 'acme.checklist', title: 'Checklist', description: 'Tasks', icon: 'layoutTemplate', size: { width: 320, height: 400 }, isInsertable: true };
+      const poll = { ...checklist, id: 'acme.poll', title: 'Poll', icon: 'data:image/png;base64,AA==' };
+      const hidden = { ...checklist, id: 'acme.hidden', isInsertable: false };
+      const register = async (...widgets: any[]) => {
+        mockEngine.getRegisteredWidgets.mockResolvedValue(widgets);
+        component.onWidgetsChange();
+        await new Promise(resolve => setTimeout(resolve));
+      };
+      const chatItems = () => (component as any).getRenderedChatBoxMenuItems().slice(3);
+
+      it('follow the registered widgets, and change only if those look different', async () => {
+        await register(checklist);
+        const { registeredWidgets } = component;
+        expect(registeredWidgets).toEqual([checklist]);
+        await register({ ...checklist });
+        expect(component.registeredWidgets).toBe(registeredWidgets);
+
+        await register({ ...checklist, title: 'Liste' });
+        expect(component.registeredWidgets[0].title).toBe('Liste');
+      });
+
+      it('offer one widget in the chat box as it is, several in a list and none not at all', async () => {
+        await register(hidden);
+        expect(chatItems()).toEqual([]);
+        await register(hidden, checklist);
+        expect(chatItems()).toMatchObject([{ id: 'acme.checklist', label: 'Checklist', icon: 'layoutTemplate' }]);
+        await register(checklist, poll);
+        expect(chatItems()).toMatchObject([{ id: 'widgets', children: [{ id: 'acme.checklist' }, { id: 'acme.poll', label: 'Poll', iconSrc: poll.icon }] }]);
+      });
+
+      it('add the widget to the middle of the board and select it', async () => {
+        const added = { id: 'new' };
+        mockEngine.addWidget = jest.fn().mockResolvedValue(added);
+        mockEngine.getViewport.mockResolvedValue({ width: 1000, height: 600 });
+        mockEngine.screenToWorld.mockImplementation(async (x: number, y: number) => ({ x: x + 10, y }));
+        await register(checklist);
+        const [item] = chatItems();
+        item.action(item, null);
+        await new Promise(resolve => setTimeout(resolve));
+
+        expect(mockEngine.addWidget).toHaveBeenCalledWith('acme.checklist', { x: 350, y: 100 });
+        expect(mockEngine.selectObjects).toHaveBeenCalledWith([added]);
+      });
+    });
+
+    describe('context menu', () => {
+      const item = (label: string) => component.objectContextMenuItems.filter(candidate => candidate.label === label).pop()!;
+      const isVisible = (label: string, objects: any[]) => (item(label).isVisible as any)(null, objects);
+      const createWidget = (props: any = {}) => ({
+        __class__: 'UpmadeWidgetObject',
+        definition: {},
+        exports: [{ id: 'txt', title: 'Text' }, { id: 'csv', title: 'Table' }],
+        isExporting: false,
+        downloadExport: jest.fn(),
+        session: { reload: jest.fn() },
+        ...props,
+      });
+
+      it('exports a single widget', () => {
+        const widget = createWidget();
+        expect(isVisible('menu.export', [widget])).toBe(true);
+        expect(isVisible('menu.export', [widget, widget])).toBe(false);
+        expect(isVisible('menu.export', [createWidget({ exports: [] })])).toBe(false);
+        expect(isVisible('menu.export', [{ __class__: 'UpmadeShape' }])).toBe(false);
+
+        const children = item('menu.export').getChildren!([widget as any]);
+        expect(children).toMatchObject([{ label: 'Text', isDisabled: false }, { label: 'Table', isDisabled: false }]);
+        children[1].action!(null as any, [widget as any]);
+        expect(widget.downloadExport.mock.calls).toEqual([['csv']]);
+        expect(item('menu.export').getChildren!([createWidget({ isExporting: true }) as any])[0].isDisabled).toBe(true);
+      });
+
+      it('reloads a single widget that is registered', () => {
+        const widget = createWidget();
+        expect(isVisible('widget.reload', [widget])).toBe(true);
+        expect(isVisible('widget.reload', [createWidget({ definition: undefined })])).toBe(false);
+        expect(isVisible('widget.reload', [{ __class__: 'UpmadeShape' }])).toBe(false);
+        item('widget.reload').action!(null as any, [widget as any]);
+        expect(widget.session.reload).toHaveBeenCalledTimes(1);
+      });
     });
 
     it('accepts widgets before there is an engine', () => {

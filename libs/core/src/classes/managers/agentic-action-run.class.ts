@@ -158,8 +158,8 @@ export class UpmadeAgenticActionRun {
   readonly changedProperties = new Map<string, string[]>();
   /** Where the cursor attaches when the action completes. */
   finalAttachment: UpmadeAgenticObjectTarget | UpmadeAgenticElementTarget | null = null;
-  /** What an element reported about an interaction, added to the action's result. */
-  elementOutcome: Pick<UpmadeAgenticActionResult, 'element' | 'elementReason' | 'message'> | null = null;
+  /** What an element or a widget reported, added to the action's result. */
+  outcomeDetails: Pick<UpmadeAgenticActionResult, 'element' | 'elementReason' | 'message' | 'output'> | null = null;
 
   /** The promise returned to the caller. */
   readonly promise: Promise<UpmadeAgenticActionResult>;
@@ -253,8 +253,11 @@ export class UpmadeAgenticActionRun {
     }
   }
 
-  /** Aborts the run and throws, for use inside executors. */
-  stop(reason: UpmadeAgenticActionFailureReason, objectIds?: string[]): never {
+  /** Aborts the run and throws, for use inside executors. `message` says in words what went wrong. */
+  stop(reason: UpmadeAgenticActionFailureReason, objectIds?: string[], message?: string): never {
+    if (message && !this.settled) {
+      this.outcomeDetails = { message };
+    }
     this.abort(reason, objectIds);
     throw new UpmadeAgenticAbortError();
   }

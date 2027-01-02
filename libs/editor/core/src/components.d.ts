@@ -5,7 +5,7 @@
  * It contains typing information for all components that exist in this project.
  */
 import { HTMLStencilElement, JSXBase } from "@stencil/core/internal";
-import { ActiveWorkspaceChangeEvent, ConfigurableTool, ContextMenuItem, EditorIsReadyEvent, IUpmadeDialogCloseEvent, IUpmadeIsPublicChangeEvent, IUpmadeMasterDetailItem, IUpmadeMasterDetailSelectEvent, IUpmadeMenuItem, IUpmadeMenuItemSelectEvent, IUpmadeMenuItemToggleChildMenuEvent, IUpmadeUser, LineArrowConfig, LocaleCode, LoginEvent, ObjectsAddedEvent, ObjectsRemovedEvent, ObjectsUpdatedEvent, ThemeAwareColor, ThemeName, ToolDisplayValues, UpmadeAgent, UpmadeAgentsChangeEvent, UpmadeAlignment, UpmadeAssetStorageConfig, UpmadeBaseObject, UpmadeBaseTool, UpmadeBrushToolConfig, UpmadeChatBoxChip, UpmadeChatSession, UpmadeCursorLabelAction, UpmadeCursorLabelActionEvent, UpmadeCursorLabelClickEvent, UpmadeDebugInfo, UpmadeDialogCloseReason, UpmadeFontMap, UpmadeGroup, UpmadeLineToolConfig, UpmadeLocale, UpmadeLoginConfig, UpmadeLoginProvider, UpmadeNotification, UpmadeObjectConfig, UpmadeObjectElementClickEvent, UpmadeObjectElementHighlight, UpmadeObjectElementHoverEvent, UpmadeObjectElementInfo, UpmadeObjectElementPickEvent, UpmadeObjectElementPickingOptions, UpmadeObjectExportFormat, UpmadeObjectTitlebarActionEvent, UpmadeObjectTitlebarConfig, UpmadeRemoteAgentPresence, UpmadeSettingsConfig, UpmadeShapeToolConfig, UpmadeShortcut, UpmadeSvgIconMap, UpmadeSyncConfig, UpmadeTermKey, UpmadeTermVars, UpmadeTextToolConfig, UpmadeTheme, UpmadeTitlebarMenuItem, UpmadeToolbarItem, UpmadeUndoState, UpmadeViewportState, UpmadeWidgetActionInput, UpmadeWidgetActionOutput, UpmadeWidgetCallableAction, UpmadeWidgetCreateOptions, UpmadeWidgetDefinition, UpmadeWidgetExportFormat, UpmadeWidgetObject, UpmadeWidgetPatch, UpmadeWidgetRegistration, UpmadeWidgetTypes, UpmadeWorkspace } from "@upmade/core";
+import { ActiveWorkspaceChangeEvent, ConfigurableTool, ContextMenuItem, EditorIsReadyEvent, IUpmadeDialogCloseEvent, IUpmadeIsPublicChangeEvent, IUpmadeMasterDetailItem, IUpmadeMasterDetailSelectEvent, IUpmadeMenuItem, IUpmadeMenuItemSelectEvent, IUpmadeMenuItemToggleChildMenuEvent, IUpmadeUser, LineArrowConfig, LocaleCode, LoginEvent, ObjectsAddedEvent, ObjectsRemovedEvent, ObjectsUpdatedEvent, ThemeAwareColor, ThemeName, ToolDisplayValues, UpmadeAgent, UpmadeAgentsChangeEvent, UpmadeAlignment, UpmadeAssetStorageConfig, UpmadeBaseObject, UpmadeBaseTool, UpmadeChatBoxChip, UpmadeChatSession, UpmadeCursorLabelAction, UpmadeCursorLabelActionEvent, UpmadeCursorLabelClickEvent, UpmadeDebugInfo, UpmadeDialogCloseReason, UpmadeFontMap, UpmadeGroup, UpmadeLocale, UpmadeLoginConfig, UpmadeLoginProvider, UpmadeNotification, UpmadeObjectConfig, UpmadeObjectElementClickEvent, UpmadeObjectElementHighlight, UpmadeObjectElementHoverEvent, UpmadeObjectElementInfo, UpmadeObjectElementPickEvent, UpmadeObjectElementPickingOptions, UpmadeObjectExportFormat, UpmadeObjectTitlebarActionEvent, UpmadeObjectTitlebarConfig, UpmadeRemoteAgentPresence, UpmadeSettingsConfig, UpmadeShortcut, UpmadeSvgIconMap, UpmadeSyncConfig, UpmadeTermKey, UpmadeTermVars, UpmadeTheme, UpmadeTitlebarMenuItem, UpmadeToolbarItem, UpmadeToolConfig, UpmadeUndoState, UpmadeViewportState, UpmadeWidgetActionInput, UpmadeWidgetActionOutput, UpmadeWidgetCallableAction, UpmadeWidgetCreateOptions, UpmadeWidgetDefinition, UpmadeWidgetExportFormat, UpmadeWidgetInfo, UpmadeWidgetObject, UpmadeWidgetPatch, UpmadeWidgetRegistration, UpmadeWidgetTypes, UpmadeWorkspace } from "@upmade/core";
 import { BrushStyleOption } from "./components/upmade-brush-style/upmade-brush-style";
 import { UpmadeChatBoxAgent, UpmadeChatBoxAgentItem, UpmadeChatBoxAgentMentionItem, UpmadeChatBoxAgentMentionSelectEvent, UpmadeChatChipsChangeEvent, UpmadeChatContextConfig } from "./utils/chat/chat-box.interface";
 import { UpmadeChatBoxMode } from "./components/upmade-chat-box/upmade-chat-box";
@@ -16,7 +16,7 @@ import { FontOption } from "./components/upmade-font-family/upmade-font-family";
 import { LineEndingType } from "./components/upmade-line-endings/upmade-line-endings";
 import { UpmadePillTab } from "./components/upmade-pill-tabs/upmade-pill-tabs";
 import { ShapeFillType } from "./components/upmade-shape-fill/upmade-shape-fill";
-export { ActiveWorkspaceChangeEvent, ConfigurableTool, ContextMenuItem, EditorIsReadyEvent, IUpmadeDialogCloseEvent, IUpmadeIsPublicChangeEvent, IUpmadeMasterDetailItem, IUpmadeMasterDetailSelectEvent, IUpmadeMenuItem, IUpmadeMenuItemSelectEvent, IUpmadeMenuItemToggleChildMenuEvent, IUpmadeUser, LineArrowConfig, LocaleCode, LoginEvent, ObjectsAddedEvent, ObjectsRemovedEvent, ObjectsUpdatedEvent, ThemeAwareColor, ThemeName, ToolDisplayValues, UpmadeAgent, UpmadeAgentsChangeEvent, UpmadeAlignment, UpmadeAssetStorageConfig, UpmadeBaseObject, UpmadeBaseTool, UpmadeBrushToolConfig, UpmadeChatBoxChip, UpmadeChatSession, UpmadeCursorLabelAction, UpmadeCursorLabelActionEvent, UpmadeCursorLabelClickEvent, UpmadeDebugInfo, UpmadeDialogCloseReason, UpmadeFontMap, UpmadeGroup, UpmadeLineToolConfig, UpmadeLocale, UpmadeLoginConfig, UpmadeLoginProvider, UpmadeNotification, UpmadeObjectConfig, UpmadeObjectElementClickEvent, UpmadeObjectElementHighlight, UpmadeObjectElementHoverEvent, UpmadeObjectElementInfo, UpmadeObjectElementPickEvent, UpmadeObjectElementPickingOptions, UpmadeObjectExportFormat, UpmadeObjectTitlebarActionEvent, UpmadeObjectTitlebarConfig, UpmadeRemoteAgentPresence, UpmadeSettingsConfig, UpmadeShapeToolConfig, UpmadeShortcut, UpmadeSvgIconMap, UpmadeSyncConfig, UpmadeTermKey, UpmadeTermVars, UpmadeTextToolConfig, UpmadeTheme, UpmadeTitlebarMenuItem, UpmadeToolbarItem, UpmadeUndoState, UpmadeViewportState, UpmadeWidgetActionInput, UpmadeWidgetActionOutput, UpmadeWidgetCallableAction, UpmadeWidgetCreateOptions, UpmadeWidgetDefinition, UpmadeWidgetExportFormat, UpmadeWidgetObject, UpmadeWidgetPatch, UpmadeWidgetRegistration, UpmadeWidgetTypes, UpmadeWorkspace } from "@upmade/core";
+export { ActiveWorkspaceChangeEvent, ConfigurableTool, ContextMenuItem, EditorIsReadyEvent, IUpmadeDialogCloseEvent, IUpmadeIsPublicChangeEvent, IUpmadeMasterDetailItem, IUpmadeMasterDetailSelectEvent, IUpmadeMenuItem, IUpmadeMenuItemSelectEvent, IUpmadeMenuItemToggleChildMenuEvent, IUpmadeUser, LineArrowConfig, LocaleCode, LoginEvent, ObjectsAddedEvent, ObjectsRemovedEvent, ObjectsUpdatedEvent, ThemeAwareColor, ThemeName, ToolDisplayValues, UpmadeAgent, UpmadeAgentsChangeEvent, UpmadeAlignment, UpmadeAssetStorageConfig, UpmadeBaseObject, UpmadeBaseTool, UpmadeChatBoxChip, UpmadeChatSession, UpmadeCursorLabelAction, UpmadeCursorLabelActionEvent, UpmadeCursorLabelClickEvent, UpmadeDebugInfo, UpmadeDialogCloseReason, UpmadeFontMap, UpmadeGroup, UpmadeLocale, UpmadeLoginConfig, UpmadeLoginProvider, UpmadeNotification, UpmadeObjectConfig, UpmadeObjectElementClickEvent, UpmadeObjectElementHighlight, UpmadeObjectElementHoverEvent, UpmadeObjectElementInfo, UpmadeObjectElementPickEvent, UpmadeObjectElementPickingOptions, UpmadeObjectExportFormat, UpmadeObjectTitlebarActionEvent, UpmadeObjectTitlebarConfig, UpmadeRemoteAgentPresence, UpmadeSettingsConfig, UpmadeShortcut, UpmadeSvgIconMap, UpmadeSyncConfig, UpmadeTermKey, UpmadeTermVars, UpmadeTheme, UpmadeTitlebarMenuItem, UpmadeToolbarItem, UpmadeToolConfig, UpmadeUndoState, UpmadeViewportState, UpmadeWidgetActionInput, UpmadeWidgetActionOutput, UpmadeWidgetCallableAction, UpmadeWidgetCreateOptions, UpmadeWidgetDefinition, UpmadeWidgetExportFormat, UpmadeWidgetInfo, UpmadeWidgetObject, UpmadeWidgetPatch, UpmadeWidgetRegistration, UpmadeWidgetTypes, UpmadeWorkspace } from "@upmade/core";
 export { BrushStyleOption } from "./components/upmade-brush-style/upmade-brush-style";
 export { UpmadeChatBoxAgent, UpmadeChatBoxAgentItem, UpmadeChatBoxAgentMentionItem, UpmadeChatBoxAgentMentionSelectEvent, UpmadeChatChipsChangeEvent, UpmadeChatContextConfig } from "./utils/chat/chat-box.interface";
 export { UpmadeChatBoxMode } from "./components/upmade-chat-box/upmade-chat-box";
@@ -451,7 +451,7 @@ export namespace Components {
          */
         "chatBoxAgentItems": UpmadeChatBoxAgentItem[];
         /**
-          * Items of the chat box's "+" menu, left of the input. An item with `children` drills down: the menu stays open and slides in its children (any depth) with a back button. Defaults to "Objects", "File" and "Mention" (`UPMADE_DEFAULT_CHAT_BOX_MENU_ITEMS`): "Objects" (`UPMADE_CHAT_BOX_MENU_SELECTION_ITEM`) turns chips for the selected objects on or off (`isSelectionReferenced`) and shows a check mark while they are on. "File" (`UPMADE_CHAT_BOX_MENU_FILE_ITEM`) does nothing of its own: handle it in `chatBoxMenuItemSelect`. "Mention" (`UPMADE_CHAT_BOX_MENU_MENTION_ITEM`) types `@` into the chat box, which opens its `@` menu; it shows only while `@` mentions are on (`chatContext.agentMentions`). Agents are not in this menu: they are added with "Add agent" above the chat box. An item's `action` runs with its parent when it is picked. `[]` hides the "+".
+          * Items of the chat box's "+" menu, left of the input. An item with `children` drills down: the menu stays open and slides in its children (any depth) with a back button. Defaults to "Objects", "File", "Mention" and "Widgets" (`UPMADE_DEFAULT_CHAT_BOX_MENU_ITEMS`): "Objects" (`UPMADE_CHAT_BOX_MENU_SELECTION_ITEM`) turns chips for the selected objects on or off (`isSelectionReferenced`) and shows a check mark while they are on. "File" (`UPMADE_CHAT_BOX_MENU_FILE_ITEM`) does nothing of its own: handle it in `chatBoxMenuItemSelect`. "Mention" (`UPMADE_CHAT_BOX_MENU_MENTION_ITEM`) types `@` into the chat box, which opens its `@` menu; it shows only while `@` mentions are on (`chatContext.agentMentions`). "Widgets" (`UPMADE_CHAT_BOX_MENU_WIDGETS_ITEM`) adds a widget to the middle of the board; it is the widget itself if only one can be inserted, and hidden without any. Agents are not in this menu: they are added with "Add agent" above the chat box. An item's `action` runs with its parent when it is picked. `[]` hides the "+".
           * @default [...UPMADE_DEFAULT_CHAT_BOX_MENU_ITEMS]
          */
         "chatBoxMenuItems": IUpmadeMenuItem[];
@@ -668,7 +668,7 @@ export namespace Components {
          */
         "objectConfig"?: UpmadeObjectConfig;
         /**
-          * @default [     {       label: "menu.copy",       icon: "copy",       group: "clipboard",       action: () => this.engineRef.copy(),     },     {       label: "menu.cut",       icon: "cut",       group: "clipboard",       action: () => this.engineRef.cut(),     },     {       label: "menu.paste",       icon: "paste",       group: "clipboard",       action: (menu, _) => this.engineRef.paste(menu.x, menu.y),     },     {       label: "menu.export",       icon: "upload",       group: "clipboard",       isVisible: (_, objects) => this.canExportObjects(objects),       action: (_, objects) => {         const format = this.getPreferredExportFormat(objects);         if (!format) {           return;         }          void this.engineRef.exportSelectedObject(format);       },     },     {       label: "menu.order",       icon: "ordering",       group: "other",       children: [         {           label: "menu.bringToFront",           icon: "bringToFront",           action: () => this.engineRef.bringToFront(),         },         {           label: "menu.sendToBack",           icon: "sendToBack",           action: () => this.engineRef.sendToBack(),         },         {           label: "menu.moveUp",           icon: "arrowUpFromDot",           action: () => this.engineRef.bringForward(),         },         {           label: "menu.moveDown",           icon: "arrowDownFromDot",           action: () => this.engineRef.sendBackward(),         },       ],     },     {       label: "menu.align",       icon: "align",       group: "other",       children: [         {           label: "menu.alignLeft",           icon: "alignStartVertical",           action: () =>             this.engineRef.alignObjects(UpmadeAlignment.StartHorizontal),         },         {           label: "menu.alignCenterHorizontal",           icon: "alignCenterHorizontal",           action: () =>             this.engineRef.alignObjects(UpmadeAlignment.CenterHorizontal),         },         {           label: "menu.alignRight",           icon: "alignEndVertical",           action: () =>             this.engineRef.alignObjects(UpmadeAlignment.EndHorizontal),         },         {           label: "menu.alignTop",           icon: "alignStartHorizontal",           action: () =>             this.engineRef.alignObjects(UpmadeAlignment.StartVertical),         },         {           label: "menu.alignCenterVertical",           icon: "alignCenterVertical",           action: () =>             this.engineRef.alignObjects(UpmadeAlignment.CenterVertical),         },         {           label: "menu.alignBottom",           icon: "alignEndHorizontal",           action: () =>             this.engineRef.alignObjects(UpmadeAlignment.EndVertical),         },       ],     },     {       label: "menu.group",       icon: "group",       group: "other",       children: [         {           label: "menu.group",           icon: "group",           action: (_, objects) => this.engineRef.group(objects),         },         {           label: "menu.ungroup",           icon: "ungroup",           action: (_, objects) => {             const groups = objects.filter(               (object): object is UpmadeGroup =>                 object.__class__ === "UpmadeGroup",             );             this.engineRef.ungroup(groups);           },         },       ],     },     {       label: "menu.delete",       icon: "delete",       group: "edit",       action: () => this.engineRef.delete(),     },   ]
+          * @default [     {       label: "menu.copy",       icon: "copy",       group: "clipboard",       action: () => this.engineRef.copy(),     },     {       label: "menu.cut",       icon: "cut",       group: "clipboard",       action: () => this.engineRef.cut(),     },     {       label: "menu.paste",       icon: "paste",       group: "clipboard",       action: (menu, _) => this.engineRef.paste(menu.x, menu.y),     },     {       label: "menu.export",       icon: "upload",       group: "clipboard",       isVisible: (_, objects) => this.canExportObjects(objects),       action: (_, objects) => {         const format = this.getPreferredExportFormat(objects);         if (!format) {           return;         }          void this.engineRef.exportSelectedObject(format);       },     },     {       label: "menu.export",       icon: "upload",       group: "clipboard",       isVisible: (_, objects) =>         !!this.getOnlyWidget(objects)?.exports.length,       getChildren: (objects) => this.getWidgetExportItems(objects),     },     {       label: "widget.reload",       icon: "refresh",       group: "other",       isVisible: (_, objects) => !!this.getOnlyWidget(objects)?.definition,       action: (_, objects) => this.getOnlyWidget(objects)?.session.reload(),     },     {       label: "menu.order",       icon: "ordering",       group: "other",       children: [         {           label: "menu.bringToFront",           icon: "bringToFront",           action: () => this.engineRef.bringToFront(),         },         {           label: "menu.sendToBack",           icon: "sendToBack",           action: () => this.engineRef.sendToBack(),         },         {           label: "menu.moveUp",           icon: "arrowUpFromDot",           action: () => this.engineRef.bringForward(),         },         {           label: "menu.moveDown",           icon: "arrowDownFromDot",           action: () => this.engineRef.sendBackward(),         },       ],     },     {       label: "menu.align",       icon: "align",       group: "other",       children: [         {           label: "menu.alignLeft",           icon: "alignStartVertical",           action: () =>             this.engineRef.alignObjects(UpmadeAlignment.StartHorizontal),         },         {           label: "menu.alignCenterHorizontal",           icon: "alignCenterHorizontal",           action: () =>             this.engineRef.alignObjects(UpmadeAlignment.CenterHorizontal),         },         {           label: "menu.alignRight",           icon: "alignEndVertical",           action: () =>             this.engineRef.alignObjects(UpmadeAlignment.EndHorizontal),         },         {           label: "menu.alignTop",           icon: "alignStartHorizontal",           action: () =>             this.engineRef.alignObjects(UpmadeAlignment.StartVertical),         },         {           label: "menu.alignCenterVertical",           icon: "alignCenterVertical",           action: () =>             this.engineRef.alignObjects(UpmadeAlignment.CenterVertical),         },         {           label: "menu.alignBottom",           icon: "alignEndHorizontal",           action: () =>             this.engineRef.alignObjects(UpmadeAlignment.EndVertical),         },       ],     },     {       label: "menu.group",       icon: "group",       group: "other",       children: [         {           label: "menu.group",           icon: "group",           action: (_, objects) => this.engineRef.group(objects),         },         {           label: "menu.ungroup",           icon: "ungroup",           action: (_, objects) => {             const groups = objects.filter(               (object): object is UpmadeGroup =>                 object.__class__ === "UpmadeGroup",             );             this.engineRef.ungroup(groups);           },         },       ],     },     {       label: "menu.delete",       icon: "delete",       group: "edit",       action: () => this.engineRef.delete(),     },   ]
          */
         "objectContextMenuItems": ContextMenuItem[];
         /**
@@ -707,7 +707,7 @@ export namespace Components {
           * @param locales - The locale definitions to register.
          */
         "registerLocales": (locales: UpmadeLocale[]) => Promise<void>;
-        "registerTool": (toolName: string, toolClass: any, toolConfig?: UpmadeTextToolConfig | UpmadeBrushToolConfig | UpmadeLineToolConfig | UpmadeShapeToolConfig) => Promise<UpmadeBaseTool | null>;
+        "registerTool": (toolName: string, toolClass: any, toolConfig?: UpmadeToolConfig) => Promise<UpmadeBaseTool | null>;
         "reinitSync": () => Promise<void>;
         /**
           * Removes an agent: its running action is rolled back, its queued actions resolve with `'agent-removed'`, and its cursor and history are dropped. The agent can be added again. While the chat box shows, the cursor first flies back behind it; the promise resolves once the agent is gone. `immediate: true` removes it at once.
@@ -771,7 +771,8 @@ export namespace Components {
         "theme": ThemeName;
         "themes"?: UpmadeTheme[];
         /**
-          * @default [     {       name: "selection",       type: "tool",       isDefault: true,       tool: UpmadeSelectionTool,       icon: "cursor",     },     {       name: "brush",       type: "tool",       tool: UpmadeBrushTool,       icon: "pen",       config: DEFAULT_BRUSH_CONFIG,     },     {       name: "eraser",       type: "tool",       tool: UpmadeEraserTool,       icon: "eraser",     },     {       name: "line",       type: "tool",       tool: UpmadeLineTool,       icon: "arrow",       config: DEFAULT_LINE_TOOL_CONFIG,     },     {       name: "shape",       type: "tool",       tool: UpmadeShapeTool,       icon: "shapeRectangle",       config: DEFAULT_SHAPE_CONFIG,       subOptions: [         {           id: "rectangle",           icon: "shapeRectangle",           label: "Rectangle",           value: ShapeType.Rectangle,           toolProperty: "shapeType",         },         {           id: "ellipse",           icon: "shapeEllipse",           label: "Ellipse",           value: ShapeType.Ellipse,           toolProperty: "shapeType",         },         {           id: "triangle",           icon: "shapeTriangle",           label: "Triangle",           value: ShapeType.Triangle,           toolProperty: "shapeType",         },       ],     },     {       name: "text",       type: "tool",       tool: UpmadeTextTool,       icon: "type",       config: DEFAULT_TEXT_CONFIG,     },     {       name: "image",       type: "tool",       tool: UpmadeImageTool,       icon: "image",     },     {       name: "config",       type: "config",     },   ]
+          * The tools of the toolbar. `createWidgetToolbarItem()`, part of the default, offers the registered widgets and is hidden without any. Add it to an own list, or `createWidgetToolbarItem(widget)` for a single one.
+          * @default [     {       name: "selection",       type: "tool",       isDefault: true,       tool: UpmadeSelectionTool,       icon: "cursor",     },     {       name: "brush",       type: "tool",       tool: UpmadeBrushTool,       icon: "pen",       config: DEFAULT_BRUSH_CONFIG,     },     {       name: "eraser",       type: "tool",       tool: UpmadeEraserTool,       icon: "eraser",     },     {       name: "line",       type: "tool",       tool: UpmadeLineTool,       icon: "arrow",       config: DEFAULT_LINE_TOOL_CONFIG,     },     {       name: "shape",       type: "tool",       tool: UpmadeShapeTool,       icon: "shapeRectangle",       config: DEFAULT_SHAPE_CONFIG,       subOptions: [         {           id: "rectangle",           icon: "shapeRectangle",           label: "Rectangle",           value: ShapeType.Rectangle,           toolProperty: "shapeType",         },         {           id: "ellipse",           icon: "shapeEllipse",           label: "Ellipse",           value: ShapeType.Ellipse,           toolProperty: "shapeType",         },         {           id: "triangle",           icon: "shapeTriangle",           label: "Triangle",           value: ShapeType.Triangle,           toolProperty: "shapeType",         },       ],     },     {       name: "text",       type: "tool",       tool: UpmadeTextTool,       icon: "type",       config: DEFAULT_TEXT_CONFIG,     },     {       name: "image",       type: "tool",       tool: UpmadeImageTool,       icon: "image",     },     createWidgetToolbarItem(),     {       name: "config",       type: "config",     },   ]
          */
         "toolbarItems": UpmadeToolbarItem[];
         /**
@@ -1029,6 +1030,11 @@ export namespace Components {
           * @default true
          */
         "showTimestamp": boolean;
+        /**
+          * Resolved localized strings keyed by term key, supplied by the editor.
+          * @default {}
+         */
+        "terms": Partial<Record<UpmadeTermKey, string>>;
     }
     interface UpmadeNumericInput {
         /**
@@ -1293,6 +1299,11 @@ export namespace Components {
           * @default true
          */
         "visible": boolean;
+        /**
+          * The registered widgets. Items that place widgets are hidden while theirs is not among them.
+          * @default []
+         */
+        "widgets": UpmadeWidgetInfo[];
     }
     interface UpmadeTooltip {
         "anchorElement": HTMLElement;
@@ -1320,6 +1331,24 @@ export namespace Components {
           * @default null
          */
         "undoState": UpmadeUndoState;
+    }
+    /**
+     * The widgets that can be placed, with their icons, titles and descriptions.
+     */
+    interface UpmadeWidgetMenu {
+        /**
+          * Clears the search and shows the list from its start.
+         */
+        "reset": () => Promise<void>;
+        /**
+          * Resolved localized strings keyed by term key, supplied by the editor.
+          * @default {}
+         */
+        "terms": Partial<Record<UpmadeTermKey, string>>;
+        /**
+          * @default []
+         */
+        "widgets": UpmadeWidgetInfo[];
     }
     interface UpmadeWorkspaceManager {
         "activeWorkspace": UpmadeWorkspace;
@@ -1514,6 +1543,10 @@ export interface UpmadeTooltipCustomEvent<T> extends CustomEvent<T> {
 export interface UpmadeUtilityPanelCustomEvent<T> extends CustomEvent<T> {
     detail: T;
     target: HTMLUpmadeUtilityPanelElement;
+}
+export interface UpmadeWidgetMenuCustomEvent<T> extends CustomEvent<T> {
+    detail: T;
+    target: HTMLUpmadeWidgetMenuElement;
 }
 export interface UpmadeWorkspaceManagerCustomEvent<T> extends CustomEvent<T> {
     detail: T;
@@ -2294,6 +2327,26 @@ declare global {
         prototype: HTMLUpmadeUtilityPanelElement;
         new (): HTMLUpmadeUtilityPanelElement;
     };
+    interface HTMLUpmadeWidgetMenuElementEventMap {
+        "widgetSelect": UpmadeWidgetInfo;
+    }
+    /**
+     * The widgets that can be placed, with their icons, titles and descriptions.
+     */
+    interface HTMLUpmadeWidgetMenuElement extends Components.UpmadeWidgetMenu, HTMLStencilElement {
+        addEventListener<K extends keyof HTMLUpmadeWidgetMenuElementEventMap>(type: K, listener: (this: HTMLUpmadeWidgetMenuElement, ev: UpmadeWidgetMenuCustomEvent<HTMLUpmadeWidgetMenuElementEventMap[K]>) => any, options?: boolean | AddEventListenerOptions): void;
+        addEventListener<K extends keyof DocumentEventMap>(type: K, listener: (this: Document, ev: DocumentEventMap[K]) => any, options?: boolean | AddEventListenerOptions): void;
+        addEventListener<K extends keyof HTMLElementEventMap>(type: K, listener: (this: HTMLElement, ev: HTMLElementEventMap[K]) => any, options?: boolean | AddEventListenerOptions): void;
+        addEventListener(type: string, listener: EventListenerOrEventListenerObject, options?: boolean | AddEventListenerOptions): void;
+        removeEventListener<K extends keyof HTMLUpmadeWidgetMenuElementEventMap>(type: K, listener: (this: HTMLUpmadeWidgetMenuElement, ev: UpmadeWidgetMenuCustomEvent<HTMLUpmadeWidgetMenuElementEventMap[K]>) => any, options?: boolean | EventListenerOptions): void;
+        removeEventListener<K extends keyof DocumentEventMap>(type: K, listener: (this: Document, ev: DocumentEventMap[K]) => any, options?: boolean | EventListenerOptions): void;
+        removeEventListener<K extends keyof HTMLElementEventMap>(type: K, listener: (this: HTMLElement, ev: HTMLElementEventMap[K]) => any, options?: boolean | EventListenerOptions): void;
+        removeEventListener(type: string, listener: EventListenerOrEventListenerObject, options?: boolean | EventListenerOptions): void;
+    }
+    var HTMLUpmadeWidgetMenuElement: {
+        prototype: HTMLUpmadeWidgetMenuElement;
+        new (): HTMLUpmadeWidgetMenuElement;
+    };
     interface HTMLUpmadeWorkspaceManagerElementEventMap {
         "isWorkspaceManagerReady": void;
         "workspaceChange": UpmadeWorkspace;
@@ -2374,6 +2427,7 @@ declare global {
         "upmade-toolbar": HTMLUpmadeToolbarElement;
         "upmade-tooltip": HTMLUpmadeTooltipElement;
         "upmade-utility-panel": HTMLUpmadeUtilityPanelElement;
+        "upmade-widget-menu": HTMLUpmadeWidgetMenuElement;
         "upmade-workspace-manager": HTMLUpmadeWorkspaceManagerElement;
         "upmade-zoom-panel": HTMLUpmadeZoomPanelElement;
     }
@@ -2827,7 +2881,7 @@ declare namespace LocalJSX {
          */
         "chatBoxAgentItems"?: UpmadeChatBoxAgentItem[];
         /**
-          * Items of the chat box's "+" menu, left of the input. An item with `children` drills down: the menu stays open and slides in its children (any depth) with a back button. Defaults to "Objects", "File" and "Mention" (`UPMADE_DEFAULT_CHAT_BOX_MENU_ITEMS`): "Objects" (`UPMADE_CHAT_BOX_MENU_SELECTION_ITEM`) turns chips for the selected objects on or off (`isSelectionReferenced`) and shows a check mark while they are on. "File" (`UPMADE_CHAT_BOX_MENU_FILE_ITEM`) does nothing of its own: handle it in `chatBoxMenuItemSelect`. "Mention" (`UPMADE_CHAT_BOX_MENU_MENTION_ITEM`) types `@` into the chat box, which opens its `@` menu; it shows only while `@` mentions are on (`chatContext.agentMentions`). Agents are not in this menu: they are added with "Add agent" above the chat box. An item's `action` runs with its parent when it is picked. `[]` hides the "+".
+          * Items of the chat box's "+" menu, left of the input. An item with `children` drills down: the menu stays open and slides in its children (any depth) with a back button. Defaults to "Objects", "File", "Mention" and "Widgets" (`UPMADE_DEFAULT_CHAT_BOX_MENU_ITEMS`): "Objects" (`UPMADE_CHAT_BOX_MENU_SELECTION_ITEM`) turns chips for the selected objects on or off (`isSelectionReferenced`) and shows a check mark while they are on. "File" (`UPMADE_CHAT_BOX_MENU_FILE_ITEM`) does nothing of its own: handle it in `chatBoxMenuItemSelect`. "Mention" (`UPMADE_CHAT_BOX_MENU_MENTION_ITEM`) types `@` into the chat box, which opens its `@` menu; it shows only while `@` mentions are on (`chatContext.agentMentions`). "Widgets" (`UPMADE_CHAT_BOX_MENU_WIDGETS_ITEM`) adds a widget to the middle of the board; it is the widget itself if only one can be inserted, and hidden without any. Agents are not in this menu: they are added with "Add agent" above the chat box. An item's `action` runs with its parent when it is picked. `[]` hides the "+".
           * @default [...UPMADE_DEFAULT_CHAT_BOX_MENU_ITEMS]
          */
         "chatBoxMenuItems"?: IUpmadeMenuItem[];
@@ -2956,7 +3010,7 @@ declare namespace LocalJSX {
          */
         "objectConfig"?: UpmadeObjectConfig;
         /**
-          * @default [     {       label: "menu.copy",       icon: "copy",       group: "clipboard",       action: () => this.engineRef.copy(),     },     {       label: "menu.cut",       icon: "cut",       group: "clipboard",       action: () => this.engineRef.cut(),     },     {       label: "menu.paste",       icon: "paste",       group: "clipboard",       action: (menu, _) => this.engineRef.paste(menu.x, menu.y),     },     {       label: "menu.export",       icon: "upload",       group: "clipboard",       isVisible: (_, objects) => this.canExportObjects(objects),       action: (_, objects) => {         const format = this.getPreferredExportFormat(objects);         if (!format) {           return;         }          void this.engineRef.exportSelectedObject(format);       },     },     {       label: "menu.order",       icon: "ordering",       group: "other",       children: [         {           label: "menu.bringToFront",           icon: "bringToFront",           action: () => this.engineRef.bringToFront(),         },         {           label: "menu.sendToBack",           icon: "sendToBack",           action: () => this.engineRef.sendToBack(),         },         {           label: "menu.moveUp",           icon: "arrowUpFromDot",           action: () => this.engineRef.bringForward(),         },         {           label: "menu.moveDown",           icon: "arrowDownFromDot",           action: () => this.engineRef.sendBackward(),         },       ],     },     {       label: "menu.align",       icon: "align",       group: "other",       children: [         {           label: "menu.alignLeft",           icon: "alignStartVertical",           action: () =>             this.engineRef.alignObjects(UpmadeAlignment.StartHorizontal),         },         {           label: "menu.alignCenterHorizontal",           icon: "alignCenterHorizontal",           action: () =>             this.engineRef.alignObjects(UpmadeAlignment.CenterHorizontal),         },         {           label: "menu.alignRight",           icon: "alignEndVertical",           action: () =>             this.engineRef.alignObjects(UpmadeAlignment.EndHorizontal),         },         {           label: "menu.alignTop",           icon: "alignStartHorizontal",           action: () =>             this.engineRef.alignObjects(UpmadeAlignment.StartVertical),         },         {           label: "menu.alignCenterVertical",           icon: "alignCenterVertical",           action: () =>             this.engineRef.alignObjects(UpmadeAlignment.CenterVertical),         },         {           label: "menu.alignBottom",           icon: "alignEndHorizontal",           action: () =>             this.engineRef.alignObjects(UpmadeAlignment.EndVertical),         },       ],     },     {       label: "menu.group",       icon: "group",       group: "other",       children: [         {           label: "menu.group",           icon: "group",           action: (_, objects) => this.engineRef.group(objects),         },         {           label: "menu.ungroup",           icon: "ungroup",           action: (_, objects) => {             const groups = objects.filter(               (object): object is UpmadeGroup =>                 object.__class__ === "UpmadeGroup",             );             this.engineRef.ungroup(groups);           },         },       ],     },     {       label: "menu.delete",       icon: "delete",       group: "edit",       action: () => this.engineRef.delete(),     },   ]
+          * @default [     {       label: "menu.copy",       icon: "copy",       group: "clipboard",       action: () => this.engineRef.copy(),     },     {       label: "menu.cut",       icon: "cut",       group: "clipboard",       action: () => this.engineRef.cut(),     },     {       label: "menu.paste",       icon: "paste",       group: "clipboard",       action: (menu, _) => this.engineRef.paste(menu.x, menu.y),     },     {       label: "menu.export",       icon: "upload",       group: "clipboard",       isVisible: (_, objects) => this.canExportObjects(objects),       action: (_, objects) => {         const format = this.getPreferredExportFormat(objects);         if (!format) {           return;         }          void this.engineRef.exportSelectedObject(format);       },     },     {       label: "menu.export",       icon: "upload",       group: "clipboard",       isVisible: (_, objects) =>         !!this.getOnlyWidget(objects)?.exports.length,       getChildren: (objects) => this.getWidgetExportItems(objects),     },     {       label: "widget.reload",       icon: "refresh",       group: "other",       isVisible: (_, objects) => !!this.getOnlyWidget(objects)?.definition,       action: (_, objects) => this.getOnlyWidget(objects)?.session.reload(),     },     {       label: "menu.order",       icon: "ordering",       group: "other",       children: [         {           label: "menu.bringToFront",           icon: "bringToFront",           action: () => this.engineRef.bringToFront(),         },         {           label: "menu.sendToBack",           icon: "sendToBack",           action: () => this.engineRef.sendToBack(),         },         {           label: "menu.moveUp",           icon: "arrowUpFromDot",           action: () => this.engineRef.bringForward(),         },         {           label: "menu.moveDown",           icon: "arrowDownFromDot",           action: () => this.engineRef.sendBackward(),         },       ],     },     {       label: "menu.align",       icon: "align",       group: "other",       children: [         {           label: "menu.alignLeft",           icon: "alignStartVertical",           action: () =>             this.engineRef.alignObjects(UpmadeAlignment.StartHorizontal),         },         {           label: "menu.alignCenterHorizontal",           icon: "alignCenterHorizontal",           action: () =>             this.engineRef.alignObjects(UpmadeAlignment.CenterHorizontal),         },         {           label: "menu.alignRight",           icon: "alignEndVertical",           action: () =>             this.engineRef.alignObjects(UpmadeAlignment.EndHorizontal),         },         {           label: "menu.alignTop",           icon: "alignStartHorizontal",           action: () =>             this.engineRef.alignObjects(UpmadeAlignment.StartVertical),         },         {           label: "menu.alignCenterVertical",           icon: "alignCenterVertical",           action: () =>             this.engineRef.alignObjects(UpmadeAlignment.CenterVertical),         },         {           label: "menu.alignBottom",           icon: "alignEndHorizontal",           action: () =>             this.engineRef.alignObjects(UpmadeAlignment.EndVertical),         },       ],     },     {       label: "menu.group",       icon: "group",       group: "other",       children: [         {           label: "menu.group",           icon: "group",           action: (_, objects) => this.engineRef.group(objects),         },         {           label: "menu.ungroup",           icon: "ungroup",           action: (_, objects) => {             const groups = objects.filter(               (object): object is UpmadeGroup =>                 object.__class__ === "UpmadeGroup",             );             this.engineRef.ungroup(groups);           },         },       ],     },     {       label: "menu.delete",       icon: "delete",       group: "edit",       action: () => this.engineRef.delete(),     },   ]
          */
         "objectContextMenuItems"?: ContextMenuItem[];
         /**
@@ -3061,7 +3115,8 @@ declare namespace LocalJSX {
         "theme"?: ThemeName;
         "themes"?: UpmadeTheme[];
         /**
-          * @default [     {       name: "selection",       type: "tool",       isDefault: true,       tool: UpmadeSelectionTool,       icon: "cursor",     },     {       name: "brush",       type: "tool",       tool: UpmadeBrushTool,       icon: "pen",       config: DEFAULT_BRUSH_CONFIG,     },     {       name: "eraser",       type: "tool",       tool: UpmadeEraserTool,       icon: "eraser",     },     {       name: "line",       type: "tool",       tool: UpmadeLineTool,       icon: "arrow",       config: DEFAULT_LINE_TOOL_CONFIG,     },     {       name: "shape",       type: "tool",       tool: UpmadeShapeTool,       icon: "shapeRectangle",       config: DEFAULT_SHAPE_CONFIG,       subOptions: [         {           id: "rectangle",           icon: "shapeRectangle",           label: "Rectangle",           value: ShapeType.Rectangle,           toolProperty: "shapeType",         },         {           id: "ellipse",           icon: "shapeEllipse",           label: "Ellipse",           value: ShapeType.Ellipse,           toolProperty: "shapeType",         },         {           id: "triangle",           icon: "shapeTriangle",           label: "Triangle",           value: ShapeType.Triangle,           toolProperty: "shapeType",         },       ],     },     {       name: "text",       type: "tool",       tool: UpmadeTextTool,       icon: "type",       config: DEFAULT_TEXT_CONFIG,     },     {       name: "image",       type: "tool",       tool: UpmadeImageTool,       icon: "image",     },     {       name: "config",       type: "config",     },   ]
+          * The tools of the toolbar. `createWidgetToolbarItem()`, part of the default, offers the registered widgets and is hidden without any. Add it to an own list, or `createWidgetToolbarItem(widget)` for a single one.
+          * @default [     {       name: "selection",       type: "tool",       isDefault: true,       tool: UpmadeSelectionTool,       icon: "cursor",     },     {       name: "brush",       type: "tool",       tool: UpmadeBrushTool,       icon: "pen",       config: DEFAULT_BRUSH_CONFIG,     },     {       name: "eraser",       type: "tool",       tool: UpmadeEraserTool,       icon: "eraser",     },     {       name: "line",       type: "tool",       tool: UpmadeLineTool,       icon: "arrow",       config: DEFAULT_LINE_TOOL_CONFIG,     },     {       name: "shape",       type: "tool",       tool: UpmadeShapeTool,       icon: "shapeRectangle",       config: DEFAULT_SHAPE_CONFIG,       subOptions: [         {           id: "rectangle",           icon: "shapeRectangle",           label: "Rectangle",           value: ShapeType.Rectangle,           toolProperty: "shapeType",         },         {           id: "ellipse",           icon: "shapeEllipse",           label: "Ellipse",           value: ShapeType.Ellipse,           toolProperty: "shapeType",         },         {           id: "triangle",           icon: "shapeTriangle",           label: "Triangle",           value: ShapeType.Triangle,           toolProperty: "shapeType",         },       ],     },     {       name: "text",       type: "tool",       tool: UpmadeTextTool,       icon: "type",       config: DEFAULT_TEXT_CONFIG,     },     {       name: "image",       type: "tool",       tool: UpmadeImageTool,       icon: "image",     },     createWidgetToolbarItem(),     {       name: "config",       type: "config",     },   ]
          */
         "toolbarItems"?: UpmadeToolbarItem[];
         "user"?: IUpmadeUser;
@@ -3325,6 +3380,11 @@ declare namespace LocalJSX {
           * @default true
          */
         "showTimestamp"?: boolean;
+        /**
+          * Resolved localized strings keyed by term key, supplied by the editor.
+          * @default {}
+         */
+        "terms"?: Partial<Record<UpmadeTermKey, string>>;
     }
     interface UpmadeNumericInput {
         /**
@@ -3618,6 +3678,11 @@ declare namespace LocalJSX {
           * @default true
          */
         "visible"?: boolean;
+        /**
+          * The registered widgets. Items that place widgets are hidden while theirs is not among them.
+          * @default []
+         */
+        "widgets"?: UpmadeWidgetInfo[];
     }
     interface UpmadeTooltip {
         "anchorElement"?: HTMLElement;
@@ -3646,6 +3711,24 @@ declare namespace LocalJSX {
           * @default null
          */
         "undoState"?: UpmadeUndoState;
+    }
+    /**
+     * The widgets that can be placed, with their icons, titles and descriptions.
+     */
+    interface UpmadeWidgetMenu {
+        /**
+          * Emitted with the widget that was picked.
+         */
+        "onWidgetSelect"?: (event: UpmadeWidgetMenuCustomEvent<UpmadeWidgetInfo>) => void;
+        /**
+          * Resolved localized strings keyed by term key, supplied by the editor.
+          * @default {}
+         */
+        "terms"?: Partial<Record<UpmadeTermKey, string>>;
+        /**
+          * @default []
+         */
+        "widgets"?: UpmadeWidgetInfo[];
     }
     interface UpmadeWorkspaceManager {
         "activeWorkspace"?: UpmadeWorkspace;
@@ -3950,6 +4033,7 @@ declare namespace LocalJSX {
         "upmade-toolbar": Omit<UpmadeToolbar, keyof UpmadeToolbarAttributes> & { [K in keyof UpmadeToolbar & keyof UpmadeToolbarAttributes]?: UpmadeToolbar[K] } & { [K in keyof UpmadeToolbar & keyof UpmadeToolbarAttributes as `attr:${K}`]?: UpmadeToolbarAttributes[K] } & { [K in keyof UpmadeToolbar & keyof UpmadeToolbarAttributes as `prop:${K}`]?: UpmadeToolbar[K] };
         "upmade-tooltip": Omit<UpmadeTooltip, keyof UpmadeTooltipAttributes> & { [K in keyof UpmadeTooltip & keyof UpmadeTooltipAttributes]?: UpmadeTooltip[K] } & { [K in keyof UpmadeTooltip & keyof UpmadeTooltipAttributes as `attr:${K}`]?: UpmadeTooltipAttributes[K] } & { [K in keyof UpmadeTooltip & keyof UpmadeTooltipAttributes as `prop:${K}`]?: UpmadeTooltip[K] };
         "upmade-utility-panel": UpmadeUtilityPanel;
+        "upmade-widget-menu": UpmadeWidgetMenu;
         "upmade-workspace-manager": Omit<UpmadeWorkspaceManager, keyof UpmadeWorkspaceManagerAttributes> & { [K in keyof UpmadeWorkspaceManager & keyof UpmadeWorkspaceManagerAttributes]?: UpmadeWorkspaceManager[K] } & { [K in keyof UpmadeWorkspaceManager & keyof UpmadeWorkspaceManagerAttributes as `attr:${K}`]?: UpmadeWorkspaceManagerAttributes[K] } & { [K in keyof UpmadeWorkspaceManager & keyof UpmadeWorkspaceManagerAttributes as `prop:${K}`]?: UpmadeWorkspaceManager[K] };
         "upmade-zoom-panel": Omit<UpmadeZoomPanel, keyof UpmadeZoomPanelAttributes> & { [K in keyof UpmadeZoomPanel & keyof UpmadeZoomPanelAttributes]?: UpmadeZoomPanel[K] } & { [K in keyof UpmadeZoomPanel & keyof UpmadeZoomPanelAttributes as `attr:${K}`]?: UpmadeZoomPanelAttributes[K] } & { [K in keyof UpmadeZoomPanel & keyof UpmadeZoomPanelAttributes as `prop:${K}`]?: UpmadeZoomPanel[K] };
     }
@@ -4029,6 +4113,10 @@ declare module "@stencil/core" {
             "upmade-toolbar": LocalJSX.IntrinsicElements["upmade-toolbar"] & JSXBase.HTMLAttributes<HTMLUpmadeToolbarElement>;
             "upmade-tooltip": LocalJSX.IntrinsicElements["upmade-tooltip"] & JSXBase.HTMLAttributes<HTMLUpmadeTooltipElement>;
             "upmade-utility-panel": LocalJSX.IntrinsicElements["upmade-utility-panel"] & JSXBase.HTMLAttributes<HTMLUpmadeUtilityPanelElement>;
+            /**
+             * The widgets that can be placed, with their icons, titles and descriptions.
+             */
+            "upmade-widget-menu": LocalJSX.IntrinsicElements["upmade-widget-menu"] & JSXBase.HTMLAttributes<HTMLUpmadeWidgetMenuElement>;
             "upmade-workspace-manager": LocalJSX.IntrinsicElements["upmade-workspace-manager"] & JSXBase.HTMLAttributes<HTMLUpmadeWorkspaceManagerElement>;
             "upmade-zoom-panel": LocalJSX.IntrinsicElements["upmade-zoom-panel"] & JSXBase.HTMLAttributes<HTMLUpmadeZoomPanelElement>;
         }

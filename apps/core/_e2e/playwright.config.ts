@@ -14,6 +14,13 @@ const SELECTED_PROJECTS = new Set(
   }),
 );
 
+/** Whether the app of a project is needed. `core-react-firefox` uses the one of `core-react`. */
+const isSelected = (app: string) =>
+  SELECTED_PROJECTS.size === 0 || [...SELECTED_PROJECTS].some(project => project === app || project.startsWith(`${app}-`));
+
+/** What runs in an iframe of its own depends on the browser more than the rest. */
+const WIDGET_SPECS = /widget-.+\.spec\.ts$/;
+
 export default defineConfig({
   testDir: './tests',
   fullyParallel: true,
@@ -57,6 +64,16 @@ export default defineConfig({
         baseURL: `http://localhost:${E2E_VUE_PORT}`,
       },
     },
+    ...(['Firefox', 'Safari'] as const).map(browser => ({
+      name: browser === 'Firefox' ? 'core-react-firefox' : 'core-react-webkit',
+      testMatch: WIDGET_SPECS,
+      use: {
+        ...devices[`Desktop ${browser}`],
+        baseURL: `http://localhost:${E2E_REACT_PORT}`,
+        // Only Chromium knows the permissions for the clipboard.
+        permissions: [],
+      },
+    })),
   ],
 
   webServer: [
@@ -81,6 +98,6 @@ export default defineConfig({
       reuseExistingServer: !process.env.CI,
       cwd: '../../..',
     },
-  ].filter(({ project }) => SELECTED_PROJECTS.size === 0 || SELECTED_PROJECTS.has(project))
+  ].filter(({ project }) => isSelected(project))
    .map(({ project: _, ...server }) => server),
 });

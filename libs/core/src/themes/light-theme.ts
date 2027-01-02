@@ -518,4 +518,15 @@ export const lightTheme: UpmadeTheme = {
     itemColor: '#333333',
     itemHoverBackgroundColor: 'hsl(0, 0%, 0%, 4.3%)',
   },
+
+  widgetMenu: {
+    gap: '4px',
+    itemBorderRadius: '12px',
+    itemColor: '#333333',
+    itemDescriptionColor: '#666666',
+    itemHoverBackgroundColor: 'hsl(0, 0%, 0%, 4.3%)',
+    itemPadding: '8px',
+    maxHeight: '360px',
+    width: '320px',
+  },
 };

@@ -25,7 +25,7 @@ async function readReport<T>(widgets: WidgetsPage, id: string): Promise<T> {
 
 test.describe('Widget isolation', () => {
   test.beforeEach(({}, testInfo) => {
-    testInfo.skip(testInfo.project.name !== 'core-react', 'The widget runtime is the same in all frameworks.');
+    testInfo.skip(!testInfo.project.name.startsWith('core-react'), 'The widget runtime is the same in all frameworks.');
   });
 
   test('a widget reaches neither the page nor what the browser stores for it', async ({ widgets, page }) => {

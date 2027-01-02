@@ -435,6 +435,20 @@ describe('UpmadeContextMenuHandler', () => {
     });
 
     describe('context menu items assignment', () => {
+      it('resolves children that depend on the selected objects when the menu opens', () => {
+        const objects = [{ id: 'widget' }];
+        const getChildren = jest.fn((selected: any[]) => [{ label: 'menu.copy', children: [{ label: selected[0].id }] }]);
+        mockCore.localizationManager.translate = jest.fn((key: string) => (key === 'menu.copy' ? 'Copy' : key)) as any;
+        objectContextMenuItems = [{ label: 'Export', getChildren }];
+        contextMenuHandler = new UpmadeContextMenuHandler(mockCore, globalContextMenuItems, objectContextMenuItems);
+        mockSelectionGroup = { objects, objectIds: ['widget'] } as any;
+
+        contextMenuHandler.handleContextMenu(createPointerEvent());
+
+        expect(getChildren).toHaveBeenCalledWith(objects);
+        expect(mockState.contextMenuItems).toMatchObject([{ label: 'Export', children: [{ label: 'Copy', children: [{ label: 'widget' }] }] }]);
+      });
+
       it('should use object context menu items when selection group exists', () => {
         mockSelectionGroup = {
           addOrRemove: jest.fn(),

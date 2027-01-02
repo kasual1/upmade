@@ -40,6 +40,8 @@ export interface InlineWidget {
   script?: string;
   html?: string;
   icon?: string;
+  actions?: Record<string, object>;
+  exports?: Record<string, object>;
   /** The servers it asks for and the app approves. */
   network?: string[];
 }
@@ -47,21 +49,23 @@ export interface InlineWidget {
 /** Controls the page `/e2e/widgets`, where the checklist is registered and everything is stored and synced between tabs. */
 export class WidgetsPage extends EditorPage {
   /** Opens the board with the top left corner of the world in the top left corner of the page. */
-  async open() {
-    await this.goto('/e2e/widgets');
+  async open(path = '/e2e/widgets') {
+    await this.goto(path);
     await this.waitForReady();
     await this.page.evaluate(() => (document.querySelector('upmade-engine') as any).core.store.objects.whenFullySynced());
     await this.setViewportRaw(0, 0, 1);
   }
 
   async registerWidget({ script = '', ...widget }: InlineWidget) {
-    await this.page.evaluate(({ id, icon, network = [], ...content }) => {
+    await this.page.evaluate(({ id, icon, actions, exports, network = [], ...content }) => {
       const editor = document.querySelector('upmade-editor') as any;
       const definition = {
         [Symbol.for('upmade.widget')]: true,
         apiVersion: 1,
         id,
         icon,
+        actions,
+        exports,
         title: id,
         description: 'Used in a test.',
         size: { width: 300, height: 200 },

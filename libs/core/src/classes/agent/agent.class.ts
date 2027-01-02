@@ -23,6 +23,8 @@ import type {
   UpmadeAgenticDrawLineAction,
   UpmadeAgenticEditLineAction,
   UpmadeAgenticUpdateIframeAction,
+  UpmadeAgenticUpdateWidgetAction,
+  UpmadeAgenticCallWidgetAction,
   UpmadeAgenticLineStyle,
   UpmadeAgenticObjectStyle,
   UpmadeAgenticResizeObjectAction,
@@ -45,11 +47,12 @@ import type { UpmadeObjectElementInteraction } from '../../interfaces/object-ele
 import { UpmadeUserColorHelper } from '../../helpers/user-color.helper';
 import { ObjectHelper } from '../../helpers/object.helper';
 import { UpmadeAgentActionError } from './agent-action-error.class';
-import { createAgentTools } from './agent-tools';
+import { asksForWidgetTools, createAgentTools } from './agent-tools';
 import { buildCanvasSnapshot, describeObject } from './agent-snapshot';
 import { inspectObjectElements, type UpmadeInspectElementsOptions } from './agent-elements';
 import { UpmadeEventHelper } from '../../helpers/event.helper';
 import { isElementTarget } from '../../helpers/agentic-geometry.helper';
+import { getAgentWidgets } from '../../helpers/agentic-widget.helper';
 
 /** Brand that identifies agents across copies of `@upmade/core`. */
 export const UPMADE_AGENT_BRAND = Symbol.for('upmade.agent');
@@ -91,7 +94,8 @@ export function isUpmadeAgent(value: unknown): value is UpmadeAgent {
  * ```
  *
  * Agents never take objects away from people: an action whose objects the user has selected or is
- * editing is refused or stopped, and the reason is reported in its result.
+ * editing is refused or stopped, and the reason is reported in its result. Only the data of a widget can be changed by
+ * both at once.
  */
 export class UpmadeAgent implements IUpmadeUser {
   /** @internal */
@@ -118,6 +122,8 @@ export class UpmadeAgent implements IUpmadeUser {
   private readonly _listeners = new Map<keyof UpmadeAgentEventMap, Set<(payload: unknown) => void>>();
   private _task: { cancelled: boolean } | null = null;
   private _lastStateKey: string | null = null;
+  /** Whether `tools()` was called before the agent was added, when the widgets weren't known. */
+  private _lacksWidgetTools = false;
 
   constructor(options: UpmadeAgentOptions) {
     if (!options || typeof options.name !== 'string' || options.name.trim() === '') {
@@ -484,6 +490,26 @@ export class UpmadeAgent implements IUpmadeUser {
     return this.perform({ type: 'updateIframe', objectId, ...changes }, options);
   }
 
+  /**
+   * Changes the data of a widget with a JSON Merge Patch. Also possible while the user has it selected.
+   */
+  updateWidget(objectId: string, data: UpmadeAgenticUpdateWidgetAction['data'], options: UpmadeAgenticActionOptions = {}): Promise<UpmadeAgenticActionResult> {
+    return this.perform({ type: 'updateWidget', objectId, data }, options);
+  }
+
+  /**
+   * Runs one of a widget's actions; the result's `output` is what it returned. Also possible while the user has the widget
+   * selected.
+   */
+  callWidget(
+    objectId: string,
+    action: string,
+    input?: UpmadeAgenticCallWidgetAction['input'],
+    options: UpmadeAgenticActionOptions = {},
+  ): Promise<UpmadeAgenticActionResult> {
+    return this.perform({ type: 'callWidget', objectId, action, ...(input === undefined ? {} : { input }) }, options);
+  }
+
   /** Restyles top-level objects; groups style their children. Fields that don't apply to an object are ignored. */
   setStyle(objectIds: string[], style: UpmadeAgenticObjectStyle, options: UpmadeAgenticActionOptions = {}): Promise<UpmadeAgenticActionResult> {
     return this.perform({ type: 'setStyle', objectIds, style }, options);
@@ -553,12 +579,16 @@ export class UpmadeAgent implements IUpmadeUser {
 
   /**
    * Tool definitions for any LLM framework: `observe_canvas` plus one tool per action (`create_shape`,
-   * `move_object`, `connect`, `set_style`, …) and the viewport tools `set_viewport` and `fit_viewport`, which pan
-   * and zoom the local user's view. Hand `name`, `description` and `inputSchema` to the model and
+   * `move_object`, `connect`, `set_style`, …), the viewport tools `set_viewport` and `fit_viewport`, which pan
+   * and zoom the local user's view, and tools for the widgets that are registered when this is called, which needs an
+   * agent that was added. Hand `name`, `description` and `inputSchema` to the model and
    * call `run(input, { signal })` with its input; the result is JSON for the model. `only` limits what the
    * model may do.
    */
   tools(options: UpmadeAgentToolsOptions = {}): UpmadeAgentTool[] {
+    if (!this._core && asksForWidgetTools(options)) {
+      this._lacksWidgetTools = true;
+    }
     return createAgentTools(this, options);
   }
 
@@ -683,6 +713,10 @@ export class UpmadeAgent implements IUpmadeUser {
     }
     this._core = core;
     this._lastStateKey = null;
+    if (this._lacksWidgetTools && getAgentWidgets(core).length > 0) {
+      console.warn(`[Upmade] agent.tools() was called before the agent "${this._name}" was added, so these tools can't use widgets. Call it after addAgent().`);
+    }
+    this._lacksWidgetTools = false;
     this._subscriptions = [
       core.agenticCursorManager.onChange(id => {
         if (id === undefined || id === this.id) {

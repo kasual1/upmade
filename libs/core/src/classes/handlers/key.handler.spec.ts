@@ -150,8 +150,11 @@ describe('UpmadeKeyHandler', () => {
         expect(mockCore.undo).toHaveBeenCalled();
       });
 
-      it('should call redo when Ctrl+Y is pressed', () => {
-        const event = new KeyboardEvent('keydown', { key: 'y', ctrlKey: true });
+      it.each([
+        ['Ctrl+Y', { key: 'y', ctrlKey: true }],
+        ['Ctrl+Shift+Z', { key: 'Z', ctrlKey: true, shiftKey: true }],
+      ])('should call redo when %s is pressed', (_, init) => {
+        const event = new KeyboardEvent('keydown', init);
         const preventDefaultSpy = jest.spyOn(event, 'preventDefault');
 
         keyHandler.handleKeyDown(event);

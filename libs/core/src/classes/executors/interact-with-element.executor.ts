@@ -10,8 +10,10 @@ import type { UpmadeAgenticActionRun } from '../managers/agentic-action-run.clas
 import { isSelectionObject } from '../../helpers/agentic-conflict.helper';
 import { AGENTIC_ANCHOR_FACTORS, isAgenticAnchor } from '../../helpers/agentic-geometry.helper';
 import { assertElementTarget } from '../../helpers/agentic-validation.helper';
+import { WIDGET_ELEMENTS_MESSAGE } from '../../helpers/agentic-widget.helper';
 import { ObjectHelper } from '../../helpers/object.helper';
 import { readElementInteraction } from '../objects/iframe-element-bridge.class';
+import { UpmadeWidgetObject } from '../objects/widget-object.class';
 import { UpmadeAgenticAbortError } from '../agent/agentic-abort-error.class';
 
 /** An object whose content elements can be interacted with. */
@@ -37,6 +39,9 @@ export function prepareElementTarget(
   target: UpmadeAgenticElementTarget,
 ): UpmadeAgenticPreparation | UpmadeAgenticRefusal {
   const object = run.map!.findById(target.objectId);
+  if (object instanceof UpmadeWidgetObject) {
+    return { reason: 'invalid-target', objectIds: [target.objectId], message: WIDGET_ELEMENTS_MESSAGE };
+  }
   if (!object || isSelectionObject(object) || !isInteractiveElementObject(object)) {
     return { reason: 'invalid-target', objectIds: [target.objectId] };
   }
@@ -130,7 +135,7 @@ export async function performElementInteraction(
   if (!result.completed) {
     failElementInteraction(run, target, result);
   }
-  run.elementOutcome = result.element ? { element: result.element } : null;
+  run.outcomeDetails = result.element ? { element: result.element } : null;
   if (hasCursor) {
     // Attached here rather than through `finalAttachment`, which applies after the settle hooks: the action's own
     // tracking of the element must still be on, so the cursor lands on the element's known position.
@@ -163,7 +168,7 @@ function failElementInteraction(run: UpmadeAgenticActionRun, target: UpmadeAgent
   if (result.coveredBy) {
     message += ` It is covered by "${result.coveredBy.selector}"${result.coveredBy.text ? ` (${JSON.stringify(result.coveredBy.text)})` : ''}.`;
   }
-  run.elementOutcome = {
+  run.outcomeDetails = {
     elementReason: result.reason ?? 'unavailable',
     message,
     ...(result.element ? { element: result.element } : {}),

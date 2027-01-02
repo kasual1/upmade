@@ -105,7 +105,8 @@ function addNewTask() {
 // No <form>: the sandbox of a widget blocks submitting one.
 document.querySelector('.new button')!.addEventListener('click', addNewTask);
 newTask.addEventListener('keydown', event => {
-  if (event.key === 'Enter' && !event.isComposing) {
+  // With an input method, Enter also confirms a word. All browsers give it the code 229 then.
+  if (event.key === 'Enter' && event.keyCode !== 229) {
     addNewTask();
   }
 });

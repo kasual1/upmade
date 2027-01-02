@@ -167,6 +167,7 @@ function renderElement(titlebar: UpmadeResolvedTitlebar, resolved: UpmadeResolve
             [`variant-${element.variant ?? 'ghost'}`]: true,
             'has-label': !!resolved.label,
             'is-pressed': isPressed,
+            'is-busy': !!resolved.isBusy,
           }}
           part={parts('titlebar-button', isPressed && 'titlebar-button-pressed', isMenu && 'titlebar-menu-button', element.part)}
           data-element-id={element.id}
@@ -176,7 +177,8 @@ function renderElement(titlebar: UpmadeResolvedTitlebar, resolved: UpmadeResolve
           aria-pressed={isMenu || element.isPressed === undefined ? undefined : String(isPressed)}
           aria-haspopup={isMenu ? 'menu' : undefined}
           aria-expanded={isMenu ? String(isPressed) : undefined}
-          aria-disabled={resolved.isDisabled ? 'true' : undefined}
+          aria-disabled={resolved.isDisabled || resolved.isBusy ? 'true' : undefined}
+          aria-busy={resolved.isBusy ? 'true' : undefined}
           tabindex={titlebar.isActive ? 0 : -1}
           onClick={(event: MouseEvent) => {
             const button = event.currentTarget as HTMLElement;
@@ -187,7 +189,7 @@ function renderElement(titlebar: UpmadeResolvedTitlebar, resolved: UpmadeResolve
             onElementClick(titlebar.owner.id, resolved.section, element.id, event, button);
           }}
         >
-          {resolved.icon && <upmade-icon name={resolved.icon} size={16}></upmade-icon>}
+          {resolved.isBusy ? <span class="object-titlebar-spinner"></span> : resolved.icon && <upmade-icon name={resolved.icon} size={16}></upmade-icon>}
           {resolved.label && <span class="object-titlebar-button-label">{resolved.label}</span>}
         </button>
       );

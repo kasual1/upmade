@@ -12,6 +12,7 @@ import { defineCustomElement as defineUpmadeShapeFill } from '@upmade/editor/dis
 import { defineCustomElement as defineUpmadeShareDialog } from '@upmade/editor/dist/components/upmade-share-dialog.js';
 import { defineCustomElement as defineUpmadeSplitButton } from '@upmade/editor/dist/components/upmade-split-button.js';
 import { defineCustomElement as defineUpmadeStrokeSize } from '@upmade/editor/dist/components/upmade-stroke-size.js';
+import { defineCustomElement as defineUpmadeWidgetMenu } from '@upmade/editor/dist/components/upmade-widget-menu.js';
 
 
 export const UpmadeChatBox: StencilVueComponent<JSX.UpmadeChatBox> = /*@__PURE__*/ defineContainer<JSX.UpmadeChatBox>('upmade-chat-box', defineUpmadeChatBox, [
@@ -236,5 +237,14 @@ export const UpmadeStrokeSize: StencilVueComponent<JSX.UpmadeStrokeSize> = /*@__
   'sizeChange'
 ], [
   'sizeChange'
+]);
+
+
+export const UpmadeWidgetMenu: StencilVueComponent<JSX.UpmadeWidgetMenu> = /*@__PURE__*/ defineContainer<JSX.UpmadeWidgetMenu>('upmade-widget-menu', defineUpmadeWidgetMenu, [
+  'widgets',
+  'terms',
+  'widgetSelect'
+], [
+  'widgetSelect'
 ]);
 

@@ -183,6 +183,21 @@ export interface UpmadeTerms {
   'widget.missing': string;
   'widget.failed': string;
   'widget.reload': string;
+
+  // Insert menus for widgets
+  'toolbar.widgets': string;
+  'widget.search': string;
+  'widget.noResults': string;
+
+  // Exports of a widget
+  'widget.exporting': string;
+  'widget.exportFailed': string;
+
+  // Notification card
+  'notification.info': string;
+  'notification.warning': string;
+  'notification.error': string;
+  'notification.dismiss': string;
 }
 
 /**

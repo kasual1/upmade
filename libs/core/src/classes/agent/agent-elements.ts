@@ -3,7 +3,9 @@ import type { UpmadeAgentToolResult, UpmadeCanvasElement } from '../../interface
 import type { UpmadeObjectElementInfo } from '../../interfaces/object-element.interface';
 import { isSelectionObject } from '../../helpers/agentic-conflict.helper';
 import { ObjectHelper } from '../../helpers/object.helper';
+import { WIDGET_ELEMENTS_MESSAGE } from '../../helpers/agentic-widget.helper';
 import { isValidElementSelector } from '../objects/iframe-element-bridge.class';
+import { UpmadeWidgetObject } from '../objects/widget-object.class';
 
 /** Default and largest number of elements `inspect_elements` returns. */
 export const INSPECT_ELEMENTS_DEFAULT_LIMIT = 50;
@@ -41,6 +43,9 @@ export async function inspectObjectElements(core: UpmadeCore, objectId: string, 
       objectIds: [objectId],
       hint: 'Unknown ID. Call observe_canvas and use the ID of an object of type iframe.',
     };
+  }
+  if (object instanceof UpmadeWidgetObject) {
+    return { completed: false, reason: 'invalid-target', objectIds: [objectId], hint: WIDGET_ELEMENTS_MESSAGE };
   }
   if (!ObjectHelper.isUpmadeElementAwareObject(object)) {
     return {

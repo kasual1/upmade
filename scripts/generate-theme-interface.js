@@ -1,23 +1,29 @@
 /**
- * Script to find all CSS variables (--upmade-*) in the engine/editor component CSS files
- * and generate/update the theme.interface.ts file.
+ * Script to find all CSS variables (--upmade-*) in the core, engine and editor sources
+ * and add the missing ones to the UpmadeTheme interface in theme.interface.ts.
+ *
+ * Variables of a known category become keys of that category. What the interface has already stays as it is, with its
+ * comments: a key that no source reads is only reported, because removing it breaks the themes of apps that set it.
  *
  * Usage: node scripts/generate-theme-interface.js
  */
 
 const fs = require('fs');
 const path = require('path');
+const ts = require('typescript');
 
 // Configuration
 const CORE_SOURCE_DIR = path.join(__dirname, '../libs/core/src');
 const ENGINE_SOURCE_DIR = path.join(__dirname, '../libs/engine/core/src');
 const EDITOR_SOURCE_DIR = path.join(__dirname, '../libs/editor/core/src');
 const THEME_INTERFACE_PATH = path.join(CORE_SOURCE_DIR, 'interfaces', 'theme.interface.ts');
-const CSS_FILE_PATTERN = /\.(css|tsx|ts)$/;
-const CSS_VARIABLE_PATTERN = /--upmade-([a-zA-Z0-9-]+)/g;
+const SOURCE_FILE_PATTERN = /(?<!\.spec|\.d)\.(css|tsx|ts)$/;
+// Complete names only: not the start of a name that is put together at runtime, nor `--upmade-dialog-*` in a comment.
+const CSS_VARIABLE_PATTERN = /--upmade-([a-z0-9]+(?:-[a-z0-9]+)*)(?![a-zA-Z0-9-])/g;
 
 // Known categories based on component structure
 const KNOWN_CATEGORIES = [
+  'global',
   'engine',
   'snap',
   'toolbar',
@@ -61,235 +67,155 @@ const KNOWN_CATEGORIES = [
   'chat-box',
   'sync-indicator',
   'titlebar',
+  'titlebar-menu',
+  'widget-menu',
   'element-highlight',
   'loading-placeholder',
-  'object-appear'
+  'object',
+  'object-appear',
+  'dynamic-object',
+  'image',
+  'iframe',
+  'text'
+];
+
+// Variables that the components set themselves, so a theme can't.
+const INTERNAL_VARIABLES = [
+  '--upmade-editor-chat-box-keyboard-bottom',
+  '--upmade-iframe-default-cursor',
+  '--upmade-iframe-pointer-cursor',
+  '--upmade-object-appear-index',
+  '--upmade-selection-resize-handle-visibility',
+  '--upmade-titlebar-agent-color'
 ];
 
 /**
- * Recursively find all CSS files in a directory
+ * Recursively find all source files in a directory
  */
-function findCssFiles(dir, files = []) {
-  const entries = fs.readdirSync(dir, { withFileTypes: true });
-
-  for (const entry of entries) {
+function findSourceFiles(dir) {
+  return fs.readdirSync(dir, { withFileTypes: true }).flatMap(entry => {
     const fullPath = path.join(dir, entry.name);
-
     if (entry.isDirectory()) {
-      findCssFiles(fullPath, files);
-    } else if (entry.isFile() && CSS_FILE_PATTERN.test(entry.name)) {
-      files.push(fullPath);
+      return findSourceFiles(fullPath);
     }
-  }
-
-  return files;
+    return SOURCE_FILE_PATTERN.test(entry.name) ? [fullPath] : [];
+  });
 }
 
 /**
- * Extract all CSS variable names from a file
+ * Collect the names of the CSS variables that the sources mention
  */
-function extractVariablesFromFile(filePath) {
-  const content = fs.readFileSync(filePath, 'utf-8');
-  const variables = new Set();
-  let match;
-
-  // Reset regex state
-  CSS_VARIABLE_PATTERN.lastIndex = 0;
-
-  while ((match = CSS_VARIABLE_PATTERN.exec(content)) !== null) {
-    variables.add(`--upmade-${match[1]}`);
-  }
-
-  return Array.from(variables);
+function findVariables() {
+  const files = [CORE_SOURCE_DIR, ENGINE_SOURCE_DIR, EDITOR_SOURCE_DIR].flatMap(findSourceFiles);
+  const matches = files.flatMap(file => fs.readFileSync(file, 'utf-8').match(CSS_VARIABLE_PATTERN) ?? []);
+  return new Set(matches);
 }
 
 /**
- * Determine the category for a CSS variable
+ * Determine the category for a CSS variable: the longest one that its name starts with
  */
 function getCategoryForVariable(variable) {
-  const name = variable.replace('--upmade-', '');
+  return [...KNOWN_CATEGORIES]
+    .sort((a, b) => b.length - a.length)
+    .find(category => variable.startsWith(`--upmade-${category}-`));
+}
 
-  // Sort categories by length (longest first) to match most specific first
-  const sortedCategories = [...KNOWN_CATEGORIES].sort((a, b) => b.length - a.length);
-
-  for (const category of sortedCategories) {
-    if (name.startsWith(`${category}-`)) {
-      return category;
-    }
-  }
-
-  // Special handling for sub-categories
-  if (name.startsWith('menu-item-')) {
-    return 'menu';
-  }
-  if (name.startsWith('context-menu-item-')) {
-    return 'context-menu';
-  }
-  if (name.startsWith('control-')) {
-    return 'controls';
-  }
-
-  return 'global';
+function toCamelCase(name) {
+  return name.replace(/-([a-z0-9])/g, (_, letter) => letter.toUpperCase());
 }
 
 /**
- * Group variables by category
+ * Convert the key of a theme to kebab-case, in the same way as ThemeHelper.camelToKebab
  */
-function groupVariablesByCategory(variables) {
-  const groups = {};
-
-  for (const variable of variables) {
-    const category = getCategoryForVariable(variable);
-
-    if (!groups[category]) {
-      groups[category] = new Set();
-    }
-    groups[category].add(variable);
-  }
-
-  return groups;
+function toKebabCase(key) {
+  return key.replace(/([a-z0-9])([A-Z])/g, '$1-$2').toLowerCase();
 }
 
 /**
- * Convert CSS variable name to camelCase property name
+ * Read the categories of the current interface: their comments and the text of their keys
  */
-function toCamelCase(cssVariable, category) {
-  let name = cssVariable.replace('--upmade-', '');
+function readThemeInterface(source) {
+  const file = ts.createSourceFile(THEME_INTERFACE_PATH, source, ts.ScriptTarget.Latest, true);
+  const declaration = file.statements.find(node => ts.isInterfaceDeclaration(node) && node.name.text === 'UpmadeTheme');
+  const groups = declaration.members.filter(member => member.type && ts.isTypeLiteralNode(member.type));
+  const getComment = node => source.slice(node.getFullStart(), node.getStart()).trim();
 
-  // Remove category prefix if present
-  const categoryPrefix = category;
-  if (name.startsWith(`${categoryPrefix}-`)) {
-    name = name.substring(categoryPrefix.length + 1);
-  }
+  const categories = new Map(
+    groups.map(group => [
+      toKebabCase(group.name.text),
+      {
+        comment: getComment(group),
+        keys: new Map(group.type.members.map(key => [key.name.text, key.getFullText().trim()])),
+      },
+    ]),
+  );
 
-  // Convert kebab-case to camelCase
-  return name.replace(/-([a-z])/g, (_, letter) => letter.toUpperCase());
+  return { categories, start: groups[0].getFullStart(), end: groups[groups.length - 1].end };
 }
 
 /**
- * Convert category name to PascalCase for interface grouping
+ * Generate the text of the categories, global first, then alphabetically
  */
-function categoryToCamelCase(category) {
-  return category.replace(/-([a-z])/g, (_, letter) => letter.toUpperCase());
+function generateCategories(categories) {
+  const byName = ([a], [b]) => Number(b === 'global') - Number(a === 'global') || a.localeCompare(b);
+
+  return [...categories].sort(byName).map(([category, { comment, keys }]) => {
+    const label = category.replace(/-/g, ' ');
+    const lines = [...keys.keys()].sort().map(key => `    ${keys.get(key)}`);
+    return [
+      '\n',
+      `  ${comment || `/** ${label.charAt(0).toUpperCase() + label.slice(1)} variables */`}`,
+      `  ${toCamelCase(category)}?: {`,
+      ...lines,
+      '  };',
+    ].join('\n');
+  }).join('');
 }
 
-/**
- * Generate the TypeScript theme interface content
- */
-function generateThemeInterface(groups) {
-  const lines = [];
-
-  // Type definition for theme name
-  lines.push("/**");
-  lines.push(" * Theme name type for available themes");
-  lines.push(" */");
-  lines.push("export type ThemeName = 'light' | 'dark' | (string & NonNullable<unknown>);");
-  lines.push("");
-
-  // Main interface
-  lines.push("/**");
-  lines.push(" * Complete theme definition with all CSS variable values grouped by category");
-  lines.push(" */");
-  lines.push("export interface UpmadeTheme {");
-  lines.push("  /** Theme identifier */");
-  lines.push("  name: ThemeName;");
-
-  // Sort categories: global first, then alphabetically
-  const sortedCategories = Object.keys(groups).sort((a, b) => {
-    if (a === 'global') return -1;
-    if (b === 'global') return 1;
-    return a.localeCompare(b);
-  });
-
-  for (const category of sortedCategories) {
-    const variables = Array.from(groups[category]).sort();
-    const categoryName = categoryToCamelCase(category);
-    const categoryLabel = category.replace(/-/g, ' ');
-
-    lines.push("");
-    lines.push(`  /** ${categoryLabel.charAt(0).toUpperCase() + categoryLabel.slice(1)} variables */`);
-    lines.push(`  ${categoryName}?: {`);
-
-    const seenProps = new Set();
-    for (const variable of variables) {
-      const propName = toCamelCase(variable, category);
-      if (seenProps.has(propName)) {
-        continue;
-      }
-      seenProps.add(propName);
-      lines.push(`    ${propName}?: string;`);
-    }
-
-    lines.push("  };");
+function printList(title, names) {
+  if (names.length) {
+    console.log(`\n${title}\n${names.sort().map(name => `  ${name}`).join('\n')}`);
   }
-
-  lines.push("}");
-
-  return lines.join('\n');
 }
 
 /**
  * Main execution
  */
 function main() {
-  console.log('🔍 Scanning CSS files for CSS variables...\n');
+  const source = fs.readFileSync(THEME_INTERFACE_PATH, 'utf-8');
+  const { categories, start, end } = readThemeInterface(source);
+  const variables = findVariables();
+  const added = [];
+  const ignored = [];
 
-  const cssFiles = [
-    ...findCssFiles(CORE_SOURCE_DIR),
-    ...findCssFiles(ENGINE_SOURCE_DIR),
-    ...findCssFiles(EDITOR_SOURCE_DIR),
-  ];
-  console.log(`Found ${cssFiles.length} CSS files\n`);
+  for (const variable of variables) {
+    const category = getCategoryForVariable(variable);
+    if (!category || INTERNAL_VARIABLES.includes(variable)) {
+      ignored.push(variable);
+      continue;
+    }
 
-  // Collect all unique variables
-  const allVariables = new Set();
-
-  for (const file of cssFiles) {
-    const variables = extractVariablesFromFile(file);
-    for (const variable of variables) {
-      allVariables.add(variable);
+    if (!categories.has(category)) {
+      categories.set(category, { comment: '', keys: new Map() });
+    }
+    const { keys } = categories.get(category);
+    const key = toCamelCase(variable.slice(`--upmade-${category}-`.length));
+    if (!keys.has(key)) {
+      keys.set(key, `${key}?: string;`);
+      added.push(`${toCamelCase(category)}.${key}`);
     }
   }
 
-  console.log(`Found ${allVariables.size} unique CSS variables\n`);
+  const unused = [...categories].flatMap(([category, { keys }]) =>
+    [...keys.keys()].map(key => `--upmade-${category}-${toKebabCase(key)}`).filter(variable => !variables.has(variable)),
+  );
 
-  // Group by category
-  const groups = groupVariablesByCategory(allVariables);
+  fs.writeFileSync(THEME_INTERFACE_PATH, source.slice(0, start) + generateCategories(categories) + source.slice(end), 'utf-8');
 
-  // Print summary
-  console.log('📊 Variables grouped by category:');
-  console.log('='.repeat(60));
-
-  const sortedCategories = Object.keys(groups).sort((a, b) => {
-    if (a === 'global') return -1;
-    if (b === 'global') return 1;
-    return a.localeCompare(b);
-  });
-
-  for (const category of sortedCategories) {
-    const variables = Array.from(groups[category]).sort();
-    console.log(`\n[${category}] (${variables.length} variables)`);
-    const seenSummaryProps = new Set();
-    for (const variable of variables) {
-      const propName = toCamelCase(variable, category);
-      if (seenSummaryProps.has(propName)) {
-        continue;
-      }
-      seenSummaryProps.add(propName);
-      console.log(`  ${propName}`);
-    }
-  }
-
-  // Generate the interface content
-  const interfaceContent = generateThemeInterface(groups);
-
-  // Write to file
-  fs.writeFileSync(THEME_INTERFACE_PATH, interfaceContent, 'utf-8');
-
-  console.log('\n' + '='.repeat(60));
-  console.log(`✅ Updated ${path.relative(process.cwd(), THEME_INTERFACE_PATH)}`);
-  console.log(`   Total categories: ${sortedCategories.length}`);
-  console.log(`   Total variables: ${allVariables.size}`);
+  printList('Not part of the theme (internal, or no known category):', ignored);
+  printList('In the theme, but not read by any source:', unused);
+  printList('Added:', added);
+  console.log(`\nUpdated ${path.relative(process.cwd(), THEME_INTERFACE_PATH)}: ${added.length} new keys in ${categories.size} categories`);
 }
 
 main();

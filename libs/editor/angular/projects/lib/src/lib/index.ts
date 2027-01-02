@@ -8,5 +8,6 @@ export const DIRECTIVES = [
   d.UpmadeShapeFill,
   d.UpmadeShareDialog,
   d.UpmadeSplitButton,
-  d.UpmadeStrokeSize
+  d.UpmadeStrokeSize,
+  d.UpmadeWidgetMenu
 ];

@@ -174,5 +174,20 @@ export const NL_LOCALE: UpmadeLocale = {
     'widget.missing': 'Deze widget is niet geïnstalleerd',
     'widget.failed': 'Deze widget werkt niet meer',
     'widget.reload': 'Opnieuw laden',
+
+    // Insert menus for widgets
+    'toolbar.widgets': 'Widgets',
+    'widget.search': 'Widgets zoeken',
+    'widget.noResults': 'Geen widgets gevonden',
+
+    // Exports of a widget
+    'widget.exporting': '‘{title}’ wordt geëxporteerd...',
+    'widget.exportFailed': '‘{title}’ kan niet worden geëxporteerd. Probeer het opnieuw.',
+
+    // Notification card
+    'notification.info': 'Info',
+    'notification.warning': 'Waarschuwing',
+    'notification.error': 'Fout',
+    'notification.dismiss': 'Melding sluiten',
   },
 };

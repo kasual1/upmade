@@ -416,15 +416,15 @@ export class UpmadeAgenticActionManager implements UpmadeAgenticRunHost {
 
     let result: UpmadeAgenticActionResult | null = null;
     if (outcome.kind === 'commit') {
-      result = { completed: true, objectIds: outcome.objectIds, ...run.elementOutcome };
+      result = { completed: true, objectIds: outcome.objectIds, ...run.outcomeDetails };
       run.settleWith(result);
     } else if (outcome.kind === 'abort') {
       result = { completed: false, reason: outcome.reason };
       if (outcome.objectIds && outcome.objectIds.length > 0) {
         result.objectIds = outcome.objectIds;
       }
-      if (run.elementOutcome) {
-        Object.assign(result, run.elementOutcome);
+      if (run.outcomeDetails) {
+        Object.assign(result, run.outcomeDetails);
       }
       run.settleWith(result);
     } else {
@@ -558,6 +558,9 @@ export class UpmadeAgenticActionManager implements UpmadeAgenticRunHost {
 
       const preparation = run.executor.prepare(run, run.action);
       if (isAgenticRefusal(preparation)) {
+        if (preparation.message) {
+          run.outcomeDetails = { message: preparation.message };
+        }
         run.abort(preparation.reason, preparation.objectIds);
         return;
       }
@@ -999,10 +1002,11 @@ export class UpmadeAgenticActionManager implements UpmadeAgenticRunHost {
     });
     map.onHistoryCleared(() => this._core.agenticCursorManager?.refresh());
     // The user (or host code) wrote an object an agent is working on, e.g. a z-order change
-    // or engine.updateObject: the user has taken it over, so the agent stops and keeps its progress.
+    // or engine.updateObject: the user has taken it over, so the agent stops and keeps its progress. Actions that
+    // only need the object to exist go on.
     map.onLocalObjectsChange(keys => {
       for (const run of Array.from(this._running.values())) {
-        if (run.settled || !run.executing || run.map !== map) {
+        if (run.settled || !run.executing || run.map !== map || run.checkLevel === 'existence') {
           continue;
         }
         const checked = run.checkedIds();

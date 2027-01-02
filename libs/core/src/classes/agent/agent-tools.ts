@@ -1,6 +1,7 @@
 import type { UpmadeAgentTool, UpmadeAgentToolsOptions } from '../../interfaces/agent.interface';
-import { bindCanvasTool, isCanvasToolOffered, type UpmadeCanvasToolEnv, type UpmadeToolActor } from './canvas-tool';
+import { bindCanvasTool, createCanvasToolEnv, isCanvasToolOffered, type UpmadeToolActor } from './canvas-tool';
 import { UPMADE_CANVAS_TOOLS } from './canvas-tool-definitions';
+import { callWidgetTool, createWidgetTool, readWidgetTool, updateWidgetTool } from './widget-tool-definitions';
 
 export { AGENT_TOOL_REASON_HINTS, formatAgentToolResult, type UpmadeToolActor } from './canvas-tool';
 export { MODEL_IFRAME_CONTENT_SECURITY_POLICY } from './canvas-tool-definitions';
@@ -13,12 +14,22 @@ export { MODEL_IFRAME_CONTENT_SECURITY_POLICY } from './canvas-tool-definitions'
  * `redo`, and descriptions written for working as the user.
  */
 export function createActorTools(actor: UpmadeToolActor, options: UpmadeAgentToolsOptions = {}): UpmadeAgentTool[] {
-  const env: UpmadeCanvasToolEnv = { kind: actor.kind === 'user' ? 'user' : 'agent', options };
-  const prefix = options.prefix ?? '';
-  const only = options.only ? new Set(options.only.map(name => (prefix && name.startsWith(prefix) ? name.slice(prefix.length) : name))) : null;
-  return UPMADE_CANVAS_TOOLS.filter(definition => isCanvasToolOffered(definition, env) && (!only || only.has(definition.name))).map(definition =>
+  const env = createCanvasToolEnv(actor, options);
+  return UPMADE_CANVAS_TOOLS.filter(definition => isCanvasToolOffered(definition, env) && isToolWanted(definition.name, options)).map(definition =>
     bindCanvasTool(actor, definition, options),
   );
+}
+
+const WIDGET_TOOLS = [createWidgetTool, readWidgetTool, updateWidgetTool, callWidgetTool];
+
+/** Whether the option `only` lets a tool through. It takes names with and without the prefix. */
+export function isToolWanted(name: string, { only, prefix = '' }: UpmadeAgentToolsOptions): boolean {
+  return !only || only.includes(name) || (prefix !== '' && only.includes(`${prefix}${name}`));
+}
+
+/** Whether the options ask for tools that use widgets. They are offered once widgets are known. */
+export function asksForWidgetTools(options: UpmadeAgentToolsOptions): boolean {
+  return options.widgets !== false && WIDGET_TOOLS.some(({ name }) => isToolWanted(name, options));
 }
 
 /** The tools of an agent (`agent.tools()`). */

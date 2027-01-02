@@ -13,6 +13,7 @@ import { UpmadeLine } from '../objects/line.class';
 import { UpmadeText } from '../objects/text.class';
 import { UpmadeShape } from '../objects/shape.class';
 import { UpmadeImage } from '../objects/image.class';
+import { UpmadeWidgetObject } from '../objects/widget-object.class';
 import { UpmadeGroup } from '../objects/group.class';
 import { UpmadeDynamicObject } from '../objects/dynamic-object.class';
 import { DEFAULT_COLOR_PALETTE } from '../../constants/color-palette.constants';
@@ -705,6 +706,15 @@ describe('UpmadeSelectionTool', () => {
       setSelectionGroupObjects([]);
 
       expect(tool.getToolConfig()).toBeNull();
+    });
+
+    it('should return null when only widgets are selected', () => {
+      const widget = Object.create(UpmadeWidgetObject.prototype);
+      setSelectionGroupObjects([widget]);
+      expect(tool.getToolConfig()).toBeNull();
+
+      setSelectionGroupObjects([widget, createMockShape()]);
+      expect(tool.getToolConfig()).not.toBeNull();
     });
 
     it('should return image-only config when only images selected', () => {

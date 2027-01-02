@@ -10,6 +10,7 @@ import {
   UpmadeBrushTool,
   UpmadeLineTool,
   UpmadeImageTool,
+  UpmadeWidgetTool,
   UpmadeImage,
   UpmadeText,
   UpmadeShape,
@@ -21,10 +22,8 @@ import {
   UpmadeToolType,
   ContextMenuItem,
   UpmadeEraserTool,
-  UpmadeBrushToolConfig,
-  UpmadeLineToolConfig,
-  UpmadeShapeToolConfig,
   UpmadeTextToolConfig,
+  UpmadeToolConfig,
   UpmadeKeyboardHelper,
   UpmadeContextMenuHandler,
   UpmadeBaseObject,
@@ -35,6 +34,7 @@ import {
   UpmadeFrameObject,
   UpmadeUnknownObject,
   UpmadeWidgetObject,
+  UpmadeWidgetCardHelper,
   UpmadeWidgetMethods,
   UpmadeWidgetRegistration,
   UpmadeWidgetDefinition,
@@ -45,6 +45,7 @@ import {
   UpmadeWidgetActionOutput,
   UpmadeWidgetCallableAction,
   UpmadeWidgetExportFormat,
+  UpmadeWidgetInfo,
   UpmadeWidgetError,
   UpmadeWorkspace,
   WORKSPACE_EXPORT_VERSION,
@@ -56,6 +57,7 @@ import {
   UpmadeDevicesHelper,
   UpmadeSyncConfig,
   UpmadeAssetStorageConfig,
+  UpmadeAssetHelper,
   UpmadeColorHelper,
   UpmadeUndoState,
   UpmadeTheme,
@@ -1049,7 +1051,7 @@ export class UpmadeEngine implements UpmadeEngineHost, UpmadeWidgetMethods {
   async registerTool(
     toolName: string,
     toolClass: any,
-    toolConfig?: UpmadeTextToolConfig | UpmadeBrushToolConfig | UpmadeLineToolConfig | UpmadeShapeToolConfig,
+    toolConfig?: UpmadeToolConfig,
   ): Promise<UpmadeBaseTool | null> {
     if (typeof toolClass !== 'function') {
       console.error(`Failed to register tool "${toolName}": Tool class must be a constructor function`);
@@ -1142,11 +1144,10 @@ export class UpmadeEngine implements UpmadeEngineHost, UpmadeWidgetMethods {
     const hasPermission = await this.core.permissionManager.requestPermission('clipboard-read');
 
     if (hasPermission !== 'granted') {
-      this.notificationsChange.emit({
+      this.emitNotification({
         type: 'error',
         message: 'Clipboard read permission is required to paste content. Please grant permission and try again.',
-        id: ObjectHelper.generateUUID(),
-      } as UpmadeNotification);
+      });
 
       return;
     }
@@ -1510,6 +1511,12 @@ export class UpmadeEngine implements UpmadeEngineHost, UpmadeWidgetMethods {
   @Method()
   async exportWidget<T extends UpmadeWidgetTypes>(widget: UpmadeWidgetObject<T> | string, format: UpmadeWidgetExportFormat<T>): Promise<File> {
     return this.core.widgetManager.getWidget(widget).session.runExport(format);
+  }
+
+  /** The widgets of the `widgets` prop that can be used, with their texts in the active locale, e.g. for an own insert menu. */
+  @Method()
+  async getRegisteredWidgets(): Promise<UpmadeWidgetInfo[]> {
+    return this.core.widgetRegistry.getInfos();
   }
 
   /**
@@ -1916,6 +1923,7 @@ export class UpmadeEngine implements UpmadeEngineHost, UpmadeWidgetMethods {
 
     // The capture copies the computed styles, so objects still appearing would be captured faded or not at all.
     this.finishAppearAnimations();
+    const showWidgets = this.showCardsForWidgets();
 
     try {
       if (format === 'svg') {
@@ -1924,6 +1932,7 @@ export class UpmadeEngine implements UpmadeEngineHost, UpmadeWidgetMethods {
 
       return await toPng(this.host, screenshotOptions);
     } finally {
+      showWidgets();
       // Restore state after screenshot in case cloning caused any side effects
       this.core.store.state.objects = savedState.objects;
       this.core.store.state.activeWorkspace = savedState.activeWorkspace;
@@ -1935,6 +1944,26 @@ export class UpmadeEngine implements UpmadeEngineHost, UpmadeWidgetMethods {
       this.core.store.state.scale = savedState.scale;
       this.core.rerender();
     }
+  }
+
+  /**
+   * Makes a capture contain a card with the icon and title of each widget. Its page can't be captured, and its iframe
+   * would add all of the widget's code to the picture. html-to-image copies an iframe with `cloneNode`.
+   * @returns A function that undoes this.
+   */
+  private showCardsForWidgets(): () => void {
+    const iframes = this.core.store.allNonSelectionObjects
+      .filter((object): object is UpmadeWidgetObject => object instanceof UpmadeWidgetObject && object.isMounted)
+      .map(widget => {
+        const iframe = widget.elementRef;
+        iframe.cloneNode = () => {
+          const card = document.createElement('img');
+          card.src = this.svgMarkupToDataUrl(UpmadeWidgetCardHelper.toSvg(widget, iframe.clientWidth, iframe.clientHeight));
+          return card;
+        };
+        return iframe;
+      });
+    return () => iframes.forEach(iframe => delete (iframe as Partial<HTMLIFrameElement>).cloneNode);
   }
 
   /**
@@ -2288,10 +2317,12 @@ export class UpmadeEngine implements UpmadeEngineHost, UpmadeWidgetMethods {
         continue;
       }
 
-      const maybeImage = serializedObject as { __class__?: string; assetId?: unknown };
+      const maybeImage = serializedObject as { __class__?: string; assetId?: unknown; data?: unknown };
       const className = typeof maybeImage.__class__ === 'string' ? normalizeLegacyClassName(maybeImage.__class__) : undefined;
       if (className === 'UpmadeImage' && typeof maybeImage.assetId === 'string' && maybeImage.assetId.length > 0) {
         assetIds.add(maybeImage.assetId);
+      } else if (className === 'UpmadeWidgetObject') {
+        UpmadeAssetHelper.collectReferences(maybeImage.data).forEach(id => assetIds.add(id));
       }
     }
 
@@ -2324,7 +2355,7 @@ export class UpmadeEngine implements UpmadeEngineHost, UpmadeWidgetMethods {
         await this.core.assetResolver.put(blob, {
           id: assetId,
           mimeType: blob.type || 'application/octet-stream',
-          kind: 'image',
+          kind: UpmadeAssetHelper.getKind(blob.type),
         });
       } catch (error) {
         console.warn(`[Upmade] Failed to restore embedded asset ${assetId} from portable workspace import:`, error);
@@ -2973,7 +3004,7 @@ export class UpmadeEngine implements UpmadeEngineHost, UpmadeWidgetMethods {
     });
   }
 
-  private applyToolConfig(tool: UpmadeBaseTool, toolConfig: UpmadeTextToolConfig | UpmadeBrushToolConfig | UpmadeLineToolConfig | UpmadeShapeToolConfig): void {
+  private applyToolConfig(tool: UpmadeBaseTool, toolConfig: UpmadeToolConfig): void {
     const normalizedToolConfig = this.normalizeToolConfig(toolConfig);
 
     Object.entries(normalizedToolConfig).forEach(([key, value]) => {
@@ -2982,8 +3013,8 @@ export class UpmadeEngine implements UpmadeEngineHost, UpmadeWidgetMethods {
   }
 
   private normalizeToolConfig(
-    toolConfig: UpmadeTextToolConfig | UpmadeBrushToolConfig | UpmadeLineToolConfig | UpmadeShapeToolConfig,
-  ): UpmadeTextToolConfig | UpmadeBrushToolConfig | UpmadeLineToolConfig | UpmadeShapeToolConfig {
+    toolConfig: UpmadeToolConfig,
+  ): UpmadeToolConfig {
     if (!this.isTextToolConfig(toolConfig)) {
       return toolConfig;
     }
@@ -2995,7 +3026,7 @@ export class UpmadeEngine implements UpmadeEngineHost, UpmadeWidgetMethods {
   }
 
   private isTextToolConfig(
-    toolConfig: UpmadeTextToolConfig | UpmadeBrushToolConfig | UpmadeLineToolConfig | UpmadeShapeToolConfig,
+    toolConfig: UpmadeToolConfig,
   ): toolConfig is UpmadeTextToolConfig {
     return 'fontFamily' in toolConfig && 'size' in toolConfig && 'color' in toolConfig;
   }
@@ -3009,6 +3040,7 @@ export class UpmadeEngine implements UpmadeEngineHost, UpmadeWidgetMethods {
     shape: UpmadeShapeTool,
     text: UpmadeTextTool,
     image: UpmadeImageTool,
+    widget: UpmadeWidgetTool,
   };
 
   /**
@@ -3274,6 +3306,10 @@ export class UpmadeEngine implements UpmadeEngineHost, UpmadeWidgetMethods {
     const revisionAtStart = this._assetStorageConfigRevision;
 
     this.core.setAssetStorageConfig(this.assetStorageConfig);
+    // Without a config until now, a widget or an import may have started the default storage.
+    if (this.core.assetResolver.isInitialized) {
+      this.core.assetResolver.destroy();
+    }
     await this.core.initializeAssetStorage();
 
     // If assetStorageConfig changed mid-flight, replay once with the latest
@@ -3638,6 +3674,10 @@ export class UpmadeEngine implements UpmadeEngineHost, UpmadeWidgetMethods {
     this.objectElementPick.emit(detail);
   }
 
+  emitNotification(notification: Pick<UpmadeNotification, 'type' | 'message'>) {
+    this.notificationsChange.emit({ ...notification, id: ObjectHelper.generateUUID() });
+  }
+
   private getElementAwareObjectOrThrow(objectId: string): UpmadeElementAwareObject {
     const object = this.core.store.objects?.findById(objectId);
     if (!object) {
@@ -3882,6 +3922,9 @@ export class UpmadeEngine implements UpmadeEngineHost, UpmadeWidgetMethods {
     if (object instanceof UpmadeFrameObject) {
       return object.isLoading || object.isDocumentLoaded || (object instanceof UpmadeWidgetObject && object.placeholder !== null);
     }
+    if (object instanceof UpmadeSelectionGroup) {
+      return object.objects.every(selected => this.isReadyToAppear(selected));
+    }
     if (object instanceof UpmadeGroup && !object.isLoading) {
       // A group (and its titlebar) appears with its children.
       return object.children.every(child => this.isReadyToAppear(child));
@@ -4032,6 +4075,11 @@ export class UpmadeEngine implements UpmadeEngineHost, UpmadeWidgetMethods {
       focused.blur();
     }
     this.core.widgetManager.update();
+  }
+
+  /** Whether the user is dragging out a widget that has nothing to show yet. */
+  private isPlacingWidget(object: UpmadeBaseObject<any>): boolean {
+    return object instanceof UpmadeWidgetObject && object.id === this.core.store.objects.localActiveDrawingObjectId && !object.isDocumentLoaded && !object.placeholder;
   }
 
   /** What stands in for an object that can't be shown. It can be selected, moved and removed like any other. */
@@ -4698,7 +4746,7 @@ export class UpmadeEngine implements UpmadeEngineHost, UpmadeWidgetMethods {
                     ref: element => element && object.mount(element),
                   })}
 
-                {object.isLoading && !(object instanceof UpmadeSelectionGroup) && !(object instanceof UpmadeSelectionBox) && (
+                {(object.isLoading || this.isPlacingWidget(object)) && !(object instanceof UpmadeSelectionGroup) && !(object instanceof UpmadeSelectionBox) && (
                   <div
                     // Drawn over the object's content, which stays mounted underneath so it can keep loading.
                     class="upmade-loading-placeholder"

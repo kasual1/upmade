@@ -21,6 +21,7 @@ import { editLineExecutor } from '../executors/edit-line.executor';
 import { setStyleExecutor } from '../executors/set-style.executor';
 import { addObjectExecutor } from '../executors/add-object.executor';
 import { updateIframeExecutor } from '../executors/update-iframe.executor';
+import { callWidgetExecutor, updateWidgetExecutor } from '../executors/widget-data.executor';
 
 /**
  * One executor per action type. The mapped type makes the build fail when an action type
@@ -53,6 +54,8 @@ export const AGENTIC_ACTION_EXECUTORS: {
   setStyle: setStyleExecutor,
   addObject: addObjectExecutor,
   updateIframe: updateIframeExecutor,
+  updateWidget: updateWidgetExecutor,
+  callWidget: callWidgetExecutor,
 };
 
 /** The executor for an action type, or `null` for unknown types. */

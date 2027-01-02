@@ -2,7 +2,7 @@ import type { UpmadeCore } from '../core/core.class';
 import type { UpmadeBaseObject } from '../objects/base-object.class';
 import type { UpmadeObjectMap } from '../structures/object-map.structure';
 import type { ThemeAwareColor } from '../../constants/color-palette.constants';
-import type { UpmadeCanvasObject, UpmadeCanvasSnapshot, UpmadeObserveOptions } from '../../interfaces/agent.interface';
+import type { UpmadeCanvasObject, UpmadeCanvasSnapshot, UpmadeCanvasWidget, UpmadeObserveOptions } from '../../interfaces/agent.interface';
 import { UpmadeShape } from '../objects/shape.class';
 import { UpmadeText } from '../objects/text.class';
 import { UpmadePath } from '../objects/path.class';
@@ -12,8 +12,10 @@ import { UpmadeIframeObject } from '../objects/iframe.class';
 import { UpmadeGroup } from '../objects/group.class';
 import { UpmadeDynamicObject } from '../objects/dynamic-object.class';
 import { UpmadeUnknownObject } from '../objects/unknown-object.class';
+import { UpmadeWidgetObject } from '../objects/widget-object.class';
 import { UpmadeRichTextHelper } from '../../helpers/rich-text.helper';
 import { UpmadeZOrderHelper } from '../../helpers/z-order.helper';
+import { toAgentText } from './widget-guide';
 import {
   buildFrameCache,
   buildParentIndex,
@@ -95,9 +97,11 @@ export function buildCanvasSnapshot(core: UpmadeCore, actor: string | { kind: 'u
     if (parent) {
       entry.parentId = parent.id;
     }
-    if ((!asUser && frame.humanSelectedIds.has(object.id)) || (object instanceof UpmadeText && object.isEditing)) {
+    // A widget can only be used while it is selected, so that alone keeps nobody else from changing its data.
+    const isOnlySelected = object instanceof UpmadeWidgetObject && !frame.humanGestureActive;
+    if ((!asUser && frame.humanSelectedIds.has(object.id) && !isOnlySelected) || (object instanceof UpmadeText && object.isEditing)) {
       entry.busy = 'user';
-    } else if (frame.collaboratorIds.has(object.id)) {
+    } else if (frame.collaboratorIds.has(object.id) && !(object instanceof UpmadeWidgetObject)) {
       entry.busy = 'collaborator';
     } else if (core.agenticActionManager?.isClaimedByOtherAgent(object.id, agentId)) {
       entry.busy = 'agent';
@@ -151,6 +155,9 @@ export function describeObject(object: AnyObject, theme: string, maxTextLength: 
     if (object.startAnchor?.objectId) entry.from = object.startAnchor.objectId;
     if (object.endAnchor?.objectId) entry.to = object.endAnchor.objectId;
   }
+  if (object instanceof UpmadeWidgetObject) {
+    entry.widget = describeWidget(object);
+  }
   const style = describeStyle(object, theme);
   if (style) {
     entry.style = style;
@@ -159,6 +166,18 @@ export function describeObject(object: AnyObject, theme: string, maxTextLength: 
     entry.createdBy = object.userId;
   }
   return entry;
+}
+
+function describeWidget(object: UpmadeWidgetObject): UpmadeCanvasWidget {
+  const { widgetId, definition, availability, placeholder, session } = object;
+  // What is in a widget that agents may not use stays out of their sight.
+  const isHidden = object._core.widgetRegistry.get(widgetId)?.options.agents === false;
+  return {
+    id: widgetId,
+    ...(definition ? { title: toAgentText(definition.title) } : {}),
+    availability: placeholder === 'failed' ? placeholder : availability,
+    ...(session.summary && !isHidden ? { summary: session.summary } : {}),
+  };
 }
 
 function describeStyle(object: AnyObject, theme: string): UpmadeCanvasObject['style'] | undefined {
@@ -200,6 +219,7 @@ function typeOf(object: AnyObject): UpmadeCanvasObject['type'] {
   if (object instanceof UpmadeLine) return 'line';
   if (object instanceof UpmadeImage) return 'image';
   if (object instanceof UpmadeIframeObject) return 'iframe';
+  if (object instanceof UpmadeWidgetObject) return 'widget';
   if (object instanceof UpmadeGroup) return 'group';
   if (object instanceof UpmadeDynamicObject) return 'custom';
   if (object instanceof UpmadeUnknownObject) return 'unknown';

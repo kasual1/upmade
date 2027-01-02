@@ -1,6 +1,8 @@
 import { defineWidget } from '@upmade/widget';
 import type { Checklist } from './src/types';
 
+export type { Checklist } from './src/types';
+
 export const checklistWidget = defineWidget<Checklist>({
   id: 'acme.checklist',
   title: { en: 'Checklist', de: 'Checkliste' },

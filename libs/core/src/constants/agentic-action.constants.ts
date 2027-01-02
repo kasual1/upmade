@@ -20,3 +20,5 @@ export const AGENTIC_ACTION_DRAW_SPEED = 900;
 export const AGENTIC_ACTION_TYPING_CPS = 25;
 /** Frames a created text waits to be mounted so its size can be measured. */
 export const AGENTIC_ACTION_MOUNT_WAIT_FRAMES = 10;
+/** How long agents wait for a widget to load and to convert its data, in milliseconds. */
+export const AGENTIC_WIDGET_READY_MS = 15_000;

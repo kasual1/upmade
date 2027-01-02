@@ -1,6 +1,8 @@
 import { WidgetPeer, createDefinition, sync, useSameRealmClone } from '../../__fixtures__/widget-board';
 import { WidgetPage, settle } from '../../__fixtures__/widget-page';
+import { UpmadeDownloadHelper } from '../../helpers/download.helper';
 import type { UpmadeWidgetDefinition } from '../../interfaces/widget.interface';
+import type { UpmadeWidgetObject } from './widget-object.class';
 
 const actions: UpmadeWidgetDefinition['actions'] = {
   add: {
@@ -288,9 +290,9 @@ describe('UpmadeWidgetSession', () => {
       expect(blob).toBeInstanceOf(Blob);
       expect(blob.size).toBe(7);
       await expect(page.request('upmade/resources/get', { name: 'toString' })).rejects.toMatchObject({ code: 'not-found' });
-      await expect(page.request('upmade/assets/put', {}, new Blob(['x']))).rejects.toMatchObject({ code: 'not-allowed' });
-      await expect(page.request('upmade/assets/get', { id: 'x' })).rejects.toMatchObject({ code: 'not-found' });
-      await expect(page.request('upmade/services/call', { name: 'x' })).rejects.toMatchObject({ code: 'not-allowed' });
+      await expect(page.request('upmade/assets/put', { blob: 'x' })).rejects.toMatchObject({ code: 'invalid' });
+      await expect(page.request('ui/download-file', { name: 'x' })).rejects.toMatchObject({ code: 'invalid' });
+      await expect(page.request('upmade/services/call', { name: 'toString' })).rejects.toMatchObject({ code: 'not-allowed' });
       await expect(page.request('constructor', {})).rejects.toMatchObject({ code: 'not-found' });
     });
 
@@ -304,6 +306,76 @@ describe('UpmadeWidgetSession', () => {
       expect(object.session.summary).toBe('x'.repeat(300));
       object.unmount();
       expect(object.session.summary).toBe('');
+    });
+  });
+
+  describe('saving files', () => {
+    const file = { blob: { $blob: 0 }, name: 'Trip: 1.txt' };
+    let save: jest.SpyInstance;
+
+    beforeEach(() => {
+      save = jest.spyOn(UpmadeDownloadHelper, 'save').mockImplementation(() => undefined);
+    });
+
+    afterEach(() => save.mockRestore());
+
+    const select = (peer: WidgetPeer, objects: UpmadeWidgetObject[]): void => {
+      peer.core.store.state.isReady = true;
+      if (objects.length > 0) {
+        peer.core.selectObjects(objects);
+      } else {
+        peer.core.clearSelection();
+      }
+      peer.core.widgetManager.update();
+    };
+
+    it('downloads a file for the person who uses the widget, and for a while after', async () => {
+      const peer = await createPeer();
+      const object = peer.add();
+      const page = await WidgetPage.openReady(object);
+      const download = (): Promise<unknown> => page.request('ui/download-file', file, new Blob(['Milk']));
+      await expect(download()).rejects.toMatchObject({ code: 'not-allowed' });
+
+      select(peer, [object]);
+      await expect(download()).resolves.toEqual({});
+      expect(save).toHaveBeenCalledWith(expect.any(Blob), 'Trip: 1.txt');
+
+      select(peer, []);
+      jest.advanceTimersByTime(59_000);
+      await expect(download()).resolves.toEqual({});
+      jest.advanceTimersByTime(2_000);
+      await expect(download()).rejects.toMatchObject({ code: 'not-allowed' });
+    });
+
+    it('refuses more than ten files in a minute', async () => {
+      const peer = await createPeer();
+      const object = peer.add();
+      const page = await WidgetPage.openReady(object);
+      select(peer, [object]);
+      const download = (): Promise<unknown> => page.request('ui/download-file', file, new Blob(['Milk']));
+
+      for (let count = 0; count < 10; count++) {
+        await download();
+      }
+      await expect(download()).rejects.toMatchObject({ code: 'not-allowed' });
+      jest.advanceTimersByTime(60_000);
+      await expect(download()).resolves.toEqual({});
+    });
+
+    it.each([
+      ['app', { value: {} }],
+      ['agent', { reason: expect.objectContaining({ code: 'not-allowed' }) }],
+    ] as const)('handles a file that an action of the %s saves', async (caller, expected) => {
+      const peer = await createPeer();
+      const object = peer.add();
+      let saved: PromiseSettledResult<unknown>[] = [];
+      const page = await WidgetPage.openReady(object, async () => {
+        saved = await Promise.allSettled([page.request('ui/download-file', file, new Blob(['Milk']))]);
+        return {};
+      });
+
+      await object.session.callAction('count', {}, { caller });
+      expect(saved).toEqual([expect.objectContaining(expected)]);
     });
   });
 
@@ -497,8 +569,10 @@ describe('UpmadeWidgetSession', () => {
       const object = peer.add();
       const page = await WidgetPage.openReady(object, () => ({ blob: new Blob(['Milk']) }));
 
-      const blob = await object.session.runExport('txt');
-      expect(blob.size).toBe(4);
+      object.name = 'Trip: 1';
+      const file = await object.session.runExport('txt');
+      expect(file.size).toBe(4);
+      expect(file.name).toBe('Trip- 1.txt');
       await expect(object.session.runExport('pdf')).rejects.toMatchObject({ code: 'not-found' });
       page.answer = () => ({ blob: 'Milk' });
       await expect(object.session.runExport('txt')).rejects.toMatchObject({ code: 'failed' });

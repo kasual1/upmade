@@ -113,8 +113,8 @@ jobs:
         if: matrix.project == 'vue'
         run: npm run build -w libs/editor/vue
 
-      - name: Build the widget of the e2e apps
-        run: npm run build -w apps/widgets/checklist
+      - name: Build the widgets of the e2e apps
+        run: npm run build -w apps/widgets/checklist -w apps/widgets/photo
 
       - name: Install Playwright browsers
         run: npx playwright install --with-deps chromium
@@ -135,6 +135,94 @@ jobs:
         with:
           name: test-results-core-${{ matrix.project }}
           path: apps/core/_e2e/test-results/
+
+  # --- Run the Widget E2E Tests in Firefox and WebKit ---
+  test-widgets-e2e:
+    runs-on: ubuntu-latest
+    needs: build-stencil
+    timeout-minutes: 30
+    # These browsers are new here. Until the tests have been stable for a while, a failure is only shown.
+    continue-on-error: true
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [firefox, webkit]
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v5
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v5
+        with:
+          node-version: "24.18.0"
+          cache: npm
+          cache-dependency-path: package-lock.json
+
+      - name: Download Stencil dist
+        uses: actions/download-artifact@v8
+        with:
+          name: stencil-dist
+          path: libs
+
+      - name: Install dependencies
+        run: npm ci --no-audit --no-fund
+
+      - name: Build Upmade React library
+        run: npm run build -w libs/editor/react
+
+      - name: Build the widgets of the e2e apps
+        run: npm run build -w apps/widgets/checklist -w apps/widgets/photo
+
+      - name: Install Playwright browsers
+        run: npx playwright install --with-deps ${{ matrix.browser }}
+
+      - name: Run widget e2e tests (${{ matrix.browser }})
+        run: npx playwright test --config=apps/core/_e2e/playwright.config.ts --project=core-react-${{ matrix.browser }} --max-failures=0
+
+      - name: Upload Playwright report
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: playwright-report-widgets-${{ matrix.browser }}
+          path: apps/core/_e2e/playwright-report/
+
+  # --- Run the E2E Tests of the Dev Server for Widget Authors ---
+  test-widget-kit-e2e:
+    runs-on: ubuntu-latest
+    needs: build-stencil
+    timeout-minutes: 15
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v5
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v5
+        with:
+          node-version: "24.18.0"
+          cache: npm
+          cache-dependency-path: package-lock.json
+
+      - name: Download Stencil dist
+        uses: actions/download-artifact@v8
+        with:
+          name: stencil-dist
+          path: libs
+
+      - name: Install dependencies
+        run: npm ci --no-audit --no-fund
+
+      - name: Install Playwright browsers
+        run: npx playwright install --with-deps chromium
+
+      - name: Run dev server e2e tests
+        run: npm run e2e -w libs/widget-kit
+
+      - name: Upload Playwright report
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: playwright-report-widget-kit
+          path: libs/widget-kit/_e2e/playwright-report/
 
   # --- Run Demo E2E Tests (after Stencil build, parallel with other tests) ---
   test-demos-e2e:
@@ -172,6 +260,9 @@ jobs:
       - name: Build Upmade Vue library
         if: matrix.project == 'vue'
         run: npm run build -w libs/editor/vue
+
+      - name: Build the widget of the demos
+        run: npm run build -w apps/widgets/checklist
 
       - name: Install Playwright browsers
         run: npx playwright install --with-deps chromium

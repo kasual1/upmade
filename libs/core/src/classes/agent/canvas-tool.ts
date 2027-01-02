@@ -22,6 +22,8 @@ import type { UpmadeJsonSchemaNode } from './agent-tool-schemas';
 import type { UpmadeBaseObject } from '../objects/base-object.class';
 import { parsePartialJson } from '../../helpers/partial-json.helper';
 import type { UpmadeCore } from '../core/core.class';
+import type { UpmadeRegisteredWidget } from '../registries/widget.registry';
+import { getAgentWidgets } from '../../helpers/agentic-widget.helper';
 
 /**
  * The machinery behind every canvas tool: one definition per tool (`UpmadeCanvasToolDefinition`) and one
@@ -48,10 +50,12 @@ export interface UpmadeToolActor {
 
 export type UpmadeToolActorKind = 'agent' | 'user';
 
-/** Where a definition is bound: for which kind of actor, with which tool options. */
+/** Where a definition is bound: for which kind of actor, with which tool options and widgets. */
 export interface UpmadeCanvasToolEnv {
   readonly kind: UpmadeToolActorKind;
   readonly options: Readonly<UpmadeAgentToolsOptions>;
+  /** The registered widgets that agents may use. Empty before the actor is added to an editor. */
+  readonly widgets: readonly UpmadeRegisteredWidget[];
 }
 
 /** A text that may read differently for an agent and for an actor working as the user. */
@@ -61,6 +65,11 @@ export type UpmadeCanvasToolText = string | { agent: string; user: string } | ((
 export interface UpmadeCanvasToolInputContext extends UpmadeCanvasToolEnv {
   /** Rejects the input: the model gets `{ completed: false, reason: 'invalid-input', message }`. */
   invalid(message: string): never;
+}
+
+export interface UpmadeCanvasToolPerformOptions {
+  describeObjects?: boolean;
+  details?: (result: UpmadeAgenticActionResult) => Partial<UpmadeAgentToolResult>;
 }
 
 /** What `execute` gets. */
@@ -75,9 +84,9 @@ export interface UpmadeCanvasToolContext extends UpmadeCanvasToolInputContext {
   /**
    * Performs an action and answers like every canvas tool: the removed check, the signal and instant option,
    * refusals thrown inside `agent.task()`, snapshots of the changed objects (unless `describeObjects` is
-   * `false`) and the reason hints.
+   * `false`) and the reason hints. `details` adds to the answer of a completed action.
    */
-  perform(action: UpmadeAgenticAction, options?: { describeObjects?: boolean }): Promise<string>;
+  perform(action: UpmadeAgenticAction, options?: UpmadeCanvasToolPerformOptions): Promise<string>;
   observe(options: UpmadeObserveOptions): Promise<UpmadeCanvasSnapshot>;
   /** Lists the elements inside an object's content, as `inspect_elements` answers. */
   inspectElements(objectId: string, options: UpmadeInspectElementsOptions): Promise<UpmadeAgentToolResult>;
@@ -85,8 +94,8 @@ export interface UpmadeCanvasToolContext extends UpmadeCanvasToolInputContext {
   whenIdle(): Promise<void>;
   /** The answer for a removed actor. */
   removedResult(): string;
-  /** The answer for a refusal, with the hint for this kind of actor. */
-  refusalResult(reason: UpmadeAgenticActionFailureReason, objectIds?: string[]): string;
+  /** The answer for a refusal, with the hint for this kind of actor. `message` says in words what went wrong. */
+  refusalResult(reason: UpmadeAgenticActionFailureReason, objectIds?: string[], message?: string): string;
   /** The answer for an error: input errors and an unavailable canvas become results, other errors are rethrown. */
   errorResult(error: unknown): string;
 }
@@ -103,8 +112,8 @@ export interface UpmadeCanvasToolDefinition<I = any, P = any> {
   readonly inputSchema: UpmadeAgentToolSchema | ((env: UpmadeCanvasToolEnv) => UpmadeAgentToolSchema);
   /** The kinds of actor that get the tool. Defaults to both. */
   readonly actors?: readonly UpmadeToolActorKind[];
-  /** Whether the tool is offered with these options. Defaults to always. */
-  readonly enabled?: (options: Readonly<UpmadeAgentToolsOptions>) => boolean;
+  /** Whether the tool is offered in this environment. Defaults to always. */
+  readonly enabled?: (env: UpmadeCanvasToolEnv) => boolean;
   /** Top-level string fields capped by `maxTextLength`. */
   readonly textFields?: readonly string[];
   /** A removed actor beats input errors (otherwise the model first learns about its mistake). */
@@ -162,7 +171,7 @@ export function defineCanvasTool<I, P = I>(definition: UpmadeCanvasToolDefinitio
 }
 
 /** What a model should do about a refusal. */
-export const AGENT_TOOL_REASON_HINTS: Record<UpmadeAgenticActionFailureReason | 'invalid-input', string> = {
+export const AGENT_TOOL_REASON_HINTS: Record<UpmadeAgenticActionFailureReason, string> = {
   'invalid-input': 'Fix the input as the message says and try again.',
   aborted: 'The action was stopped on request. Do not retry unless asked.',
   'agent-moved': 'Your cursor was moved by the app while acting. Try again if it still makes sense.',
@@ -182,6 +191,9 @@ export const AGENT_TOOL_REASON_HINTS: Record<UpmadeAgenticActionFailureReason | 
   'element-interaction-failed':
     'The message says why. If the iframe is not mounted, it is too far outside the view: bring it into view (fit_viewport) and try again. ' +
     'Otherwise call inspect_elements to check the iframe and its elements, then try again or tell the user.',
+  'widget-not-ready': 'The widget is still loading or has stopped. Try again once, then tell the user.',
+  'widget-unavailable': 'Nobody can use this widget here. Leave it as it is and tell the user.',
+  'widget-action-failed': 'Nothing on the canvas was changed. If the message names something you can fix, try again. Otherwise tell the user.',
 };
 
 /** Hints that read differently for an actor working as the user. */
@@ -204,8 +216,8 @@ export function formatAgentToolResult(result: UpmadeAgentToolResult): string {
 /** Thrown for input a model got wrong; becomes `reason: 'invalid-input'`. */
 export class UpmadeToolInputError extends Error {}
 
-function hintFor(kind: UpmadeToolActorKind, reason: UpmadeAgenticActionFailureReason | 'invalid-input'): string {
-  return (kind === 'user' && reason !== 'invalid-input' ? USER_REASON_HINTS[reason] : undefined) ?? AGENT_TOOL_REASON_HINTS[reason];
+function hintFor(kind: UpmadeToolActorKind, reason: UpmadeAgenticActionFailureReason): string {
+  return (kind === 'user' ? USER_REASON_HINTS[reason] : undefined) ?? AGENT_TOOL_REASON_HINTS[reason];
 }
 
 function kindOf(actor: UpmadeToolActor): UpmadeToolActorKind {
@@ -228,7 +240,8 @@ function refusalResult(
     ...(objectIds && objectIds.length > 0 ? { objectIds } : {}),
     ...(details.message ? { message: details.message } : {}),
     ...(details.element ? { element: details.element } : {}),
-    hint: hintFor(kind, reason),
+    // A message about what isn't allowed doesn't depend on who the tools act for.
+    hint: hintFor(reason === 'not-allowed' && details.message ? 'agent' : kind, reason),
   });
 }
 
@@ -240,6 +253,11 @@ function errorResult(kind: UpmadeToolActorKind, error: unknown): string {
     return formatAgentToolResult({ completed: false, reason: 'engine-disconnected', hint: hintFor(kind, 'engine-disconnected') });
   }
   throw error;
+}
+
+/** The environment of an actor's tools. */
+export function createCanvasToolEnv(actor: UpmadeToolActor, options: UpmadeAgentToolsOptions): UpmadeCanvasToolEnv {
+  return { kind: kindOf(actor), options, widgets: getAgentWidgets(actor._owner) };
 }
 
 /** Resolves a text for an environment. */
@@ -257,7 +275,7 @@ export function canvasToolSchema(definition: UpmadeCanvasToolDefinition, env: Up
 
 /** Whether a definition is offered to this actor with these options (before `only`). */
 export function isCanvasToolOffered(definition: UpmadeCanvasToolDefinition, env: UpmadeCanvasToolEnv): boolean {
-  return (!definition.actors || definition.actors.includes(env.kind)) && (definition.enabled?.(env.options) ?? true);
+  return (!definition.actors || definition.actors.includes(env.kind)) && (definition.enabled?.(env) ?? true);
 }
 
 /**
@@ -265,8 +283,8 @@ export function isCanvasToolOffered(definition: UpmadeCanvasToolDefinition, env:
  * copied, as tool runners do) and never throws for mistakes of the model.
  */
 export function bindCanvasTool(actor: UpmadeToolActor, definition: UpmadeCanvasToolDefinition, options: UpmadeAgentToolsOptions = {}): UpmadeAgentTool {
-  const kind = kindOf(actor);
-  const env: UpmadeCanvasToolEnv = { kind, options };
+  const env = createCanvasToolEnv(actor, options);
+  const { kind } = env;
   const inputSchema = canvasToolSchema(definition, env);
   const schemaNode = inputSchema as unknown as UpmadeJsonSchemaNode;
   const maxTextLength = options.maxTextLength ?? DEFAULT_MAX_TEXT_LENGTH;
@@ -274,10 +292,10 @@ export function bindCanvasTool(actor: UpmadeToolActor, definition: UpmadeCanvasT
   const invalid = (message: string): never => {
     throw new UpmadeToolInputError(message);
   };
-  const inputContext: UpmadeCanvasToolInputContext = { kind, options, invalid };
+  const inputContext: UpmadeCanvasToolInputContext = { ...env, invalid };
 
   const performDirectly: ToolPerform = (action, performOptions, context) =>
-    performAsTool(actor, kind, action, context, instant, performOptions?.describeObjects ?? true);
+    performAsTool(actor, kind, action, context, instant, performOptions);
 
   /** One call: input checks, `prepare`, then `execute`; `perform` and `whenIdle` can stand in for the actor's. */
   const runTool: ToolRun = async (input, context, perform, whenIdle) => {
@@ -313,7 +331,7 @@ export function bindCanvasTool(actor: UpmadeToolActor, definition: UpmadeCanvasT
       inspectElements: (objectId, inspectOptions) => actor._inspectElements(objectId, inspectOptions),
       whenIdle: whenIdle ?? (() => actor._whenIdle()),
       removedResult: () => removedResult(kind),
-      refusalResult: (reason, objectIds) => refusalResult(kind, reason, objectIds),
+      refusalResult: (reason, objectIds, message) => refusalResult(kind, reason, objectIds, { message }),
       errorResult: error => errorResult(kind, error),
     };
     try {
@@ -349,7 +367,7 @@ export function bindCanvasTool(actor: UpmadeToolActor, definition: UpmadeCanvasT
 }
 
 /** Performs an action for a call of a tool, with that call's context. */
-type ToolPerform = (action: UpmadeAgenticAction, options: { describeObjects?: boolean } | undefined, context: UpmadeAgentToolContext | undefined) => Promise<string>;
+type ToolPerform = (action: UpmadeAgenticAction, options: UpmadeCanvasToolPerformOptions | undefined, context: UpmadeAgentToolContext | undefined) => Promise<string>;
 
 /** Runs one call of a tool; `perform` and `whenIdle` can stand in for the actor's. */
 type ToolRun = (input: unknown, context: UpmadeAgentToolContext | undefined, perform?: ToolPerform, whenIdle?: () => Promise<void>) => Promise<string>;
@@ -549,7 +567,7 @@ async function performAsTool(
   action: UpmadeAgenticAction,
   context: UpmadeAgentToolContext | undefined,
   instant: boolean,
-  describeObjects: boolean,
+  { describeObjects = true, details }: UpmadeCanvasToolPerformOptions = {},
 ): Promise<string> {
   if (!actor.isAdded) {
     return removedResult(kind);
@@ -577,6 +595,7 @@ async function performAsTool(
       objectIds: result.objectIds ?? [],
       ...(objects.length > 0 ? { objects } : {}),
       ...(element ? { element } : {}),
+      ...details?.(result),
     });
   }
   return refusalResult(kind, result.reason ?? 'conflict', result.objectIds, { message: result.message, element });

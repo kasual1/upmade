@@ -2,10 +2,11 @@ import { JsonHelper, type JsonObject } from '../../helpers/json.helper';
 import { JsonSchemaHelper } from '../../helpers/json-schema.helper';
 import { LocalizationHelper } from '../../helpers/localization.helper';
 import { UpmadeMathHelper } from '../../helpers/math.helper';
-import type { UpmadeWidgetDefinition, UpmadeWidgetPatch, UpmadeWidgetTypes } from '../../interfaces/widget.interface';
+import { UpmadeWidgetInfoHelper } from '../../helpers/widget-info.helper';
+import type { UpmadeLocalizedText, UpmadeWidgetDefinition, UpmadeWidgetPatch, UpmadeWidgetTypes } from '../../interfaces/widget.interface';
 import { UPMADE_WIDGET_LIMITS } from '../../interfaces/widget-protocol.interface';
 import type { UpmadeCore } from '../core/core.class';
-import { UpmadeIconRegistry, type UpmadeIconName } from '../registries/icon-registry.class';
+import type { UpmadeIconName } from '../registries/icon-registry.class';
 import { UpmadeWidgetDataMap } from '../structures/widget-data.structure';
 import { UpmadeFrameObject } from './frame-object.class';
 import { UpmadeWidgetError } from './widget-error.class';
@@ -14,9 +15,6 @@ import type { UpmadeWidgetSession } from './widget-session.class';
 /** Size of a saved widget whose own is missing or broken. */
 const DEFAULT_WIDTH = 320;
 const DEFAULT_HEIGHT = 240;
-
-/** Shown for a widget without an icon of its own. */
-const DEFAULT_ICON: UpmadeIconName = 'layoutTemplate';
 
 /** What is saved with the object. Its data is stored apart from it, see `UpmadeWidgetDataStore`. */
 const SAVED_FIELDS = [
@@ -152,8 +150,25 @@ export class UpmadeWidgetObject<T extends UpmadeWidgetTypes = any> extends Upmad
 
   /** The widget's icon: a `data:image/` URL, or the name of a registered icon. */
   get icon(): UpmadeIconName {
-    const icon = this.definition?.icon;
-    return icon && (icon.startsWith('data:image/') || UpmadeIconRegistry.has(icon)) ? icon : DEFAULT_ICON;
+    return UpmadeWidgetInfoHelper.resolveIcon(this.definition);
+  }
+
+  /** The files this widget can be exported to, with their titles in the editor's language. Empty while it can't be used. */
+  get exports(): { id: string; title: string }[] {
+    const { currentLocale } = this._core.localizationManager;
+    const exports: Record<string, { title: UpmadeLocalizedText }> = (!this.placeholder && this.definition?.exports) || {};
+    return Object.entries(exports).map(([id, { title }]) => ({ id, title: LocalizationHelper.resolveText(title, currentLocale) }));
+  }
+
+  /** Whether `downloadExport()` is running. */
+  get isExporting(): boolean {
+    return this._core.widgetExportManager.isRunning(this);
+  }
+
+  /** The size below which the widget isn't usable, in its own pixels. */
+  get minimumSize(): { width: number; height: number } {
+    const { minWidth = 0, minHeight = 0 } = this.definition?.size ?? {};
+    return { width: minWidth, height: minHeight };
   }
 
   /** The running widget. It stays the same when a synced change replaces this object. */
@@ -168,6 +183,11 @@ export class UpmadeWidgetObject<T extends UpmadeWidgetTypes = any> extends Upmad
       return availability;
     }
     return this.session.state === 'failed' ? 'failed' : null;
+  }
+
+  /** Runs one of the `exports` and downloads the file. Tells the user if that fails. */
+  async downloadExport(exportId: string): Promise<void> {
+    await this._core.widgetExportManager.download(this, exportId);
   }
 
   override get isDocumentLoaded(): boolean {

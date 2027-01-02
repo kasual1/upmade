@@ -1,6 +1,7 @@
 import { UpmadeHandleType } from '../../enums/handle-type.enum';
 import { UpmadeEventHelper } from '../../helpers/event.helper';
 import { UpmadeCore } from '../core/core.class';
+import type { UpmadeSelectionGroup } from '../objects/selection-group.class';
 import { UpmadeBaseHandler } from './base.handler';
 
 /**
@@ -213,6 +214,7 @@ export class UpmadeResizeHandler extends UpmadeBaseHandler {
 
         this.newSize.x = newCenterX - this.newSize.width / objectScale / 2;
         this.newSize.y = newCenterY - this.newSize.height / objectScale / 2;
+        this.keepMinimumSize(selectionGroup);
 
         selectionGroup.resize(this.newSize.x, this.newSize.y, this.newSize.width, this.newSize.height);
 
@@ -300,6 +302,7 @@ export class UpmadeResizeHandler extends UpmadeBaseHandler {
 
         this.newSize.x = newCenterX - this.newSize.width / objectScale / 2;
         this.newSize.y = newCenterY - this.newSize.height / objectScale / 2;
+        this.keepMinimumSize(selectionGroup);
 
         selectionGroup.resize(this.newSize.x, this.newSize.y, this.newSize.width, this.newSize.height);
 
@@ -341,6 +344,27 @@ export class UpmadeResizeHandler extends UpmadeBaseHandler {
       // Height changed more, adjust width to match
       this.newSize.width = this.newSize.height * aspectRatio;
     }
+  }
+
+  /** Stops at the minimum size of a widget. The corner opposite the handle stays in its place. */
+  private keepMinimumSize({ minimumSize, rotation, scale }: UpmadeSelectionGroup): void {
+    if (!minimumSize) {
+      return;
+    }
+    const { width, height } = this.newSize;
+    // One that is already smaller can stay that way.
+    this.newSize.width = Math.max(width, Math.min(minimumSize.width, this.initialSize.width));
+    this.newSize.height = Math.max(height, Math.min(minimumSize.height, this.initialSize.height));
+
+    const { resizeHandleType } = this._core.store.state;
+    const isLeft = resizeHandleType === UpmadeHandleType.TopLeft || resizeHandleType === UpmadeHandleType.BottomLeft;
+    const isTop = resizeHandleType === UpmadeHandleType.TopLeft || resizeHandleType === UpmadeHandleType.TopRight;
+    const addedX = (this.newSize.width - width) / (scale || 1) / 2;
+    const addedY = (this.newSize.height - height) / (scale || 1) / 2;
+    const localX = isLeft ? -addedX : addedX;
+    const localY = isTop ? -addedY : addedY;
+    this.newSize.x += localX * Math.cos(rotation) - localY * Math.sin(rotation) - addedX;
+    this.newSize.y += localX * Math.sin(rotation) + localY * Math.cos(rotation) - addedY;
   }
 
   /**

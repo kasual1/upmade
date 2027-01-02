@@ -6,6 +6,7 @@ import { ThemeAwareColor } from '../../constants/color-palette.constants';
 import { UpmadeMathHelper } from '../../helpers/math.helper';
 import { UpmadeLine } from './line.class';
 import { UpmadeUnknownObject } from './unknown-object.class';
+import { UpmadeWidgetObject } from './widget-object.class';
 
 /**
  * Configuration options for creating an UpmadeSelectionGroup instance.
@@ -135,6 +136,17 @@ export class UpmadeSelectionGroup extends UpmadeBaseObject<HTMLElement> {
       .filter((obj): obj is UpmadeBaseObject<any> => obj !== undefined);
     this._cachedObjectIdsHash = currentHash;
     return this._cachedObjects;
+  }
+
+  /** What a single selected widget needs at least, in the pixels of this group. `null` for everything else. */
+  get minimumSize(): { width: number; height: number } | null {
+    const [object, ...others] = this.objects;
+    if (!(object instanceof UpmadeWidgetObject) || others.length > 0) {
+      return null;
+    }
+    const { width, height } = object.minimumSize;
+    const factor = this.scale / object.scale;
+    return { width: width * factor, height: height * factor };
   }
 
   private syncChildSelectionState(children: UpmadeBaseObject<any>[]): void {

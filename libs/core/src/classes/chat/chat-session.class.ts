@@ -19,6 +19,7 @@ import {
   type UpmadeChatToolCallPart,
   type UpmadeChatToolResultPart,
 } from '../../interfaces/chat-session.interface';
+import { createAgentTools } from '../agent/agent-tools';
 import { UpmadeUserActor } from '../agent/user-actor.class';
 import { UpmadeEventHelper } from '../../helpers/event.helper';
 import { ChatAnswer, isToolCallPart, normalizePart, type ChatAnswerRunOutcome } from './chat-answer';
@@ -526,7 +527,7 @@ export class UpmadeChatSession {
   private buildTools(): UpmadeAgentTool[] {
     const instant = !!this._options.instant;
     const canvas = this._options.agent
-      ? this._options.agent.tools({ instant })
+      ? createAgentTools(this._options.agent, { instant })
       : this._userActor
         ? this._userActor.tools()
         : new UpmadeUserActor('unbound').tools();
@@ -534,7 +535,7 @@ export class UpmadeChatSession {
     const appNames = new Set<string>();
     for (const tool of this._options.tools ?? []) {
       if (canvasNames.has(tool.name)) {
-        throw new Error(`The chat tool "${tool.name}" clashes with a canvas tool.`);
+        throw new Error(`The chat tool "${tool.name}" clashes with a canvas tool. Rename your tool.`);
       }
       if (appNames.has(tool.name)) {
         throw new Error(`The chat tool "${tool.name}" is defined twice.`);

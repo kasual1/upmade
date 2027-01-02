@@ -35,6 +35,7 @@ import { UpmadeObjectAppearManager } from '../managers/object-appear.manager';
 import { UpmadeTextCaretManager } from '../managers/text-caret.manager';
 import { UpmadeObjectConfigManager } from '../managers/object-config.manager';
 import { UpmadeWidgetManager } from '../managers/widget.manager';
+import { UpmadeWidgetExportManager } from '../managers/widget-export.manager';
 import { JsonHelper } from '../../helpers/json.helper';
 import { ObjectHelper } from '../../helpers/object.helper';
 import { UpmadeZOrderHelper, UpmadeZOrderItem, UpmadeZOrderOperation } from '../../helpers/z-order.helper';
@@ -104,6 +105,7 @@ export class UpmadeCore {
   private readonly _toolRegistry: UpmadeToolRegistry;
   private readonly _widgetRegistry = new UpmadeWidgetRegistry(this);
   private readonly _widgetManager = new UpmadeWidgetManager(this);
+  private readonly _widgetExportManager = new UpmadeWidgetExportManager(this);
   /** Optional unique identifier for namespacing storage keys across multiple editor instances */
   private _editorId?: string;
   /** Current user for awareness broadcasting */
@@ -216,6 +218,11 @@ export class UpmadeCore {
   /** The running widgets of the board. */
   get widgetManager(): UpmadeWidgetManager {
     return this._widgetManager;
+  }
+
+  /** The exports of widgets that people download. */
+  get widgetExportManager(): UpmadeWidgetExportManager {
+    return this._widgetExportManager;
   }
 
   /**
@@ -402,6 +409,9 @@ export class UpmadeCore {
    * resolver first or use the engine's `reinitSync` method.
    */
   async initializeAssetStorage(): Promise<void> {
+    if (this._assetResolver.isInitialized) {
+      return;
+    }
     await this._assetResolver.init(this._assetStorageConfig);
     this.warnIfAssetStorageMismatched();
   }

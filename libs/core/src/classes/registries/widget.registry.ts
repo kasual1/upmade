@@ -1,4 +1,5 @@
-import type { UpmadeWidgetDefinition, UpmadeWidgetOptions, UpmadeWidgetServiceContext } from '../../interfaces/widget.interface';
+import { UpmadeWidgetInfoHelper } from '../../helpers/widget-info.helper';
+import type { UpmadeWidgetDefinition, UpmadeWidgetInfo, UpmadeWidgetOptions, UpmadeWidgetServiceContext } from '../../interfaces/widget.interface';
 import { UPMADE_WIDGET_API_VERSION, UPMADE_WIDGET_BRAND } from '../../interfaces/widget-protocol.interface';
 import type { UpmadeCore } from '../core/core.class';
 
@@ -38,6 +39,11 @@ export class UpmadeWidgetRegistry {
   /** All usable widgets in the order of the prop. */
   getAll(): UpmadeRegisteredWidget[] {
     return Array.from(this.read().values());
+  }
+
+  /** All usable widgets as menus show them, in the editor's language. */
+  getInfos(): UpmadeWidgetInfo[] {
+    return this.getAll().map(widget => UpmadeWidgetInfoHelper.describe(widget, this._core.localizationManager.currentLocale));
   }
 
   get(id: string): UpmadeRegisteredWidget | undefined {

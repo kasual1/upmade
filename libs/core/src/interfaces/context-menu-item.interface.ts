@@ -13,6 +13,8 @@ export interface ContextMenuItem {
   icon?: UpmadeIconName;
   group?: string;
   children?: ContextMenuItem[];
+  /** Children that depend on the selected objects. Called when the menu opens, and used in place of `children`. */
+  getChildren?: (objects: UpmadeBaseObject[]) => ContextMenuItem[];
   isVisible?: boolean | ((menu: { x: number; y: number }, objects: UpmadeBaseObject[]) => boolean | Promise<boolean>);
   isDisabled?: boolean | ((menu: { x: number; y: number }, objects: UpmadeBaseObject[]) => boolean | Promise<boolean>);
 }

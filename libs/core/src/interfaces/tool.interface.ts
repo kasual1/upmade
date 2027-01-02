@@ -1,9 +1,9 @@
 import { UpmadeBaseTool } from '../classes/tools/base-tool.class';
-import { UpmadeBrushToolConfig, UpmadeLineToolConfig, UpmadeShapeToolConfig, UpmadeTextToolConfig } from './toolbar-item.interface';
+import { UpmadeBrushToolConfig, UpmadeLineToolConfig, UpmadeShapeToolConfig, UpmadeTextToolConfig, UpmadeWidgetToolConfig } from './toolbar-item.interface';
 
 export type UpmadeToolConstructor = new (...args: any[]) => UpmadeBaseTool;
 
-export type UpmadeToolConfig = UpmadeTextToolConfig | UpmadeBrushToolConfig | UpmadeLineToolConfig | UpmadeShapeToolConfig;
+export type UpmadeToolConfig = UpmadeTextToolConfig | UpmadeBrushToolConfig | UpmadeLineToolConfig | UpmadeShapeToolConfig | UpmadeWidgetToolConfig;
 
 export interface UpmadeToolDefinition {
   name: string;

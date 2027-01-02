@@ -14,6 +14,7 @@
     }
   },
   "scripts": {
+    "dev": "upmade-widget dev",
     "build": "upmade-widget build",
     "clean": "rimraf dist node_modules"
   },

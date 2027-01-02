@@ -103,8 +103,9 @@ export interface UpmadeWidgetDefinition<T extends UpmadeWidgetTypes = any> {
 export interface UpmadeWidgetServiceContext {
   /** The widget on the board that calls the service. */
   objectId: string;
-  /** Who started it: the person using the widget, or an action that an agent or the app runs. */
+  /** `agent` and `app` during an action or export they run, otherwise `user`. That doesn't prove that a person clicked. */
   caller: 'user' | 'agent' | 'app';
+  /** Aborted when the widget cancels the call, the action behind it is stopped or the widget is removed. */
   signal: AbortSignal;
 }
 
@@ -123,3 +124,16 @@ export interface UpmadeWidgetOptions<T extends UpmadeWidgetTypes = any> {
 
 /** An entry of the `widgets` prop. */
 export type UpmadeWidgetRegistration = UpmadeWidgetDefinition | UpmadeWidgetOptions;
+
+/** A registered widget as menus show it, in the editor's language. */
+export interface UpmadeWidgetInfo {
+  id: string;
+  title: string;
+  description: string;
+  /** A `data:image/` URL, or the name of an icon. */
+  icon: string;
+  /** The size it is added in, in pixels. */
+  size: { width: number; height: number };
+  /** Whether the insert menus offer it. */
+  isInsertable: boolean;
+}

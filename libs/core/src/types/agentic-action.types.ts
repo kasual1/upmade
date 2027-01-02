@@ -9,7 +9,10 @@ export interface UpmadeAgenticPreparation {
   referenceIds: string[];
   /** Whether lines anchored to the targets are checked too (actions that move or delete targets). */
   includeAnchoredLines?: boolean;
-  /** `'existence'` only checks that the targets exist (used by `click`). Defaults to `'full'`. */
+  /**
+   * `'existence'` only checks that the targets exist, whoever else works on them (used by `click`, and for changes of widget
+   * data, which several can change at once). Defaults to `'full'`.
+   */
   checkLevel?: 'full' | 'existence';
 }
 
@@ -17,6 +20,8 @@ export interface UpmadeAgenticPreparation {
 export interface UpmadeAgenticRefusal {
   reason: UpmadeAgenticActionFailureReason;
   objectIds?: string[];
+  /** What went wrong, in words. */
+  message?: string;
 }
 
 /** Implements one action type. */

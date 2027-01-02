@@ -41,24 +41,27 @@ export class UpmadeContextMenuHandler extends UpmadeBaseHandler {
    * Resolves the active context menu items for display, translating each item's
    * `label` through the current locale. When the label is a known
    * {@link UpmadeTermKey} the translation is used; any other string is passed
-   * through unchanged. Runs at menu-open time so the labels reflect the locale
-   * active at that moment.
-   * @returns A new array of items with resolved labels.
+   * through unchanged. Also resolves children that depend on the selected objects.
+   * Runs at menu-open time so the labels reflect the locale active at that moment.
+   * @returns A new array of items with resolved labels and children.
    */
-  private resolveLabels(items: ContextMenuItem[]): ContextMenuItem[] {
-    return items.map(item => ({
-      ...item,
-      label: this._core.localizationManager.translate(item.label as UpmadeTermKey),
-      children: item.children ? this.resolveLabels(item.children) : undefined,
-    }));
+  private resolveItems(items: ContextMenuItem[], objects: UpmadeBaseObject<any>[]): ContextMenuItem[] {
+    return items.map(item => {
+      const children = item.getChildren ? item.getChildren(objects) : item.children;
+      return {
+        ...item,
+        label: this._core.localizationManager.translate(item.label as UpmadeTermKey),
+        children: children && this.resolveItems(children, objects),
+      };
+    });
   }
 
   /**
    * Gets the active context menu items (object or global) with localized labels.
    */
   private getResolvedContextMenuItems(): ContextMenuItem[] {
-    const items = this._core.store.selectionGroup ? this.objectContextMenuItems : this.globalContextMenuItems;
-    return this.resolveLabels(items);
+    const { selectionGroup } = this._core.store;
+    return this.resolveItems(selectionGroup ? this.objectContextMenuItems : this.globalContextMenuItems, selectionGroup?.objects ?? []);
   }
 
   /**

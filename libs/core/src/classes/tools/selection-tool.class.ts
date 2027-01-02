@@ -18,6 +18,7 @@ import { UpmadeLine } from '../objects/line.class';
 import { UpmadeShape } from '../objects/shape.class';
 import { UpmadeText } from '../objects/text.class';
 import { UpmadeImage } from '../objects/image.class';
+import { UpmadeWidgetObject } from '../objects/widget-object.class';
 import { ToolConfigControl, ToolConfigDefinition } from '../../interfaces/tool-config.interface';
 import { DEFAULT_COLOR_PALETTE, ThemeAwareColor } from '../../constants/color-palette.constants';
 import { LineArrowConfig } from '../../interfaces/arrow-head.interface';
@@ -278,12 +279,13 @@ export class UpmadeSelectionTool extends UpmadeBaseTool {
    * Generates a tool configuration definition based on the types of selected objects.
    * Determines which controls should be shown in the UI based on whether the selection
    * contains shapes, text, lines, images, or stroke-based objects.
-   * @returns Tool configuration for the UI, or null if nothing is selected
+   * @returns Tool configuration for the UI, or null if nothing is selected or only widgets, which have no such settings
    */
   getToolConfig(): ToolConfigDefinition | null {
     if (!this.hasSelection()) return null;
 
     const objects = this.flattenObjects(this.getSelectedObjects());
+    if (objects.every(o => o instanceof UpmadeWidgetObject)) return null;
     const controls: ToolConfigControl[] = [];
 
     const hasShape = objects.some(o => o instanceof UpmadeShape);

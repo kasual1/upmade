@@ -1,6 +1,7 @@
 import { createDefinition, WidgetPeer } from '../../__fixtures__/widget-board';
 import { UpmadeReviver } from '../core/reviver.class';
 import { UpmadeFrameObject } from './frame-object.class';
+import { UpmadeSelectionGroup } from './selection-group.class';
 import { UpmadeWidgetError } from './widget-error.class';
 import { UpmadeWidgetObject } from './widget-object.class';
 
@@ -99,6 +100,19 @@ describe('UpmadeWidgetObject', () => {
     expect(widget.icon).toBe('layoutTemplate');
     peer.engine.widgets = [];
     expect([widget.title, widget.icon]).toEqual(['acme.checklist', 'layoutTemplate']);
+  });
+
+  it('gives its minimum size to a selection of just this widget, in the pixels of the selection', () => {
+    register(createDefinition({ size: { width: 320, height: 400, minWidth: 200, minHeight: 100 } }));
+    const [first, second] = [peer.add(), peer.add()];
+    const group = new UpmadeSelectionGroup();
+    group._core = peer.core;
+    group.scale = 2;
+
+    group.objectIds = [first.id];
+    expect(group.minimumSize).toEqual({ width: 400, height: 200 });
+    group.objectIds = [first.id, second.id];
+    expect(group.minimumSize).toBeNull();
   });
 
   it('shows a placeholder while it can not be used', () => {

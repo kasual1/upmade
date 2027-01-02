@@ -12,7 +12,11 @@ export interface UpmadeTheme {
 
   /** Global variables */
   global?: {
+    agenticCursorFadeDelay?: string;
+    agenticCursorFadeDuration?: string;
+    agenticCursorFadedOpacity?: string;
     agenticCursorFontFamily?: string;
+    agenticCursorIdleHideDelay?: string;
     /** Colour of the buttons inside agents' cursor labels (e.g. stop) */
     agenticCursorLabelActionColor?: string;
     /** Background of those buttons when hovered */
@@ -21,27 +25,34 @@ export interface UpmadeTheme {
     agenticCursorLabelBorderColor?: string;
     agenticCursorLabelBorderRadius?: string;
     agenticCursorLabelBoxShadow?: string;
+    agenticCursorLabelDotSize?: string;
     agenticCursorLabelFontSize?: string;
     /** Size of the icon before the name on agents' cursor labels; 18px if unset */
     agenticCursorLabelIconSize?: string;
     agenticCursorLabelTextColor?: string;
     agenticCursorRippleSize?: string;
+    agenticCursorRotationHandleBorderWidth?: string;
+    agenticCursorRotationHandleFill?: string;
     agenticCursorSelectionBorderWidth?: string;
     agenticCursorSelectionFillOpacity?: string;
+    agenticCursorSelectionLabelOffset?: string;
     agenticCursorStatusBackgroundColor?: string;
     agenticCursorStatusFontSize?: string;
     agenticCursorStatusMaxLines?: string;
     agenticCursorStatusMaxWidth?: string;
     agenticCursorStatusTextColor?: string;
+    borderColor?: string;
     cursorTrailColor?: string;
     cursorTrailOpacity?: string;
+    defaultCursor?: string;
     dividerColor?: string;
     focusColor?: string;
-    borderColor?: string;
-    defaultCursor?: string;
     focusRingColor?: string;
     fontFamily?: string;
     iconColor?: string;
+    iframeDefaultCursor?: string;
+    iframePointerCursor?: string;
+    name?: string;
     pointerCursor?: string;
     primaryColor?: string;
     primaryHoverColor?: string;
@@ -49,9 +60,6 @@ export interface UpmadeTheme {
     scrollbarThumbColor?: string;
     textPrimary?: string;
     textSecondary?: string;
-    iframeDefaultCursor?: string;
-    iframePointerCursor?: string;
-    name?: string;
   };
 
   /** Active users variables */
@@ -87,12 +95,15 @@ export interface UpmadeTheme {
     cursorLabelBorderColor?: string;
     cursorLabelBorderRadius?: string;
     cursorLabelBoxShadow?: string;
+    cursorLabelDotSize?: string;
     cursorLabelFontSize?: string;
     /** Size of the icon before the name on collaborators' cursor labels; 18px if unset */
     cursorLabelIconSize?: string;
     cursorLabelTextColor?: string;
+    cursorStatusMaxWidth?: string;
     cursorTransitionDuration?: string;
     fontFamily?: string;
+    selectionLabelOffset?: string;
   };
 
   /** Back to content variables */
@@ -144,10 +155,10 @@ export interface UpmadeTheme {
     buttonBackgroundColor?: string;
     /** Corner radius of the send button; 50% (a circle) if unset */
     buttonBorderRadius?: string;
-    /** Distance of the "+" and send buttons from the left and right inner edges; 10px if unset */
-    buttonInset?: string;
     buttonColor?: string;
     buttonHoverBackgroundColor?: string;
+    /** Distance of the "+" and send buttons from the left and right inner edges; 10px if unset */
+    buttonInset?: string;
     caretColor?: string;
     caretWidth?: string;
     /** Background of the context chips above the input (e.g. a mentioned object) */
@@ -172,12 +183,14 @@ export interface UpmadeTheme {
     menuButtonColor?: string;
     /** Background of the menu buttons when hovered, focused or open */
     menuButtonHoverBackgroundColor?: string;
+    menuItemHeight?: string;
     padding?: string;
     placeholderColor?: string;
     scrollbarThumbColor?: string;
     selectionBackgroundColor?: string;
     selectionColor?: string;
     textColor?: string;
+    touchTargetSize?: string;
     width?: string;
   };
 
@@ -259,11 +272,6 @@ export interface UpmadeTheme {
     widthSmall?: string;
   };
 
-  dynamicObject?: {
-    borderRadius?: string;
-    boxShadow?: string;
-  };
-  
   /** Dropdown variables */
   dropdown?: {
     accentColor?: string;
@@ -277,6 +285,12 @@ export interface UpmadeTheme {
     textColor?: string;
     triggerFontSize?: string;
     triggerPadding?: string;
+  };
+
+  /** Dynamic object variables */
+  dynamicObject?: {
+    borderRadius?: string;
+    boxShadow?: string;
   };
 
   /** Editor variables */
@@ -316,19 +330,13 @@ export interface UpmadeTheme {
     textColor?: string;
   };
 
-  /** Line endings variables */
-  lineEndings?: {
-    hoverBackgroundColor?: string;
-    labelColor?: string;
-    optionBackground?: string;
-    selectedBackgroundColor?: string;
-  };
-
+  /** Iframe variables */
   iframe?: {
     borderRadius?: string;
     boxShadow?: string;
   };
 
+  /** Image variables */
   image?: {
     /** Corner radius of images. Unset by default, so images keep square corners. */
     borderRadius?: string;
@@ -338,6 +346,14 @@ export interface UpmadeTheme {
      * zooming in does not make it ever more expensive to draw.
      */
     dropShadow?: string;
+  };
+
+  /** Line endings variables */
+  lineEndings?: {
+    hoverBackgroundColor?: string;
+    labelColor?: string;
+    optionBackground?: string;
+    selectedBackgroundColor?: string;
   };
 
   /** Loading placeholder variables, for the placeholder the engine draws over objects whose `isLoading` is set */
@@ -556,6 +572,7 @@ export interface UpmadeTheme {
   /** Portal variables */
   portal?: {
     maxHeight?: string;
+    zIndex?: string;
   };
 
   /** Selection variables */
@@ -693,6 +710,9 @@ export interface UpmadeTheme {
     activeIconColor?: string;
     activeMutedTextColor?: string;
     activeTextColor?: string;
+    agentBackgroundColor?: string;
+    agentBackgroundMix?: string;
+    agentTextColor?: string;
     backgroundColor?: string;
     border?: string;
     borderRadius?: string;
@@ -797,6 +817,23 @@ export interface UpmadeTheme {
     offsetBottom?: string;
     offsetRight?: string;
     opacity?: string;
+  };
+
+  /** Widget menu variables */
+  widgetMenu?: {
+    /** Space between the widgets in the list */
+    gap?: string;
+    itemBorderRadius?: string;
+    itemColor?: string;
+    /** Colour of the descriptions and of "No widgets found" */
+    itemDescriptionColor?: string;
+    /** Background of the widget under the pointer or with keyboard focus */
+    itemHoverBackgroundColor?: string;
+    itemPadding?: string;
+    /** Height from which the list scrolls; always smaller than the window */
+    maxHeight?: string;
+    /** Width of the menu; narrower on small screens */
+    width?: string;
   };
 
   /** Zoom panel variables */

@@ -3,6 +3,7 @@ import type { UpmadeViewport } from '../classes/core/viewport.class';
 import type { UpmadeObjectConfig } from './object-config.interface';
 import type { UpmadeObjectElementClickEvent, UpmadeObjectElementHoverEvent, UpmadeObjectElementPickEvent } from './object-element.interface';
 import type { UpmadeObjectTitlebarActionEvent, UpmadeObjectTitlebarConfig, UpmadeObjectTitlebarMenuState } from './object-titlebar.interface';
+import type { UpmadeNotification } from './notification.interface';
 import type { UpmadeObjectChangeSource } from './object-change-event.interface';
 import type { UpmadeCursorLabelActionEvent, UpmadeCursorLabelClickEvent } from './cursor-label.interface';
 import type { UpmadeWidgetRegistration } from './widget.interface';
@@ -43,4 +44,5 @@ export interface UpmadeEngineHost {
   emitObjectElementClick(detail: UpmadeObjectElementClickEvent): void;
   emitObjectElementPick(detail: UpmadeObjectElementPickEvent): void;
   emitObjectsInViewportChange(): void;
+  emitNotification(notification: Pick<UpmadeNotification, 'type' | 'message'>): void;
 }

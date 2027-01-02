@@ -10,6 +10,7 @@ import type { LineArrowConfig } from './arrow-head.interface';
 import type { ThemeAwareColor } from '../constants/color-palette.constants';
 import type { ShapeType } from '../enums/shape-type.enum';
 import type { UpmadeBaseObject } from '../classes/objects/base-object.class';
+import type { UpmadeWidgetJsonPatch } from './widget-protocol.interface';
 
 /** Any CSS color (used for light and dark themes) or a theme-aware color. */
 export type UpmadeAgenticColor = string | ThemeAwareColor;
@@ -353,6 +354,33 @@ export interface UpmadeAgenticUpdateIframeAction {
 /** The changes that fill in a loading `updateIframe` action. */
 export type UpmadeAgenticIframeChanges = Omit<UpmadeAgenticUpdateIframeAction, 'type' | 'fill'>;
 
+/**
+ * Changes the data of a widget. Also possible while the user or a collaborator has the widget selected. Refused if the
+ * widget is registered with `agents: false`, or its definition has `agents.data` other than `'write'`.
+ */
+export interface UpmadeAgenticUpdateWidgetAction {
+  type: 'updateWidget';
+  /** ID of a widget on the canvas. */
+  objectId: string;
+  /** A JSON Merge Patch: objects are merged, other values and arrays are replaced, `null` removes a key. Also as a JSON string. */
+  data: UpmadeWidgetJsonPatch | string;
+}
+
+/**
+ * Runs one of a widget's actions. What it changes is written in one step once it has succeeded; if it fails or is stopped,
+ * nothing is changed. Also possible while the user or a collaborator has the widget selected. Refused if the widget is
+ * registered with `agents: false`.
+ */
+export interface UpmadeAgenticCallWidgetAction {
+  type: 'callWidget';
+  /** ID of a widget on the canvas. */
+  objectId: string;
+  /** Name of the action in the widget's definition. */
+  action: string;
+  /** The action's input. Also as a JSON string. Defaults to `{}`. */
+  input?: Record<string, unknown> | string;
+}
+
 /** Undoes this agent's last completed action. Never touches the user's or other agents' history. */
 export interface UpmadeAgenticUndoAction {
   type: 'undo';
@@ -383,6 +411,8 @@ export type UpmadeAgenticAction =
   | UpmadeAgenticCreateTextAction
   | UpmadeAgenticTypeTextAction
   | UpmadeAgenticUpdateIframeAction
+  | UpmadeAgenticUpdateWidgetAction
+  | UpmadeAgenticCallWidgetAction
   | UpmadeAgenticDrawPathAction
   | UpmadeAgenticConnectAction
   | UpmadeAgenticDrawLineAction
@@ -445,7 +475,15 @@ export type UpmadeAgenticActionFailureReason =
    * An interaction with an element inside an object could not be performed: see `elementReason` and `message`.
    * Changes the interaction made before it failed are kept.
    */
-  | 'element-interaction-failed';
+  | 'element-interaction-failed'
+  /** The data or input doesn't fit the widget, or it has no such action: see `message`. */
+  | 'invalid-input'
+  /** The widget didn't load or convert its data within 15 seconds, or it was stopped: see `message`. */
+  | 'widget-not-ready'
+  /** The widget isn't registered here, or needs a newer version: see `message`. */
+  | 'widget-unavailable'
+  /** The widget's action failed and changed nothing on the canvas: see `message`. */
+  | 'widget-action-failed';
 
 /** Result of `agent.perform()` and the action shortcuts of `UpmadeAgent`. */
 export interface UpmadeAgenticActionResult {
@@ -466,6 +504,8 @@ export interface UpmadeAgenticActionResult {
   element?: UpmadeObjectElementInfo;
   /** For `'element-interaction-failed'`: why the element refused the interaction. */
   elementReason?: UpmadeObjectElementInteractionFailureReason;
-  /** For `'element-interaction-failed'`: what went wrong, in words. */
+  /** What went wrong, in words: for `'element-interaction-failed'` and for actions on widgets. */
   message?: string;
+  /** For `callWidget`: what the widget's action returned. Comes from the widget, so it may be untrusted. */
+  output?: unknown;
 }

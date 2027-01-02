@@ -64,9 +64,7 @@ export class UpmadeContextMenu {
   }
 
   disconnectedCallback() {
-    if (this.submenuTimer) {
-      clearTimeout(this.submenuTimer);
-    }
+    this.clearSubmenuTimer();
   }
 
   private adjustPositionToViewport() {
@@ -176,11 +174,13 @@ export class UpmadeContextMenu {
     }
   }
 
-  private handleItemClick(item: ContextMenuItem, isDisabled: boolean, hasChildren: boolean) {
+  private handleItemClick(item: ContextMenuItem, path: string, isDisabled: boolean, hasChildren: boolean) {
     if (isDisabled) return;
 
     if (hasChildren) {
-      // Hover handles open/close; click on a parent is a no-op.
+      // For the keyboard and touch. The pointer has usually opened it by then.
+      this.clearSubmenuTimer();
+      this.openSubmenu(path);
       return;
     }
 
@@ -189,28 +189,34 @@ export class UpmadeContextMenu {
     }
   }
 
-  private handleItemMouseEnter(path: string, hasChildren: boolean) {
+  private clearSubmenuTimer() {
     if (this.submenuTimer) {
       clearTimeout(this.submenuTimer);
       this.submenuTimer = null;
     }
+  }
+
+  private openSubmenu(path: string) {
+    // Pre-calculate horizontal position before opening to avoid flicker.
+    const wrapperEl = this.menuItemWrapperRefs.get(path);
+    let position: 'right' | 'left' = 'right';
+    if (wrapperEl) {
+      const rect = wrapperEl.getBoundingClientRect();
+      const viewportWidth = window.innerWidth;
+      const wouldOverflowRight = rect.right + ESTIMATED_SUBMENU_WIDTH > viewportWidth - VIEWPORT_PADDING;
+      position = wouldOverflowRight ? 'left' : 'right';
+    }
+    this.submenuPositions = { ...this.submenuPositions, [path]: position };
+    this.openSubmenuPath = path;
+  }
+
+  private handleItemMouseEnter(path: string, hasChildren: boolean) {
+    this.clearSubmenuTimer();
 
     const parentPath = this.getParentPath(path);
 
     if (hasChildren) {
-      this.submenuTimer = setTimeout(() => {
-        // Pre-calculate horizontal position before opening to avoid flicker.
-        const wrapperEl = this.menuItemWrapperRefs.get(path);
-        let position: 'right' | 'left' = 'right';
-        if (wrapperEl) {
-          const rect = wrapperEl.getBoundingClientRect();
-          const viewportWidth = window.innerWidth;
-          const wouldOverflowRight = rect.right + ESTIMATED_SUBMENU_WIDTH > viewportWidth - VIEWPORT_PADDING;
-          position = wouldOverflowRight ? 'left' : 'right';
-        }
-        this.submenuPositions = { ...this.submenuPositions, [path]: position };
-        this.openSubmenuPath = path;
-      }, SUBMENU_DELAY);
+      this.submenuTimer = setTimeout(() => this.openSubmenu(path), SUBMENU_DELAY);
     } else {
       // Hovering a sibling without children: collapse to the parent chain so any
       // sibling-rooted submenu closes, but the ancestor chain stays open.
@@ -221,10 +227,7 @@ export class UpmadeContextMenu {
   }
 
   private handleSubmenuMouseEnter() {
-    if (this.submenuTimer) {
-      clearTimeout(this.submenuTimer);
-      this.submenuTimer = null;
-    }
+    this.clearSubmenuTimer();
   }
 
   private handleSubmenuMouseLeave(path: string) {
@@ -288,7 +291,7 @@ export class UpmadeContextMenu {
           <button
             key={`${item.label}-${path}`}
             class={{ 'menu-item': true, 'disabled': isDisabled, 'has-children': hasChildren, 'submenu-open': submenuOpen }}
-            onClick={() => this.handleItemClick(item, isDisabled, hasChildren)}
+            onClick={() => this.handleItemClick(item, path, isDisabled, hasChildren)}
             disabled={isDisabled && !hasChildren}
           >
             {item.icon && <upmade-icon name={item.icon} size={16}></upmade-icon>}

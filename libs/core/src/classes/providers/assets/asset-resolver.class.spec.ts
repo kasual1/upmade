@@ -1,93 +1,6 @@
-import { UpmadeAsset } from '../../../interfaces/asset.interface';
-import { IAssetStorageProvider, UpmadeAssetPutMetadata } from '../../../interfaces/asset-provider.interface';
+import { FakeLocalProvider, FakeRemoteProvider } from '../../../__fixtures__/asset-providers';
 import { AssetRequestError } from './asset-request-error.class';
-import { UpmadeAssetResolver } from './asset-resolver.class';
-
-/** In-memory stand-in for IndexedDBAssetProvider (the resolver finds it by type and name). */
-class FakeLocalProvider implements IAssetStorageProvider {
-  readonly type = 'local';
-  readonly name = 'IndexedDBAssetProvider';
-  readonly blobs = new Map<string, Blob>();
-  readonly meta = new Map<string, UpmadeAsset>();
-
-  async init(): Promise<void> {}
-  destroy(): void {}
-
-  canResolve(id: string): boolean {
-    return this.blobs.has(id);
-  }
-
-  async put(blob: Blob, metadata: UpmadeAssetPutMetadata): Promise<UpmadeAsset> {
-    const id = metadata.id!;
-    const asset: UpmadeAsset = {
-      id,
-      kind: metadata.kind ?? 'file',
-      mimeType: metadata.mimeType,
-      size: blob.size,
-      createdAt: 0,
-      pendingRemotes: this.meta.get(id)?.pendingRemotes,
-    };
-    this.blobs.set(id, blob);
-    this.meta.set(id, asset);
-    return asset;
-  }
-
-  async resolve(id: string): Promise<string> {
-    return `blob:${id}`;
-  }
-
-  async fetch(id: string): Promise<Blob> {
-    const blob = this.blobs.get(id);
-    if (!blob) throw new Error(`missing ${id}`);
-    return blob;
-  }
-
-  async getMetadata(id: string): Promise<UpmadeAsset | undefined> {
-    return this.meta.get(id);
-  }
-
-  async listAssetsWithPendingRemotes(): Promise<UpmadeAsset[]> {
-    return [...this.meta.values()].filter(a => (a.pendingRemotes?.length ?? 0) > 0);
-  }
-
-  async setPendingRemotes(id: string, providerNames: string[]): Promise<void> {
-    const asset = this.meta.get(id);
-    if (!asset) return;
-    if (providerNames.length > 0) {
-      asset.pendingRemotes = providerNames;
-    } else {
-      delete asset.pendingRemotes;
-    }
-  }
-}
-
-class FakeRemoteProvider implements IAssetStorageProvider {
-  readonly type = 'remote';
-  readonly name = 'HttpAssetProvider';
-  readonly canUpload: boolean;
-
-  put = jest.fn(async (blob: Blob, metadata: UpmadeAssetPutMetadata): Promise<UpmadeAsset> => ({
-    id: metadata.id!,
-    kind: metadata.kind ?? 'file',
-    mimeType: metadata.mimeType,
-    size: blob.size,
-    createdAt: 0,
-  }));
-  fetch = jest.fn(async (_id: string): Promise<Blob> => new Blob(['remote-bytes'], { type: 'image/png' }));
-
-  constructor(options?: { canUpload?: boolean }) {
-    this.canUpload = options?.canUpload ?? true;
-  }
-
-  async init(): Promise<void> {}
-  destroy(): void {}
-  canResolve(): boolean {
-    return true;
-  }
-  async resolve(id: string): Promise<string> {
-    return `https://remote.example/${id}`;
-  }
-}
+import { AssetNotFoundError, UpmadeAssetResolver } from './asset-resolver.class';
 
 function createResolver(local: FakeLocalProvider, remote: FakeRemoteProvider): Promise<UpmadeAssetResolver> {
   const resolver = new UpmadeAssetResolver();
@@ -223,6 +136,36 @@ describe('UpmadeAssetResolver', () => {
 
     expect(remote.put).toHaveBeenCalledTimes(1);
     expect(local.meta.get('a1')?.pendingRemotes).toBeUndefined();
+  });
+
+  it('creates its providers once when it is initialized several times at once', async () => {
+    const create = jest.fn(() => local);
+    const resolver = new UpmadeAssetResolver();
+    resolvers.push(resolver);
+    await Promise.all([resolver.init({ providers: [{ create }] }), resolver.init({ providers: [{ create }] })]);
+
+    expect(create).toHaveBeenCalledTimes(1);
+    expect(resolver.isInitialized).toBe(true);
+  });
+
+  describe('fetchBlob', () => {
+    it('keeps a copy of what it loads from a remote', async () => {
+      const resolver = await resolverFor();
+
+      expect((await resolver.fetchBlob('a1')).size).toBe(12);
+      expect((await resolver.fetchBlob('a1')).size).toBe(12);
+      expect(remote.fetch).toHaveBeenCalledTimes(1);
+      expect(local.meta.get('a1')).toMatchObject({ kind: 'image', mimeType: 'image/png' });
+    });
+
+    it('tells an asset that is missing from one that could not be loaded', async () => {
+      const resolver = await resolverFor();
+
+      remote.fetch.mockRejectedValueOnce(new AssetRequestError('404 Not Found', 404));
+      await expect(resolver.fetchBlob('a1')).rejects.toBeInstanceOf(AssetNotFoundError);
+      remote.fetch.mockRejectedValueOnce(new TypeError('Failed to fetch'));
+      await expect(resolver.fetchBlob('a1')).rejects.not.toBeInstanceOf(AssetNotFoundError);
+    });
   });
 
   describe('with a read-only remote', () => {

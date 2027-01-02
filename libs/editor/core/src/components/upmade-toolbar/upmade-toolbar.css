@@ -94,6 +94,13 @@
   font-weight: bold;
 }
 
+.upmade-control-image {
+  width: 24px;
+  height: 24px;
+  object-fit: contain;
+  pointer-events: none;
+}
+
 .upmade-control:focus,
 .upmade-control:hover {
   background-color: var(--upmade-toolbar-control-hover-background-color, hsl(0, 0%, 0%, 4.3%));

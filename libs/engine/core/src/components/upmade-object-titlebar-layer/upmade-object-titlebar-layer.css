@@ -227,6 +227,32 @@
   cursor: var(--upmade-global-default-cursor, default);
 }
 
+.object-titlebar-button.is-busy {
+  opacity: 1;
+}
+
+.object-titlebar-spinner {
+  box-sizing: border-box;
+  width: calc(var(--upmade-titlebar-icon-size, 16px) - 2px);
+  height: calc(var(--upmade-titlebar-icon-size, 16px) - 2px);
+  border: 2px solid currentColor;
+  border-top-color: transparent;
+  border-radius: 50%;
+  animation: object-titlebar-spin 800ms linear infinite;
+}
+
+@keyframes object-titlebar-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .object-titlebar-spinner {
+    animation-duration: 3s;
+  }
+}
+
 .object-titlebar-button:focus-visible {
   outline: var(--upmade-titlebar-focus-ring, 2px solid #007aff);
   outline-offset: 1px;

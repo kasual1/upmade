@@ -10,14 +10,21 @@ import {
 } from '../../helpers/agentic-validation.helper';
 import { AGENTIC_ANCHOR_FACTORS } from '../../helpers/agentic-geometry.helper';
 import { ShapeType } from '../../enums/shape-type.enum';
+import { createDefinition } from '../../__fixtures__/widget-board';
+import type { UpmadeCore } from '../core/core.class';
 import type { UpmadeAgentToolsOptions } from '../../interfaces/agent.interface';
 import type { UpmadeAgenticActionType } from '../../interfaces/agentic-action.interface';
 
 const ALLOWED_KEYWORDS = new Set(['type', 'description', 'properties', 'required', 'items', 'enum', 'minItems', 'additionalProperties']);
 
-/** Every way a tool can be bound: both actor kinds, with the option values that change texts or schemas. */
+const WIDGETS = [{ definition: createDefinition(), options: {}, approvedHosts: [], services: {} }] as unknown as UpmadeCanvasToolEnv['widgets'];
+
+/** Every way a tool can be bound: both actor kinds, with the option values and widgets that change texts or schemas. */
 const ENVS: UpmadeCanvasToolEnv[] = (['agent', 'user'] as const).flatMap(kind =>
-  ([{ iframes: true }, { iframes: true, images: { urls: true } }] as UpmadeAgentToolsOptions[]).map(options => ({ kind, options })),
+  ([{ iframes: true }, { iframes: true, images: { urls: true } }] as UpmadeAgentToolsOptions[]).flatMap(options => [
+    { kind, options, widgets: [] },
+    { kind, options, widgets: WIDGETS },
+  ]),
 );
 
 function walk(node: UpmadeJsonSchemaNode, path: string, visit: (node: UpmadeJsonSchemaNode, path: string) => void): void {
@@ -29,9 +36,10 @@ function walk(node: UpmadeJsonSchemaNode, path: string, visit: (node: UpmadeJson
 }
 
 /** An actor whose actions all complete. */
-const fakeActor = (kind: 'agent' | 'user') => ({
+const fakeActor = ({ kind, widgets }: UpmadeCanvasToolEnv) => ({
   kind,
   isAdded: true,
+  _owner: { widgetRegistry: { getAll: () => widgets }, store: {} } as unknown as UpmadeCore,
   perform: jest.fn().mockResolvedValue({ completed: true, objectIds: ['new-1'] }),
   observe: jest.fn().mockResolvedValue({ objects: [], totalObjects: 0 }),
   _whenIdle: jest.fn().mockResolvedValue(undefined),
@@ -52,15 +60,16 @@ describe('agent tool schemas', () => {
     names.forEach(name => expect(name).toMatch(/^[a-z][a-z0-9_]{0,63}$/));
     expect(new Set(names).size).toBe(names.length);
     expect(names).toEqual(
-      expect.arrayContaining(['observe_canvas', 'inspect_elements', 'create_image', 'create_iframe', 'read_iframe', 'update_iframe', 'set_viewport', 'fit_viewport', ...specs.map(([, spec]) => spec.name)]),
+      expect.arrayContaining(['observe_canvas', 'inspect_elements', 'create_image', 'create_iframe', 'read_iframe', 'update_iframe', 'create_widget', 'read_widget', 'update_widget', 'call_widget', 'set_viewport', 'fit_viewport', ...specs.map(([, spec]) => spec.name)]),
     );
-    expect(names).toHaveLength(specs.length + 8);
+    expect(names).toHaveLength(specs.length + 12);
   });
 
   it('uses only portable keywords, closes every object and keeps required fields defined, in every environment', () => {
     for (const env of ENVS) {
       for (const definition of UPMADE_CANVAS_TOOLS) {
-        expect(canvasToolText(definition.description, env)).toEqual(expect.any(String));
+        const { length } = canvasToolText(definition.description, env);
+        expect({ name: definition.name, isShort: length > 0 && length <= 1024 }).toEqual({ name: definition.name, isShort: true });
         walk(canvasToolSchema(definition, env) as unknown as UpmadeJsonSchemaNode, `${definition.name} (${env.kind})`, (node, path) => {
           Object.keys(node).forEach(key => expect({ path, key, allowed: ALLOWED_KEYWORDS.has(key) }).toEqual({ path, key, allowed: true }));
           if (node.type === 'object') {
@@ -76,7 +85,7 @@ describe('agent tool schemas', () => {
   it.each(UPMADE_CANVAS_TOOLS.map(definition => definition.name))('runs %s with its example wherever it is offered', async name => {
     const definition = UPMADE_CANVAS_TOOLS.find(candidate => candidate.name === name)!;
     for (const env of ENVS.filter(candidate => isCanvasToolOffered(definition, candidate))) {
-      const actor = fakeActor(env.kind);
+      const actor = fakeActor(env);
       const answer = JSON.parse(await bindCanvasTool(actor, definition, env.options).run(definition.example));
       expect({ name, kind: env.kind, invalid: answer.reason === 'invalid-input' ? answer.message : undefined }).toEqual({ name, kind: env.kind, invalid: undefined });
     }

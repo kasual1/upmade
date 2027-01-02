@@ -174,5 +174,20 @@ export const ES_LOCALE: UpmadeLocale = {
     'widget.missing': 'Este widget no está instalado',
     'widget.failed': 'Este widget ha dejado de funcionar',
     'widget.reload': 'Recargar',
+
+    // Insert menus for widgets
+    'toolbar.widgets': 'Widgets',
+    'widget.search': 'Buscar widgets',
+    'widget.noResults': 'No se encontraron widgets',
+
+    // Exports of a widget
+    'widget.exporting': 'Exportando «{title}»...',
+    'widget.exportFailed': 'No se pudo exportar «{title}». Inténtalo de nuevo.',
+
+    // Notification card
+    'notification.info': 'Información',
+    'notification.warning': 'Advertencia',
+    'notification.error': 'Error',
+    'notification.dismiss': 'Cerrar notificación',
   },
 };

@@ -12,6 +12,7 @@ import { UpmadeLineTool } from "../tools/line-tool.class";
 import { UpmadeSelectionTool } from "../tools/selection-tool.class";
 import { UpmadeTextTool } from "../tools/text-tool.class";
 import { UpmadeShapeTool } from "../tools/shape-tool.class";
+import { UpmadeWidgetTool } from "../tools/widget-tool.class";
 import { UpmadeDynamicObject } from "../objects/dynamic-object.class";
 import { UpmadeIframeObject } from "../objects/iframe.class";
 import { UpmadeUnknownObject } from "../objects/unknown-object.class";
@@ -50,7 +51,7 @@ export class UpmadeReviver {
    *            UpmadeGroup
    * - Workspace: UpmadeWorkspace
    * - Tools: UpmadeBrushTool, UpmadeEraserTool, UpmadeImageTool, UpmadeSelectionTool,
-   *          UpmadeTextTool, UpmadeLineTool, UpmadeShapeTool
+   *          UpmadeTextTool, UpmadeLineTool, UpmadeShapeTool, UpmadeWidgetTool
    *
    * @typeParam T - The expected return type after revival
    * @param obj - The plain object to revive, typically from JSON deserialization
@@ -127,6 +128,9 @@ export class UpmadeReviver {
             break;
           case 'UpmadeShapeTool':
             revivedObj = new UpmadeShapeTool(this._core);
+            break;
+          case 'UpmadeWidgetTool':
+            revivedObj = new UpmadeWidgetTool(this._core);
             break;
 
           default:

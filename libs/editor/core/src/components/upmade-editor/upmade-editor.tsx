@@ -66,12 +66,7 @@ import { UpmadeDevicesHelper } from "@upmade/core";
 import { UpmadeSyncConfig, hasRemoteSyncProvider } from "@upmade/core";
 import { UpmadeAssetStorageConfig } from "@upmade/core";
 import { UpmadeBaseTool } from "@upmade/core";
-import {
-  UpmadeBrushToolConfig,
-  UpmadeLineToolConfig,
-  UpmadeShapeToolConfig,
-  UpmadeTextToolConfig,
-} from "@upmade/core";
+import { UpmadeTextToolConfig, UpmadeToolConfig } from "@upmade/core";
 import { ActiveWorkspaceChangeEvent } from "@upmade/core";
 import { DEFAULT_ASSET_STORAGE_CONFIG } from "@upmade/core";
 import { EditorIsReadyEvent } from "@upmade/core";
@@ -126,11 +121,14 @@ import {
   UpmadeWidgetActionOutput,
   UpmadeWidgetCallableAction,
   UpmadeWidgetExportFormat,
+  UpmadeWidgetInfo,
+  UpmadeWidgetInfoHelper,
+  createWidgetToolbarItem,
 } from "@upmade/core";
 import { UpmadeChatSession, isUpmadeChatSession } from "@upmade/core";
 import { UpmadeChatBoxMode } from "../upmade-chat-box/upmade-chat-box";
 import { agentFaceMarkup } from "../../helpers/agent-face";
-import { UPMADE_DEFAULT_CHAT_BOX_MENU_ITEMS, UPMADE_DEFAULT_CHAT_BOX_AGENT_ITEMS, UpmadeChatBoxAgentItem, UpmadeAgentShape, UPMADE_CHAT_BOX_MENU_SELECTION_ITEM, UPMADE_CHAT_BOX_MENU_MENTION_ITEM, UpmadeChatBoxAgent, UpmadeChatBoxAgentMentionItem, UpmadeChatBoxAgentMentionSelectEvent, UpmadeChatChipsChangeEvent, UpmadeChatContextConfig } from "../../utils/chat/chat-box.interface";
+import { UPMADE_DEFAULT_CHAT_BOX_MENU_ITEMS, UPMADE_DEFAULT_CHAT_BOX_AGENT_ITEMS, UpmadeChatBoxAgentItem, UpmadeAgentShape, UPMADE_CHAT_BOX_MENU_SELECTION_ITEM, UPMADE_CHAT_BOX_MENU_MENTION_ITEM, UPMADE_CHAT_BOX_MENU_WIDGETS_ITEM, UpmadeChatBoxAgent, UpmadeChatBoxAgentMentionItem, UpmadeChatBoxAgentMentionSelectEvent, UpmadeChatChipsChangeEvent, UpmadeChatContextConfig } from "../../utils/chat/chat-box.interface";
 import { UpmadeChatChips } from "../../utils/chat/chat-chips.class";
 
 @Component({
@@ -167,6 +165,10 @@ export class UpmadeEditor implements UpmadeWidgetMethods {
    */
   @Prop() userCursorActions?: UpmadeCursorLabelAction[];
   @Prop() activeUsers?: IUpmadeUser[];
+  /**
+   * The tools of the toolbar. `createWidgetToolbarItem()`, part of the default, offers the registered widgets and is
+   * hidden without any. Add it to an own list, or `createWidgetToolbarItem(widget)` for a single one.
+   */
   @Prop() toolbarItems: UpmadeToolbarItem[] = [
     {
       name: "selection",
@@ -238,6 +240,7 @@ export class UpmadeEditor implements UpmadeWidgetMethods {
       tool: UpmadeImageTool,
       icon: "image",
     },
+    createWidgetToolbarItem(),
     {
       name: "config",
       type: "config",
@@ -289,6 +292,21 @@ export class UpmadeEditor implements UpmadeWidgetMethods {
 
         void this.engineRef.exportSelectedObject(format);
       },
+    },
+    {
+      label: "menu.export",
+      icon: "upload",
+      group: "clipboard",
+      isVisible: (_, objects) =>
+        !!this.getOnlyWidget(objects)?.exports.length,
+      getChildren: (objects) => this.getWidgetExportItems(objects),
+    },
+    {
+      label: "widget.reload",
+      icon: "refresh",
+      group: "other",
+      isVisible: (_, objects) => !!this.getOnlyWidget(objects)?.definition,
+      action: (_, objects) => this.getOnlyWidget(objects)?.session.reload(),
     },
     {
       label: "menu.order",
@@ -402,8 +420,12 @@ export class UpmadeEditor implements UpmadeWidgetMethods {
     // At once instead of with the next render, so that `addWidget()` can follow in the next line.
     if (this.engineRef) {
       this.engineRef.widgets = this.widgets;
+      void this.refreshRegisteredWidgets();
     }
   }
+
+  /** The registered widgets as the insert menus show them. */
+  @State() registeredWidgets: UpmadeWidgetInfo[] = [];
 
   /**
    * Configures how objects behave, in one place for all objects: which objects get a titlebar,
@@ -581,13 +603,14 @@ export class UpmadeEditor implements UpmadeWidgetMethods {
   private isAgentsReconcileQueued = false;
   /**
    * Items of the chat box's "+" menu, left of the input. An item with `children` drills down: the menu stays open and
-   * slides in its children (any depth) with a back button. Defaults to "Objects", "File" and "Mention"
+   * slides in its children (any depth) with a back button. Defaults to "Objects", "File", "Mention" and "Widgets"
    * (`UPMADE_DEFAULT_CHAT_BOX_MENU_ITEMS`): "Objects" (`UPMADE_CHAT_BOX_MENU_SELECTION_ITEM`) turns chips for the selected
    * objects on or off (`isSelectionReferenced`) and shows a check mark while they are on.
    * "File" (`UPMADE_CHAT_BOX_MENU_FILE_ITEM`) does nothing of its own: handle it in `chatBoxMenuItemSelect`. "Mention"
    * (`UPMADE_CHAT_BOX_MENU_MENTION_ITEM`) types `@` into the chat box, which opens its `@` menu; it shows only while `@`
-   * mentions are on (`chatContext.agentMentions`). Agents are not in this menu: they are added
-   * with "Add agent" above the chat box. An item's `action` runs with its parent when it is picked.
+   * mentions are on (`chatContext.agentMentions`). "Widgets" (`UPMADE_CHAT_BOX_MENU_WIDGETS_ITEM`) adds a widget to the
+   * middle of the board; it is the widget itself if only one can be inserted, and hidden without any. Agents are not in
+   * this menu: they are added with "Add agent" above the chat box. An item's `action` runs with its parent when it is picked.
    * `[]` hides the "+".
    */
   @Prop() chatBoxMenuItems: IUpmadeMenuItem[] = [...UPMADE_DEFAULT_CHAT_BOX_MENU_ITEMS];
@@ -785,7 +808,7 @@ export class UpmadeEditor implements UpmadeWidgetMethods {
   @State() chatBoxAgent: UpmadeChatBoxAgentTarget | null = null;
   private chatBoxAgentChipCache: UpmadeChatBoxChip | null = null;
   /** The "+" menu items as shown, with "Objects" checked or not, for the items and state they were made from. */
-  private renderedChatBoxMenuItemsCache: { items: IUpmadeMenuItem[]; isOn: boolean; mentions: boolean; shown: IUpmadeMenuItem[]; selectionItem?: IUpmadeMenuItem } | null = null;
+  private renderedChatBoxMenuItemsCache: { items: IUpmadeMenuItem[]; isOn: boolean; mentions: boolean; widgets: UpmadeWidgetInfo[]; shown: IUpmadeMenuItem[]; selectionItem?: IUpmadeMenuItem } | null = null;
   private renderedChatBoxChipsCache: { agentChip: UpmadeChatBoxChip | null; appChips: UpmadeChatBoxChip[]; chips: UpmadeChatBoxChip[] } | null = null;
   /** The agents on the board as the engine reports them: this editor's and collaborators'. */
   @State() agentPresences: (UpmadeAgentPresence | UpmadeRemoteAgentPresence)[] = [];
@@ -1014,7 +1037,16 @@ export class UpmadeEditor implements UpmadeWidgetMethods {
     this.resolvedTerms = await this.engineRef.getResolvedTerms();
     this.availableLocaleOptions =
       await this.engineRef.getAvailableLocaleOptions();
+    await this.refreshRegisteredWidgets();
     this.recomputeMoreMenuItems();
+  }
+
+  private async refreshRegisteredWidgets(): Promise<void> {
+    const widgets = await this.engineRef.getRegisteredWidgets();
+    // Apps may pass a new `widgets` array with every render, so the menus only change with what they show.
+    if (JSON.stringify(widgets) !== JSON.stringify(this.registeredWidgets)) {
+      this.registeredWidgets = widgets;
+    }
   }
 
   @Listen("dblclick", { passive: false })
@@ -1258,11 +1290,7 @@ export class UpmadeEditor implements UpmadeWidgetMethods {
   async registerTool(
     toolName: string,
     toolClass: any,
-    toolConfig?:
-      | UpmadeTextToolConfig
-      | UpmadeBrushToolConfig
-      | UpmadeLineToolConfig
-      | UpmadeShapeToolConfig,
+    toolConfig?: UpmadeToolConfig,
   ): Promise<UpmadeBaseTool | null> {
     return this.engineRef.registerTool(toolName, toolClass, toolConfig);
   }
@@ -1463,29 +1491,77 @@ export class UpmadeEditor implements UpmadeWidgetMethods {
   }
 
   /**
-   * The "+" menu items the chat box shows: "Objects" as a checkbox, checked while selection chips are on, and "Mention"
-   * only while `@` mentions are on (`chatContext.agentMentions`).
+   * The "+" menu items the chat box shows: "Objects" as a checkbox, checked while selection chips are on, "Mention"
+   * only while `@` mentions are on (`chatContext.agentMentions`), and the widgets that can be inserted.
    */
   private getRenderedChatBoxMenuItems(): IUpmadeMenuItem[] {
     const items = this.chatBoxMenuItems ?? [];
     const isOn = this.isSelectionReferenced;
     const mentions = this.chatContext?.agentMentions !== false;
+    const widgets = this.registeredWidgets;
     const cached = this.renderedChatBoxMenuItemsCache;
-    if (cached && cached.items === items && cached.isOn === isOn && cached.mentions === mentions) {
+    if (cached && cached.items === items && cached.isOn === isOn && cached.mentions === mentions && cached.widgets === widgets) {
       return cached.shown;
     }
     let selectionItem: IUpmadeMenuItem | undefined;
     const shown = items
       .filter((item) => mentions || item !== UPMADE_CHAT_BOX_MENU_MENTION_ITEM)
-      .map((item) => {
+      .flatMap((item) => {
+        if (item === UPMADE_CHAT_BOX_MENU_WIDGETS_ITEM) {
+          const children = this.getWidgetMenuItems();
+          return children.length > 1 ? { ...item, children } : children;
+        }
         if (item !== UPMADE_CHAT_BOX_MENU_SELECTION_ITEM) {
           return item;
         }
         selectionItem = { ...item, isChecked: isOn };
         return selectionItem;
       });
-    this.renderedChatBoxMenuItemsCache = { items, isOn, mentions, shown, selectionItem };
+    this.renderedChatBoxMenuItemsCache = { items, isOn, mentions, widgets, shown, selectionItem };
     return shown;
+  }
+
+  private getWidgetMenuItems(): IUpmadeMenuItem[] {
+    return this.registeredWidgets
+      .filter((widget) => widget.isInsertable)
+      .map((widget) => ({
+        id: widget.id,
+        label: widget.title,
+        ...(UpmadeWidgetInfoHelper.isImage(widget.icon) ? { iconSrc: widget.icon } : { icon: widget.icon }),
+        action: () => void this.insertWidget(widget),
+      }));
+  }
+
+  /** Adds a widget to the middle of the board and selects it. */
+  private async insertWidget({ id, size }: UpmadeWidgetInfo): Promise<void> {
+    const { width, height } = await this.engineRef.getViewport();
+    const center = await this.engineRef.screenToWorld(width / 2, height / 2);
+    const widget = await this.engineRef.addWidget(id, {
+      x: center.x - size.width / 2,
+      y: center.y - size.height / 2,
+    });
+    if (widget) {
+      await this.engineRef.selectObjects([widget]);
+    }
+  }
+
+  /** The widget, if it is all that is selected. */
+  private getOnlyWidget(
+    objects: UpmadeBaseObject[],
+  ): UpmadeWidgetObject | undefined {
+    const [object] = objects;
+    return objects.length === 1 && object.__class__ === "UpmadeWidgetObject"
+      ? (object as UpmadeWidgetObject)
+      : undefined;
+  }
+
+  private getWidgetExportItems(objects: UpmadeBaseObject[]): ContextMenuItem[] {
+    const widget = this.getOnlyWidget(objects);
+    return (widget?.exports ?? []).map(({ id, title }) => ({
+      label: title,
+      isDisabled: widget.isExporting,
+      action: () => void widget.downloadExport(id),
+    }));
   }
 
   /** Shows the agent chip for an agent, unless it shows already. */
@@ -2248,11 +2324,7 @@ export class UpmadeEditor implements UpmadeWidgetMethods {
   }
 
   private isTextToolConfig(
-    config?:
-      | UpmadeTextToolConfig
-      | UpmadeBrushToolConfig
-      | UpmadeLineToolConfig
-      | UpmadeShapeToolConfig,
+    config?: UpmadeToolConfig,
   ): config is UpmadeTextToolConfig {
     return (
       !!config &&
@@ -3531,6 +3603,7 @@ export class UpmadeEditor implements UpmadeWidgetMethods {
                 <upmade-notification-card
                   notification={this.activeNotification}
                   locale={this.locale}
+                  terms={this.resolvedTerms}
                   onDismiss={this.dismissNotification}
                   onHoverChange={(event) =>
                     this.handleNotificationHoverChange(event)
@@ -3729,6 +3802,7 @@ export class UpmadeEditor implements UpmadeWidgetMethods {
             undoState={this.undoState ?? undefined}
             theme={this.theme}
             terms={this.resolvedTerms}
+            widgets={this.registeredWidgets}
             onIsToolbarReady={() => (this.isToolbarReady = true)}
           ></upmade-toolbar>
 

@@ -202,9 +202,21 @@ export const UPMADE_CHAT_BOX_MENU_MENTION_ITEM: Readonly<IUpmadeMenuItem> = Obje
   icon: 'atSign',
 });
 
+/**
+ * Item of the chat box's "+" menu that adds a widget to the middle of the board and selects it. Shown by default after
+ * "Mention": with one widget that can be inserted it is that widget, with several it opens their list, without any it
+ * is hidden.
+ */
+export const UPMADE_CHAT_BOX_MENU_WIDGETS_ITEM: Readonly<IUpmadeMenuItem> = Object.freeze({
+  id: 'widgets',
+  label: 'toolbar.widgets',
+  icon: 'layoutTemplate',
+});
+
 /** The default items of the chat box's "+" menu. Agents are added from the agents row above the chat box and its `@` menu. */
 export const UPMADE_DEFAULT_CHAT_BOX_MENU_ITEMS: readonly Readonly<IUpmadeMenuItem>[] = Object.freeze([
   UPMADE_CHAT_BOX_MENU_SELECTION_ITEM,
   UPMADE_CHAT_BOX_MENU_FILE_ITEM,
   UPMADE_CHAT_BOX_MENU_MENTION_ITEM,
+  UPMADE_CHAT_BOX_MENU_WIDGETS_ITEM,
 ]);

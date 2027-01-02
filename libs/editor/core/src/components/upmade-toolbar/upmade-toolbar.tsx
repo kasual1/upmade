@@ -12,6 +12,7 @@ import { UpmadeToolConfigHelper } from '@upmade/core';
 import { UpmadeColorHelper } from '@upmade/core';
 import { ThemeName } from '@upmade/core';
 import { UpmadeTermKey } from '@upmade/core';
+import { UpmadeWidgetInfo, UpmadeWidgetInfoHelper, UpmadeWidgetTool, UpmadeWidgetToolConfig } from '@upmade/core';
 
 type ToolConfig = Record<string, any>;
 
@@ -32,6 +33,8 @@ export class UpmadeToolbar {
   @Prop() theme: ThemeName = 'light';
   /** Resolved localized strings keyed by term key, supplied by the editor. */
   @Prop() terms: Partial<Record<UpmadeTermKey, string>> = {};
+  /** The registered widgets. Items that place widgets are hidden while theirs is not among them. */
+  @Prop() widgets: UpmadeWidgetInfo[] = [];
 
   @Event() isToolbarReady: EventEmitter<void>;
 
@@ -45,6 +48,8 @@ export class UpmadeToolbar {
 
   @State() internalToolbar: UpmadeToolbarItem[] = [];
   @State() resolvedDisabled: Map<string, boolean> = new Map();
+  /** Name of the toolbar item whose widget menu is open. */
+  @State() openWidgetMenu: string | null = null;
 
   private handleActiveToolChangeBound = this.handleActiveToolChange.bind(this);
   private handleSelectionChangeBound = this.handleSelectionChange.bind(this);
@@ -289,6 +294,48 @@ export class UpmadeToolbar {
     }
   }
 
+  /** The widgets a toolbar item offers, or `null` if it is not for widgets. */
+  private getOfferedWidgets(control: UpmadeToolbarItem): UpmadeWidgetInfo[] | null {
+    const tool = control.tool;
+    if (!tool || typeof tool === 'function' || tool.toolType !== 'widget') {
+      return null;
+    }
+    const id = (control.config as UpmadeWidgetToolConfig | undefined)?.widget;
+    return this.widgets.filter(widget => (id ? widget.id === id : widget.isInsertable));
+  }
+
+  private async selectWidget(control: UpmadeToolbarItem, widget: UpmadeWidgetInfo) {
+    (control.tool as UpmadeWidgetTool).widget = widget.id;
+    this.closeTooltip();
+    await this.handleControlClick(control);
+  }
+
+  /** Gives focus back to the button of the menu, unless it has gone somewhere else. */
+  private handleWidgetMenuClosed = (event: CustomEvent) => {
+    const tooltip = event.currentTarget as HTMLUpmadeTooltipElement;
+    const menu = tooltip.querySelector('upmade-widget-menu');
+    if (this.host.shadowRoot?.activeElement === menu) {
+      tooltip.triggerElement.focus();
+    }
+    void menu?.reset();
+    this.openWidgetMenu = null;
+  };
+
+  /** An item for a single widget shows that widget's icon and title. Only an item made for it can have its own. */
+  private withWidgetLook(control: UpmadeToolbarItem, widget: UpmadeWidgetInfo): UpmadeToolbarItem {
+    const { icon, iconSrc, label }: Partial<UpmadeToolbarItem> = (control.config as UpmadeWidgetToolConfig | undefined)?.widget ? control : {};
+    return {
+      ...control,
+      icon: icon ?? widget.icon,
+      iconSrc: iconSrc ?? (!icon && UpmadeWidgetInfoHelper.isImage(widget.icon) ? widget.icon : undefined),
+      label: label ?? widget.title,
+    };
+  }
+
+  private getControlLabel({ label, name }: UpmadeToolbarItem): string {
+    return label ? this.terms[label as UpmadeTermKey] ?? label : name.charAt(0).toUpperCase() + name.slice(1);
+  }
+
   private async handleToolChange(event: CustomEvent) {
     this.activeControl = { ...this.activeControl, tool: event.detail };
     await this.upmadeEngine.setActiveTool(this.activeControl.name);
@@ -326,6 +373,40 @@ export class UpmadeToolbar {
 
     // Activate this control
     await this.handleControlClick(control);
+  }
+
+  private renderControlIcon({ icon, iconSrc }: UpmadeToolbarItem) {
+    return iconSrc ? <img class="upmade-control-image" src={iconSrc} alt="" draggable={false} /> : <upmade-icon name={icon}></upmade-icon>;
+  }
+
+  private renderWidgetMenu(control: UpmadeToolbarItem, widgets: UpmadeWidgetInfo[]) {
+    const label = this.getControlLabel(control);
+    const isDisabled = this.isControlDisabled(control);
+
+    return (
+      <div key={control.name}>
+        <button
+          class={{ 'upmade-control': true, 'selected': this.activeControl?.name === control.name, 'disabled': isDisabled }}
+          disabled={isDisabled}
+          data-testid={`tool-${control.name}`}
+          title={label}
+          aria-label={label}
+          aria-haspopup="menu"
+          aria-expanded={this.openWidgetMenu === control.name ? 'true' : 'false'}
+          ref={el => el && ((control as any)._triggerRef = el)}
+        >
+          {this.renderControlIcon(control)}
+        </button>
+        <upmade-tooltip
+          // The button exists by now, also when the item has just appeared.
+          ref={el => el && (el.anchorElement = el.triggerElement = (control as any)._triggerRef)}
+          onTooltipOpened={() => (this.openWidgetMenu = control.name)}
+          onTooltipClosed={this.handleWidgetMenuClosed}
+        >
+          <upmade-widget-menu widgets={widgets} terms={this.terms} onWidgetSelect={event => this.selectWidget(control, event.detail)}></upmade-widget-menu>
+        </upmade-tooltip>
+      </div>
+    );
   }
 
   render() {
@@ -442,6 +523,13 @@ export class UpmadeToolbar {
                 return <div class="upmade-control-separator" key={control.name}></div>;
               }
 
+              const offeredWidgets = this.getOfferedWidgets(control);
+              if (offeredWidgets && offeredWidgets.length !== 1) {
+                return offeredWidgets.length > 0 && this.renderWidgetMenu(control, offeredWidgets);
+              }
+              const widget = offeredWidgets?.[0];
+              const shownControl = widget ? this.withWidgetLook(control, widget) : control;
+
               // Regular tool control (no sub-options)
               return (
                 <button
@@ -453,11 +541,12 @@ export class UpmadeToolbar {
                   disabled={this.isControlDisabled(control)}
                   key={control.name}
                   data-testid={`tool-${control.name}`}
-                  onClick={_event => this.handleControlClick?.(control)}
-                  aria-label={control.name.charAt(0).toUpperCase() + control.name.slice(1)}
+                  onClick={() => (widget ? this.selectWidget(control, widget) : this.handleControlClick(control))}
+                  title={shownControl.label && this.getControlLabel(shownControl)}
+                  aria-label={this.getControlLabel(shownControl)}
                   aria-disabled={this.isControlDisabled(control)}
                 >
-                  <upmade-icon name={control.icon}></upmade-icon>
+                  {this.renderControlIcon(shownControl)}
                 </button>
               );
             })}

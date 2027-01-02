@@ -13,6 +13,7 @@ import { defineCustomElement as defineUpmadeShapeFill } from '@upmade/editor/dis
 import { defineCustomElement as defineUpmadeShareDialog } from '@upmade/editor/dist/components/upmade-share-dialog.js';
 import { defineCustomElement as defineUpmadeSplitButton } from '@upmade/editor/dist/components/upmade-split-button.js';
 import { defineCustomElement as defineUpmadeStrokeSize } from '@upmade/editor/dist/components/upmade-stroke-size.js';
+import { defineCustomElement as defineUpmadeWidgetMenu } from '@upmade/editor/dist/components/upmade-widget-menu.js';
 @ProxyCmp({
   defineCustomElementFn: defineUpmadeChatBox,
   inputs: ['agent', 'agentMentionItems', 'agentMentionsEnabled', 'agents', 'busyAgentIds', 'chips', 'disabled', 'isAddAgentVisible', 'loading', 'mentionItems', 'menuItems', 'mode', 'placeholder', 'terms', 'value'],
@@ -480,6 +481,40 @@ import type { UpmadeStrokeSizeCustomEvent } from '@upmade/editor/dist/components
 export declare interface UpmadeStrokeSize extends Components.UpmadeStrokeSize {
 
   sizeChange: EventEmitter<UpmadeStrokeSizeCustomEvent<number>>;
+}
+
+
+@ProxyCmp({
+  defineCustomElementFn: defineUpmadeWidgetMenu,
+  inputs: ['terms', 'widgets'],
+  methods: ['reset']
+})
+@Component({
+  selector: 'upmade-widget-menu',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  template: '<ng-content></ng-content>',
+  // eslint-disable-next-line @angular-eslint/no-inputs-metadata-property
+  inputs: ['terms', 'widgets'],
+  outputs: ['widgetSelect'],
+})
+export class UpmadeWidgetMenu {
+  protected el: HTMLUpmadeWidgetMenuElement;
+  @Output() widgetSelect = new EventEmitter<UpmadeWidgetMenuCustomEvent<IUpmadeWidgetMenuUpmadeWidgetInfo>>();
+  constructor(c: ChangeDetectorRef, r: ElementRef, protected z: NgZone) {
+    c.detach();
+    this.el = r.nativeElement;
+  }
+}
+
+
+import type { UpmadeWidgetMenuCustomEvent } from '@upmade/editor/dist/components';
+import type { UpmadeWidgetInfo as IUpmadeWidgetMenuUpmadeWidgetInfo } from '@upmade/editor/dist/components';
+
+export declare interface UpmadeWidgetMenu extends Components.UpmadeWidgetMenu {
+  /**
+   * Emitted with the widget that was picked.
+   */
+  widgetSelect: EventEmitter<UpmadeWidgetMenuCustomEvent<IUpmadeWidgetMenuUpmadeWidgetInfo>>;
 }
 
 

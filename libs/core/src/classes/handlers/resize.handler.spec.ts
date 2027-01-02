@@ -15,6 +15,7 @@ describe('UpmadeResizeHandler', () => {
     translateY: number;
     rotation: number;
     scale: number;
+    minimumSize?: { width: number; height: number } | null;
     hasExternalAnchoredLineConnections?: jest.Mock;
     resize: jest.Mock;
     update: jest.Mock;
@@ -596,6 +597,62 @@ describe('UpmadeResizeHandler', () => {
         resizeHandler.handlePointerMove(moveEvent2);
 
         expect(mockSelectionGroup!.resize).toHaveBeenNthCalledWith(2, expect.any(Number), expect.any(Number), 110, 110);
+      });
+    });
+
+    describe('minimum size', () => {
+      const resizeTo = (pointerType: 'mouse' | 'touch', handle: UpmadeHandleType, from: [number, number], to: [number, number]): number[] => {
+        const resize = jest.fn();
+        mockSelectionGroup = { ...createSelectionGroup(), rotation: mockSelectionGroup?.rotation ?? 0, minimumSize: { width: 80, height: 60 }, resize };
+        mockState.isResizeHandleSelected = true;
+        mockState.resizeHandleType = handle;
+        mockState.pointers.set(1, { clientX: from[0], clientY: from[1] });
+        resizeHandler.handlePointerDown(createPointerEvent('pointerdown', { pointerType, clientX: from[0], clientY: from[1] }));
+        mockState.pointers.set(1, { clientX: to[0], clientY: to[1] });
+        resizeHandler.handlePointerMove(createPointerEvent('pointermove', { pointerType, clientX: to[0], clientY: to[1] }));
+        resizeHandler.handlePointerUp(createPointerEvent('pointerup', { pointerType }));
+        return resize.mock.calls[0];
+      };
+      const createSelectionGroup = () => ({
+        width: 100,
+        height: 100,
+        translateX: 0,
+        translateY: 0,
+        rotation: 0,
+        scale: 1,
+        hasExternalAnchoredLineConnections: jest.fn().mockReturnValue(false),
+        resize: jest.fn(),
+        update: jest.fn(),
+        beginTransform: jest.fn(),
+      });
+
+      it.each(['mouse', 'touch'] as const)('stops there and keeps the opposite corner in place (%s)', pointerType => {
+        expect(resizeTo(pointerType, UpmadeHandleType.BottomRight, [100, 100], [10, 10])).toEqual([0, 0, 80, 60]);
+        expect(resizeTo(pointerType, UpmadeHandleType.TopLeft, [0, 0], [90, 90])).toEqual([20, 40, 80, 60]);
+        expect(resizeTo(pointerType, UpmadeHandleType.TopRight, [100, 0], [10, 90])).toEqual([0, 40, 80, 60]);
+      });
+
+      it('keeps the corner of a rotated object', () => {
+        mockSelectionGroup = { ...createSelectionGroup(), rotation: Math.PI / 2 };
+
+        // A quarter turn to the right puts the top left corner at the top right.
+        const [x, y, width, height] = resizeTo('mouse', UpmadeHandleType.BottomRight, [0, 100], [90, 10]);
+
+        expect([width, height]).toEqual([80, 60]);
+        const center = [x + width / 2, y + height / 2];
+        expect(center[0] + height / 2).toBeCloseTo(100);
+        expect(center[1] - width / 2).toBeCloseTo(0);
+      });
+
+      it('leaves an object that is already smaller at its size', () => {
+        const resize = jest.fn();
+        mockSelectionGroup = { ...createSelectionGroup(), minimumSize: { width: 200, height: 60 }, resize };
+        mockState.isResizeHandleSelected = true;
+        mockState.resizeHandleType = UpmadeHandleType.BottomRight;
+        resizeHandler.handlePointerDown(createPointerEvent('pointerdown', { clientX: 100, clientY: 100 }));
+        resizeHandler.handlePointerMove(createPointerEvent('pointermove', { clientX: 50, clientY: 120 }));
+
+        expect(resize).toHaveBeenCalledWith(0, 0, 100, 120);
       });
     });
 

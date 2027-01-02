@@ -109,8 +109,9 @@ export function createWidgetBootstrapScript(token: string): string {
     }
   });
 
+  // A text field keeps the menu of the browser, which can paste and check the spelling.
   listenLast('contextmenu', event => {
-    if (!event.defaultPrevented) {
+    if (!event.defaultPrevented && !isTextField(elementsOf(event)[0])) {
       event.preventDefault();
       sendInput({ type: 'menu', x: event.clientX, y: event.clientY });
     }

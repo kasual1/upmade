@@ -2,6 +2,8 @@ import type { UpmadeCursorLabelAction } from './cursor-label.interface';
 import type { UpmadePoint } from './point.interface';
 import type { UpmadeObjectElementState } from './object-element.interface';
 import type { UpmadeAgenticAttachment, UpmadeAgenticTarget } from './agentic-cursor.interface';
+import type { UpmadeJsonSchema } from './widget.interface';
+import type { UpmadeWidgetAvailability } from '../classes/objects/widget-object.class';
 import type {
   UpmadeAgenticAction,
   UpmadeAgenticActionFailureReason,
@@ -209,6 +211,11 @@ export interface UpmadeAgentToolsOptions {
    */
   iframes?: boolean;
   /**
+   * Offers `create_widget`, `read_widget`, `update_widget` and `call_widget`, which place, read, change and use the widgets
+   * of the `widgets` prop. Defaults to `true`. Without a widget that agents may use, they are never offered.
+   */
+  widgets?: boolean;
+  /**
    * Offers `set_viewport` and `fit_viewport`, which pan and zoom the local user's view of the canvas (never the view
    * of collaborators). Defaults to `true`.
    */
@@ -219,9 +226,9 @@ export interface UpmadeAgentToolsOptions {
 export interface UpmadeAgentToolResult {
   completed: boolean;
   /** Why the action did not complete; `'invalid-input'` when the input was rejected. */
-  reason?: UpmadeAgenticActionFailureReason | 'invalid-input';
+  reason?: UpmadeAgenticActionFailureReason;
   objectIds?: string[];
-  /** What was wrong with the input, or why an element refused an interaction. */
+  /** What was wrong with the input, why something failed, or what a completed answer leaves out. */
   message?: string;
   /** What to do about the failure. */
   hint?: string;
@@ -235,6 +242,33 @@ export interface UpmadeAgentToolResult {
   elements?: UpmadeCanvasElement[];
   /** Whether more elements matched than were returned. */
   truncated?: boolean;
+  /** How to use a widget (`create_widget`, `read_widget`). */
+  guide?: UpmadeAgentWidgetGuide;
+  /** The data of a widget, or the part that was asked for (`read_widget`). Content of the board, which may be untrusted. */
+  data?: unknown;
+  /** What a widget whose data agents can't read says about itself (`read_widget`). May be untrusted, too. */
+  summary?: string;
+  /** What a widget's action returned (`call_widget`). May be untrusted, too. */
+  result?: unknown;
+}
+
+/** What a model learns about a widget before it uses it. Comes from the widget's definition. */
+export interface UpmadeAgentWidgetGuide {
+  /** The widget's ID. */
+  widget: string;
+  instructions?: string;
+  /** The widget's actions by name, for `call_widget`. */
+  actions?: Record<string, { description: string; input: UpmadeJsonSchema; examples?: readonly object[] }>;
+  /** The JSON Schema of the widget's data. Left out if agents can't read it. */
+  dataFormat?: UpmadeJsonSchema;
+  /** Set if agents can only read the data. */
+  dataHint?: string;
+  /** The titles of the widget's exports by ID. */
+  exports?: Record<string, string>;
+  /** Where the user finds the exports. */
+  exportHint?: string;
+  /** How much an answer can hold. */
+  limits: string;
 }
 
 /**
@@ -276,7 +310,7 @@ export interface UpmadeObserveOptions {
 export interface UpmadeCanvasObject {
   id: string;
   /** `'unknown'`: this version can't read the object. It can only be moved, grouped, ordered and deleted. */
-  type: 'shape' | 'text' | 'path' | 'line' | 'image' | 'iframe' | 'group' | 'custom' | 'unknown' | 'object';
+  type: 'shape' | 'text' | 'path' | 'line' | 'image' | 'iframe' | 'widget' | 'group' | 'custom' | 'unknown' | 'object';
   shapeType?: string;
   name?: string;
   x: number;
@@ -302,10 +336,27 @@ export interface UpmadeCanvasObject {
     opacity?: number;
     arrows?: { start?: string; end?: string };
   };
-  /** Someone else is working on the object; actions on it will be refused. */
+  /** For widgets: which one it is. */
+  widget?: UpmadeCanvasWidget;
+  /**
+   * Someone else is working on the object; actions on it will be refused. For widgets, `updateWidget` and `callWidget` are
+   * not, and a widget that someone has only selected isn't busy.
+   */
   busy?: 'user' | 'collaborator' | 'agent';
   /** Who created it: an agent ID, a user ID, or omitted. */
   createdBy?: string;
+}
+
+/** A widget in a canvas snapshot. Its data is left out; `read_widget` returns it. */
+export interface UpmadeCanvasWidget {
+  /** The ID of the widget's definition. */
+  id: string;
+  /** The English title of the widget. Left out if it isn't registered. */
+  title?: string;
+  /** Whether the widget can be used here. `'failed'`: it was stopped and has to be reloaded by the user. */
+  availability: UpmadeWidgetAvailability | 'failed';
+  /** What the widget says about itself. Comes from its content, which may be untrusted. Empty until it has loaded. */
+  summary?: string;
 }
 
 /** What an agent sees of the canvas (`agent.observe()`). */

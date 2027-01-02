@@ -5,6 +5,7 @@ import { UpmadeWidgetRegistry } from './widget.registry';
 describe('UpmadeWidgetRegistry', () => {
   let engine: { widgets?: unknown };
   let registry: UpmadeWidgetRegistry;
+  let locale: string;
   let warn: jest.SpyInstance;
   let error: jest.SpyInstance;
 
@@ -15,7 +16,9 @@ describe('UpmadeWidgetRegistry', () => {
 
   beforeEach(() => {
     engine = {};
-    registry = new UpmadeWidgetRegistry({ engine } as any);
+    locale = 'en';
+    const localizationManager = { get currentLocale() { return locale; } };
+    registry = new UpmadeWidgetRegistry({ engine, localizationManager } as any);
     warn = jest.spyOn(console, 'warn').mockImplementation(() => undefined);
     error = jest.spyOn(console, 'error').mockImplementation(() => undefined);
   });
@@ -39,6 +42,16 @@ describe('UpmadeWidgetRegistry', () => {
     expect(registry.get('acme.chart')!.definition).toBe(chart);
     expect(error).not.toHaveBeenCalled();
     expect(warn).not.toHaveBeenCalled();
+  });
+
+  it('describes the widgets for menus in the language of the editor', () => {
+    const icon = 'data:image/png;base64,AA==';
+    register(createDefinition({ icon, title: { en: 'Checklist', de: 'Liste' } }), { widget: createDefinition({ id: 'acme.note', title: 'Note', icon: 'https://example.com/icon.png' }), insertable: false });
+    locale = 'de';
+    expect(registry.getInfos()).toEqual([
+      { id: 'acme.checklist', title: 'Liste', description: 'A list of tasks.', icon, size: { width: 320, height: 400 }, isInsertable: true },
+      { id: 'acme.note', title: 'Note', description: 'A list of tasks.', icon: 'layoutTemplate', size: { width: 320, height: 400 }, isInsertable: false },
+    ]);
   });
 
   it('accepts only what defineWidget() returned', () => {

@@ -43,6 +43,7 @@ export class UpmadeKeyHandler extends UpmadeBaseHandler {
     // Undo/Redo
     { key: 'z', ctrl: true, label: 'Undo', category: 'Undo/Redo', action: c => c.undo() },
     { key: 'y', ctrl: true, label: 'Redo', category: 'Undo/Redo', action: c => c.redo() },
+    { key: 'Z', ctrl: true, shift: true, label: 'Redo', category: 'Undo/Redo', action: c => c.redo() },
 
     // Tool selection (Ctrl+1-9)
     { key: '1', ctrl: true, label: 'Tool 1', category: 'Tool Selection', action: () => this.switchToolByIndex(0) },

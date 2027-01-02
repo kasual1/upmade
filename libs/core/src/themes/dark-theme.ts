@@ -524,4 +524,15 @@ export const darkTheme: UpmadeTheme = {
     itemColor: '#e4e4e7',
     itemHoverBackgroundColor: 'hsl(0, 0%, 100%, 6%)',
   },
+
+  widgetMenu: {
+    gap: '4px',
+    itemBorderRadius: '12px',
+    itemColor: '#e4e4e7',
+    itemDescriptionColor: '#a1a1aa',
+    itemHoverBackgroundColor: 'hsl(0, 0%, 100%, 6%)',
+    itemPadding: '8px',
+    maxHeight: '360px',
+    width: '320px',
+  },
 };

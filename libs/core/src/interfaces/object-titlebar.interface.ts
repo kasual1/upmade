@@ -84,6 +84,8 @@ export interface UpmadeTitlebarButton extends UpmadeTitlebarElementBase {
   tooltip?: UpmadeTermKey | (string & NonNullable<unknown>);
   variant?: 'ghost' | 'filled' | 'outlined';
   isDisabled?: UpmadeTitlebarValue<boolean>;
+  /** Shows that something runs in place of the icon. The button can't be used meanwhile. */
+  isBusy?: UpmadeTitlebarValue<boolean>;
   isPressed?: UpmadeTitlebarValue<boolean>;
   /** Called on click. The `objectTitlebarAction` event is emitted either way. */
   action?: (context: UpmadeObjectTitlebarContext, event: MouseEvent) => void;
@@ -116,6 +118,8 @@ export interface UpmadeTitlebarMenu extends UpmadeTitlebarElementBase {
   tooltip?: UpmadeTermKey | (string & NonNullable<unknown>);
   variant?: 'ghost' | 'filled' | 'outlined';
   isDisabled?: UpmadeTitlebarValue<boolean>;
+  /** Shows that something runs in place of the icon. The menu can't be opened meanwhile. */
+  isBusy?: UpmadeTitlebarValue<boolean>;
   /** Menu items, resolved when the menu opens. */
   items: UpmadeTitlebarValue<UpmadeTitlebarMenuItem[]>;
 }

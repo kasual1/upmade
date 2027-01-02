@@ -6,6 +6,7 @@ import {
   UpmadeAssetPutMetadata,
 } from '../../../interfaces/asset-provider.interface';
 import { UpmadeAssetStorageConfig } from '../../../interfaces/asset-storage-config.interface';
+import { UpmadeAssetHelper } from '../../../helpers/asset.helper';
 import { IndexedDBAssetProvider } from './indexeddb-asset-provider.class';
 import { getAssetRequestRetryPolicy } from './asset-request-error.class';
 
@@ -21,6 +22,9 @@ interface PendingUpload {
 
 const BASE_RETRY_DELAY_MS = 2_000;
 const MAX_RETRY_DELAY_MS = 5 * 60_000; // 5 minutes
+
+/** HTTP status codes of a remote that doesn't have the asset. */
+const MISSING_STATUSES = new Set<unknown>([404, 410]);
 
 /**
  * Thrown when an asset id cannot be located in any configured provider.
@@ -69,6 +73,8 @@ export class UpmadeAssetResolver {
   /** Remote providers that receive uploads (`canUpload !== false`). */
   private _uploadProviders: IAssetStorageProvider[] = [];
   private _initialized = false;
+  /** The {@link init} that is running, so that concurrent calls share it. */
+  private _initPromise: Promise<void> | null = null;
   /**
    * Promise that resolves when the resolver is ready to serve requests.
    *
@@ -125,6 +131,11 @@ export class UpmadeAssetResolver {
     return this._uploadProviders.length > 0;
   }
 
+  /** Whether {@link init} has completed. */
+  get isInitialized(): boolean {
+    return this._initialized;
+  }
+
   /** Returns the local (IndexedDB) provider instance, if available. */
   get localProvider(): IndexedDBAssetProvider | null {
     return this._local;
@@ -139,6 +150,18 @@ export class UpmadeAssetResolver {
    */
   async init(config?: UpmadeAssetStorageConfig): Promise<void> {
     if (this._initialized) return;
+    this._initPromise ??= this.initialize(config);
+    const promise = this._initPromise;
+    try {
+      await promise;
+    } finally {
+      if (this._initPromise === promise) {
+        this._initPromise = null;
+      }
+    }
+  }
+
+  private async initialize(config?: UpmadeAssetStorageConfig): Promise<void> {
     // A resolver can be initialized again after destroy() (see the
     // engine's reinitSync); without this, uploads would never flush.
     this._destroyed = false;
@@ -238,6 +261,7 @@ export class UpmadeAssetResolver {
     this._pending.clear();
     this._resolvePromises.clear();
     this._initialized = false;
+    this._initPromise = null;
     // Reject any callers still waiting on init so they don't hang forever.
     if (this._rejectReady) {
       this._rejectReady(new Error('[UpmadeAssetResolver] Destroyed before initialization completed.'));
@@ -328,15 +352,7 @@ export class UpmadeAssetResolver {
           // to `resolve` if fetch is unavailable or rejects.
           const blob = await provider.fetch(id);
           if (this._local) {
-            try {
-              await this._local.put(blob, {
-                id,
-                mimeType: blob.type || 'application/octet-stream',
-                kind: 'file',
-              });
-            } catch {
-              /* caching failure is non-fatal */
-            }
+            await this.cacheLocally(id, blob);
             return this._local.resolve(id);
           }
           return URL.createObjectURL(blob);
@@ -370,36 +386,36 @@ export class UpmadeAssetResolver {
 
   /**
    * Returns the raw bytes for an asset. Used for export flows that embed
-   * the bytes inline (e.g. SVG export).
+   * the bytes inline (e.g. SVG export) and for widgets, which can't load
+   * URLs of the page.
+   *
+   * Remote hits are cached into the local provider. Throws an
+   * {@link AssetNotFoundError} only if no provider has the asset. A remote
+   * that lacks it may still receive it from another device.
    */
   async fetchBlob(id: string): Promise<Blob> {
     await this.ensureReady();
     let lastError: unknown;
-    let localTried = false;
-    let localMissed = false;
-    let remoteAttempts = 0;
+    let isMissing = true;
     // Prefer local to avoid network round-trips.
-    const ordered = this._local
-      ? [this._local, ...this._providers.filter(p => p !== this._local)]
-      : this._providers;
-    for (const provider of ordered) {
-      if (provider === this._local) {
-        localTried = true;
-      } else {
-        remoteAttempts++;
-      }
+    if (this._local) {
       try {
-        return await provider.fetch(id);
+        return await this._local.fetch(id);
       } catch (err) {
-        if (provider === this._local) {
-          localMissed = true;
-        }
         lastError = err;
       }
     }
-    // Same logic as resolve(): only flag as definitively missing when no
-    // remote providers were available to mask a transient failure.
-    if (remoteAttempts === 0 && (localTried ? localMissed : true)) {
+    for (const provider of this._providers.filter(p => p !== this._local)) {
+      try {
+        const blob = await provider.fetch(id);
+        await this.cacheLocally(id, blob);
+        return blob;
+      } catch (err) {
+        lastError = err;
+        isMissing &&= MISSING_STATUSES.has((err as { status?: unknown } | null)?.status);
+      }
+    }
+    if (isMissing) {
       throw new AssetNotFoundError(id);
     }
     throw new Error(`[UpmadeAssetResolver] Failed to fetch blob for ${id}: ${String(lastError)}`);
@@ -420,6 +436,19 @@ export class UpmadeAssetResolver {
   // ------------------------------------------------------------------
   // Internals
   // ------------------------------------------------------------------
+
+  /** Keeps a copy of a remote asset for offline use. Failing to do so is not fatal. */
+  private async cacheLocally(id: string, blob: Blob): Promise<void> {
+    try {
+      await this._local?.put(blob, {
+        id,
+        mimeType: blob.type || 'application/octet-stream',
+        kind: UpmadeAssetHelper.getKind(blob.type),
+      });
+    } catch {
+      /* the asset is loaded from the remote again next time */
+    }
+  }
 
   private logProviderConfiguration(): void {
     const lines: string[] = [

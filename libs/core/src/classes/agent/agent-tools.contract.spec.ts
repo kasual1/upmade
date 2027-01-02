@@ -1,6 +1,7 @@
 import { AGENT_TOOL_REASON_HINTS, createActorTools } from './agent-tools';
 import { UpmadeAgentActionError } from './agent-action-error.class';
 import type { UpmadeAgentToolsOptions } from '../../interfaces/agent.interface';
+import { createDefinition } from '../../__fixtures__/widget-board';
 
 /**
  * Pins what models see of the canvas tools and how the tools answer, so refactors of the tool definitions keep
@@ -44,6 +45,16 @@ describe('agent tools contract', () => {
     it.each(OPTION_SETS)('offers the same tools with %s', (_name, options) => {
       const tools = createActorTools(createFakeActor(kind) as any, options).map(({ name, description, inputSchema }) => ({ name, description, inputSchema }));
       expect(tools).toMatchSnapshot();
+    });
+  });
+
+  describe.each(['agent', 'user'] as const)('with a widget, as %s', kind => {
+    it('offers the widget tools too', () => {
+      const actor = { ...createFakeActor(kind), _owner: { widgetRegistry: { getAll: () => [{ definition: createDefinition(), options: {} }] } } };
+      const tools = createActorTools(actor as any).map(({ name, description, inputSchema }) => ({ name, description, inputSchema }));
+      const others = createActorTools(createFakeActor(kind) as any).map(({ name }) => name);
+      expect(tools.map(({ name }) => name).filter(name => !name.endsWith('_widget'))).toEqual(others);
+      expect(tools.filter(({ name }) => name === 'observe_canvas' || name.endsWith('_widget'))).toMatchSnapshot();
     });
   });
 

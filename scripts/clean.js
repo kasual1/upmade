@@ -7,6 +7,7 @@ const cleanTargets = [
   { path: '../apps/demos/react', folders: ['node_modules', 'dist'] },
   { path: '../apps/demos/vue', folders: ['node_modules', 'dist'] },
   { path: '../apps/widgets/checklist', folders: ['node_modules', 'dist'] },
+  { path: '../apps/widgets/photo', folders: ['node_modules', 'dist'] },
   { path: '../apps/core/angular', folders: ['node_modules', 'dist', '.angular'] },
   { path: '../apps/core/react', folders: ['node_modules', 'dist'] },
   { path: '../apps/core/vue', folders: ['node_modules', 'dist'] },

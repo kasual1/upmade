@@ -5,6 +5,7 @@ import {
   UPMADE_TITLEBAR_EDITABLE_TITLE_ATTRIBUTE,
   UPMADE_TITLEBAR_OWNER_ATTRIBUTE,
   UPMADE_TITLEBAR_TITLE_INPUT_ATTRIBUTE,
+  UPMADE_WIDGET_EXPORT_TITLEBAR_ELEMENTS,
   UpmadeObjectTitlebarManager,
 } from './object-titlebar.manager';
 import { UpmadeBaseObject } from '../objects/base-object.class';
@@ -161,6 +162,64 @@ describe('UpmadeObjectTitlebarManager', () => {
 
       peer.engine.objectConfig = { hasTitlebar: false };
       expect(resolve()).toEqual([]);
+    });
+
+    describe('exports', () => {
+      const format = (title: string) => ({ title, extension: 'txt', mimeType: 'text/plain' });
+      const register = (...titles: string[]) => {
+        peer.engine.widgets = [createDefinition({ exports: Object.fromEntries(titles.map(title => [title.toLowerCase(), format(title)])) } as any)];
+      };
+      const resolveExports = () => resolve()[0].sections.right;
+      const click = (id: string, elementId: string) =>
+        peer.core.objectTitlebarManager.invokeElement(id, 'right', elementId, new MouseEvent('click'), document.createElement('button'));
+
+      beforeEach(() => {
+        register('Text');
+        Object.assign(peer.core.store.state, { isEnabled: true, isReady: true });
+        peer.engine.host = { closest: (selector: string) => (selector === 'upmade-editor' ? {} : null) };
+      });
+
+      it('has a button for the only export, which shows that it runs and ignores clicks meanwhile', () => {
+        const widget = peer.add();
+        const downloadExport = jest.spyOn(widget, 'downloadExport').mockResolvedValue();
+        expect(resolveExports()).toMatchObject([{ element: { id: 'widget-export' }, tooltip: 'Export', isBusy: false }]);
+
+        const isExporting = jest.spyOn(widget, 'isExporting', 'get').mockReturnValue(true);
+        expect(resolveExports()).toMatchObject([{ isBusy: true }]);
+        click(widget.id, 'widget-export');
+        expect(downloadExport).not.toHaveBeenCalled();
+
+        isExporting.mockReturnValue(false);
+        click(widget.id, 'widget-export');
+        expect(downloadExport.mock.calls).toEqual([['text']]);
+      });
+
+      it('has a menu for several exports, if something shows menus', () => {
+        register('Text', 'Table');
+        const widget = peer.add();
+        const downloadExport = jest.spyOn(widget, 'downloadExport').mockResolvedValue();
+        expect(resolveExports()).toMatchObject([{ element: { id: 'widget-exports' }, tooltip: 'Export' }]);
+
+        click(widget.id, 'widget-exports');
+        expect(peer.core.objectTitlebarManager.menuState!.items).toMatchObject([{ label: 'Text' }, { label: 'Table' }]);
+        peer.core.objectTitlebarManager.selectMenuItem('table');
+        expect(downloadExport.mock.calls).toEqual([['table']]);
+
+        peer.engine.host = { closest: () => null };
+        expect(resolveExports()).toEqual([]);
+        peer.engine.objectTitlebar = { right: UPMADE_WIDGET_EXPORT_TITLEBAR_ELEMENTS };
+        expect(resolveExports()).toHaveLength(1);
+      });
+
+      it('has nothing for widgets without exports, unusable widgets and other objects', () => {
+        peer.engine.objectConfig = { hasTitlebar: true };
+        peer.engine.objectTitlebar = UPMADE_DEFAULT_OBJECT_TITLEBAR;
+        peer.add();
+        register();
+        expect(resolve().map(({ sections }) => sections.right)).toEqual([[], []]);
+        peer.engine.widgets = [];
+        expect(resolve().map(({ sections }) => sections.right)).toEqual([[], []]);
+      });
     });
   });
 

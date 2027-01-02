@@ -2634,6 +2634,13 @@ export class UpmadeObjectMap<T extends UpmadeBaseObject<any>> {
     return ids ? [...ids] : [];
   }
 
+  /** Whether the newest step of an agent's undo or redo stack changed nothing but the data of widgets. */
+  changesOnlyWidgetData(cursorId: string, stack: 'undo' | 'redo'): boolean {
+    const undoManager = this._agents.get(cursorId)?.undoManager;
+    const step = (stack === 'undo' ? undoManager?.undoStack : undoManager?.redoStack)?.at(-1);
+    return !!step && this._widgetHistory!.changesOnlyData(step);
+  }
+
   /** Undoes the newest step of an agent's history. Older steps are never touched. */
   undoAgent(cursorId: string): UpmadeAgentHistoryResult {
     return this.applyAgentHistory(cursorId, 'undo');

@@ -10,13 +10,15 @@ jest.mock('@stencil/core', () => ({
   Event: () => () => {},
   Element: () => () => {},
 }));
+jest.mock('html-to-image', () => ({ toPng: jest.fn(), toSvg: jest.fn() }));
 jest.mock('@upmade/core/src/configs/default-sync.config', () => ({ DEFAULT_SYNC_CONFIG: { providers: [] } }));
 
-import { UpmadeWidgetObject, UpmadeWorkspace } from '@upmade/core';
+import { UpmadeWidgetObject, UpmadeWidgetTool, UpmadeWorkspace, createWidgetToolbarItem } from '@upmade/core';
 import { UpmadeEngine } from './upmade-engine';
 
 // Not exported by the package, so only the test alias finds them.
 const { createDefinition, useSameRealmClone } = jest.requireActual('@upmade/core/src/__fixtures__/widget-board');
+const { FakeLocalProvider, FakeRemoteProvider } = jest.requireActual('@upmade/core/src/__fixtures__/asset-providers');
 const { WidgetPage, settle } = jest.requireActual('@upmade/core/src/__fixtures__/widget-page');
 const { UpmadeObjectMap } = jest.requireActual('@upmade/core/src/classes/structures/object-map.structure');
 
@@ -88,6 +90,69 @@ describe('UpmadeEngine: widgets', () => {
     await expect(engine.loadObjectsFromJson(json)).resolves.toBe(1);
     expect(map.allObjects().map(({ id }: any) => id)).toEqual(['c']);
     expect(warn).toHaveBeenCalledWith(expect.stringContaining('Skipped 2 object(s)'), ['a', 'b']);
+  });
+
+  describe('files', () => {
+    const photo = { photo: { $asset: 'mug' }, pages: [{ $asset: 'manual' }] };
+    const definition = () => createDefinition({ data: { version: 1, schema: { type: 'object' }, initial: {} } });
+
+    const useStorage = async (...providers: unknown[]): Promise<void> => {
+      engine.core.assetResolver.destroy();
+      engine.core.setAssetStorageConfig({ providers: providers.map(provider => ({ create: () => provider })) });
+      await engine.core.initializeAssetStorage();
+    };
+
+    beforeEach(() => {
+      (engine.core.initializeAssetStorage as jest.Mock).mockRestore();
+      engine.widgets = [definition()];
+      // The mock document has no FileReader, and its fetch knows no data URLs.
+      jest.spyOn(engine, 'blobToDataUrl').mockImplementation(async (blob: any) => `data:${blob.type};base64,${Buffer.from(await blob.arrayBuffer()).toString('base64')}`);
+      jest.spyOn(engine, 'dataUrlToBlob').mockImplementation(async (url: any) => {
+        const [, type, base64] = /^data:(.*);base64,(.*)$/.exec(url)!;
+        return new Blob([Buffer.from(base64, 'base64')], { type });
+      });
+    });
+
+    afterEach(() => engine.core.assetResolver.destroy());
+
+    it('exports the files that the data of widgets refers to, and stores them on import', async () => {
+      const local = new FakeLocalProvider();
+      await useStorage(local);
+      await local.put(new Blob(['photo'], { type: 'image/png' }), { id: 'mug', mimeType: 'image/png' });
+      await local.put(new Blob(['pages'], { type: 'application/pdf' }), { id: 'manual', mimeType: 'application/pdf' });
+      await local.put(new Blob(['other'], { type: 'image/png' }), { id: 'unused', mimeType: 'image/png' });
+      engine.core.addObject(UpmadeWidgetObject.create(engine.core, 'acme.checklist', { data: photo }));
+      // Widgets that this app doesn't have keep their files too.
+      engine.widgets = [];
+      const json = await engine.exportAsJson();
+      expect(Object.keys(JSON.parse(json).assets).sort()).toEqual(['manual', 'mug']);
+
+      const elsewhere = new FakeLocalProvider();
+      await useStorage(elsewhere);
+      await openEmptyBoard();
+      await engine.loadObjectsFromJson(json);
+      expect(elsewhere.meta.get('mug')).toMatchObject({ kind: 'image', size: 5 });
+      expect(elsewhere.meta.get('manual')).toMatchObject({ kind: 'file', mimeType: 'application/pdf', size: 5 });
+    });
+
+    it('exports only references if everybody gets the files from a server', async () => {
+      await useStorage(new FakeLocalProvider(), new FakeRemoteProvider());
+      engine.core.addObject(UpmadeWidgetObject.create(engine.core, 'acme.checklist', { data: photo }));
+
+      const exported = JSON.parse(await engine.exportAsJson());
+      expect(exported.assets).toBeUndefined();
+      expect(exported.objects[0].data).toEqual(photo);
+    });
+
+    it('uses the storage of the app even if something has needed storage before', async () => {
+      const local = new FakeLocalProvider();
+      await useStorage(new FakeLocalProvider());
+      engine.assetStorageConfig = { providers: [{ create: () => local }] };
+      await engine.initializeAssetStorage();
+
+      await engine.core.assetResolver.put(new Blob(['x']), { id: 'x', mimeType: 'text/plain' });
+      expect(local.meta.has('x')).toBe(true);
+    });
   });
 
   it('reports "data" once when updateObject changes it, apart from other properties', async () => {
@@ -209,6 +274,27 @@ describe('UpmadeEngine: widgets', () => {
       expect(framed(render())).toEqual(['Checklist']);
     });
 
+    it('captures a card with the icon and title in place of a widget', async () => {
+      const { toPng } = jest.requireMock('html-to-image');
+      add('w');
+      render();
+      const { iframe } = iframes.get('w');
+      Object.assign(iframe, { clientWidth: 320, clientHeight: 400 });
+      const cloneNode = jest.fn();
+      Object.setPrototypeOf(iframe, Object.create(Object.getPrototypeOf(iframe), { cloneNode: { value: cloneNode, writable: true, configurable: true } }));
+      let card: any;
+      toPng.mockImplementation(async () => (card = iframe.cloneNode(false)));
+
+      await engine.getScreenshot('png');
+      expect(card.tagName).toBe('IMG');
+      expect(decodeURIComponent(card.src)).toContain('>Checklist</text>');
+      expect(iframe.cloneNode).toBe(cloneNode);
+
+      toPng.mockRejectedValue(new Error('no picture'));
+      await expect(engine.getScreenshot('png')).rejects.toThrow('no picture');
+      expect(iframe.cloneNode).toBe(cloneNode);
+    });
+
     it('does not reload widgets for a new list with the same definitions', async () => {
       const widget = add('w');
       render();
@@ -251,6 +337,45 @@ describe('UpmadeEngine: widgets', () => {
       await expect(engine.updateWidget('other', {})).rejects.toMatchObject({ code: 'gone' });
       await expect(engine.callWidget('other', 'x', {})).rejects.toMatchObject({ code: 'gone' });
       await expect(engine.exportWidget('w', 'pdf')).rejects.toMatchObject({ code: 'not-found' });
+    });
+  });
+
+  describe('inserting', () => {
+    it('describes the registered widgets in the language of the editor', async () => {
+      engine.widgets = [createDefinition({ title: { en: 'Checklist', de: 'Liste' } }), { widget: createDefinition({ id: 'acme.note' }), insertable: false }];
+      await engine.setLocale('de');
+      await expect(engine.getRegisteredWidgets()).resolves.toMatchObject([
+        { id: 'acme.checklist', title: 'Liste', icon: 'layoutTemplate', isInsertable: true },
+        { id: 'acme.note', isInsertable: false },
+      ]);
+    });
+
+    it('registers the tool of a toolbar item, also one from another copy of the library', async () => {
+      const { config, name } = createWidgetToolbarItem('acme.checklist');
+      class ForeignTool {
+        toolType = 'widget';
+      }
+      const tool = await engine.registerTool(name, ForeignTool, config);
+      expect(tool).toBeInstanceOf(UpmadeWidgetTool);
+      expect(tool.widget).toBe('acme.checklist');
+    });
+
+    it('lets the selection of a new widget appear once the widget can', () => {
+      const widget = add('w');
+      engine.core.selectObjects([widget]);
+      const { selectionGroup } = engine.core.store;
+      expect([widget, selectionGroup].map(object => engine.isReadyToAppear(object))).toEqual([false, false]);
+      jest.spyOn(widget, 'isDocumentLoaded', 'get').mockReturnValue(true);
+      expect([widget, selectionGroup].map(object => engine.isReadyToAppear(object))).toEqual([true, true]);
+    });
+
+    it('shows where a widget goes while it is dragged out and has not loaded', () => {
+      const widget = add('w');
+      expect(engine.isPlacingWidget(widget)).toBe(false);
+      map.setActiveDrawingObject('w');
+      expect(engine.isPlacingWidget(widget)).toBe(true);
+      jest.spyOn(widget, 'isDocumentLoaded', 'get').mockReturnValue(true);
+      expect(engine.isPlacingWidget(widget)).toBe(false);
     });
   });
 });

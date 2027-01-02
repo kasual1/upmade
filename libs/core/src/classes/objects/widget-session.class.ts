@@ -1,3 +1,4 @@
+import { UpmadeDownloadHelper } from '../../helpers/download.helper';
 import { UpmadeWidgetDocumentHelper } from '../../helpers/widget-document.helper';
 import { JsonHelper, type JsonObject, type JsonValue } from '../../helpers/json.helper';
 import { JsonSchemaHelper } from '../../helpers/json-schema.helper';
@@ -18,10 +19,12 @@ import {
 import type { UpmadeRegisteredWidget } from '../registries/widget.registry';
 import type { UpmadeObjectMap } from '../structures/object-map.structure';
 import { UpmadeWidgetDataMap } from '../structures/widget-data.structure';
+import { UpmadeWidgetAssets } from './widget-assets.class';
 import { UPMADE_WIDGET_DRAG_MESSAGE } from './widget-bootstrap.script';
 import { UpmadeWidgetConnection, type UpmadeWidgetConnectionHandlers } from './widget-connection.class';
 import { UpmadeWidgetError } from './widget-error.class';
 import type { UpmadeWidgetObject } from './widget-object.class';
+import { UpmadeWidgetServiceCalls } from './widget-service-calls.class';
 import type { UpmadeCore } from '../core/core.class';
 
 /**
@@ -49,8 +52,12 @@ const LOAD_GRACE = 2_000;
 /** Longest message of a failed action that is passed on. */
 const MAX_MESSAGE = 2_000;
 
-/** Characters that file systems don't allow in names. */
-const NOT_IN_FILE_NAMES = /[\\/:*?"<>|\p{Cc}]+/gu;
+/** How long after the person has left a widget it may still save a file that takes time to make. */
+const DOWNLOAD_GRACE = 60_000;
+
+/** A widget can't fill the person's disk: more files than this within the time, in milliseconds, are refused. */
+const MAX_DOWNLOADS = 10;
+const DOWNLOAD_TIME = 60_000;
 
 /** The code of each widget. Loaded once, and again after a failure. */
 const contents = new WeakMap<UpmadeWidgetDefinition, Promise<UpmadeWidgetContent>>();
@@ -112,6 +119,12 @@ export class UpmadeWidgetSession {
   private _ownChanges: JsonObject[] | null = null;
   private _context: UpmadeWidgetContext | null = null;
   private _isDraggable: boolean | null = null;
+  /** When the person has left the widget. */
+  private _leftAt = -Infinity;
+  /** When it saved its latest files. */
+  private _downloads: number[] = [];
+  private readonly _assets: UpmadeWidgetAssets;
+  private readonly _serviceCalls: UpmadeWidgetServiceCalls;
   private readonly _waiting = new Set<() => void>();
 
   constructor(
@@ -119,7 +132,10 @@ export class UpmadeWidgetSession {
     private readonly _map: UpmadeObjectMap<any>,
     /** The widget's object ID. */
     readonly objectId: string,
-  ) {}
+  ) {
+    this._assets = new UpmadeWidgetAssets(_core, () => this._reported);
+    this._serviceCalls = new UpmadeWidgetServiceCalls(objectId);
+  }
 
   get state(): UpmadeWidgetState {
     return this._state;
@@ -256,8 +272,10 @@ export class UpmadeWidgetSession {
     const isReadOnly = action.annotations?.readOnlyHint === true;
     const time = Math.min(action.timeoutMs ?? UPMADE_WIDGET_LIMITS.actionTime, UPMADE_WIDGET_LIMITS.actionTimeMax);
 
+    this._assets.grant(checked);
     return this.run({ time, signal, writes: !isReadOnly }, async (connection, limited) => {
-      const result = await connection.request('tools/call', { name, arguments: checked, caller }, limited);
+      const call = () => connection.request('tools/call', { name, arguments: checked, caller }, limited);
+      const result = await this._serviceCalls.during({ caller, signal: limited }, call);
       if (result.isError) {
         fail('failed', typeof result.message === 'string' && result.message ? result.message.slice(0, MAX_MESSAGE) : `The action "${name}" failed.`);
       }
@@ -276,17 +294,25 @@ export class UpmadeWidgetSession {
     });
   }
 
+  /**
+   * Resolves once the widget can run actions and, with `writes`, its data can be changed. Starts the widget if needed.
+   * Rejects with an `UpmadeWidgetError` if that takes longer than `time`.
+   */
+  async whenReady({ writes, time, signal }: { writes: boolean; time: number; signal?: AbortSignal }): Promise<void> {
+    await this.run({ time, readyTime: time, signal, writes }, async () => undefined);
+  }
+
   /** Runs one of the widget's exports and returns the file. Starts the widget if needed. */
   async runExport(exportId: string, { signal }: { signal?: AbortSignal } = {}): Promise<File> {
     const { id, exports } = this.requireDefinition();
     const { extension, mimeType } = ownEntry(exports, exportId) ?? fail('not-found', `The widget "${id}" has no export "${exportId}".`);
     return this.run({ time: UPMADE_WIDGET_LIMITS.exportTime, signal, writes: false }, async (connection, limited) => {
-      const { blob } = await connection.request('upmade/exports/run', { id: exportId }, limited);
+      const call = () => connection.request('upmade/exports/run', { id: exportId }, limited);
+      const { blob } = await this._serviceCalls.during({ caller: 'app', signal: limited }, call);
       if (!(blob instanceof Blob)) {
         fail('failed', `The export "${exportId}" returned no file.`);
       }
-      const { title } = this._object!;
-      return new File([blob!], `${title.replace(NOT_IN_FILE_NAMES, '-')}.${extension}`, { type: mimeType });
+      return new File([blob!], UpmadeDownloadHelper.toFileName(`${this._object!.title}.${extension}`), { type: mimeType });
     });
   }
 
@@ -303,6 +329,9 @@ export class UpmadeWidgetSession {
     const previous = this._context;
     if (previous) {
       this._context = this.createContext(object);
+      if (previous.active && !this._context.active) {
+        this._leftAt = performance.now();
+      }
       const changes = getChanges(previous, this._context);
       if (Object.keys(changes).length > 0) {
         this._connection!.notify('ui/notifications/host-context-changed', changes);
@@ -381,11 +410,15 @@ export class UpmadeWidgetSession {
   private readonly requests: UpmadeWidgetConnectionHandlers['requests'] = {
     'ui/initialize': () => this.initialize(),
     'upmade/data/update': params => this.updateData(params),
-    'upmade/assets/put': () => fail('not-allowed', 'This board can not store files of widgets.'),
-    'upmade/assets/get': () => fail('not-found', 'There is no such asset.'),
+    'upmade/assets/put': async ({ blob }) => ({ id: await this._assets.put(requireFile(blob)) }),
+    'upmade/assets/get': async ({ id }, signal) => ({ blob: await this._assets.get(String(id), signal) }),
     'upmade/resources/get': params => this.loadResource(params),
-    'ui/download-file': () => fail('not-allowed', 'This board can not save files of widgets.'),
-    'upmade/services/call': () => fail('not-allowed', "The app doesn't provide this service."),
+    'ui/download-file': params => this.saveFile(params),
+    'upmade/services/call': async ({ name, input }, signal) => {
+      const output = await this._serviceCalls.call(this._core.widgetRegistry.get(this._page!.widget.definition.id), String(name), input, signal);
+      this._assets.grant(output);
+      return { output };
+    },
   };
 
   private readonly notifications: UpmadeWidgetConnectionHandlers['notifications'] = {
@@ -455,7 +488,7 @@ export class UpmadeWidgetSession {
       widget: { id: object.widgetId, objectId: this.objectId },
       data,
       context: this._context,
-      services: [],
+      services: [...this._page!.widget.services.keys()],
     };
   }
 
@@ -483,6 +516,29 @@ export class UpmadeWidgetSession {
   private async loadResource({ name }: Params<'upmade/resources/get'>): Promise<Result<'upmade/resources/get'>> {
     const load = ownEntry(this._page!.widget.definition.resources, String(name)) ?? fail('not-found', `The widget has no resource "${name}".`);
     return { blob: new Blob([(await load()) as BlobPart]) };
+  }
+
+  /**
+   * Downloads a file for the person. Only for someone who uses the widget, or for the app: the files of an agent's
+   * action would come without anyone having asked for them.
+   */
+  private saveFile({ blob, name }: Params<'ui/download-file'>): Result<'ui/download-file'> {
+    const file = requireFile(blob);
+    const now = performance.now();
+    const caller = this._serviceCalls.caller;
+    if (caller === 'agent') {
+      fail('not-allowed', "A widget can't save files during an agent's action.");
+    }
+    if (caller === 'user' && !this._context?.active && now - this._leftAt >= DOWNLOAD_GRACE) {
+      fail('not-allowed', 'A widget can only save files while a person uses it.');
+    }
+    this._downloads = this._downloads.filter(time => now - time < DOWNLOAD_TIME);
+    if (this._downloads.length >= MAX_DOWNLOADS) {
+      fail('not-allowed', `A widget can save at most ${MAX_DOWNLOADS} files in ${DOWNLOAD_TIME / 1000} seconds.`);
+    }
+    this._downloads.push(now);
+    UpmadeDownloadHelper.save(file, typeof name === 'string' ? name : '');
+    return {};
   }
 
   private get targetVersion(): number {
@@ -590,7 +646,7 @@ export class UpmadeWidgetSession {
 
   /** Runs something in the page, with a time limit that starts when the page is ready. */
   private async run<V>(
-    { time, signal, writes }: { time: number; signal?: AbortSignal; writes: boolean },
+    { time, readyTime = UPMADE_WIDGET_LIMITS.readyTime, signal, writes }: { time: number; readyTime?: number; signal?: AbortSignal; writes: boolean },
     action: (connection: UpmadeWidgetConnection, signal: AbortSignal) => Promise<V>,
   ): Promise<V> {
     signal?.throwIfAborted();
@@ -603,7 +659,7 @@ export class UpmadeWidgetSession {
     };
     signal?.addEventListener('abort', abort, { once: true });
     try {
-      limit(UPMADE_WIDGET_LIMITS.readyTime, 'The widget was not ready in time.');
+      limit(readyTime, 'The widget was not ready in time.');
       if (!this._isStarted) {
         this.start();
         this._core.rerender();
@@ -648,6 +704,10 @@ function isSameWidget(a: UpmadeRegisteredWidget, b: UpmadeRegisteredWidget): boo
 function getChanges(from: UpmadeWidgetContext, to: UpmadeWidgetContext): Partial<UpmadeWidgetContext> {
   const isSameSize = (key: string): boolean => key === 'size' && from.size.width === to.size.width && from.size.height === to.size.height;
   return Object.fromEntries(Object.entries(to).filter(([key, value]) => value !== from[key as keyof UpmadeWidgetContext] && !isSameSize(key)));
+}
+
+function requireFile(blob: unknown): Blob {
+  return blob instanceof Blob ? blob : fail('invalid', '"blob" must be a file.');
 }
 
 function checkJson(schema: UpmadeJsonSchema, value: unknown, root: string, code: UpmadeWidgetErrorCode): JsonValue {

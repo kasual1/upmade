@@ -159,6 +159,13 @@ describe('widget start script', () => {
     expect(page.inputs).toEqual([{ type: 'menu', x: 1, y: 2 }]);
   });
 
+  it('leaves text fields the menu of the browser', () => {
+    const event = page.dispatch('contextmenu', { clientX: 1, clientY: 2 }, [new FakeElement('input')]);
+
+    expect(page.inputs).toEqual([]);
+    expect(event.defaultPrevented).toBe(false);
+  });
+
   describe('moving', () => {
     const handle = new FakeElement('handle');
     const press = (path: FakeElement[]): any => page.dispatch('pointerdown', { button: 0, isPrimary: true, pointerId: 1, screenX: 10, screenY: 20 }, path);

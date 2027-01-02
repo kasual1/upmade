@@ -20,6 +20,8 @@ export class UpmadeTooltip {
   @State() positionX: number = 0;
   @State() positionY: number = 0;
 
+  private focusesAfterRender: boolean = false;
+
   @Listen('click', { target: 'document' })
   handleOutsideClick(event: MouseEvent) {
     if (!this.isVisible) return;
@@ -74,10 +76,8 @@ export class UpmadeTooltip {
   handleVisibilityChange(newValue: boolean) {
     if (newValue) {
       this.calculateAdjustedPosition();
-      requestAnimationFrame(() => {
-        this.focusContent();
-      });
     }
+    this.focusesAfterRender = newValue;
   }
 
   @Method()
@@ -130,6 +130,14 @@ export class UpmadeTooltip {
 
   componentWillUpdate() {
     this.calculateAdjustedPosition();
+  }
+
+  componentDidRender() {
+    // The content only takes focus once it is rendered as visible.
+    if (this.focusesAfterRender) {
+      this.focusesAfterRender = false;
+      this.focusContent();
+    }
   }
 
   disconnectedCallback() {

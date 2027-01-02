@@ -1,5 +1,5 @@
 ﻿import { Component, Host, h, Prop, Event, EventEmitter } from '@stencil/core';
-import { UpmadeNotification } from '@upmade/core';
+import { UpmadeNotification, UpmadeTermKey } from '@upmade/core';
 
 @Component({
   tag: 'upmade-notification-card',
@@ -15,6 +15,9 @@ export class UpmadeNotificationCard {
 
   /** Locale used for formatting the timestamp. */
   @Prop() locale?: string;
+
+  /** Resolved localized strings keyed by term key, supplied by the editor. */
+  @Prop() terms: Partial<Record<UpmadeTermKey, string>> = {};
 
   /** Emitted when the notification should be dismissed manually. */
   @Event() dismiss!: EventEmitter<void>;
@@ -46,11 +49,11 @@ export class UpmadeNotificationCard {
   private getTypeLabel(type: UpmadeNotification['type']): string {
     switch (type) {
       case 'warning':
-        return 'Warning';
+        return this.terms['notification.warning'] ?? 'Warning';
       case 'error':
-        return 'Error';
+        return this.terms['notification.error'] ?? 'Error';
       default:
-        return 'Info';
+        return this.terms['notification.info'] ?? 'Info';
     }
   }
 
@@ -90,7 +93,7 @@ export class UpmadeNotificationCard {
                   {timestamp}
                 </time>
               )}
-              <button class="dismiss-button" type="button" aria-label="Dismiss notification" onClick={this.handleDismissClick}>
+              <button class="dismiss-button" type="button" aria-label={this.terms['notification.dismiss'] ?? 'Dismiss notification'} onClick={this.handleDismissClick}>
                 <upmade-icon name="x" size={16}></upmade-icon>
               </button>
             </div>

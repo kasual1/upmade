@@ -7,7 +7,9 @@ import { UpmadeImage } from '../classes/objects/image.class';
 import { UpmadeGroup } from '../classes/objects/group.class';
 import { UpmadeDynamicObject } from '../classes/objects/dynamic-object.class';
 import { UpmadeFrameObject } from '../classes/objects/frame-object.class';
+import { UpmadeWidgetObject } from '../classes/objects/widget-object.class';
 import { UpmadeColorHelper } from './color.helper';
+import { UpmadeWidgetCardHelper } from './widget-card.helper';
 import { ThemeName } from '../interfaces/theme.interface';
 import { UpmadeBoundingBox } from '../interfaces/bounding-box.interface';
 
@@ -581,6 +583,12 @@ export class UpmadeSvgExportHelper {
     const scale = this.getObjectScale(object);
     const width = object.totalWidth / scale;
     const height = object.totalHeight / scale;
+
+    if (object instanceof UpmadeWidgetObject) {
+      return `<g transform="${transform}"${opacity}>
+      ${UpmadeWidgetCardHelper.toSvg(object, width, height)}
+    </g>`;
+    }
 
     return `<g transform="${transform}"${opacity}>
       <rect x="0" y="0" width="${width}" height="${height}" fill="#f0f0f0" stroke="#999" stroke-width="1" />
