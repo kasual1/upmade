@@ -11,7 +11,7 @@ import { POMODORO_TIMER } from "./pomodoro-timer";
 
 /*
  * The generative UI demos' script: a script stands in for the model, so the demos work without an API key. A real
- * model gets the same request (the conversation and the canvas tools) and writes the widget's code itself; here only
+ * model gets the same request (the conversation and the canvas tools) and writes the UI's code itself; here only
  * its answers are scripted, the tools run for real. A real app uses `createHttpTransport('/api/chat')` instead.
  */
 
@@ -21,7 +21,7 @@ export const BUILD_PROMPT = "Build a pomodoro timer";
 /** The timer's size on the canvas. */
 const SIZE = { width: 280, height: 330 };
 
-/** The space between widgets. */
+/** The space between objects. */
 const GAP = 48;
 
 /** The timer's colors per color word: background, accent. Its css uses the blue ones. */
@@ -47,15 +47,15 @@ const STREAM = { chunkSize: 40, chunkDelayMs: 30 };
 type ToolOutput = { completed?: boolean; reason?: string; message?: string; css?: string };
 
 /** The demos' transport: answers from the script, streamed like a model writes them. */
-export function createWidgetTransport(): UpmadeChatTransport {
-  return createScriptedTransport(answerWidgetPrompt, { delayMs: DELAY_MS, stream: STREAM });
+export function createGenerativeUiTransport(): UpmadeChatTransport {
+  return createScriptedTransport(answerPrompt, { delayMs: DELAY_MS, stream: STREAM });
 }
 
 /**
  * One model step. A prompt builds the timer with `create_iframe`. A prompt sent with a chip, as the titlebar's color
- * menu sends it, recolors that widget with `read_iframe` and `update_iframe`.
+ * menu sends it, recolors that UI with `read_iframe` and `update_iframe`.
  */
-function answerWidgetPrompt(request: UpmadeChatRequest): string | UpmadeScriptedAnswer {
+function answerPrompt(request: UpmadeChatRequest): string | UpmadeScriptedAnswer {
   // The current turn: the newest user message and what followed it.
   const lastUser = request.messages.map(message => message.role).lastIndexOf("user");
   const turn = request.messages.slice(lastUser + 1);
@@ -76,7 +76,7 @@ function answerWidgetPrompt(request: UpmadeChatRequest): string | UpmadeScripted
   }
 
   if (!offers("create_iframe")) {
-    return "I have no tool to build widgets here.";
+    return "I have no tool to build UIs here.";
   }
 
   // 1. Look at the board, to find free space.
@@ -87,7 +87,7 @@ function answerWidgetPrompt(request: UpmadeChatRequest): string | UpmadeScripted
   const board = readBoard(results.find(result => result.name === "observe_canvas")?.output);
   const { x, y } = freeSpot(board);
 
-  // 2. When the free space is out of view, move the view there first, so the user sees the widget being built.
+  // 2. When the free space is out of view, move the view there first, so the user sees the timer being built.
   const moved = results.some(result => result.name === "set_viewport");
   if (board && !isInView({ x, y }, board.viewport) && !moved && offers("set_viewport")) {
     const center = { x: x + SIZE.width / 2, y: y + SIZE.height / 2 };
@@ -107,13 +107,13 @@ function answerWidgetPrompt(request: UpmadeChatRequest): string | UpmadeScripted
     };
   }
 
-  // A widget takes clicks once it is selected.
+  // The timer takes clicks once it is selected.
   return /timer|pomodoro/i.test(prompt)
     ? "Here is your timer. Select it, then press Start."
     : "This demo builds a pomodoro timer, so here is one. Select it, then press Start.";
 }
 
-/** Recolors the widget of the chip: reads its code, then sends its css back with the palette swapped. */
+/** Recolors the UI of the chip: reads its code, then sends its css back with the palette swapped. */
 function answerRecolor(
   prompt: string,
   objectId: string,
@@ -125,17 +125,17 @@ function answerRecolor(
     return "This demo knows pink, blue, green, and purple.";
   }
   if (!offers("read_iframe") || !offers("update_iframe")) {
-    return "I have no tool to change widgets here.";
+    return "I have no tool to change UIs here.";
   }
 
-  // 1. Read the widget's current code.
+  // 1. Read the UI's current code.
   const read = results.find(result => result.name === "read_iframe");
   if (!read) {
     return { text: "Reading its code.", toolCalls: [{ tool: "read_iframe", input: { objectId } }] };
   }
 
   // 2. Send its css back with the palette swapped. With `edits`, each find must occur exactly once and the
-  // accent occurs twice, so it would need surrounding code: the whole css is simpler. The widget reloads with it,
+  // accent occurs twice, so it would need surrounding code: the whole css is simpler. The iframe reloads with it,
   // so a running timer starts over.
   if (!results.some(result => result.name === "update_iframe")) {
     const css = swapPalette(parse(read.output).css ?? "", PALETTES[color]);

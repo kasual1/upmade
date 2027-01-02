@@ -264,7 +264,7 @@ test.describe('Agents using iframe elements', () => {
     await expect.poll(() => withAgent<boolean>(page, 'return !!agent && agent.state.isAdded;')).toBe(true);
     await expect.poll(async () => (await queryCardElements(page, '[data-upmade-id]').catch(() => [])).length).toBeGreaterThan(0);
     await expect(cardElement(page, 'seats-count')).toHaveText('3');
-    // Deselect the card: agents use widgets whether or not they are selected.
+    // Deselect the card: agents use its elements whether or not it is selected.
     await page.keyboard.press('Escape');
     await expect.poll(async () => (await getPlanObjectState(page)).isInteractive).toBe(false);
   });

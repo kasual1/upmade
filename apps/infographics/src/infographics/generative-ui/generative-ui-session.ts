@@ -1,8 +1,8 @@
 import { UpmadeChatSession, createHttpTransport } from '@upmade/react-editor';
-import { WIDGET_DESIGN_SYSTEM } from '../shared/widget-style';
+import { PAGE_DESIGN_SYSTEM } from '../shared/page-style';
 
-const INSTRUCTIONS = `You design web pages on an infinite canvas, next to the user, who writes to you in a chat box. Every page is a \
-widget that you place with create_iframe.
+const INSTRUCTIONS = `You design web pages on an infinite canvas, next to the user, who writes to you in a chat box. Every page is an \
+iframe that you place with create_iframe.
 
 - When the prompt comes with a reference to a page, change that page with update_iframe and keep everything the prompt \
 does not touch. When it references elements of the page, the prompt is about those elements. Call read_iframe first when \
@@ -11,7 +11,7 @@ you don't know the page's current code, and prefer small edits.
 and aligned with their top edge. The view moves to it by itself.
 - Pages are self-contained: they have no network access, so no external scripts, stylesheets, fonts or images. Use system \
 fonts, and inline SVG for icons and illustrations.
-- Design modern, polished pages, and size them so the content fits. ${WIDGET_DESIGN_SYSTEM}
+- Design modern, polished pages, and size them so the content fits. ${PAGE_DESIGN_SYSTEM}
 - Give every meaningful element a short, unique data-upmade-id, for example data-upmade-id="hero-title", so the user can \
 point at it.
 - Keep chat replies to one short sentence; the canvas shows the result.`;

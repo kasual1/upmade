@@ -191,6 +191,11 @@ html.plugin-docs .theme-doc-markdown h3 {
   letter-spacing: -0.02em;
 }
 
+/* the former anchor of a renamed heading, right above it: stops below the navbar, like a heading */
+html.plugin-docs .theme-doc-markdown span[id]:empty {
+  scroll-margin-top: calc(var(--ifm-navbar-height) + 0.5rem);
+}
+
 html.plugin-docs .theme-doc-markdown strong {
   color: var(--lp-ink);
 }

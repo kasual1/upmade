@@ -39,7 +39,7 @@ export function ChatBoard() {
 }
 ```
 
-The chat box now sends its prompts to the session, shows its progress, and stops it with its stop button. The model can look at the canvas, create and change shapes, texts, strokes, and connectors, draw images, build widgets of HTML, CSS, and JavaScript, and pan and zoom the view. The editor shows a chip for every selected object, which tells it which objects a prompt is about.
+The chat box now sends its prompts to the session, shows its progress, and stops it with its stop button. The model can look at the canvas, create and change shapes, texts, strokes, and connectors, draw images, build UIs of HTML, CSS, and JavaScript, and pan and zoom the view. The editor shows a chip for every selected object, which tells it which objects a prompt is about.
 
 The "Add agent" button above the chat box (shown with `isChatBoxAddAgentVisible`) and the chat box's `@` menu offer three agents by default (pink, green, yellow). Picking one shows an agent chip in its colour before the other chips. A prompt sent with it adds that agent to the board unless it is there, flying out of the chat box, and runs as it in [`session.forAgent(agent)`](../api-reference/chat-session.md#foragent): a session with the same options but its own conversation, one per agent. Those prompts are not in `session.messages`, and the session's events don't report them: subscribe to the sessions that `agent-session` reports. The chat box shows their progress too, and its stop button stops them.
 
@@ -137,7 +137,7 @@ The [package's README](https://github.com/kasual1/upmade/tree/main/libs/server#r
 
 ### Streaming
 
-`@upmade/server` streams [`UpmadeChatStreamEvent`](../api-reference/chat-session.md#upmadechatstreamevent)s as newline-delimited JSON. The session runs each tool call as soon as the model has written it, and shows widgets and images as placeholders while the model still writes them. Before the model's first event, errors are answered with a status, for example 429 for a busy model. While the model is quiet, the handler sends a blank line every 15 seconds, so that proxies keep the connection open. When the user stops the answer or leaves, the model call is stopped too.
+`@upmade/server` streams [`UpmadeChatStreamEvent`](../api-reference/chat-session.md#upmadechatstreamevent)s as newline-delimited JSON. The session runs each tool call as soon as the model has written it, and shows UIs and images as placeholders while the model still writes them. Before the model's first event, errors are answered with a status, for example 429 for a busy model. While the model is quiet, the handler sends a blank line every 15 seconds, so that proxies keep the connection open. When the user stops the answer or leaves, the model call is stopped too.
 
 ### Servers in Other Languages
 
@@ -188,7 +188,7 @@ export function GuidedBoard() {
     await editorRef.current?.addAgent(guide);
     await guide.task('Setting up the board', async () => {
       const { objectIds } = await guide.createShape({ x: 0, y: 0, width: 240, height: 120, text: 'Ideas' });
-      await guide.createText({ x: 0, y: 160, text: 'Ask the assistant for a widget!' });
+      await guide.createText({ x: 0, y: 160, text: 'Ask the assistant for a timer!' });
       await guide.moveTo({ objectId: objectIds![0], anchor: 'bottom-right' });
     });
   }
@@ -199,9 +199,9 @@ export function GuidedBoard() {
 
 `task()` shows its label as the agent's status and stops at the first action that does not complete. An agent can:
 
-- **Move its cursor** with `moveTo()` to a point, to an anchor of an object, or to an element inside an iframe widget, such as `{ objectId, selector: '#play' }`. The cursor sticks to its target while the target moves.
+- **Move its cursor** with `moveTo()` to a point, to an anchor of an object, or to an element inside an iframe object, such as `{ objectId, selector: '#play' }`. The cursor sticks to its target while the target moves.
 - **Change objects** with `createShape()`, `createText()`, `typeText()`, `drawPath()`, `connect()`, `moveObject()`, `resizeObject()`, `rotateObject()`, `copyObjects()`, `groupObjects()`, `orderObjects()`, `setStyle()`, `addObject()`, and `deleteObjects()`.
-- **Use widgets** with `interactWithElement()`, which clicks, fills, checks, presses keys, or scrolls inside an iframe object.
+- **Use iframe objects** with `interactWithElement()`, which clicks, fills, checks, presses keys, or scrolls inside them.
 - **Undo its own work** with `undo()` and `redo()`.
 
 `setStatus()` shows a message below the cursor, and `cancel()` stops the agent and rolls back its running action. See [Agent](../api-reference/agent.md) for all methods and options.

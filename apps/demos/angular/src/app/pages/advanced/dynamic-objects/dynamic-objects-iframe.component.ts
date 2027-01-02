@@ -15,7 +15,7 @@ interface RuntimeIframeDefinition {
 }
 
 const MOCK_CHAT_PROMPTS = [
-  'Create a simple calculator widget with basic arithmetic operations.',
+  'Create a simple calculator with basic arithmetic operations.',
   'Turn that calculator into a small scientific calculator with a few extra functions.',
   'Add a toggle at the top so users can switch between simple and scientific calculator modes.',
 ];
@@ -27,7 +27,7 @@ const IDLE_IFRAME_DEFINITION: RuntimeIframeDefinition = {
       <main class="card idle-card">
         <p class="eyebrow">Mock LLM canvas</p>
         <h2>Waiting for a prompt</h2>
-        <p class="summary">Send the prompt below to replace this sandboxed iframe with a generated calculator widget.</p>
+        <p class="summary">Send the prompt below to replace this sandboxed iframe with a generated calculator.</p>
       </main>
     `,
     css: `

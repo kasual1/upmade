@@ -245,3 +245,21 @@ Used as the default title of [object titlebars](../fundamentals/controls.md#obje
 | objectType.iframe | Embed |
 | objectType.dynamic | Component |
 | objectType.object | Object |
+
+### Unknown objects
+
+Shown on the placeholder of an object that this version can't read (see [Objects From Newer Versions](../advanced/import-export.md#objects-from-newer-versions)).
+
+| Key | Default text |
+|------|--------------|
+| unknownObject.message | This object needs a newer version |
+
+### Widgets
+
+Shown on the placeholder of a widget that can't run.
+
+| Key | Default text |
+|------|--------------|
+| widget.missing | This widget is not installed |
+| widget.failed | This widget stopped working |
+| widget.reload | Reload |

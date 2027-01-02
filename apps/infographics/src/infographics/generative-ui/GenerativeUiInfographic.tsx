@@ -11,7 +11,7 @@ import {
   type UpmadeObjectTitlebarConfig,
 } from '@upmade/react-editor';
 import { cameraFor, type Box } from '../shared/stage';
-import { WIDGET_THEMES } from '../shared/widget-style';
+import { PAGE_THEMES } from '../shared/page-style';
 import { createGenerativeUiSession } from './generative-ui-session';
 import { MUSIC_PLAYER_BOX, createMusicPlayer } from './music-player';
 
@@ -192,7 +192,7 @@ export function GenerativeUiInfographic() {
       <UpmadeEditor
         ref={editorRef}
         editorId="infographic-generative-ui"
-        themes={WIDGET_THEMES}
+        themes={PAGE_THEMES}
         workspaces={workspaces}
         activeWorkspaceId={WORKSPACE_ID}
         isWatermarkVisible={false}

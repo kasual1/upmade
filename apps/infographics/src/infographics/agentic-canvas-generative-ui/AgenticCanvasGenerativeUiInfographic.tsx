@@ -2,7 +2,7 @@ import { AgenticInfographic } from '../shared/AgenticInfographic';
 import { createRecorderSession, playRecorderScene } from './recorder-scene';
 
 /**
- * Generative UI on the agentic canvas: the prompt "Please generate a recorder widget" adds the recorder widget in the
+ * Generative UI on the agentic canvas: the prompt "Please generate a recorder" adds the recorder in the
  * middle of the canvas, which is cleared again shortly after. The scene plays once when the editor is ready; reload to play it again.
  */
 export function AgenticCanvasGenerativeUiInfographic() {

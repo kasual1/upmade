@@ -2,7 +2,7 @@
 sidebar_label: Generative UI
 displayed_sidebar: tutorialSidebar
 title: "Generative UI | Upmade for Vue"
-description: "Let a model build working widgets of HTML, CSS, and JavaScript on the board, and give them a titlebar with your app's actions."
+description: "Let a model build working UIs of HTML, CSS, and JavaScript on the board, and give them a titlebar with your app's actions."
 ---
 
 import LiveDemo from '@site/src/components/LiveDemo';
@@ -12,15 +12,17 @@ import MockedLlmNotice from '@site/src/components/MockedLlmNotice';
 
 ## Overview
 
-Generative UI lets a model build working widgets on the board, such as a timer or a small dashboard. Each widget is an [iframe object](./dynamic-objects.md#rendering-iframes): its HTML, CSS, and JavaScript run in a sandbox, and users can select, move, and use it like any other object.
+Generative UI lets a model build working UIs on the board, such as a timer or a small dashboard. Each generated UI is an [iframe object](./dynamic-objects.md#rendering-iframes): its HTML, CSS, and JavaScript run in a sandbox, and users can select, move, and use it like any other object.
 
 For a complete app that calls a real model, see the [Generative UI example](../examples/generative-ui.md).
 
-## Letting the Model Build Widgets
+<span id="letting-the-model-build-widgets"></span>
 
-By default, the [canvas tools](./ai-chat.md#using-the-canvas-tools) come with iframe tools that allow a model to create widgets on the board. Each widget lives inside the sandbox of its iframe and hence is encapsulated from the rest of the editor.
+## Letting the Model Build UIs
 
-Modern LLMs don't need to be told to create a widget: they usually detect on their own when one fits best. For example, the prompt in the demo below only says "Build a pomodoro timer", without mentioning a widget.
+By default, the [canvas tools](./ai-chat.md#using-the-canvas-tools) come with iframe tools that allow a model to create UIs on the board. Each one lives inside the sandbox of its iframe and hence is encapsulated from the rest of the editor.
+
+Modern LLMs don't need to be told to create a UI: they usually detect on their own when one fits best. For example, the prompt in the demo below only says "Build a pomodoro timer", without mentioning a UI.
 
 Send the prompt and watch the timer appear, then select it and press Start. The panel lists the tools the model calls.
 
@@ -32,9 +34,11 @@ Send the prompt and watch the timer appear, then select it and press Start. The 
   repoFiles={['src/pages/advanced/generative-ui/GenerativeUiBuildPage.vue', 'src/pages/advanced/generative-ui/widget-script.ts']}
 />
 
-## Giving Widgets a Titlebar
+<span id="giving-widgets-a-titlebar"></span>
 
-Widgets commonly have a titlebar, as it makes them easier to drag around, and its menu can offer additional functionality. Use `hasTitlebar` of [`objectConfig`](../fundamentals/objects.md#configuring-objects) to give all [iframe objects](./dynamic-objects.md#rendering-iframes) a titlebar. Use [`objectTitlebar`](../api-reference/editor.md#object-titlebar) to add your own buttons and menus. 
+## Giving Generated UIs a Titlebar
+
+Generated UIs commonly have a titlebar, as it makes them easier to drag around, and its menu can offer additional functionality. Use `hasTitlebar` of [`objectConfig`](../fundamentals/objects.md#configuring-objects) to give all [iframe objects](./dynamic-objects.md#rendering-iframes) a titlebar. Use [`objectTitlebar`](../api-reference/editor.md#object-titlebar) to add your own buttons and menus. 
 
 Read more about how to configure the titlebar under: [Object Titlebar](../fundamentals/controls.md#object-titlebar).
 

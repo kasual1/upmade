@@ -84,13 +84,13 @@ export function answerInstructionsPrompt(request: UpmadeChatRequest): string | U
     .filter((part): part is UpmadeChatToolResultPart => part.type === 'tool-result');
   const offers = (name: string) => request.tools.some(tool => tool.name === name);
 
-  // The calculator is placed: say how it went. A widget takes clicks once it is selected.
+  // The calculator is placed: say how it went. It takes clicks once it is selected.
   const created = results.find(result => result.name === 'create_iframe');
   if (created) {
     return succeeded(created) ? 'Here is your calculator, built with your design system. Select it to use it.' : 'I could not add the calculator.';
   }
   if (!offers('create_iframe')) {
-    return 'I cannot build widgets here.';
+    return 'I cannot build UIs here.';
   }
   // First look at the canvas, to find the center of the view.
   const observed = results.find(result => result.name === 'observe_canvas');

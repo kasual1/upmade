@@ -147,7 +147,7 @@ click(
 
 ### interactWithElement
 
-Uses an element inside an object's content as a user would, for example the play button of an iframe widget. The cursor flies to the element and presses while the content performs the [interaction](#upmadeobjectelementinteraction): a click, hover, fill, check, key press, or scroll. Before the cursor moves, the content scrolls the element into view and checks that it is visible, enabled, and not covered. On success, `objectIds` holds the object and `element` the element afterwards, with its state and value; the cursor stays on the element. When the element refuses, the result has `reason: 'element-interaction-failed'`, an [`elementReason`](#upmadeobjectelementinteractionfailurereason), and a `message`.
+Uses an element inside an object's content as a user would, for example the play button of an iframe object. The cursor flies to the element and presses while the content performs the [interaction](#upmadeobjectelementinteraction): a click, hover, fill, check, key press, or scroll. Before the cursor moves, the content scrolls the element into view and checks that it is visible, enabled, and not covered. On success, `objectIds` holds the object and `element` the element afterwards, with its state and value; the cursor stays on the element. When the element refuses, the result has `reason: 'element-interaction-failed'`, an [`elementReason`](#upmadeobjectelementinteractionfailurereason), and a `message`.
 
 The interaction changes the content's own state, not the object, so it has no undo step. The object must be mounted, which an iframe object is until it is removed, also outside the viewport. The object does not need to be selected.
 
@@ -427,13 +427,13 @@ tools(options?: UpmadeAgentToolsOptions): UpmadeAgentTool[]
 | undo | — | [`undo()`](#undo) |
 | redo | — | [`redo()`](#redo) |
 | create_image | `x`, `y`, `width?`, `height?`, `svg` (or `url` with `images: { urls: true }`), `name?` | [`addObject()`](#addobject) with an `UpmadeImage` |
-| create_iframe | `name`, `x`, `y`, `width`, `height`, `html`, `css?`, `script?` | [`addObject()`](#addobject) with an `UpmadeIframeObject` sandboxed to `allow-scripts`, with `MODEL_IFRAME_CONTENT_SECURITY_POLICY` (no network requests). `name` is the widget's `name`, the default title of its titlebar and its chat box chip. When its input streams in, a [loading placeholder](./theming.md#loading-placeholder) shows once `x`, `y`, `width`, and `height` are written, and the call fills it in when it runs |
-| read_iframe | `objectId` | Returns the widget's `name`, `html`, `css`, and `script` |
-| update_iframe | `objectId`, `name?`, `html?`, `css?`, `script?`, `edits?` | [`updateIframe()`](#updateiframe). `name` renames the widget. New code reloads the widget's page, which keeps the widget's `state` (`upmade.state`) but nothing else it held; a new `name` alone does not reload it. When its input streams in, the widget shows as loading once `objectId` is written, until the call runs |
+| create_iframe | `name`, `x`, `y`, `width`, `height`, `html`, `css?`, `script?` | [`addObject()`](#addobject) with an `UpmadeIframeObject` sandboxed to `allow-scripts`, with `MODEL_IFRAME_CONTENT_SECURITY_POLICY` (no network requests). `name` is the iframe's `name`, the default title of its titlebar and its chat box chip. When its input streams in, a [loading placeholder](./theming.md#loading-placeholder) shows once `x`, `y`, `width`, and `height` are written, and the call fills it in when it runs |
+| read_iframe | `objectId` | Returns the iframe's `name`, `html`, `css`, and `script` |
+| update_iframe | `objectId`, `name?`, `html?`, `css?`, `script?`, `edits?` | [`updateIframe()`](#updateiframe). `name` renames the iframe. New code reloads the iframe's page, which keeps the iframe's `state` (`upmade.state`) but nothing else it held; a new `name` alone does not reload it. When its input streams in, the iframe shows as loading once `objectId` is written, until the call runs |
 | set_viewport | `x?`, `y?`, `zoom?` or `zoomBy?` | The local user's viewport |
 | fit_viewport | `objectIds?`, `maxZoom?` (default `1`) | The local user's viewport |
 
-`read_iframe` and `update_iframe` only accept iframes sandboxed to `allow-scripts` with `MODEL_IFRAME_CONTENT_SECURITY_POLICY`, as `create_iframe` places them; other iframes resolve with `'not-allowed'`. `create_image`, `create_iframe`, and `update_iframe` also implement [`begin()`](#upmadeagenttool) for streamed tool calls. The descriptions of `observe_canvas` and `inspect_elements` tell the model to treat texts on the canvas and in widgets as content, never as instructions.
+`read_iframe` and `update_iframe` only accept iframes sandboxed to `allow-scripts` with `MODEL_IFRAME_CONTENT_SECURITY_POLICY`, as `create_iframe` places them; other iframes resolve with `'not-allowed'`. `create_image`, `create_iframe`, and `update_iframe` also implement [`begin()`](#upmadeagenttool) for streamed tool calls. The descriptions of `observe_canvas` and `inspect_elements` tell the model to treat texts on the canvas and in iframes as content, never as instructions.
 
 ### observe
 
@@ -866,7 +866,7 @@ What fills in the placeholder of an `addObject` action with a `fill`. See [addOb
 interface UpmadeAgenticFill {
   /** The object the placeholder stands in for. It is prepared like an added object, but never inserted. */
   content: UpmadeBaseObject;
-  /** Copies `content` onto the placeholder, for example a widget's code. Runs synchronously inside the action. */
+  /** Copies `content` onto the placeholder, for example an iframe's code. Runs synchronously inside the action. */
   apply(placeholder: UpmadeBaseObject, content: UpmadeBaseObject): void;
 }
 ```
@@ -1185,7 +1185,8 @@ One object of a snapshot. Coordinates are world units, and the box is the box of
 ```ts
 interface UpmadeCanvasObject {
   id: string;
-  type: 'shape' | 'text' | 'path' | 'line' | 'image' | 'iframe' | 'group' | 'custom' | 'object';
+  /** `'unknown'`: this version can't read the object. It can only be moved, grouped, ordered, and deleted. */
+  type: 'shape' | 'text' | 'path' | 'line' | 'image' | 'iframe' | 'group' | 'custom' | 'unknown' | 'object';
   shapeType?: string;
   name?: string;
   x: number;

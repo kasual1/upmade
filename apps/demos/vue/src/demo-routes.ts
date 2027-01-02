@@ -524,14 +524,14 @@ export const demoRoutes = [
   },
   {
     path: '/advanced/generative-ui/build',
-    title: 'Build Widgets',
+    title: 'Build UIs',
     category: 'advanced',
     context: 'Generative UI',
     component: () => import('./pages/advanced/generative-ui/GenerativeUiBuildPage.vue'),
   },
   {
     path: '/advanced/generative-ui/titlebar',
-    title: 'Widget Titlebar',
+    title: 'Generated UI Titlebar',
     category: 'advanced',
     context: 'Generative UI',
     component: () => import('./pages/advanced/generative-ui/GenerativeUiTitlebarPage.vue'),

@@ -24,7 +24,7 @@ flowchart LR
   session <-->|tool calls| canvas[Canvas]
 ```
 Since chat sessions are the central piece for integrating AI features into your canvas, other concepts build on top of it.
-You can give the model [your own tools](#adding-your-own-tools), let it work through [agents](./ai-agents.md) with cursors of their own, or let it build custom [ui widgets](./generative-ui.md).
+You can give the model [your own tools](#adding-your-own-tools), let it work through [agents](./ai-agents.md) with cursors of their own, or let it build [custom UIs](./generative-ui.md).
 
 ## Creating a Chat Session
 

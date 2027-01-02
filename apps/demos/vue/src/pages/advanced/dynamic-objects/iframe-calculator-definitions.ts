@@ -7,7 +7,7 @@ export interface RuntimeIframeDefinition {
 }
 
 export const mockChatPrompts = [
-  'Create a simple calculator widget with basic arithmetic operations.',
+  'Create a simple calculator with basic arithmetic operations.',
   'Turn that calculator into a small scientific calculator with a few extra functions.',
   'Add a toggle at the top so users can switch between simple and scientific calculator modes.',
 ]

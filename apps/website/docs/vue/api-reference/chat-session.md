@@ -244,7 +244,7 @@ With `begin()`, the session begins a call of a streamed answer when the model st
 
 ### UpmadeChatToolCallUpdate
 
-The payload of the `tool-call` event: the progress of a tool call of a streamed answer. Calls of answers that are not streamed are not reported. While the input of `create_iframe`, or of `create_image` with a size, streams in as `tool-call-delta` events, the canvas already shows the object as a loading placeholder, and while that of `update_iframe` streams in, the widget it changes shows as loading.
+The payload of the `tool-call` event: the progress of a tool call of a streamed answer. Calls of answers that are not streamed are not reported. While the input of `create_iframe`, or of `create_image` with a size, streams in as `tool-call-delta` events, the canvas already shows the object as a loading placeholder, and while that of `update_iframe` streams in, the iframe it changes shows as loading.
 
 | Property | Type | Description |
 |----------|------|-------------|

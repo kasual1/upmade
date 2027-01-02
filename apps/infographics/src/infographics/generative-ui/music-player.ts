@@ -1,7 +1,7 @@
 import { MODEL_IFRAME_CONTENT_SECURITY_POLICY, UpmadeIframeObject, type UpmadeIframeContent } from '@upmade/react-editor';
 import tilted from '../agentic-canvas/covers/tilted.svg?raw';
 import { centeredBox } from '../shared/stage';
-import { WIDGET_CSS } from '../shared/widget-style';
+import { PAGE_CSS } from '../shared/page-style';
 
 /** Where the music player is: centered on the origin of the canvas. */
 export const MUSIC_PLAYER_BOX = centeredBox(320, 520);
@@ -37,7 +37,7 @@ const MUSIC_PLAYER: UpmadeIframeContent = {
     </button>
   </div>
 </main>`,
-  css: `${WIDGET_CSS}.player { display: flex; flex-direction: column; justify-content: space-between; padding: 20px;
+  css: `${PAGE_CSS}.player { display: flex; flex-direction: column; justify-content: space-between; padding: 20px;
   background: linear-gradient(#ffffff, #ffe3f1); }
 .cover { display: block; width: 100%; height: auto; }
 .track-info h1 { margin: 0; font-size: 22px; font-weight: 800; line-height: 1.2; letter-spacing: -0.02em; }

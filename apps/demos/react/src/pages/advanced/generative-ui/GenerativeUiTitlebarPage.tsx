@@ -11,7 +11,7 @@ import {
 import { reactThemeDark } from "../../../const/react-theme-dark";
 import { reactThemeLight } from "../../../const/react-theme-light";
 import { editorStyle, hostStyle } from "../../shared/demo-shared";
-import { BUILD_PROMPT, createWidgetTransport } from "./widget-script";
+import { BUILD_PROMPT, createGenerativeUiTransport } from "./widget-script";
 
 const THEMES = [reactThemeLight, reactThemeDark].map(theme => ({
   ...theme,
@@ -43,7 +43,7 @@ const OBJECT_TITLEBAR: UpmadeObjectTitlebarConfig = {
 
 export function GenerativeUiTitlebarPage() {
   const editorRef = useRef<HTMLUpmadeEditorElement | null>(null);
-  const [session] = useState(() => new UpmadeChatSession({ transport: createWidgetTransport() }));
+  const [session] = useState(() => new UpmadeChatSession({ transport: createGenerativeUiTransport() }));
 
   async function onTitlebarAction(event: CustomEvent<UpmadeObjectTitlebarActionEvent>) {
     const { elementId, menuItemId, objectId } = event.detail;
@@ -52,15 +52,15 @@ export function GenerativeUiTitlebarPage() {
       return;
     }
 
-    const widget = await editorRef.current?.getObjectById(objectId);
+    const ui = await editorRef.current?.getObjectById(objectId);
 
-    if (!widget || widget.isLoading) {
+    if (!ui || ui.isLoading) {
       return;
     }
 
     void session.send({
       text: `Make it ${menuItemId}`,
-      chips: [{ id: objectId, label: widget.name ?? "Widget", objectId }],
+      chips: [{ id: objectId, label: ui.name ?? "Generated UI", objectId }],
     });
   }
 

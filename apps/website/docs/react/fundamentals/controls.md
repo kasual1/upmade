@@ -45,7 +45,7 @@ Titlebars are styled through the `titlebar` and `titlebarMenu` sections of `Upma
   repoFiles={['src/pages/fundamentals/controls/TitlebarStylingPage.tsx']}
 />
 
-For titlebars on widgets that a model builds, see [Giving Widgets a Titlebar](../advanced/generative-ui.md#giving-widgets-a-titlebar).
+For titlebars on UIs that a model builds, see [Giving Generated UIs a Titlebar](../advanced/generative-ui.md#giving-generated-uis-a-titlebar).
 
 ## Workspace Manager
 

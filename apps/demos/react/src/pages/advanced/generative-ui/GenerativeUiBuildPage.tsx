@@ -5,7 +5,7 @@ import { InfoPanel } from "../../../components/InfoPanel";
 import { reactThemeDark } from "../../../const/react-theme-dark";
 import { reactThemeLight } from "../../../const/react-theme-light";
 import { contentEditorStyle, contentStyle, hostStyle } from "../../shared/demo-shared";
-import { BUILD_PROMPT, createWidgetTransport } from "./widget-script";
+import { BUILD_PROMPT, createGenerativeUiTransport } from "./widget-script";
 
 const THEMES = [reactThemeLight, reactThemeDark].map(theme => ({
   ...theme,
@@ -18,7 +18,7 @@ const OBJECT_CONFIG: UpmadeObjectConfig = {
 };
 
 export function GenerativeUiBuildPage() {
-  const [session] = useState(() => new UpmadeChatSession({ transport: createWidgetTransport() }));
+  const [session] = useState(() => new UpmadeChatSession({ transport: createGenerativeUiTransport() }));
 
   return (
     <div style={hostStyle}>

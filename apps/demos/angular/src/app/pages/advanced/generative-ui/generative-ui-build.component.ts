@@ -9,7 +9,7 @@ import { ChatTranscriptComponent } from '../../../components/chat-transcript.com
 import { InfoPanelComponent } from '../../../components/info-panel.component';
 import { angularThemeDark } from '../../../const/angular-theme-dark';
 import { angularThemeLight } from '../../../const/angular-theme-light';
-import { BUILD_PROMPT, createWidgetTransport } from './widget-script';
+import { BUILD_PROMPT, createGenerativeUiTransport } from './widget-script';
 
 @Component({
   selector: 'app-generative-ui-build',
@@ -70,6 +70,6 @@ export class GenerativeUiBuildComponent {
   };
 
   readonly session = new UpmadeChatSession({
-    transport: createWidgetTransport(),
+    transport: createGenerativeUiTransport(),
   });
 }

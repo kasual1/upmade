@@ -9,7 +9,7 @@ import LiveDemo from '@site/src/components/LiveDemo';
 
 # Generative UI
 
-This example lets a language model build user interfaces on the canvas. Describe an interface in the chat box, and the model places it with the `create_iframe` canvas tool: a widget of HTML, CSS, and JavaScript that runs in a sandboxed iframe without network access. Select a widget to ask for a change, and the model reads and edits its code with `read_iframe` and `update_iframe`.
+This example lets a language model build user interfaces on the canvas. Describe an interface in the chat box, and the model places it with the `create_iframe` canvas tool: a page of HTML, CSS, and JavaScript that runs in a sandboxed iframe without network access. Select an interface to ask for a change, and the model reads and edits its code with `read_iframe` and `update_iframe`.
 
 ## Prerequisites
 

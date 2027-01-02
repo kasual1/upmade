@@ -15,11 +15,11 @@ import { angularThemeDark } from '../../const/angular-theme-dark';
 import { llmStreamTransport } from './mock-llm-stream-chat-server';
 
 const INSTRUCTIONS = `You draw on a whiteboard. Look at the canvas before you change it. Build anything interactive or \
-data-like, such as a weather card, a timer or a chart, as a widget with create_iframe.`;
+data-like, such as a weather card, a timer or a chart, with create_iframe.`;
 
 /**
  * Like the command-mode demo, but the server streams the model's answer: each tool call runs as soon as the model
- * has written it, and a widget shows as a loading placeholder once its position and size are written, while the
+ * has written it, and a generated UI shows as a loading placeholder once its position and size are written, while the
  * model still writes its code.
  */
 @Component({

@@ -1,5 +1,5 @@
 /*
- * The widget the generative UI demos' script builds: the code a model would write for a pomodoro timer. It works like
+ * The UI the generative UI demos' script builds: the code a model would write for a pomodoro timer. It works like
  * the one of the Generative UI example (pages/examples/generative-ui/mock-transport.ts), in the style of our website.
  */
 export const POMODORO_TIMER = {

@@ -13,7 +13,7 @@ import {
 } from '@upmade/angular-editor';
 import { angularThemeDark } from '../../../const/angular-theme-dark';
 import { angularThemeLight } from '../../../const/angular-theme-light';
-import { BUILD_PROMPT, createWidgetTransport } from './widget-script';
+import { BUILD_PROMPT, createGenerativeUiTransport } from './widget-script';
 
 @Component({
   selector: 'app-generative-ui-titlebar',
@@ -81,7 +81,7 @@ export class GenerativeUiTitlebarComponent {
   };
 
   readonly session = new UpmadeChatSession({
-    transport: createWidgetTransport(),
+    transport: createGenerativeUiTransport(),
   });
 
   async onTitlebarAction(
@@ -93,15 +93,15 @@ export class GenerativeUiTitlebarComponent {
       return;
     }
 
-    const widget = await this.editor().getObjectById(objectId);
+    const ui = await this.editor().getObjectById(objectId);
 
-    if (!widget || widget.isLoading) {
+    if (!ui || ui.isLoading) {
       return;
     }
 
     void this.session.send({
       text: `Make it ${menuItemId}`,
-      chips: [{ id: objectId, label: widget.name ?? 'Widget', objectId }],
+      chips: [{ id: objectId, label: ui.name ?? 'Generated UI', objectId }],
     });
   }
 }

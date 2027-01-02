@@ -7,7 +7,7 @@ import {
   type UpmadeChatBoxAgentItem,
   type UpmadeChatSession,
 } from '@upmade/react-editor';
-import { WIDGET_THEMES } from './widget-style';
+import { PAGE_THEMES } from './page-style';
 
 /** What a scene plays on. */
 export interface SceneContext {
@@ -50,7 +50,7 @@ function createEditorHandle() {
 const hostStyle = {
   display: 'block',
   height: '100%',
-  // The placeholders of images get the same corners as those of the widgets next to them.
+  // The placeholders of images get the same corners as those of the pages next to them.
   '--upmade-image-border-radius': '12px',
 } as CSSProperties;
 
@@ -88,7 +88,7 @@ export function AgenticInfographic({ id, name, createSession, play, agents = NO_
       <UpmadeEditor
         ref={editorRef}
         editorId={`infographic-${id}`}
-        themes={WIDGET_THEMES}
+        themes={PAGE_THEMES}
         workspaces={workspaces}
         activeWorkspaceId={id}
         chatSession={session}

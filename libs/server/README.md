@@ -352,7 +352,7 @@ Check sign-in before you call the handler, or in `onRequest`. `onRequest` runs a
 ```ts
 import { anthropic, createChatHandler, UpmadeChatError } from '@upmade/server';
 
-// Tools this server doesn't offer, e.g. widgets of model-written HTML and JavaScript.
+// Tools this server doesn't offer, e.g. iframes of model-written HTML and JavaScript.
 const withheld = new Set(['create_iframe']);
 
 const chat = createChatHandler<{ userId: string }>({

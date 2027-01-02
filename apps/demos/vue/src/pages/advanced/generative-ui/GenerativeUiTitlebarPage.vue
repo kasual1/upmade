@@ -11,7 +11,7 @@ import {
 import { vueThemeDark } from '../../../const/vue-theme-dark'
 import { vueThemeLight } from '../../../const/vue-theme-light'
 import { editorStyle, hostStyle } from '../../shared/demo-shared'
-import { BUILD_PROMPT, createWidgetTransport } from './widget-script'
+import { BUILD_PROMPT, createGenerativeUiTransport } from './widget-script'
 
 const editor = getEditorRef('editor')
 
@@ -43,7 +43,7 @@ const objectTitlebar: UpmadeObjectTitlebarConfig = {
   ],
 }
 
-const session = new UpmadeChatSession({ transport: createWidgetTransport() })
+const session = new UpmadeChatSession({ transport: createGenerativeUiTransport() })
 
 async function onTitlebarAction(event: CustomEvent<UpmadeObjectTitlebarActionEvent>) {
   const { elementId, menuItemId, objectId } = event.detail
@@ -52,15 +52,15 @@ async function onTitlebarAction(event: CustomEvent<UpmadeObjectTitlebarActionEve
     return
   }
 
-  const widget = await editor.value?.getObjectById(objectId)
+  const ui = await editor.value?.getObjectById(objectId)
 
-  if (!widget || widget.isLoading) {
+  if (!ui || ui.isLoading) {
     return
   }
 
   void session.send({
     text: `Make it ${menuItemId}`,
-    chips: [{ id: objectId, label: widget.name ?? 'Widget', objectId }],
+    chips: [{ id: objectId, label: ui.name ?? 'Generated UI', objectId }],
   })
 }
 </script>

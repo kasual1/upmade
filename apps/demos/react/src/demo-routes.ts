@@ -178,8 +178,8 @@ export const demoRoutes: readonly DemoRoute[] = [
   { path: "/advanced/ai-integration/prompt-end", title: "End of a Prompt", category: "Advanced", context: "AI Integration", component: AiIntegrationPromptEndPage },
   { path: "/advanced/ai-integration/agents", title: "Connect an LLM to Agents", category: "Advanced", context: "AI Integration", component: AiIntegrationAgentsPage },
   { path: "/advanced/ai-integration/custom-agents", title: "Connect an LLM to Custom Agents", category: "Advanced", context: "AI Integration", component: AiIntegrationCustomAgentsPage },
-  { path: "/advanced/generative-ui/build", title: "Build Widgets", category: "Advanced", context: "Generative UI", component: GenerativeUiBuildPage },
-  { path: "/advanced/generative-ui/titlebar", title: "Widget Titlebar", category: "Advanced", context: "Generative UI", component: GenerativeUiTitlebarPage },
+  { path: "/advanced/generative-ui/build", title: "Build UIs", category: "Advanced", context: "Generative UI", component: GenerativeUiBuildPage },
+  { path: "/advanced/generative-ui/titlebar", title: "Generated UI Titlebar", category: "Advanced", context: "Generative UI", component: GenerativeUiTitlebarPage },
 
   { path: "/customization/theming/apply", title: "Apply Themes", category: "Customization", context: "Theming", component: ThemingApplyPage },
   { path: "/customization/theming/custom", title: "Custom Themes", category: "Customization", context: "Theming", component: ThemingCustomPage },

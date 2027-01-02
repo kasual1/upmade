@@ -30,7 +30,7 @@ import {
 } from './welcome-object';
 
 const CHAT_INSTRUCTIONS = `You draw on a whiteboard. Look at the canvas before you change it. Build anything interactive or \
-data-like, such as a weather card, a timer or a chart, as a widget with create_iframe.`;
+data-like, such as a weather card, a timer or a chart, with create_iframe.`;
 
 @Component({
   selector: 'app-editor',
@@ -97,7 +97,7 @@ export class Editor {
   /** The chat box's session on the /agentic routes, for guests and signed-in users alike, when the API has a model (see /api/config). */
   chatSession: UpmadeChatSession | null = null;
 
-  // Widgets the model builds (create_iframe) get a titlebar to grab them by and stay upright.
+  // UIs the model builds (create_iframe) get a titlebar to grab them by and stay upright.
   readonly objectConfig: UpmadeObjectConfig = {
     hasTitlebar: (object: unknown) => object instanceof UpmadeIframeObject,
     isRotatable: (object: unknown) => !(object instanceof UpmadeIframeObject),

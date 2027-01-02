@@ -202,7 +202,7 @@ Dynamic objects and iframe objects are drawn as cards: with the theme's corner r
 Content is clipped to the rounded corners, so it never shows past them. An iframe's document is always clipped. For a dynamic object whose content has to overflow on purpose, such as a dropdown or a popover, set `clipContent: false`, and round the content's own corners with `var(--upmade-content-border-radius)`, which holds the object's radius.
 
 ```css
-.my-widget {
+.my-content {
   border-radius: var(--upmade-content-border-radius);
 }
 ```

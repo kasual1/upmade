@@ -15,16 +15,16 @@ import "./AiIntegrationInstructionsPage.css";
 
 /** The design systems to pick from, as the `instructions` the model gets. */
 const DESIGN_SYSTEMS = {
-  Blue: "Build every widget with our design system: background #d7eeff, text color #0a0a0a, accent color #6fc3ff, text on accent #0a0a0a, corners 28px, font system-ui.",
-  Pink: "Build every widget with our design system: background #ffd5ea, text color #0a0a0a, accent color #ff6ab5, text on accent #0a0a0a, corners 12px, font system-ui.",
-  Mono: "Build every widget with our design system: background #f4f4f2, text color #0a0a0a, accent color #0a0a0a, text on accent #ffffff, corners 0px, font monospace.",
+  Blue: "Build every UI with our design system: background #d7eeff, text color #0a0a0a, accent color #6fc3ff, text on accent #0a0a0a, corners 28px, font system-ui.",
+  Pink: "Build every UI with our design system: background #ffd5ea, text color #0a0a0a, accent color #ff6ab5, text on accent #0a0a0a, corners 12px, font system-ui.",
+  Mono: "Build every UI with our design system: background #f4f4f2, text color #0a0a0a, accent color #0a0a0a, text on accent #ffffff, corners 0px, font monospace.",
 };
 
 type DesignSystemName = keyof typeof DESIGN_SYSTEMS;
 
 const DESIGN_SYSTEM_NAMES = Object.keys(DESIGN_SYSTEMS) as DesignSystemName[];
 
-// Widgets without a frame of their own: the design system decides on the corners.
+// Generated UIs without a frame of their own: the design system decides on the corners.
 const THEMES = [reactThemeLight, reactThemeDark].map(theme => ({ ...theme, iframe: { borderRadius: "0px", boxShadow: "none" } }));
 
 function createSession(transport: UpmadeChatTransport, name: DesignSystemName, messages: readonly UpmadeChatMessage[] = []) {

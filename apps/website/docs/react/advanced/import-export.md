@@ -45,6 +45,13 @@ To import a previously exported workspace, call `importFromJson()` on the editor
   repoFiles={['src/pages/advanced/import-export/ImportExportWorkspaceImportPage.tsx']}
 />
 
+## Objects From Newer Versions
+
+A workspace can contain objects that your version of Upmade can't read, for example of a type that a later version added. The workspace still loads, with a placeholder for each of these objects. Users can move and delete a placeholder, but not copy it. Everything else that is stored for the object stays unchanged.
+
+- **Exporting** keeps these objects in the JSON and logs a warning with their IDs, because some of their data may be stored elsewhere and missing from the export.
+- **Importing** skips them and logs a warning. A group keeps its other objects.
+
 ## API Details
 
 For the full list of related APIs, see the following reference sections.

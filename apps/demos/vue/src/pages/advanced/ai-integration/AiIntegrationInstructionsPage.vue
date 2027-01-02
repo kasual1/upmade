@@ -15,9 +15,9 @@ import { answerInstructionsPrompt, SUGGESTED_PROMPT } from './instructions-scrip
 
 /** The design systems to pick from, as the `instructions` the model gets. */
 const DESIGN_SYSTEMS = {
-  Green: 'Build every widget with our design system: background #ccf6db, text color #0a0a0a, accent color #4ade80, text on accent #0a0a0a, corners 28px, font system-ui.',
-  Blue: 'Build every widget with our design system: background #d7eeff, text color #0a0a0a, accent color #6fc3ff, text on accent #0a0a0a, corners 12px, font system-ui.',
-  Mono: 'Build every widget with our design system: background #f4f4f2, text color #0a0a0a, accent color #0a0a0a, text on accent #ffffff, corners 0px, font monospace.',
+  Green: 'Build every UI with our design system: background #ccf6db, text color #0a0a0a, accent color #4ade80, text on accent #0a0a0a, corners 28px, font system-ui.',
+  Blue: 'Build every UI with our design system: background #d7eeff, text color #0a0a0a, accent color #6fc3ff, text on accent #0a0a0a, corners 12px, font system-ui.',
+  Mono: 'Build every UI with our design system: background #f4f4f2, text color #0a0a0a, accent color #0a0a0a, text on accent #ffffff, corners 0px, font monospace.',
 }
 
 type DesignSystemName = keyof typeof DESIGN_SYSTEMS
@@ -26,7 +26,7 @@ const designSystems = Object.keys(DESIGN_SYSTEMS) as DesignSystemName[]
 const designSystem = ref<DesignSystemName>('Green')
 const lastRequest = shallowRef<UpmadeChatRequest | null>(null)
 
-// Widgets without a frame of their own: the design system decides on the corners.
+// Generated UIs without a frame of their own: the design system decides on the corners.
 const themes = [vueThemeLight, vueThemeDark].map(theme => ({ ...theme, iframe: { borderRadius: '0px', boxShadow: 'none' } }))
 
 const scripted = createScriptedTransport(answerInstructionsPrompt, { delayMs: 400, stream: { chunkSize: 40, chunkDelayMs: 12 } })

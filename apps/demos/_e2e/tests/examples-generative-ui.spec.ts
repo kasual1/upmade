@@ -35,7 +35,7 @@ const anthropicStream = (events: object[]) => events.map(event => `event: ${(eve
 
 const COUNTER = { name: 'Counter', x: 0, y: 0, width: 400, height: 300, html: '<button id="add">0</button>', css: '', script: '' };
 
-/** Answers like Claude: the first step creates a widget, the step after its tool result ends the prompt. */
+/** Answers like Claude: the first step creates a UI, the step after its tool result ends the prompt. */
 async function fakeClaude(route: Route) {
   const body = route.request().postDataJSON();
   const last = body.messages[body.messages.length - 1];
@@ -60,7 +60,7 @@ async function fakeClaude(route: Route) {
 }
 
 test.describe('Generative UI', () => {
-  test('mocked requests build a canned UI in a sandboxed widget and turn its selection into a chip', async ({ page }) => {
+  test('mocked requests build a canned UI in a sandboxed iframe and turn its selection into a chip', async ({ page }) => {
     const editorPage = await openGenerativeUi(page);
 
     await page.getByRole('button', { name: /Mock the requests/ }).click();
@@ -79,7 +79,7 @@ test.describe('Generative UI', () => {
     await expect(editorPage.chatChips).toContainText('Pomodoro Timer');
   });
 
-  test('a key of its own builds a widget with the model and sends Claude its blocks back', async ({ page }) => {
+  test('a key of its own builds a UI with the model and sends Claude its blocks back', async ({ page }) => {
     const requests: any[] = [];
     await page.route('https://api.anthropic.com/v1/messages', async route => {
       requests.push(route.request().postDataJSON());

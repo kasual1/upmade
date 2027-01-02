@@ -7,14 +7,14 @@ import {
   type UpmadeScriptedToolCall,
 } from '@upmade/react-editor';
 import { wait, type Box } from './stage';
-import { WIDGET_CSS } from './widget-style';
+import { PAGE_CSS } from './page-style';
 
 /**
- * The recorder widget of the agentic canvas infographics, and the app tools that agents work with it. A model gets such
+ * The generated recorder of the agentic canvas infographics, and the app tools that agents work with it. A model gets such
  * tools next to the canvas tools: here one saves a take in the recorder, and one lets a recording run.
  */
 
-/** Size of the recorder widget without takes. It grows with each take it lists, see `recorderBox`. */
+/** Size of the recorder without takes. It grows with each take it lists, see `recorderBox`. */
 export const RECORDER_SIZE = { width: 360, height: 132 };
 
 /** The buttons an agent presses with `interact_with_element`. */
@@ -55,7 +55,7 @@ const WAVE_LEVELS = Array.from({ length: 64 }, (_, i) => {
 });
 
 /**
- * The recorder widget. It works by itself: its button starts a recording and stops it again. Below the deck it lists the
+ * The recorder's page. It works by itself: its button starts a recording and stops it again. Below the deck it lists the
  * takes of its state (`RecorderState`), each with a star that marks it as a favorite. Only the last one is marked as new.
  */
 export const RECORDER: UpmadeIframeContent = {
@@ -79,7 +79,7 @@ export const RECORDER: UpmadeIframeContent = {
     <path d="M8.35 1.64L9.76 5.41Q9.9 5.78 10.3 5.8L14.32 5.98Q15.32 6.02 14.54 6.64L11.39 9.15Q11.08 9.4 11.18 9.78L12.26 13.67Q12.53 14.63 11.69 14.08L8.33 11.85Q8 11.63 7.67 11.85L4.31 14.08Q3.47 14.63 3.74 13.67L4.82 9.78Q4.92 9.4 4.61 9.15L1.46 6.64Q0.68 6.02 1.68 5.98L5.7 5.8Q6.1 5.78 6.24 5.41L7.65 1.64Q8 0.7 8.35 1.64Z"/>
   </svg></button>
 </li></template>`,
-  css: `${WIDGET_CSS}body { overflow: hidden; }
+  css: `${PAGE_CSS}body { overflow: hidden; }
 main { display: flex; flex-direction: column; height: ${RECORDER_SIZE.height}px; background: linear-gradient(#ffffff 40%, #ffe3f1); }
 header { display: flex; align-items: center; justify-content: space-between; padding: 8px 9px 8px 18px;
   border-bottom: 2.5px solid #0a0a0a; }
@@ -246,7 +246,7 @@ globalThis.addEventListener('upmadestatechange', () => {
 });`,
 };
 
-/** `create_iframe` input for the recorder widget. Position and size come first, so its placeholder shows right away. */
+/** `create_iframe` input for the recorder. Position and size come first, so its placeholder shows right away. */
 export function recorderInput(box: Box): Record<string, unknown> {
   return { name: 'Recorder', ...box, ...RECORDER };
 }
@@ -296,7 +296,7 @@ export function createRecorderTools(getEditor: () => HTMLUpmadeEditorElement | n
         }
         const state = recorder.state as RecorderState;
         const takes = [...(state.takes ?? []), { name, duration }];
-        // The page lists the take, so it belongs to the widget, which grows to show it. `setState` saves both.
+        // The page lists the take, so it belongs to the recorder, which grows to show it. `setState` saves both.
         recorder.height = recorderBox({ x: 0, y: 0, ...RECORDER_SIZE }, takes.length).height;
         recorder.setState({ ...state, takes });
         return formatAgentToolResult({ completed: true, objectIds: [recorderId] });

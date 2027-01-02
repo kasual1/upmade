@@ -4,19 +4,19 @@ import { AGENT_COLORS } from '../shared/agent-colors';
 import { RECORDER_SIZE, createRecorderTools, recordTake, recorderBox, recorderInput, starLastTake, waitFor, type Take } from '../shared/recorder';
 import { createPromptTransport, createdId, resultsOf, sendPrompt, type SentPrompt } from '../shared/scripted-chat';
 import { cameraFor, frame, union, wait, type Box } from '../shared/stage';
-import { WIDGET_CSS } from '../shared/widget-style';
+import { PAGE_CSS } from '../shared/page-style';
 import { ALBUM_COVERS } from './album-covers';
 
 /**
  * The hero of the "What is an agentic canvas?" post. A musician asks three agents for help with the release of their
- * jazz song "Full Control": one builds a recording widget, one draws four album covers, one writes a social media post.
+ * jazz song "Full Control": one builds a recorder, one draws four album covers, one writes a social media post.
  * A pointer adds each agent with "Add agent" above the chat box, then its prompt is typed. The agents work at the same
  * time, each in its own session. What they answer is scripted (`createHeroSession`), so every recording is the same; what
  * they do on the canvas are real tool calls. `playHeroScene` only adds the agents, types the prompts and says when the
  * agents leave. Coordinates are world units around the origin.
  */
 
-/** The agents of the chat box: the recording widget first, then the covers, then the social media post. */
+/** The agents of the chat box: the recorder first, then the covers, then the social media post. */
 export const HERO_AGENTS: UpmadeChatBoxAgentItem[] = [
   { id: 'studio', label: 'Studio', color: AGENT_COLORS.pink, shape: 'squircle' },
   { id: 'covers', label: 'Covers', color: AGENT_COLORS.blue, shape: 'circle' },
@@ -24,7 +24,7 @@ export const HERO_AGENTS: UpmadeChatBoxAgentItem[] = [
 ];
 
 const PROMPTS = {
-  studio: 'Please add a small widget that allows me to record my jazz song "Full Control"',
+  studio: 'Please add a small recorder for my jazz song "Full Control"',
   covers: 'Help me create a new cover album for the song',
   social: 'Please craft a featured post for social media, that talks about the release of the new song',
 };
@@ -45,13 +45,13 @@ const COVER_COLUMNS = 2;
 const COVERS_ORIGIN = -(COVER_COLUMNS * COVER_SIZE + (COVER_COLUMNS - 1) * COVER_GAP) / 2;
 
 /**
- * The work goes from left to right: the widget left of the covers and the post right of them, both vertically centered
- * on the square. For the widget that includes the two takes it lists: 132 + 12 + 2 * 52 + 8 = 256 tall.
+ * The work goes from left to right: the recorder left of the covers and the post right of them, both vertically centered
+ * on the square. For the recorder that includes the two takes it lists: 132 + 12 + 2 * 52 + 8 = 256 tall.
  */
 const STUDIO_BOX: Box = { x: -640, y: -128, ...RECORDER_SIZE };
 const SOCIAL_BOX: Box = { x: 300, y: -215, width: 300, height: 430 };
 
-/** The covers' square is centered between the widget and the post, so the gaps on both sides are the same. */
+/** The covers' square is centered between the recorder and the post, so the gaps on both sides are the same. */
 const COVERS_SHIFT_X = (STUDIO_BOX.x + STUDIO_BOX.width + SOCIAL_BOX.x) / 2;
 
 const COVER_BOXES: Box[] = ALBUM_COVERS.map((_, index) => ({
@@ -61,7 +61,7 @@ const COVER_BOXES: Box[] = ALBUM_COVERS.map((_, index) => ({
   height: COVER_SIZE,
 }));
 
-/** The takes Studio saves in the widget. It stars the last one as its favorite before it leaves. */
+/** The takes Studio saves in the recorder. It stars the last one as its favorite before it leaves. */
 const TAKES: Take[] = [
   { name: 'Take 1', duration: '0:39' },
   { name: 'Take 2', duration: '0:42' },
@@ -71,7 +71,7 @@ const TAKES: Take[] = [
 const TAKE_SECONDS = 2.6;
 const TAKE_PAUSE_SECONDS = 0.6;
 
-/** The widget with its saved takes. */
+/** The recorder with its saved takes. */
 const STUDIO_WORK = recorderBox(STUDIO_BOX, TAKES.length);
 
 const SOCIAL_POST = {
@@ -90,7 +90,7 @@ const SOCIAL_POST = {
     </footer>
   </article>
 </main>`,
-  css: `${WIDGET_CSS}main { display: flex; flex-direction: column; }
+  css: `${PAGE_CSS}main { display: flex; flex-direction: column; }
 header { display: flex; align-items: center; gap: 10px; padding: 10px 14px; border-bottom: 2.5px solid #0a0a0a; }
 header div:last-child { display: flex; flex-direction: column; line-height: 1.3; }
 header strong { font-size: 15px; font-weight: 700; letter-spacing: -0.01em; }

@@ -5,7 +5,7 @@ import InfoPanel from '../../../components/InfoPanel.vue'
 import { vueThemeDark } from '../../../const/vue-theme-dark'
 import { vueThemeLight } from '../../../const/vue-theme-light'
 import { contentEditorStyle, contentStyle, hostStyle } from '../../shared/demo-shared'
-import { BUILD_PROMPT, createWidgetTransport } from './widget-script'
+import { BUILD_PROMPT, createGenerativeUiTransport } from './widget-script'
 
 const themes = [vueThemeLight, vueThemeDark].map(theme => ({
   ...theme,
@@ -17,7 +17,7 @@ const objectConfig: UpmadeObjectConfig = {
   isRotatable: object => !(object instanceof UpmadeIframeObject),
 }
 
-const session = new UpmadeChatSession({ transport: createWidgetTransport() })
+const session = new UpmadeChatSession({ transport: createGenerativeUiTransport() })
 </script>
 
 <template>

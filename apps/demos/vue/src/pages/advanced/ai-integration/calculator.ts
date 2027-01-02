@@ -8,7 +8,7 @@ export interface DesignSystem {
   font: string
 }
 
-/** The widget the instructions demo's script builds: the code a model would write for a calculator that follows a design system. */
+/** The UI the instructions demo's script builds: the code a model would write for a calculator that follows a design system. */
 export function createCalculator(system: DesignSystem): { name: string; html: string; css: string; script: string } {
   return {
     name: 'Calculator',

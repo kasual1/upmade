@@ -4,8 +4,8 @@ A React app where every route hosts its own `upmade-editor` showing one infograp
 are meant to be recorded with the [recorder](../../tools/recorder/README.md).
 
 Each editor gets its initial scene through the `workspaces` property only, without a sync provider, and shows the
-editor's default look. The pages with a chat box change one thing: their widgets draw their own frame, so the themes in
-`src/infographics/shared/widget-style.ts` round the widgets like it and leave out the default shadow.
+editor's default look. The pages with a chat box change one thing: their generated pages draw their own frame, so the
+themes in `src/infographics/shared/page-style.ts` round them like it and leave out the default shadow.
 
 The pages with a chat box use Upmade's own chat: the editor sends each prompt to an `UpmadeChatSession` (`chatSession`),
 which runs the model's tool calls on the canvas. The agentic canvas pages answer from a script, so every recording is
@@ -27,8 +27,8 @@ npm run infographics
 | `#/welcome` | The animated "Welcome" path from `apps/app`.   |
 | `#/open-source` | The animated outline of the open source logo. |
 | `#/agentic-canvas` | Hero of the agentic canvas post: three agents help release the jazz song "Full Control". |
-| `#/agentic-canvas-generative-ui` | Generative UI on the agentic canvas: one prompt adds the recorder widget. |
-| `#/agentic-canvas-cursors` | Agentic cursors: Studio records a track with the recorder widget after the prompt "Please record a new track", and stars it. |
+| `#/agentic-canvas-generative-ui` | Generative UI on the agentic canvas: one prompt adds a recorder. |
+| `#/agentic-canvas-cursors` | Agentic cursors: Studio records a track with the recorder after the prompt "Please record a new track", and stars it. |
 | `#/agentic-canvas-rectangle` | The agentic canvas at its simplest: "Please add a rectangle" adds a rectangle in the middle of the view. |
 | `#/generative-ui` | Generative UI: Claude adds pages from the chat box, and edits the element you pick in one. |
 
@@ -45,9 +45,9 @@ The four agentic canvas pages share `src/infographics/shared/`:
 - `pointer.ts` is that pointer: a scene moves it and clicks with it, so one sees where the agents come from. It looks like
   the pointer that the recorder draws for your own mouse, so keep your mouse out of the window while you record, or record
   with `--no-cursor`.
-- `recorder.ts` is the recorder widget, which works by itself, and the app tools agents use with it: `save_take` adds a
-  take to the recorder's own list (the page's state) and makes the widget taller, `wait` lets a recording run.
-- `widget-style.ts` has the look of the generated widgets, the same as on Upmade's website: the CSS each widget starts
+- `recorder.ts` is the generated recorder, which works by itself, and the app tools agents use with it: `save_take` adds a
+  take to the recorder's own list (the page's state) and makes the recorder taller, `wait` lets a recording run.
+- `page-style.ts` has the look of the generated pages, the same as on Upmade's website: the CSS each page starts
   with, the editor's themes for them, and the look in words for the generative UI page's instructions.
 - `stage.ts` has the camera and timing helpers.
 
@@ -60,7 +60,7 @@ are the editor's own. To let a real model answer instead, replace the transport 
 record as the generative UI and agentic cursor posts. A pointer adds the three agents one after another: it clicks "Add
 agent" above the chat box (later the "+" after the agents) and picks Studio, then Covers, then Social. After each pick
 that agent's prompt is typed and sent. The agents work at the same time, each in its own session (`forAgent()`), from
-left to right: widget, covers, post.
+left to right: recorder, covers, post.
 
 - **Studio** builds a small recorder with `create_iframe`, then records two takes with its record button
   (`interact_with_element`), saves each with `save_take` and stars its favorite.
@@ -76,8 +76,8 @@ it has answered. 1.5 seconds after the last one has left, the canvas is cleared.
 ### Agentic canvas generative UI
 
 `src/infographics/agentic-canvas-generative-ui/` shows generative UI on the same canvas, without agentic cursors. "Please
-generate a recorder widget" is typed into the chat box, and `create_iframe` adds the recorder in the middle of the canvas:
-its placeholder shows while the code is still being written, then the widget. The session has no agent, so it works as the
+generate a recorder" is typed into the chat box, and `create_iframe` adds the recorder in the middle of the canvas:
+its placeholder shows while the code is still being written, then the recorder. The session has no agent, so it works as the
 user. 1.5 seconds later the canvas is cleared. It is scripted in `recorder-scene.ts`.
 
 ### Agentic canvas cursors
@@ -85,8 +85,8 @@ user. 1.5 seconds later the canvas is cleared. It is scripted in `recorder-scene
 `src/infographics/agentic-canvas-cursors/` shows an agentic cursor working on a generative UI page. The recorder is on the
 canvas from the start, as an initial object of the workspace. After 1.2 seconds a pointer clicks "Add agent" above the
 chat box and picks Studio, and "Please record a new track" is typed into the chat box. Studio comes out of the chat box,
-clicks the record button, waits for 2.5 seconds and clicks it again, saves the track in the widget, selects the widget
-and clicks the track's star, which turns yellow. Then it goes back to the chat box. The widget stays on the canvas with
+clicks the record button, waits for 2.5 seconds and clicks it again, saves the track in the recorder, selects the recorder
+and clicks the track's star, which turns yellow. Then it goes back to the chat box. The recorder stays on the canvas with
 its track. It is scripted in `record-track-scene.ts`.
 
 ### Agentic canvas rectangle

@@ -6,11 +6,11 @@ import { angularThemeDark } from '../../const/angular-theme-dark';
 import { llmStreamTransport } from './mock-llm-stream-chat-server';
 
 const INSTRUCTIONS = `You draw on a whiteboard. Look at the canvas before you change it. Build anything interactive or \
-data-like, such as a weather card, a timer or a chart, as a widget with create_iframe.`;
+data-like, such as a weather card, a timer or a chart, with create_iframe.`;
 
 /**
  * Like the streaming demo, but in agent mode: the model works as "Assistant", with its own cursor, selection and
- * history. Each tool call runs as soon as the model has written it, and a widget shows as a loading placeholder
+ * history. Each tool call runs as soon as the model has written it, and a generated UI shows as a loading placeholder
  * (placed by the agent's cursor) once its position and size are written, while the model still writes its code.
  */
 @Component({
