@@ -120,10 +120,11 @@ function createTextProperties(editor: Editor): Part {
     max: 1000,
     onChange: fontSize => change({ fontSize }),
   });
-  const toggle = (name: 'bold' | 'italic') =>
+  const toggle = (name: 'bold' | 'italic' | 'underline') =>
     iconButton(name, texts[name], () => change({ [name]: !common(selected(), style => style[name]) }));
   const bold = toggle('bold');
   const italic = toggle('italic');
+  const underline = toggle('underline');
 
   const color = popoverButton('text', texts.textColor, () => {
     const field = colorField(texts.textColor, texts, (value, group) => change({ color: value! }, group));
@@ -187,13 +188,14 @@ function createTextProperties(editor: Editor): Part {
   });
 
   return {
-    root: h('div', { className: 'group' }, family, size.root, bold, italic, color.button, alignment.button),
+    root: h('div', { className: 'group' }, family, size.root, bold, italic, underline, color.button, alignment.button),
     update() {
       const styles = selected();
       family.value = common(styles, style => style.fontFamily) ?? '';
       size.show(common(styles, style => style.fontSize));
       setPressed(bold, common(styles, style => style.bold) === true);
       setPressed(italic, common(styles, style => style.italic) === true);
+      setPressed(underline, common(styles, style => style.underline) === true);
       colorBar.style.backgroundColor = common(styles, style => style.color) ?? 'transparent';
       color.update();
       alignment.update();

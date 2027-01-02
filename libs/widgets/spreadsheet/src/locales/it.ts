@@ -92,6 +92,7 @@ export const it: Texts = {
   noFormulas: 'Al momento non è possibile calcolare le formule.',
   tryAgain: 'Riprova',
   noTable: 'Impossibile leggere questo file come tabella.',
+  cellsReplaced: 'Celle sostituite: {count}',
   noFile: 'Impossibile creare il file.',
   close: 'Chiudi',
 

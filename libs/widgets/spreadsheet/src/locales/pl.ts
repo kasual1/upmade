@@ -92,6 +92,7 @@ export const pl: Texts = {
   noFormulas: 'Nie można teraz obliczyć formuł.',
   tryAgain: 'Spróbuj ponownie',
   noTable: 'Nie można odczytać tego pliku jako tabeli.',
+  cellsReplaced: 'Zastąpione komórki: {count}',
   noFile: 'Nie udało się utworzyć pliku.',
   close: 'Zamknij',
 

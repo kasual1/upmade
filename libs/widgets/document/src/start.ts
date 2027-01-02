@@ -1,4 +1,10 @@
-import { connect, newId, type UpmadeWidgetClient, type UpmadeWidgetData } from '@upmade/widget/client';
+import {
+  connect,
+  newId,
+  UpmadeWidgetError,
+  type UpmadeWidgetClient,
+  type UpmadeWidgetData,
+} from '@upmade/widget/client';
 import { addImage, addPage, checkLayout, fillLabels, type ActionResult } from './actions';
 import { exportPdf } from './export-pdf';
 import { FontLibrary } from './font-library';
@@ -9,16 +15,26 @@ import { describeDocument } from './summary';
 import type { DocumentData, DocumentTypes } from './types';
 import { createApp } from './ui/app';
 
-/** How long nobody changes anything before the summary for agents is updated, in milliseconds. */
+/** How long the person pauses before the summary for agents follows, in milliseconds. */
 const SUMMARY_PAUSE = 500;
-
-const write = <R>(data: UpmadeWidgetData<DocumentData>, { patches, result }: ActionResult<R>): R => {
-  patches.forEach(patch => void data.update(patch));
-  return result;
-};
 
 /** Connects to the board and shows the document. */
 export async function start(): Promise<void> {
+  let summaryTimer: ReturnType<typeof setTimeout> | undefined;
+  const describe = (data = widget.data.get()) => widget.setSummary(describeDocument(data));
+  const describeLater = () => {
+    clearTimeout(summaryTimer);
+    summaryTimer = setTimeout(describe, SUMMARY_PAUSE);
+  };
+
+  const write = <R>(data: UpmadeWidgetData<DocumentData>, { patches, result }: ActionResult<R>): R => {
+    patches.forEach(patch => void data.update(patch));
+    // Before the result, because an agent may read it right after that. The board can still refuse the changes.
+    describe(data.get());
+    describeLater();
+    return result;
+  };
+
   const widget: UpmadeWidgetClient<DocumentTypes> = await connect<DocumentTypes>({
     actions: {
       add_page: (input, { data }) => write(data, addPage(data.get(), input, newId)),
@@ -33,11 +49,12 @@ export async function start(): Promise<void> {
         if ((svg === undefined) === (image === undefined)) {
           throw new Error('Give either "svg" or "image".');
         }
-        const stored = image ? { image, size: await images.getSize(image) } : await images.addSvg(svg!);
+        const stored = image ? { image, size: await findImageSize(image) } : await images.addSvg(svg!);
         return write(data, addImage(data.get(), { ...place, image: stored.image }, stored.size, newId));
       },
       async check_layout(_input, { data }) {
         const content = data.get();
+        describe(content);
         const [measured, missingImages] = await Promise.all([fonts.measureAll(content), images.findMissing(content)]);
         return { problems: checkLayout(content, measured, missingImages) };
       },
@@ -49,15 +66,24 @@ export async function start(): Promise<void> {
   const fonts = new FontLibrary(font => widget.resources.load(font));
   const images = new ImageLibrary(widget.assets);
 
-  let summaryTimer: ReturnType<typeof setTimeout> | undefined;
-  const describe = () => widget.setSummary(describeDocument(widget.data.get()));
+  const findImageSize = (image: { $asset: string }) =>
+    images.getSize(image).catch((error: unknown) => {
+      throw error instanceof UpmadeWidgetError && error.code === 'not-found'
+        ? new Error(
+            `The document has no image "${image.$asset}". Images on the board can't be used: ask the person to add them with "Image" in the document.`,
+          )
+        : error;
+    });
 
   let { locale } = widget.context;
   let app = createApp(widget, fonts, images, findTexts(locale));
-  widget.data.subscribe(() => {
+  widget.data.subscribe(({ origin }) => {
     app.refresh();
-    clearTimeout(summaryTimer);
-    summaryTimer = setTimeout(describe, SUMMARY_PAUSE);
+    if (origin === 'self') {
+      describeLater();
+    } else {
+      describe();
+    }
   });
   widget.onContextChange(context => {
     if (context.locale !== locale) {

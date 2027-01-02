@@ -31,6 +31,22 @@ describe('createSvgFile', () => {
     expect(size.height).toBeCloseTo(expected.height);
   });
 
+  it.each([
+    '<image href="https://example.com/photo.jpg" width="40" height="20"/>',
+    '<image xlink:href="photo.jpg" xmlns:xlink="http://www.w3.org/1999/xlink"/>',
+    '<use href="shapes.svg#star"/>',
+  ])('explains that other files can’t be loaded: %s', content => {
+    expect(() => createSvgFile(`<svg viewBox="0 0 40 20">${content}</svg>`)).toThrow(
+      /refers to another file.*data: URL/,
+    );
+  });
+
+  it('accepts what it contains itself, and links', () => {
+    const content =
+      '<path id="a" d="M0 0h9"/><use href="#a"/><image href="data:image/png;base64,AA=="/><a href="https://example.com/"/>';
+    expect(createSvgFile(`<svg viewBox="0 0 40 20">${content}</svg>`).size).toEqual({ width: 40, height: 20 });
+  });
+
   it('rejects everything else', () => {
     expect(() => createSvgFile('<svg><path></svg>')).toThrow('not a valid SVG image');
     expect(() => createSvgFile('<html></html>')).toThrow('not a valid SVG image');

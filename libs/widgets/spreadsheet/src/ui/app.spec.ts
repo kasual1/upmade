@@ -308,6 +308,40 @@ it('tells agents about the sheet as soon as it can be used, and after changes', 
   goTo('B2');
   type('7');
   press('Enter');
+  expect(host.summary).toContain('content in A1');
   await new Promise(resolve => setTimeout(resolve, 700));
   expect(host.summary).toContain('content in A1:B2');
+});
+
+it('tells agents about the sheet before an action answers, and at once when others change it', async () => {
+  const host = await open({ cells: { A1: 1.5 } });
+  await host.callAction('set_cells', { cells: { C3: 'Total' } });
+  expect(host.summary).toContain('content in A1:C3');
+  host.update({ cells: { '4:4': 1 } });
+  await host.settled();
+  expect(host.summary).toContain('content in A1:D4');
+  // What the person has typed a moment ago is in there too.
+  goTo('E5');
+  type('7');
+  press('Enter');
+  await host.callAction('get_range', { range: 'A1' });
+  expect(host.summary).toContain('content in A1:E5');
+});
+
+it('says how many cells a CSV file has replaced, and takes them back in one step', async () => {
+  const host = await open({ cells: { A1: 'Name', B1: 'Price', A2: 'Apples', B2: 3 } });
+  goTo('A1');
+  const importCsv = async (csv: string) => {
+    const file = Object.assign(new Blob([csv]), { arrayBuffer: async () => new TextEncoder().encode(csv).buffer });
+    const event = Object.assign(new Event('drop', { bubbles: true, cancelable: true }), { dataTransfer: { files: [file], types: ['Files'] } });
+    document.querySelector('.scroller')!.dispatchEvent(event);
+    await new Promise(resolve => setTimeout(resolve, 20));
+    await frame();
+  };
+  await importCsv('Name,Price\nPears,4\nPlums,5');
+  expect([cell(1, 0), cell(2, 0)]).toEqual(['Pears', 'Plums']);
+  expect(status()).toContain('Cells replaced: 2');
+  host.undo();
+  await frame();
+  expect([cell(1, 0), cell(2, 0)]).toEqual(['Apples', '']);
 });

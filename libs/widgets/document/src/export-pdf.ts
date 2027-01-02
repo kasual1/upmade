@@ -1,11 +1,12 @@
 import type { UpmadeWidgetClient } from '@upmade/widget/client';
+import { checkLayout } from './actions';
 import type { FontLibrary } from './font-library';
 import type { Pdf } from './pdf';
-import type { DocumentData, DocumentTypes } from './types';
+import type { DocumentData, DocumentTypes, LayoutProblem } from './types';
 
-export interface ExportedPdf extends Pdf {
-  /** The characters that the fonts lack, and that are therefore left out. */
-  missingCharacters: string;
+export interface ExportedPdf extends Pick<Pdf, 'file'> {
+  /** What isn't on the paper as it should be. */
+  problems: LayoutProblem[];
 }
 
 /** Creates the PDF with the line breaks of this browser. Works outside the visible area too. */
@@ -20,7 +21,7 @@ export async function exportPdf(
     fonts.measureAll(data),
   ]);
   signal?.throwIfAborted();
-  const pdf = await createPdf({
+  const { file, missingImages } = await createPdf({
     title: widget.context.name,
     language: widget.context.locale,
     data,
@@ -29,6 +30,5 @@ export async function exportPdf(
     loadImage: $asset => widget.assets.get({ $asset }).catch(() => null),
     signal,
   });
-  const missing = new Set([...measured.values()].flatMap(text => text.missing));
-  return { ...pdf, missingCharacters: [...missing].join('') };
+  return { file, problems: checkLayout(data, measured, new Set(missingImages)) };
 }

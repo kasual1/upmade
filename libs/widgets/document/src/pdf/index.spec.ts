@@ -156,6 +156,23 @@ describe('createPdf', () => {
       expect(Math.abs(readAdvance(pdf.getPage(0), font, line) - expected)).toBeLessThan(0.01);
     });
 
+    it('underlines what is written in each line', async () => {
+      const element = text({ text: 'Anna\tBerg\nBen', fontSize: 10, underline: true });
+      const runs = [
+        { text: 'Anna', x: 5, y: 5 },
+        { text: 'Berg', x: 30, y: 5 },
+        { text: 'Ben', x: 5, y: 10 },
+      ];
+      const { pdf } = await create([element], new Map([[element, runs]]));
+      const lines = readCommands(pdf.getPage(0))
+        .filter(command => command.endsWith(' re'))
+        .map(command => command.split(' ').slice(0, 4).map(Number));
+      const font = fontkit.create(readFont('sans-regular')) as fontkit.Font;
+      const measure = (line: string) => (font.layout(line).advanceWidth / font.unitsPerEm) * 10;
+      const expected = runs.map(run => [run.x * PT_PER_MM, (30 - run.y) * PT_PER_MM - 1.6, measure(run.text), 0.6]);
+      expect(lines).toEqual(expected.map(values => values.map(value => expect.closeTo(value, 1))));
+    });
+
     it('draws no ligatures', async () => {
       const element = text({ fontFamily: 'serif' });
       const { pdf } = await create([element], new Map([[element, [{ text: 'office fi', x: 0, y: 5 }]]]));

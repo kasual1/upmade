@@ -196,8 +196,7 @@ async function drawElement(
       drawBox(surface, element, box);
       const runs = lines.get(element);
       if (runs?.length) {
-        const { fontSize, color } = { ...TEXT_DEFAULTS, ...element };
-        drawRuns(surface, await fonts.get(fontOf(element)), runs, fontSize, color, box.height);
+        drawRuns(surface, await fonts.get(fontOf(element)), runs, { ...TEXT_DEFAULTS, ...element }, box.height);
       }
       break;
     }

@@ -107,6 +107,7 @@ export const documentSchema: Schema = object(
                     fontSize,
                     bold: flag,
                     italic: flag,
+                    underline: flag,
                     color,
                     align,
                     verticalAlign: { enum: ['top', 'middle', 'bottom'] },

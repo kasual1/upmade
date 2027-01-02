@@ -2,6 +2,9 @@ import { CSS_FONT_FAMILIES } from './fonts';
 import { PX_PER_MM, PX_PER_PT } from './layout';
 import { TEXT_DEFAULTS, type DocumentText } from './types';
 
+/** Where the line under a text lies below the baseline, as a share of the font size. The PDF draws it the same way. */
+export const UNDERLINE = { distance: 0.1, thickness: 0.06 };
+
 const JUSTIFY_CONTENT = { top: 'flex-start', middle: 'safe center', bottom: 'safe flex-end' };
 
 /**
@@ -27,6 +30,10 @@ export function textBoxCss(element: DocumentText): string {
     `font-weight:${style.bold ? 700 : 400}`,
     `font-style:${style.italic ? 'italic' : 'normal'}`,
     `line-height:${style.lineHeight}`,
+    `text-decoration-line:${style.underline ? 'underline' : 'none'}`,
+    `text-decoration-thickness:${UNDERLINE.thickness}em`,
+    `text-underline-offset:${UNDERLINE.distance}em`,
+    'text-decoration-skip-ink:none',
     'font-stretch:normal',
     'font-synthesis:none',
     'font-kerning:normal',

@@ -59,7 +59,12 @@ beforeEach(async () => {
   await host.ready();
 });
 
-afterEach(() => host.dispose());
+afterEach(async () => {
+  // The document keeps the listeners of every test.
+  host.setContext({ readOnly: true });
+  await host.settled();
+  host.dispose();
+});
 
 const elements = (page = 'p1') => host.data.pages[page].elements;
 const find = (id: string) => document.querySelector<HTMLElement>(`[data-id="${id}"]`)!;
@@ -71,6 +76,19 @@ const press = async (key: string, options: KeyboardEventInit = {}) => {
   (document.activeElement ?? document.body).dispatchEvent(event);
   await host.settled();
   return event.defaultPrevented;
+};
+/** As with the right mouse button. Returns whether the widget shows its own menu. */
+const openMenuOn = (target: Element) => {
+  const event = new MouseEvent('contextmenu', { bubbles: true, cancelable: true, button: 2, clientX: 40, clientY: 40 });
+  target.dispatchEvent(event);
+  return event.defaultPrevented;
+};
+const menuItems = () => [...document.querySelectorAll<HTMLButtonElement>('.menu-item')];
+const choose = async (label: string) => {
+  menuItems()
+    .find(item => item.querySelector('.menu-text')!.textContent === label)!
+    .click();
+  await host.settled();
 };
 const enterPage = async () => {
   document.querySelector<HTMLElement>('.page-frame')!.focus();
@@ -122,6 +140,130 @@ describe('the keyboard', () => {
     ]);
     expect(selected()).toHaveLength(2);
     expect(selected()).not.toContain('a');
+  });
+
+  it('underlines a text and ends it again', async () => {
+    await enterPage();
+    await press('u', { ctrlKey: true });
+    expect(elements()['a']).toMatchObject({ underline: true });
+    expect(button('Underline').getAttribute('aria-pressed')).toBe('true');
+    expect(find('a').querySelector<HTMLElement>('.text-box')!.style.cssText).toContain('underline');
+    await press('u', { ctrlKey: true });
+    expect(elements()['a']).toMatchObject({ underline: false });
+  });
+
+  it('puts a tab into an open text instead of leaving it', async () => {
+    const execCommand = jest.fn();
+    Object.assign(document, { execCommand });
+    await enterPage();
+    await press('Enter');
+    expect(await press('Tab')).toBe(true);
+    expect(await press('Tab', { shiftKey: true })).toBe(true);
+    expect(execCommand.mock.calls).toEqual([['insertText', false, '\t']]);
+    expect(find('a').classList).toContain('is-editing');
+  });
+
+  it('starts a text at the top margin of an empty page', async () => {
+    await press('x');
+    expect(Object.keys(elements())).toEqual(['a', 'b']);
+    host.update({ pages: { p1: null } });
+    await host.settled();
+    expect(await press('x', { ctrlKey: true })).toBe(false);
+    expect(elements('p2')).toEqual({});
+    // The browser puts the character into the open text.
+    expect(await press('x')).toBe(false);
+    const [[id, added]] = Object.entries(elements('p2'));
+    expect(added).toMatchObject({ kind: 'text', x: 20, y: 20, width: 170, text: '' });
+    expect(find(id).classList).toContain('is-editing');
+  });
+});
+
+describe('the clipboard', () => {
+  const paste = async (text: string) => {
+    const clipboardData = { files: [], getData: (type: string) => (type === 'text/plain' ? text : '') };
+    document.body.dispatchEvent(Object.assign(new Event('paste', { bubbles: true }), { clipboardData }));
+    await host.settled();
+  };
+
+  it('puts a text of another program below the texts at the top, in the full width', async () => {
+    await paste('Dear neighbours');
+    expect(Object.values(elements())).toMatchObject([
+      { text: 'First', y: 20, height: 10 },
+      { text: 'Second', y: 40, height: 10 },
+      { text: 'Dear neighbours', x: 20, y: 30, width: 170 },
+    ]);
+    host.update({ pages: { p1: { margins: { top: 10, right: 30, bottom: 10, left: 25 }, elements: { a: null } } } });
+    await host.settled();
+    await press('Escape');
+    await paste('We are celebrating');
+    expect(Object.values(elements()).at(-1)).toMatchObject({ x: 25, y: 10, width: 155 });
+  });
+});
+
+describe('the menu', () => {
+  it('has the commands for the element under the pointer', async () => {
+    expect(openMenuOn(find('a').querySelector('.text')!)).toBe(true);
+    expect(selected()).toEqual(['a']);
+    expect(menuItems().map(item => item.textContent)).toEqual([
+      'CutCtrl+X',
+      'CopyCtrl+C',
+      'DuplicateCtrl+D',
+      'Bring to front',
+      'Bring forward',
+      'Send backward',
+      'Send to back',
+      'Delete',
+    ]);
+    await choose('Bring to front');
+    expect(elements()['a'].order).toBeGreaterThan(elements()['b'].order);
+    openMenuOn(find('a'));
+    await choose('Delete');
+    expect(Object.keys(elements())).toEqual(['b']);
+  });
+
+  it('keeps a selection of several elements', async () => {
+    await enterPage();
+    await press('a', { ctrlKey: true });
+    openMenuOn(find('b'));
+    expect(selected()).toEqual(['a', 'b']);
+    await choose('Duplicate');
+    expect(Object.keys(elements())).toHaveLength(4);
+  });
+
+  it('pastes on a page what was copied here, and otherwise names the keys', async () => {
+    const page = document.querySelectorAll('.page-frame')[1];
+    openMenuOn(page);
+    expect(menuItems().map(({ textContent, disabled }) => [textContent, disabled])).toEqual([
+      ['PasteCtrl+V', false],
+      ['Add text here', false],
+      ['Select allCtrl+A', true],
+    ]);
+    await choose('Paste');
+    expect(document.querySelector('.notice')!.textContent).toContain('Ctrl+V');
+
+    // jsdom has no clipboard, the event is what a browser makes of the command.
+    const clipboardData = { setData: () => undefined };
+    const execCommand = (type: string) =>
+      document.body.dispatchEvent(Object.assign(new Event(type, { bubbles: true }), { clipboardData }));
+    Object.assign(document, { execCommand });
+    openMenuOn(find('a'));
+    await choose('Cut');
+    expect(Object.keys(elements())).toEqual(['b']);
+    openMenuOn(page);
+    await choose('Paste');
+    expect(Object.values(elements('p2'))).toMatchObject([{ text: 'First', x: 20, y: 20 }]);
+  });
+
+  it('is the one of the board beside the pages, in an open text and while nothing can be changed', async () => {
+    expect(openMenuOn(document.querySelector('.workspace')!)).toBe(false);
+    expect(openMenuOn(document.querySelector('.page-header')!)).toBe(false);
+    await enterPage();
+    await press('Enter');
+    expect(openMenuOn(find('a').querySelector('.text')!)).toBe(false);
+    host.setContext({ readOnly: true });
+    await host.settled();
+    expect(openMenuOn(find('a'))).toBe(false);
+    expect(menuItems()).toEqual([]);
   });
 });
 
@@ -180,13 +322,22 @@ describe('the toolbar', () => {
     ]);
   });
 
-  it('saves the PDF under the name of the widget', async () => {
+  it('saves the PDF under the name of the widget and says what to check', async () => {
     const file = new Blob(['%PDF'], { type: 'application/pdf' });
-    jest.mocked(exportPdf).mockResolvedValue({ file, missingImages: [], missingCharacters: '漢' });
+    const place = { page: 'p1', element: 'a' };
+    const problems = [
+      { ...place, problem: 'text-overflow' },
+      { ...place, element: 'b', problem: 'text-overflow' },
+      { ...place, problem: 'outside-page' },
+      { ...place, problem: 'missing-characters', characters: '漢' },
+    ] as const;
+    jest.mocked(exportPdf).mockResolvedValue({ file, problems: [...problems] });
     button('Save as PDF').click();
     await new Promise(resolve => setTimeout(resolve, 20));
     expect(host.downloads.map(({ name }) => name)).toEqual(['Plans  2027.pdf']);
-    expect(document.querySelector('.notice')!.textContent).toContain('漢');
+    expect(document.querySelector('.notice')!.textContent).toBe(
+      'The PDF is saved. Please check: Text doesn’t fit · Lies outside the page · Can’t be printed: 漢',
+    );
   });
 
   it('shows no controls for changes while the board is read-only', async () => {
@@ -240,6 +391,9 @@ describe('actions', () => {
     await host.callAction('add_image', { image, page: 'p2' });
     expect(Object.values(elements('p2'))).toMatchObject([{ kind: 'image', image }]);
     await expect(host.callAction('add_image', { svg, image })).rejects.toThrow('Give either "svg" or "image".');
+    await expect(host.callAction('add_image', { image: { $asset: 'board-photo' } })).rejects.toThrow(
+      /no image "board-photo".*ask the person/,
+    );
   });
 
   it('report texts that do not fit', async () => {
@@ -258,6 +412,28 @@ describe('actions', () => {
   });
 });
 
-it('describes the document to agents', () => {
-  expect(host.summary).toBe('2 pages. Page 1 (p1): A4, 2 texts. Page 2 (p2): A4, empty.');
+describe('the summary for agents', () => {
+  it('describes the document', () => {
+    expect(host.summary).toBe('2 pages. Page 1 (p1): A4, 2 texts. Page 2 (p2): A4, empty.');
+  });
+
+  it('is up to date when an action answers', async () => {
+    await host.callAction('fill_labels', { texts: ['Anna'], preset: 'avery-l7160' });
+    expect(host.summary).toContain('Page 2 (p2): A4, sheet of 3 x 7 labels');
+  });
+
+  it('follows the changes of others at once, and those of the person after a pause', async () => {
+    host.update({ pages: { p2: null } });
+    await host.settled();
+    expect(host.summary).toBe('1 page. Page 1 (p1): A4, 2 texts.');
+    await enterPage();
+    await press('Delete');
+    expect(host.summary).toBe('1 page. Page 1 (p1): A4, 2 texts.');
+    await host.callAction('check_layout', {});
+    expect(host.summary).toBe('1 page. Page 1 (p1): A4, 1 text.');
+    await press('a', { ctrlKey: true });
+    await press('Delete');
+    await new Promise(resolve => setTimeout(resolve, 600));
+    expect(host.summary).toBe('1 page. Page 1 (p1): A4, empty.');
+  });
 });

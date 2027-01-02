@@ -20,7 +20,16 @@ import {
 import type { FontLibrary } from '../font-library';
 import { fontOf } from '../fonts';
 import type { ImageLibrary } from '../image-library';
-import { elementBounds, keepReachable, PX_PER_MM, PX_PER_PT, round, type Rect } from '../layout';
+import {
+  elementBounds,
+  findMargins,
+  intersects,
+  keepReachable,
+  PX_PER_MM,
+  PX_PER_PT,
+  round,
+  type Rect,
+} from '../layout';
 import type { Texts } from '../locales';
 import {
   TEXT_DEFAULTS,
@@ -48,11 +57,16 @@ export interface Viewport {
   getCenter(page: string): { x: number; y: number };
   /** Scrolls to a page, or to one of its elements. */
   reveal(page: string, element?: string): void;
+  /** Scrolls to an element if it isn't visible. */
+  revealIfHidden(page: string, element: string): void;
   /** Puts the keyboard focus on the selection, or on the page if there is none. */
   focus(): void;
 }
 
-const NEW_TEXT = { width: 80, fontSize: 12 };
+const NEW_TEXT_STYLE = { kind: 'text', fontSize: 12 } as const;
+const NEW_TEXT_WIDTH = 80;
+/** Of one line of a new text, in mm. */
+const LINE_HEIGHT = round((NEW_TEXT_STYLE.fontSize * TEXT_DEFAULTS.lineHeight * PX_PER_PT) / PX_PER_MM) + 0.5;
 const NEW_SHAPES = {
   rect: { kind: 'rect', width: 50, height: 30, fill: '#dfe3e8' },
   line: { kind: 'line', width: 60, height: 0, strokeWidth: 0.5 },
@@ -154,6 +168,14 @@ export class Editor {
     this.refresh();
   }
 
+  selectAll(page: string): void {
+    this.select(
+      page,
+      sortByOrder(this.data.pages[page].elements).map(([id]) => id),
+    );
+    this.viewport.focus();
+  }
+
   clearSelection(): void {
     this.stopEditing();
     this.selection = null;
@@ -196,8 +218,7 @@ export class Editor {
     void this.widget.data.update(patch, options);
   }
 
-  private commit<R>({ patches, result }: ActionResult<R>): R {
-    const group = newId();
+  private commit<R>({ patches, result }: ActionResult<R>, group = newId()): R {
     for (const patch of patches) {
       this.update(patch, { group });
     }
@@ -242,18 +263,40 @@ export class Editor {
 
   insertText(box?: Rect, style: Partial<DocumentElement> = {}, text = this.texts.newText): void {
     const page = this.getTargetPage();
-    const width = Math.min(NEW_TEXT.width, round(page.width * 0.6));
-    const height = round((NEW_TEXT.fontSize * TEXT_DEFAULTS.lineHeight * PX_PER_PT) / PX_PER_MM) + 0.5;
-    const element = {
-      kind: 'text',
-      order: 0,
-      ...(box ?? this.findPlace(width, height)),
-      fontSize: NEW_TEXT.fontSize,
-      ...style,
-      text,
-    } as DocumentElement;
-    this.insert([element]);
+    const place = box ?? this.findPlace(Math.min(NEW_TEXT_WIDTH, round(page.width * 0.6)), LINE_HEIGHT);
+    this.insert([{ ...NEW_TEXT_STYLE, order: 0, ...place, ...style, text } as DocumentElement]);
     this.edit('all');
+  }
+
+  /** Whether nothing is on a page yet, and somebody can just start to write there. */
+  isBlank(page: string): boolean {
+    const { elements, labels } = this.data.pages[page] ?? {};
+    return !!elements && !labels && !Object.keys(elements).length;
+  }
+
+  /** Opens a text with the full width between the margins, at the top or at the first gap between what is there. */
+  startText(text = ''): void {
+    const page = this.getTargetPage();
+    if (page.labels) {
+      this.insertText(undefined, {}, text);
+      return;
+    }
+    const { left, top, right, bottom } = findMargins(page);
+    const width = round(Math.max(10, page.width - left - right));
+    let y = top;
+    const taken = Object.values(page.elements).filter(element => element.kind !== 'rect');
+    for (const bounds of taken.map(elementBounds).sort((a, b) => a.y - b.y)) {
+      if (intersects({ x: left, y, width, height: LINE_HEIGHT }, bounds)) {
+        y = bounds.y + bounds.height;
+      }
+    }
+    const hasRoom = y + LINE_HEIGHT <= page.height - bottom;
+    const box = { x: left, y: round(hasRoom ? y : top), width, height: LINE_HEIGHT };
+    const group = newId();
+    this.insert([{ ...NEW_TEXT_STYLE, order: 0, ...box, text }], 0, group);
+    this.viewport.revealIfHidden(this.currentPage, this.selection!.elements[0]);
+    void this.fitTexts(group);
+    this.edit('end');
   }
 
   insertShape(kind: keyof typeof NEW_SHAPES): void {
@@ -329,9 +372,9 @@ export class Editor {
     this.paste(this.selected.map(([, element]) => element));
   }
 
-  private insert(elements: readonly DocumentElement[], offset = 0): void {
+  private insert(elements: readonly DocumentElement[], offset = 0, group?: string): void {
     const page = this.currentPage;
-    const added = this.commit(insertElements(this.data, page, elements, newId, offset)).elements;
+    const added = this.commit(insertElements(this.data, page, elements, newId, offset), group).elements;
     this.select(page, added);
     this.viewport.focus();
   }

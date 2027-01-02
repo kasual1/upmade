@@ -6,6 +6,7 @@ import type { FormulaEngine } from './engine/formula-engine';
 import { exportCsv, prepareXlsx } from './export';
 import { writeXlsx } from './resources/xlsx';
 import { SheetResults } from './results';
+import { SheetSummary } from './sheet-summary';
 import { createEngine, createSheet } from './test-utils';
 import type { SpreadsheetInput, SpreadsheetTypes } from './types';
 import type { Exporters } from './ui/app';
@@ -31,6 +32,9 @@ export async function connectWidget({ cells = {}, loadEngine = createEngine, ...
     csv: ({ data }) => exportCsv(data, results, getLocale()),
     xlsx: async ({ data }) => writeXlsx(await prepareXlsx(data, results, getLocale())),
   };
-  const widget: UpmadeWidgetClient<SpreadsheetTypes> = await connect<SpreadsheetTypes>({ actions: createActions(results, getLocale), exports: exporters });
+  const summary = new SheetSummary(() => widget);
+  const actions = summary.follow(createActions(results, getLocale));
+  const widget: UpmadeWidgetClient<SpreadsheetTypes> = await connect<SpreadsheetTypes>({ actions, exports: exporters });
+  summary.connect();
   return { host, widget, results, exporters };
 }

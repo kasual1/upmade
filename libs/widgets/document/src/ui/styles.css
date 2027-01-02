@@ -204,8 +204,9 @@ input[type='number']::-webkit-inner-spin-button {
   display: none;
 }
 
+/* Gives way to the buttons where there is little room. */
 .font-family {
-  width: 104px;
+  width: clamp(62px, 100vw - 364px, 142px);
 }
 
 .choices,
@@ -221,6 +222,10 @@ input[type='number']::-webkit-inner-spin-button {
 
 /* Status */
 
+.status-bar .is-last {
+  margin-left: auto;
+}
+
 .page-position {
   min-width: 34px;
   text-align: center;
@@ -234,11 +239,8 @@ input[type='number']::-webkit-inner-spin-button {
 
 .notice {
   flex: 1;
-  overflow: hidden;
   min-width: 0;
-  padding: 0 4px;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  padding: 4px;
 }
 
 .zoom {
@@ -353,6 +355,16 @@ input[type='number']::-webkit-inner-spin-button {
   overflow: visible;
 }
 
+.empty-hint {
+  position: absolute;
+  top: calc(var(--y) * var(--scale) * 1px);
+  left: calc(var(--x) * var(--scale) * 1px);
+  width: calc(var(--w) * var(--scale) * 1px);
+  margin: 0;
+  color: #6b7280;
+  pointer-events: none;
+}
+
 .guides {
   position: absolute;
   inset: 0;
@@ -373,6 +385,7 @@ input[type='number']::-webkit-inner-spin-button {
   position: absolute;
   outline: none;
   cursor: default;
+  -webkit-touch-callout: none;
   user-select: none;
 }
 
@@ -652,9 +665,29 @@ input[type='number']::-webkit-inner-spin-button {
   cursor: pointer;
 }
 
-.menu-item span {
+.menu-item .icon {
+  width: 16px;
+  height: 16px;
+  color: var(--upmade-color-text-muted);
+}
+
+.menu-text {
+  flex: 1;
   overflow: hidden;
   text-overflow: ellipsis;
+}
+
+.menu-hint {
+  padding-left: 20px;
+  color: var(--upmade-color-text-muted);
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+.menu-line {
+  height: 1px;
+  margin: 4px;
+  background: var(--line);
 }
 
 .menu-item:hover:not(:disabled),
@@ -672,7 +705,8 @@ input[type='number']::-webkit-inner-spin-button {
   font-weight: 600;
 }
 
-.menu-item.is-dangerous {
+.menu-item.is-dangerous,
+.menu-item.is-dangerous .icon {
   color: var(--upmade-color-danger);
 }
 
@@ -976,6 +1010,15 @@ input[type='number']::-webkit-inner-spin-button {
     display: inline;
   }
 
+  .status-bar {
+    flex-wrap: wrap;
+  }
+
+  .notice:not(:empty) {
+    order: -1;
+    flex-basis: 100%;
+  }
+
   .button.has-label {
     padding: 0 5px;
   }
@@ -999,7 +1042,7 @@ input[type='number']::-webkit-inner-spin-button {
   }
 }
 
-@media (max-width: 400px) {
+@media (max-width: 430px) {
   .bar {
     gap: 0;
     padding: 0 4px;
@@ -1018,15 +1061,18 @@ input[type='number']::-webkit-inner-spin-button {
     display: none;
   }
 
-  .font-family {
-    width: 62px;
-  }
-
   .properties-bar input[type='number'] {
     width: 42px;
   }
 
   .custom-grid {
     grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 350px) {
+  .properties-bar .button {
+    min-width: 24px;
+    padding: 0 3px;
   }
 }

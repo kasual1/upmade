@@ -63,6 +63,8 @@ export function arrange(parent: Element, nodes: readonly Element[]): void {
   }
 }
 
+export const IS_MAC = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.platform);
+
 /** Whether an input method uses the key itself. Safari says so for its last key only with the key code 229. */
 export function isComposing(event: KeyboardEvent): boolean {
   return event.isComposing || event.keyCode === 229;

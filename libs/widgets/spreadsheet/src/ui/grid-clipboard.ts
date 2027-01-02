@@ -73,9 +73,13 @@ export class GridClipboard {
   /** Reads a CSV file into the sheet, from a cell on. */
   public async importFile(file: Blob, { row, col }: Cell): Promise<void> {
     const { controller } = this;
+    const { texts } = controller;
     const table = readCsvFile(new Uint8Array(await file.arrayBuffer()), controller.locale);
-    if (table) this.write(table, row, col);
-    else controller.notify({ text: controller.texts.noTable });
+    if (!table) return controller.notify({ text: texts.noTable });
+    const before = Object.entries(controller.data.cells);
+    this.write(table, row, col);
+    const count = before.filter(([key, value]) => controller.data.cells[key] !== value).length;
+    if (count > 0) controller.notify({ text: fillIn(texts.cellsReplaced, { count: count.toLocaleString(controller.locale) }) });
   }
 
   private handleCopy(event: ClipboardEvent, isCut: boolean): void {

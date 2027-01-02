@@ -69,6 +69,7 @@ export interface TextStyle {
   fontSize?: number;
   bold?: boolean;
   italic?: boolean;
+  underline?: boolean;
   /** `#rrggbb`. */
   color?: string;
   align?: HorizontalAlign;
@@ -108,6 +109,7 @@ export const TEXT_DEFAULTS: Required<TextStyle> = {
   fontSize: 11,
   bold: false,
   italic: false,
+  underline: false,
   color: '#000000',
   align: 'left',
   verticalAlign: 'top',

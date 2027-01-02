@@ -13,10 +13,10 @@ const instructions = `A document with pages for printing. All positions and size
 
 Elements
 - "order" decides what lies on top. Use numbers with gaps, such as 1, 2, 3, and fractions to put something in between.
-- text: "\\n" starts a new line. The text wraps at the box's width; it isn't cut off if the box is too low, but runs over its edge. Set "height" to about lines x fontSize x 0.46 mm (at lineHeight 1.3). A text has one style. For a heading with other formatting, use a text of its own.
+- text: "\\n" starts a new line. The text wraps at the box's width; it isn't cut off if the box is too low, but runs over its edge. Set "height" to about lines x fontSize x 0.46 mm (at lineHeight 1.3). A text has one style, also for "bold", "italic" and "underline". For a heading with other formatting, use a text of its own.
 - line: runs from (x, y) to (x + width, y + height), so a level line has height 0.
 - rect: a box with "fill" or "stroke", for backgrounds and frames. Give it a lower "order" than what lies on it.
-- image: add it with the action add_image, which takes SVG markup or an image that is already in the document. Don't write an "image" reference yourself.
+- image: add it with the action add_image, which takes SVG markup or an image that is already in the document. Don't write an "image" reference yourself. Images on the board can't be used: ask the person to add them to the document.
 - Colors are "#rrggbb". Leave out everything that has its default: 11 pt, sans, black, left, top.
 
 Layout

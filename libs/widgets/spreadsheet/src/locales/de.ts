@@ -92,6 +92,7 @@ export const de: Texts = {
   noFormulas: 'Formeln können gerade nicht berechnet werden.',
   tryAgain: 'Erneut versuchen',
   noTable: 'Diese Datei lässt sich nicht als Tabelle lesen.',
+  cellsReplaced: 'Ersetzte Zellen: {count}',
   noFile: 'Die Datei konnte nicht erstellt werden.',
   close: 'Schließen',
 

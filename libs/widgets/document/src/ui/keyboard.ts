@@ -1,13 +1,13 @@
 import { sortByOrder } from '@upmade/widget/client';
-import type { DocumentElement } from '../types';
-import { isComposing, isTextField } from './dom';
+import { isComposing } from './dom';
 import type { Editor } from './editor';
 import type { PagesView } from './pages-view';
 
-const CLIPBOARD_TYPE = 'application/x-upmade-document';
 /** In mm. */
 const STEP = 1;
 const LARGE_STEP = 10;
+
+const STYLES: { readonly [key: string]: 'bold' | 'italic' | 'underline' } = { b: 'bold', i: 'italic', u: 'underline' };
 
 const ARROWS: { readonly [key: string]: readonly [dx: number, dy: number] } = {
   ArrowLeft: [-1, 0],
@@ -55,20 +55,30 @@ export function connectKeyboard(
     if (!editor.isEditable) {
       return false;
     }
-    if (hasCommand && (key === 'b' || key === 'i') && selection) {
-      toggle(key === 'b' ? 'bold' : 'italic');
+    if (hasCommand && STYLES[key] && selection) {
+      toggle(STYLES[key]);
       return true;
     }
     if (editing) {
-      return false;
+      if (key !== 'Tab') {
+        return false;
+      }
+      if (!event.shiftKey) {
+        document.execCommand('insertText', false, '\t');
+      }
+      return true;
     }
     const page = selection?.page ?? editor.currentPage;
     if (hasCommand && key === 'a' && page) {
-      editor.select(page, listElements(page));
-      pages.focus();
+      editor.selectAll(page);
       return true;
     }
     if (!selection) {
+      if (event.key.length === 1 && key !== ' ' && !hasCommand && !event.altKey && editor.isBlank(page)) {
+        // The browser puts the character into the open text.
+        editor.startText();
+        return false;
+      }
       const isOnPage = document.activeElement?.classList.contains('page-frame');
       if (isOnPage && (key === 'Enter' || key === ' ')) {
         const id = pages.pageOf(document.activeElement!)!;
@@ -120,52 +130,13 @@ export function connectKeyboard(
     }
   }
 
-  function toggle(property: 'bold' | 'italic'): void {
+  function toggle(property: (typeof STYLES)[string]): void {
     const texts = editor.selected.filter(([, element]) => element.kind === 'text');
     const isOn = texts.every(([, element]) => element.kind === 'text' && element[property]);
     if (texts.length && texts.length === editor.selected.length) {
-      editor.change({ [property]: !isOn });
+      editor.changeText({ [property]: !isOn });
     }
   }
-
-  // Clipboard
-
-  const copy = (event: ClipboardEvent): boolean => {
-    const elements = editor.selected.map(([, element]) => element);
-    if (!elements.length || isTextField(event.target) || !event.clipboardData) {
-      return false;
-    }
-    const texts = elements.flatMap(element => (element.kind === 'text' ? [element.text] : []));
-    event.clipboardData.setData('text/plain', texts.join('\n\n'));
-    event.clipboardData.setData(CLIPBOARD_TYPE, JSON.stringify(elements));
-    event.preventDefault();
-    return true;
-  };
-  const cut = (event: ClipboardEvent) => {
-    if (editor.isEditable && copy(event)) {
-      editor.delete();
-    }
-  };
-  const paste = (event: ClipboardEvent) => {
-    const { clipboardData } = event;
-    if (isTextField(event.target) || !editor.isEditable || !clipboardData) {
-      return;
-    }
-    const images = [...clipboardData.files].filter(file => file.type.startsWith('image/'));
-    const copied = clipboardData.getData(CLIPBOARD_TYPE);
-    const text = clipboardData.getData('text/plain').trim();
-    event.preventDefault();
-    if (copied) {
-      editor.paste(JSON.parse(copied) as DocumentElement[]);
-    } else if (images.length) {
-      void editor.insertImages(images);
-    } else if (text) {
-      editor.insertText(undefined, {}, text);
-    }
-  };
-  document.addEventListener('copy', copy, { signal });
-  document.addEventListener('cut', cut, { signal });
-  document.addEventListener('paste', paste, { signal });
 }
 
 /** Files that are dropped on a page become images there. */

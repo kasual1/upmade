@@ -7,7 +7,6 @@ import type { SheetLayout } from '../layout';
 import { fillIn } from '../locales';
 import { hasFormulas, type SheetResults } from '../results';
 import { resizeLines, type SheetAxisName } from '../sheet';
-import { summarize } from '../summary';
 import { setFontFamily } from '../text-width';
 import type { SpreadsheetData, SpreadsheetRange, SpreadsheetTypes } from '../types';
 import { CellEditor } from './cell-editor';
@@ -21,8 +20,6 @@ import { cycle, isSingleCell, selectRange, type Direction } from './selection';
 import { SheetController } from './sheet-controller';
 import { StatusBar } from './status-bar';
 import { getShortcut, Toolbar } from './toolbar';
-
-const SUMMARY_DELAY = 500;
 
 export type Exporters = { readonly [format in SpreadsheetTypes['exports']]: (context: { data: SpreadsheetData }) => Promise<Blob> };
 
@@ -43,8 +40,6 @@ export class SpreadsheetApp {
   private toolbarLocale: string;
   /** The cells that dragging is about to fill. */
   private outline?: SpreadsheetRange;
-  private summaryTimer?: ReturnType<typeof setTimeout>;
-  private summarized?: SpreadsheetData;
   private wasActive: boolean;
   private readonly requestRender = oncePerFrame(() => this.render());
 
@@ -105,7 +100,6 @@ export class SpreadsheetApp {
     this.grid.measure();
     this.render();
     this.toolbar.fit();
-    this.updateSummary();
     widget.ready();
   }
 
@@ -241,7 +235,6 @@ export class SpreadsheetApp {
     setAttribute(this.nameBox, 'aria-label', controller.texts.cellName);
     if (document.activeElement !== this.nameBox) this.nameBox.value = name;
     this.announce(name);
-    this.scheduleSummary();
   }
 
   private getSelectionName(): string {
@@ -273,19 +266,6 @@ export class SpreadsheetApp {
     const shown = getCellText(results.at(active.row, active.col), activeFormat.number, locale)?.text ?? texts.empty;
     const text = isSingleCell(range) ? `${name}, ${shown}` : fillIn(texts.selected, { range: name });
     if (this.live.textContent !== text) this.live.textContent = text;
-  }
-
-  private scheduleSummary(): void {
-    const { data } = this.controller;
-    if (data === this.summarized) return;
-    this.summarized = data;
-    clearTimeout(this.summaryTimer);
-    this.summaryTimer = setTimeout(() => this.updateSummary(), SUMMARY_DELAY);
-  }
-
-  private updateSummary(): void {
-    clearTimeout(this.summaryTimer);
-    this.widget.setSummary(summarize(this.controller.data));
   }
 
   // ── Menus ──

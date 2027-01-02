@@ -30,7 +30,7 @@ const ERRORS: { readonly [error: string]: string } = {
   '#ERROR!': 'The formula is not complete or not valid. Check brackets, and use commas between arguments.',
 };
 
-type Actions = NonNullable<UpmadeWidgetClientOptions<SpreadsheetTypes>['actions']>;
+export type Actions = NonNullable<UpmadeWidgetClientOptions<SpreadsheetTypes>['actions']>;
 type Context = UpmadeWidgetActionContext<SpreadsheetData>;
 
 /** The handlers for agents and the app. They work with the data alone, so they also run while the widget is out of view. */

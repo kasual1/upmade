@@ -9,6 +9,7 @@ npm install @upmade/widget-spreadsheet
 ```
 
 ```tsx
+import { UpmadeEditor } from '@upmade/react-editor';
 import { spreadsheetWidget } from '@upmade/widget-spreadsheet';
 
 const widgets = [spreadsheetWidget];
@@ -24,7 +25,7 @@ The package has only the definition at first, about 30 kB. The widget's code is 
 - Copy and paste with formats, also from and to Excel, Google Sheets and other programs.
 - Fill cells by dragging the corner of the selection, sort, and insert, delete or move rows and columns.
 - Format numbers, text, colors, borders and alignment, wrap long texts, and freeze the first row and column.
-- Import a CSV file from the menu, by pasting or by dropping it. Save the sheet as CSV or XLSX.
+- Import a CSV file from the menu, by pasting or by dropping it. It is written from the selected cell on, or from where you drop it, and a message says how many cells it has replaced. Save the sheet as CSV or XLSX.
 
 The interface is in English, German, French, Spanish, Italian, Dutch, Polish and Portuguese, and follows the theme of the board. Numbers and dates are typed and shown as usual in the language. Formulas show the English names of functions, but people can also type the common ones in their own language, such as `=SUMME(A1;A2)`.
 
@@ -51,13 +52,15 @@ import type { SpreadsheetData } from '@upmade/widget-spreadsheet';
 Rows and columns have ids that never change, so that two people can insert rows and edit cells at the same time. Cells belong to these ids: `cells['2:1']` is the cell in the row `2` and the column `1`. In a new sheet, the ids are the numbers of the rows and columns. Later they can differ, and formulas are stored with ids too. So apps and agents use the actions, which work with names such as `B4`:
 
 ```ts
-const sheet = await upmade.addWidget(spreadsheetWidget);
+const sheet = await editor.addWidget(spreadsheetWidget);
 if (sheet) {
-  const { results } = await upmade.callWidget(sheet, 'set_cells', {
+  const { results } = await editor.callWidget(sheet, 'set_cells', {
     cells: { A1: 'Flour', B1: 1.2, A2: 'Oil', B2: 9.8, A3: 'Total', B3: '=SUM(B1:B2)' },
   });
 }
 ```
+
+`editor` is the editor's element, once it is ready. The [documentation](https://upmade.io/docs/react/advanced/widgets/) shows how to get it, also for Vue and Angular.
 
 ## Agents
 
@@ -83,6 +86,7 @@ Names such as `B4` mean another cell once somebody has inserted a row. `get_rang
 
 - One sheet per widget, with at most 20,000 rows, 512 columns and 50,000 filled cells.
 - No merged cells, charts, macros or links to other files.
+- No search, no filters, and no series of weekdays or months when you fill cells.
 - About 450 functions of Excel work. Their names in formulas that agents and apps write are English.
 - Browsers give a widget access to what other programs have copied only with the keyboard, not from a menu.
 

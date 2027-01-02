@@ -1,11 +1,16 @@
 import { Validator } from '@cfworker/json-schema';
 import { validateWidgetConfig, type UpmadeWidgetAction } from '@upmade/widget';
+import { exports as entries } from '../package.json';
 import { documentWidget } from '../widget.config';
 import { LOCALES } from './locales';
 
 describe('documentWidget', () => {
   it('follows the format', () => {
     expect(validateWidgetConfig(documentWidget, { official: true })).toEqual([]);
+  });
+
+  it('can be found by tools that use require()', () => {
+    expect(entries['.']).toHaveProperty('default', './dist/index.js');
   });
 
   it('is described in the languages of the interface', () => {

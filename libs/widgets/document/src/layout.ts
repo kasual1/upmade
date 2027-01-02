@@ -1,4 +1,4 @@
-import type { DocumentElement, PageSizeName } from './types';
+import type { DocumentElement, DocumentPage, PageMargins, PageSizeName } from './types';
 
 /** CSS pixels per millimetre and per point. */
 export const PX_PER_MM = 96 / 25.4;
@@ -140,6 +140,12 @@ export function keepReachable(bounds: Rect, page: Size, reach = 3): { dx: number
     return Math.max(needed - size - start, Math.min(0, room - needed - start));
   };
   return { dx: along(bounds.x, bounds.width, page.width), dy: along(bounds.y, bounds.height, page.height) };
+}
+
+/** The margins in mm. Texts also keep away from the edge of a page that has none. */
+export function findMargins({ width, height, margins }: DocumentPage): PageMargins {
+  const side = round(Math.min(20, width / 10, height / 10));
+  return margins ?? { top: side, right: side, bottom: side, left: side };
 }
 
 export function intersects(a: Rect, b: Rect): boolean {

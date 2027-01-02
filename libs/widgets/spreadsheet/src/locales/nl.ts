@@ -92,6 +92,7 @@ export const nl: Texts = {
   noFormulas: 'Formules kunnen nu niet worden berekend.',
   tryAgain: 'Opnieuw proberen',
   noTable: 'Dit bestand kan niet als tabel worden gelezen.',
+  cellsReplaced: 'Vervangen cellen: {count}',
   noFile: 'Het bestand kon niet worden gemaakt.',
   close: 'Sluiten',
 

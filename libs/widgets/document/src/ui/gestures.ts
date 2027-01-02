@@ -15,6 +15,9 @@ import {
   type SnapLine,
 } from '../layout';
 import type { DocumentElement, DocumentLine, DocumentPage, DocumentPatch } from '../types';
+import type { Clipboard } from './clipboard';
+import { openElementMenu, openPageMenu } from './context-menu';
+import { IS_MAC } from './dom';
 import type { Editor } from './editor';
 import { drawBadge, drawGuides, drawMarquee, type HandleName } from './overlay';
 import type { PageView } from './page-view';
@@ -26,6 +29,8 @@ const SNAP_DISTANCE = 6;
 const DRAG_DISTANCE = 4;
 const SCROLL_ZONE = 28;
 const SCROLL_STEP = 12;
+/** How long a finger rests on something before its menu opens, in milliseconds. */
+const LONG_PRESS = 500;
 
 /** Where a click does what the browser does with it. */
 const NATIVE = '.page-header, .add-page, .is-editing';
@@ -37,14 +42,20 @@ interface Gesture {
   end?(event: PointerEvent, isClick: boolean): unknown;
 }
 
-/** Selecting, moving, resizing and turning elements with a mouse, a pen or a finger. */
-export function connectGestures(editor: Editor, pages: PagesView): { readonly isActive: boolean } {
+/** Selecting, moving, resizing and turning elements with a mouse, a pen or a finger, and the menus for them. */
+export function connectGestures(
+  editor: Editor,
+  pages: PagesView,
+  clipboard: Clipboard,
+): { readonly isActive: boolean } {
   const workspace = pages.root;
-  let isActive = false;
+  /** Ends the current gesture as it is. */
+  let cancel: (() => void) | undefined;
 
   workspace.addEventListener('pointerdown', event => {
     const target = event.target as Element;
-    if (event.button !== 0 || !event.isPrimary || !editor.isEditable || isActive) {
+    const isForMenu = event.button !== 0 || (IS_MAC && event.ctrlKey);
+    if (isForMenu || !event.isPrimary || !editor.isEditable || cancel) {
       return;
     }
     const isScrollbar =
@@ -69,9 +80,53 @@ export function connectGestures(editor: Editor, pages: PagesView): { readonly is
     const view = pages.pageAt(event);
     // The event's target is always the workspace, because it has captured the pointer.
     const target = document.elementFromPoint(event.clientX, event.clientY);
-    if (!view || !editor.isEditable || target?.closest('.element, [data-handle]')) {
-      return;
+    if (view && editor.isEditable && !target?.closest('.element, [data-handle]')) {
+      addText(view, event);
     }
+  });
+
+  workspace.addEventListener('contextmenu', event => {
+    if (showMenu(event)) {
+      event.preventDefault();
+    }
+  });
+
+  return {
+    get isActive() {
+      return !!cancel;
+    },
+  };
+
+  /** Opens the menu for the element or the page that somebody points at. Returns whether there is one. */
+  function showMenu(event: MouseEvent): boolean {
+    const target = event.target as Element;
+    const frame = target.closest('.page-frame');
+    const view = frame && pages.get(pages.pageOf(frame)!);
+    if (!view || !editor.isEditable || target.closest(NATIVE)) {
+      return false;
+    }
+    cancel?.();
+    const anchor = { x: event.clientX, y: event.clientY };
+    const isSelected = target.closest('[data-handle], .element[aria-selected=true]');
+    const element = isSelected ? null : pickElement(event, target);
+    if (element) {
+      editor.select(view.id, [element.dataset['id']!]);
+    } else if (isSelected) {
+      editor.stopEditing();
+    } else {
+      editor.select(view.id, []);
+    }
+    pages.focus();
+    if (editor.selection) {
+      openElementMenu(editor, clipboard, anchor);
+    } else {
+      openPageMenu(editor, clipboard, anchor, () => addText(view, event));
+    }
+    return true;
+  }
+
+  /** Opens a new text where somebody has pointed. On a label sheet it fills the label. */
+  function addText(view: PageView, event: MouseEvent): void {
     const { x, y } = view.toPage(event);
     const page = editor.data.pages[view.id];
     const label = page.labels && labelAt(page.labels, x, y);
@@ -86,13 +141,7 @@ export function connectGestures(editor: Editor, pages: PagesView): { readonly is
         height: 6,
       });
     }
-  });
-
-  return {
-    get isActive() {
-      return isActive;
-    },
-  };
+  }
 
   function findGesture(event: PointerEvent, target: Element): Gesture | null {
     const handle = target.closest<HTMLElement>('[data-handle]')?.dataset['handle'] as HandleName | undefined;
@@ -139,7 +188,7 @@ export function connectGestures(editor: Editor, pages: PagesView): { readonly is
   }
 
   /** What is under the pointer. Looks through empty frames, unless there is nothing else. */
-  function pickElement(event: PointerEvent, target: Element): HTMLElement | null {
+  function pickElement(event: MouseEvent, target: Element): HTMLElement | null {
     const first = target.closest<HTMLElement>('.element');
     if (!first || first.dataset['kind'] !== 'rect' || first.style.backgroundColor) {
       return first;
@@ -156,8 +205,13 @@ export function connectGestures(editor: Editor, pages: PagesView): { readonly is
     let hasMoved = false;
     let last = start;
     let frame = 0;
-    isActive = true;
     workspace.setPointerCapture(pointerId);
+    const rest = setTimeout(() => {
+      if (start.pointerType === 'touch' && !hasMoved && showMenu(start)) {
+        // Otherwise the browser clicks on the menu when the finger lets go.
+        workspace.addEventListener('touchend', event => event.preventDefault(), { once: true });
+      }
+    }, LONG_PRESS);
 
     const scroll = () => {
       const { top, bottom } = workspace.getBoundingClientRect();
@@ -186,17 +240,21 @@ export function connectGestures(editor: Editor, pages: PagesView): { readonly is
       gesture.move(event);
     };
     const end = (event: PointerEvent) => {
-      if (event.pointerId !== pointerId) {
-        return;
+      if (event.pointerId === pointerId) {
+        finish(!hasMoved && event.type === 'pointerup');
       }
+    };
+    const finish = (isClick: boolean) => {
+      clearTimeout(rest);
       cancelAnimationFrame(frame);
       workspace.classList.remove('is-dragging');
       workspace.removeEventListener('pointermove', move);
       workspace.removeEventListener('pointerup', end);
       workspace.removeEventListener('pointercancel', end);
-      isActive = false;
-      gesture.end?.(last, !hasMoved && event.type === 'pointerup');
+      cancel = undefined;
+      gesture.end?.(last, isClick);
     };
+    cancel = () => finish(false);
     workspace.addEventListener('pointermove', move);
     workspace.addEventListener('pointerup', end);
     workspace.addEventListener('pointercancel', end);
@@ -445,8 +503,8 @@ function findLabelStyle(page: DocumentPage): Partial<DocumentElement> {
   if (other?.kind !== 'text') {
     return { verticalAlign: 'middle', padding: 3 };
   }
-  const { fontFamily, fontSize, bold, italic, color, align, verticalAlign, lineHeight, padding } = other;
-  const style = { fontFamily, fontSize, bold, italic, color, align, verticalAlign, lineHeight, padding };
+  const { fontFamily, fontSize, bold, italic, underline, color, align, verticalAlign, lineHeight, padding } = other;
+  const style = { fontFamily, fontSize, bold, italic, underline, color, align, verticalAlign, lineHeight, padding };
   return Object.fromEntries(Object.entries(style).filter(([, value]) => value !== undefined));
 }
 

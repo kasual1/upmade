@@ -95,6 +95,7 @@ export const en = {
   noFormulas: 'Formulas can’t be calculated at the moment.',
   tryAgain: 'Try again',
   noTable: 'This file can’t be read as a table.',
+  cellsReplaced: 'Cells replaced: {count}',
   noFile: 'The file could not be created.',
   close: 'Close',
 

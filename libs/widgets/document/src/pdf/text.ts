@@ -8,9 +8,10 @@ import {
   type PDFRef,
 } from '@cantoo/pdf-lib';
 import * as fontkit from '@cantoo/fontkit';
-import { PT_PER_MM } from '../layout';
+import { PT_PER_MM, type Rect } from '../layout';
 import type { TextRun } from '../measure';
-import type { DocumentFont } from '../types';
+import { UNDERLINE } from '../text-style';
+import type { DocumentFont, TextStyle } from '../types';
 import type { Surface } from './surface';
 
 /** The same choice as in `textBoxCss`. */
@@ -53,18 +54,28 @@ export function drawRuns(
   surface: Surface,
   { ref, embedder }: EmbeddedFont,
   runs: readonly TextRun[],
-  fontSize: number,
-  color: string,
+  { fontSize, color, underline }: Required<Pick<TextStyle, 'fontSize' | 'color' | 'underline'>>,
   boxHeight: number,
 ): void {
+  const lines: Rect[] = [];
+  const thickness = UNDERLINE.thickness * fontSize;
   surface.push(Ops.BeginText);
   surface.setColor(Ops.NonStrokingColorRgb, color);
   surface.push(Ops.SetFontAndSize, surface.use('Font', ref), fontSize);
   for (const run of runs) {
-    surface.push(Ops.SetTextMatrix, 1, 0, 0, 1, run.x * PT_PER_MM, boxHeight - run.y * PT_PER_MM);
-    drawGlyphs(surface, embedder, run.text, fontSize);
+    const x = run.x * PT_PER_MM;
+    const y = boxHeight - run.y * PT_PER_MM;
+    surface.push(Ops.SetTextMatrix, 1, 0, 0, 1, x, y);
+    const width = drawGlyphs(surface, embedder, run.text, fontSize);
+    lines.push({ x, y: y - UNDERLINE.distance * fontSize - thickness, width, height: thickness });
   }
   surface.push(Ops.EndText);
+  if (underline) {
+    for (const { x, y, width, height } of lines) {
+      surface.push(Ops.AppendRectangle, x, y, width, height);
+    }
+    surface.push(Ops.FillNonZero);
+  }
 }
 
 const SCRIPTS = [
@@ -91,9 +102,9 @@ function splitByScript(text: string): { text: string; script: string }[] {
 
 /**
  * Writes the glyphs with the shifts that kerning and accents need. The library itself only writes the glyphs, which
- * makes lines up to 3 % wider than on screen.
+ * makes lines up to 3 % wider than on screen. Returns the width.
  */
-function drawGlyphs(surface: Surface, embedder: CustomFontSubsetEmbedder, text: string, fontSize: number): void {
+function drawGlyphs(surface: Surface, embedder: CustomFontSubsetEmbedder, text: string, fontSize: number): number {
   const font = embedder.font as unknown as fontkit.Font;
   const parts = splitByScript(text);
   const layouts = parts.map(part => font.layout(part.text, FEATURES, part.script));
@@ -138,4 +149,5 @@ function drawGlyphs(surface: Surface, embedder: CustomFontSubsetEmbedder, text: 
   if (rise) {
     surface.push(Ops.SetTextRise, 0);
   }
+  return (positions.reduce((width, { xAdvance }) => width + xAdvance, 0) / font.unitsPerEm) * fontSize;
 }

@@ -92,6 +92,7 @@ export const es: Texts = {
   noFormulas: 'Ahora no se pueden calcular las fórmulas.',
   tryAgain: 'Reintentar',
   noTable: 'Este archivo no se puede leer como tabla.',
+  cellsReplaced: 'Celdas reemplazadas: {count}',
   noFile: 'No se ha podido crear el archivo.',
   close: 'Cerrar',
 

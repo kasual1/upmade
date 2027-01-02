@@ -23,6 +23,7 @@ export const en = {
   fontSize: 'Font size in points',
   bold: 'Bold',
   italic: 'Italic',
+  underline: 'Underline',
   textColor: 'Text color',
   alignment: 'Alignment',
   alignLeft: 'Align left',
@@ -62,6 +63,11 @@ export const en = {
   opacity: 'Opacity',
   duplicate: 'Duplicate',
   delete: 'Delete',
+  cut: 'Cut',
+  copy: 'Copy',
+  paste: 'Paste',
+  selectAll: 'Select all',
+  addText: 'Add text here',
 
   // Pages
   pageSize: 'Page size',
@@ -78,6 +84,7 @@ export const en = {
   moveDown: 'Move down',
   previousPage: 'Previous page',
   nextPage: 'Next page',
+  emptyPage: 'Start typing, or double-click where the text should go.',
   canvasHelp: 'Enter selects an element, Tab the next one. Arrow keys move it, Enter edits its text, Escape goes back.',
 
   // Zoom
@@ -114,10 +121,10 @@ export const en = {
   newText: 'Text',
   creatingPdf: 'Creating the PDF …',
   pdfSaved: 'The PDF is saved.',
+  pdfToCheck: 'The PDF is saved. Please check: {problems}',
   pdfFailed: 'The PDF could not be created.',
-  pdfWithoutCharacters: 'The PDF is saved, but without these characters, which the fonts lack: {characters}',
-  pdfWithoutImages: 'The PDF is saved, but some images could not be loaded.',
   imageFailed: 'This file can’t be used as an image.',
+  pasteHint: 'Press {keys} to paste.',
   problems: 'Check before printing: {count}',
   'text-overflow': 'Text doesn’t fit',
   'outside-page': 'Lies outside the page',

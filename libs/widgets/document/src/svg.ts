@@ -24,6 +24,7 @@ export function createSvgFile(markup: string): { file: Blob; size: Size } {
   if (root.localName !== 'svg' || root.namespaceURI !== NAMESPACE) {
     throw new Error('The markup is not a valid SVG image.');
   }
+  refuseExternalFiles(root);
   const size = readSize(root);
   root.setAttribute('width', String(size.width));
   root.setAttribute('height', String(size.height));
@@ -38,6 +39,19 @@ function parse(markup: string): Element {
     throw new Error(`The markup is not a valid SVG image: ${error.textContent}`);
   }
   return parsed.documentElement;
+}
+
+/** Browsers don't load other files for an image. A link on a part of it does no harm. */
+function refuseExternalFiles(root: Element): void {
+  for (const element of root.querySelectorAll('*')) {
+    for (const { localName, value } of element.attributes) {
+      if (localName === 'href' && element.localName !== 'a' && !/^\s*(?:#|data:)/i.test(value)) {
+        throw new Error(
+          `The SVG image refers to another file, "${value.slice(0, 100)}", which can't be loaded. Draw it in the SVG itself or embed it as a data: URL.`,
+        );
+      }
+    }
+  }
 }
 
 function readSize(root: Element): Size {

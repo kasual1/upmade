@@ -179,7 +179,9 @@ export class ElementView {
     if (this.editor.data.pages[this.page].labels || element.rotation) {
       return;
     }
-    const height = Math.max(startHeight, heightFor(element, this.content!.offsetHeight / PX_PER_MM));
+    // Not `offsetHeight`, which is rounded to whole pixels.
+    const textHeight = parseFloat(getComputedStyle(this.content!).height) / PX_PER_MM;
+    const height = Math.max(startHeight, heightFor(element, textHeight));
     if (height !== element.height) {
       // Not an undo step: the text has its own, and the height only follows it.
       this.editor.update({ pages: { [this.page]: { elements: { [this.id]: { height } } } } }, { history: false });

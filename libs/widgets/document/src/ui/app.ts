@@ -3,7 +3,8 @@ import { exportPdf } from '../export-pdf';
 import type { FontLibrary } from '../font-library';
 import type { ImageLibrary } from '../image-library';
 import { fillIn, type Texts } from '../locales';
-import type { DocumentData, DocumentTypes } from '../types';
+import type { DocumentData, DocumentTypes, LayoutProblem } from '../types';
+import { connectClipboard } from './clipboard';
 import { h } from './dom';
 import { Editor, type Selection } from './editor';
 import { connectGestures } from './gestures';
@@ -40,7 +41,8 @@ export function createApp(
   const insertBar = createInsertBar(editor, () => void savePdf());
   const propertiesBar = createPropertiesBar(editor);
   const statusBar = createStatusBar(editor, pages);
-  const gestures = connectGestures(editor, pages);
+  const clipboard = connectClipboard(editor, listeners.signal);
+  const gestures = connectGestures(editor, pages, clipboard);
   connectKeyboard(editor, pages, gestures, listeners.signal);
   connectDrop(editor, pages);
 
@@ -56,14 +58,10 @@ export function createApp(
     editor.stopEditing();
     editor.notify(texts.creatingPdf, 120_000);
     try {
-      const { file, missingCharacters, missingImages } = await exportPdf(widget, fonts, editor.data);
+      const { file, problems } = await exportPdf(widget, fonts, editor.data);
       await widget.files.save(file, `${toFileName(widget.context.name)}.pdf`);
       editor.notify(
-        missingCharacters
-          ? fillIn(texts.pdfWithoutCharacters, { characters: missingCharacters })
-          : missingImages.length
-            ? texts.pdfWithoutImages
-            : texts.pdfSaved,
+        problems.length ? fillIn(texts.pdfToCheck, { problems: listProblems(problems, texts) }) : texts.pdfSaved,
       );
     } catch (error) {
       console.error(error);
@@ -119,6 +117,12 @@ export function createApp(
       return view;
     },
   };
+}
+
+/** Each kind of problem once. */
+function listProblems(problems: readonly LayoutProblem[], texts: Texts): string {
+  const characters = [...new Set(problems.map(problem => problem.characters ?? '').join(''))].join('');
+  return [...new Set(problems.map(({ problem }) => fillIn(texts[problem], { characters })))].join(' · ');
 }
 
 /** Leaves out what file systems don't allow in names. */

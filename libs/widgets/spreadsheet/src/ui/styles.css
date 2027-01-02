@@ -175,7 +175,7 @@ label:focus-within {
 
 .number-button {
   justify-content: space-between;
-  width: 104px;
+  width: 112px;
   padding: 0 6px 0 8px;
 }
 
@@ -864,5 +864,9 @@ label:focus-within {
 
   .statistics {
     gap: 10px;
+  }
+
+  .is-notice + .statistics {
+    display: none;
   }
 }

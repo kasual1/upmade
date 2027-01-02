@@ -92,6 +92,7 @@ export const fr: Texts = {
   noFormulas: 'Les formules ne peuvent pas être calculées pour le moment.',
   tryAgain: 'Réessayer',
   noTable: 'Ce fichier ne peut pas être lu comme un tableau.',
+  cellsReplaced: 'Cellules remplacées : {count}',
   noFile: 'Le fichier n’a pas pu être créé.',
   close: 'Fermer',
 

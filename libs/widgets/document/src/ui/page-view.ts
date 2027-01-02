@@ -1,6 +1,6 @@
 import { sortByOrder } from '@upmade/widget/client';
 import { labelBox } from '../labels';
-import { PX_PER_MM, type Rect } from '../layout';
+import { findMargins, PX_PER_MM, type Rect } from '../layout';
 import { fillIn } from '../locales';
 import type { DocumentPage } from '../types';
 import { iconButton } from './controls';
@@ -22,6 +22,8 @@ export class PageView {
   private readonly paper = h('div', { className: 'paper', role: 'presentation' });
   private readonly guides = document.createElementNS(NAMESPACE, 'svg');
   private readonly selection = h('div', { className: 'layer' });
+  /** What to do on a page without elements. It isn't printed. */
+  private readonly hint: HTMLElement;
   private readonly number = h('span', { className: 'page-number' });
   private readonly name: HTMLInputElement;
   private readonly menuButton: HTMLButtonElement;
@@ -44,10 +46,12 @@ export class PageView {
     this.menuButton = iconButton('more', texts.pageOptions, () => this.openOptions());
     this.guides.setAttribute('class', 'guides');
     this.guides.setAttribute('aria-hidden', 'true');
+    this.hint = h('p', { className: 'empty-hint', 'aria-hidden': 'true' }, texts.emptyPage);
     this.frame = h(
       'div',
       { className: 'page-frame', role: 'listbox', tabIndex: 0, 'aria-multiselectable': 'true' },
       this.guides,
+      this.hint,
       this.paper,
       this.selection,
       this.feedback,
@@ -78,6 +82,7 @@ export class PageView {
       this.drawSheet(page);
     }
     this.page = page;
+    this.hint.hidden = !isEditable || !editor.isBlank(id);
     const selected = new Set(selection?.page === id ? selection.elements : []);
     const problems = new Set(
       editor.problems
@@ -137,6 +142,10 @@ export class PageView {
     style.backgroundColor = page.background ?? '#ffffff';
     this.paper.style.width = `${page.width * PX_PER_MM}px`;
     this.paper.style.height = `${page.height * PX_PER_MM}px`;
+    const { top, right, left } = findMargins(page);
+    this.hint.style.setProperty('--y', String(top));
+    this.hint.style.setProperty('--x', String(left));
+    this.hint.style.setProperty('--w', String(page.width - left - right));
     if (page.labels !== this.page?.labels || page.margins !== this.page?.margins || !this.page) {
       this.guides.replaceChildren(...this.drawGuides(page));
     }
