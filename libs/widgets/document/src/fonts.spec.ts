@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { FONT_FILES, fontOf, readFontCoverage, toFontText, usedFonts } from './fonts';
+import { FONT_FILES, fontOf, readFontCoverage, toFontText } from './fonts';
 import type { DocumentFont } from './types';
 
 const readFont = (font: DocumentFont) => readFileSync(join(__dirname, '..', FONT_FILES[font]));
@@ -9,13 +9,6 @@ it('picks the file for a style', () => {
   expect(fontOf({})).toBe('sans-regular');
   expect(fontOf({ fontFamily: 'serif', bold: true })).toBe('serif-bold');
   expect(fontOf({ fontFamily: 'mono', bold: true, italic: true })).toBe('mono-bold-italic');
-});
-
-it('lists the fonts of a document once', () => {
-  const text = { kind: 'text', order: 1, x: 0, y: 0, width: 10, height: 10, text: '' } as const;
-  const elements = { a: text, b: text, c: { ...text, italic: true }, d: { ...text, kind: 'rect' as const } };
-  const data = { pages: { p: { order: 1, width: 210, height: 297, elements } } };
-  expect(usedFonts(data)).toEqual(['sans-regular', 'sans-italic']);
 });
 
 describe.each(Object.keys(FONT_FILES) as DocumentFont[])('the font %s', font => {

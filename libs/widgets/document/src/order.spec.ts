@@ -1,9 +1,4 @@
-import { orderAt, sortByOrder } from './order';
-
-it('sorts by order and then by id', () => {
-  const items = { c: { order: 1 }, b: { order: 2 }, a: { order: 2 } };
-  expect(sortByOrder(items).map(([id]) => id)).toEqual(['c', 'a', 'b']);
-});
+import { orderAt } from './order';
 
 describe('orderAt', () => {
   const list = [

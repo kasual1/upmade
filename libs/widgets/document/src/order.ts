@@ -1,10 +1,7 @@
+import { orderBetween } from '@upmade/widget/client';
+
 interface Ordered {
   order: number;
-}
-
-/** The entries in the order in which they are shown. Two people can pick the same `order`; then the id decides. */
-export function sortByOrder<T extends Ordered>(items: { readonly [id: string]: T }): [id: string, item: T][] {
-  return Object.entries(items).sort(([a, first], [b, second]) => first.order - second.order || (a < b ? -1 : 1));
 }
 
 /**
@@ -17,7 +14,7 @@ export function orderAt(
 ): { order: number; renumbered: { [id: string]: Ordered } } {
   const before = sorted[index - 1]?.[1].order;
   const after = sorted[index]?.[1].order;
-  const order = before === undefined ? (after ?? 2) - 1 : after === undefined ? before + 1 : (before + after) / 2;
+  const order = orderBetween(before, after);
   if ((before === undefined || order > before) && (after === undefined || order < after)) {
     return { order, renumbered: {} };
   }

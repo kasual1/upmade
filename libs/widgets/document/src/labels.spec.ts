@@ -1,4 +1,12 @@
-import { isLabelPreset, LABEL_SHEETS, labelBox, resolveLabelSheet, type LabelPreset } from './labels';
+import {
+  isLabelPreset,
+  LABEL_SHEETS,
+  labelAt,
+  labelBox,
+  resolveLabelSheet,
+  splitLabelTexts,
+  type LabelPreset,
+} from './labels';
 
 const SHEETS = Object.entries(LABEL_SHEETS) as [LabelPreset, (typeof LABEL_SHEETS)[LabelPreset]][];
 
@@ -68,5 +76,40 @@ describe('resolveLabelSheet', () => {
     expect(() => resolveLabelSheet({ columns: 1, rows: 2, top: 150 })).toThrow(
       'The margins and gaps leave no room for 2 labels down a page of 297 mm.',
     );
+  });
+});
+
+describe('labelAt', () => {
+  const sheet = LABEL_SHEETS['avery-l7160'];
+
+  it('finds the label under a point', () => {
+    expect(labelAt(sheet, 80, 60)).toEqual(labelBox(sheet, 4));
+    expect(labelAt(sheet, 200, 280)).toEqual(labelBox(sheet, 20));
+  });
+
+  it('finds nothing in the margins and gaps', () => {
+    expect(labelAt(sheet, 3, 60)).toBeNull();
+    expect(labelAt(sheet, 72, 60)).toBeNull();
+    expect(labelAt(sheet, 80, 290)).toBeNull();
+  });
+});
+
+describe('splitLabelTexts', () => {
+  it('starts a new label after each blank line', () => {
+    expect(splitLabelTexts('\n Anna Berg \r\nHauptstr. 1\r\n\r\n \t\nBen Ott\nWeg 2\n\n\n')).toEqual([
+      'Anna Berg\nHauptstr. 1',
+      'Ben Ott\nWeg 2',
+    ]);
+  });
+
+  it('turns each row of a table into a label', () => {
+    expect(splitLabelTexts('Anna Berg\tHauptstr. 1\t\tUlm\nBen Ott\tWeg 2\tGera')).toEqual([
+      'Anna Berg\nHauptstr. 1\nUlm',
+      'Ben Ott\nWeg 2\nGera',
+    ]);
+  });
+
+  it('finds nothing in an empty text', () => {
+    expect(splitLabelTexts(' \n\n ')).toEqual([]);
   });
 });

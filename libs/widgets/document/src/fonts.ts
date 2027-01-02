@@ -1,11 +1,4 @@
-import {
-  TEXT_DEFAULTS,
-  type DocumentData,
-  type DocumentFont,
-  type DocumentText,
-  type FontFamily,
-  type TextStyle,
-} from './types';
+import { TEXT_DEFAULTS, type DocumentFont, type FontFamily, type TextStyle } from './types';
 
 /** The included fonts, relative to the package. They are loaded when a document first uses them. */
 export const FONT_FILES: { readonly [font in DocumentFont]: string } = {
@@ -34,14 +27,6 @@ export const CSS_FONT_FAMILIES: { readonly [family in FontFamily]: string } = {
 export function fontOf(style: TextStyle): DocumentFont {
   const variant = style.bold ? (style.italic ? 'bold-italic' : 'bold') : style.italic ? 'italic' : 'regular';
   return `${style.fontFamily ?? TEXT_DEFAULTS.fontFamily}-${variant}`;
-}
-
-/** All fonts that a document uses. */
-export function usedFonts(data: DocumentData): DocumentFont[] {
-  const texts = Object.values(data.pages)
-    .flatMap(page => Object.values(page.elements))
-    .filter((element): element is DocumentText => element.kind === 'text');
-  return [...new Set(texts.map(fontOf))];
 }
 
 /** Makes a font available to the page. Measuring and drawing need it registered first. */

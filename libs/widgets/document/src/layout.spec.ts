@@ -1,4 +1,14 @@
-import { elementBounds, findPageSize, fitInto, snap, unionRect } from './layout';
+import {
+  elementBounds,
+  findPageSize,
+  fitInto,
+  intersects,
+  keepReachable,
+  resizeBox,
+  snap,
+  unionRect,
+  type BoxHandle,
+} from './layout';
 import type { DocumentRect } from './types';
 
 const box = (x: number, y: number, width: number, height: number) => ({ x, y, width, height });
@@ -42,6 +52,45 @@ describe('elementBounds', () => {
 it('finds the box around several boxes', () => {
   expect(unionRect([box(0, 5, 10, 10), box(20, 0, 5, 5)])).toEqual(box(0, 0, 25, 15));
   expect(unionRect([])).toBeNull();
+});
+
+describe('resizeBox', () => {
+  it.each<[BoxHandle, ReturnType<typeof box>]>([
+    ['se', box(10, 10, 45, 23)],
+    ['n', box(10, 13, 40, 17)],
+    ['w', box(15, 10, 35, 20)],
+  ])('moves only the side %s', (handle, expected) => {
+    expect(resizeBox(box(10, 10, 40, 20), handle, { dx: 5, dy: 3 })).toEqual(expected);
+  });
+
+  it('keeps the proportions at the corners, but not at the sides', () => {
+    expect(resizeBox(box(10, 10, 40, 20), 'nw', { dx: -20, dy: 0 }, { keepRatio: true })).toEqual(box(-10, 0, 60, 30));
+    expect(resizeBox(box(10, 10, 40, 20), 'e', { dx: 20, dy: 0 }, { keepRatio: true })).toEqual(box(10, 10, 60, 20));
+  });
+
+  it('stops before the box turns inside out', () => {
+    expect(resizeBox(box(10, 10, 40, 20), 'w', { dx: 90, dy: 0 })).toEqual(box(49, 10, 1, 20));
+  });
+
+  it('leaves the opposite corner of a turned box in its place', () => {
+    const turned = { ...box(10, 10, 40, 20), rotation: 90 };
+    const resized = { ...resizeBox(turned, 'e', { dx: 0, dy: 10 }), rotation: 90 };
+    expect(resized).toMatchObject({ width: 50, height: 20 });
+    expect(elementBounds(rect(resized)).y).toBeCloseTo(elementBounds(rect(turned)).y);
+    expect(elementBounds(rect(resized)).x).toBeCloseTo(elementBounds(rect(turned)).x);
+  });
+});
+
+it('brings boxes back that were dragged off the page', () => {
+  const page = { width: 210, height: 297 };
+  expect(keepReachable(box(-10, 290, 20, 20), page)).toEqual({ dx: 0, dy: 0 });
+  expect(keepReachable(box(-30, 320, 20, 20), page)).toEqual({ dx: 13, dy: -26 });
+  expect(keepReachable(box(-30, 100, 2, 2), page)).toEqual({ dx: 30, dy: 0 });
+});
+
+it('tells whether two boxes overlap', () => {
+  expect(intersects(box(0, 0, 10, 10), box(9, 9, 5, 5))).toBe(true);
+  expect(intersects(box(0, 0, 10, 10), box(10, 0, 5, 5))).toBe(false);
 });
 
 describe('snap', () => {

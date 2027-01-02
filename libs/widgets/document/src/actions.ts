@@ -1,7 +1,9 @@
+import type { UpmadeWidgetPatch } from '@upmade/widget';
+import { sortByOrder } from '@upmade/widget/client';
 import { elementBounds, fitInto, PAGE_SIZES, PX_PER_MM, PX_PER_PT, round, unionRect, type Size } from './layout';
 import { isLabelPreset, LABEL_SHEETS, labelBox, resolveLabelSheet } from './labels';
 import type { MeasuredText } from './measure';
-import { orderAt, sortByOrder } from './order';
+import { orderAt } from './order';
 import {
   TEXT_DEFAULTS,
   type AddImageInput,
@@ -15,6 +17,7 @@ import {
   type FillLabelsResult,
   type LabelSheet,
   type LayoutProblem,
+  type TextStyle,
 } from './types';
 
 /** What an action wants to change, and what it reports back. */
@@ -26,11 +29,14 @@ export interface ActionResult<R> {
 type NewId = () => string;
 /** The parts of `MeasuredText` that reports need. */
 type TextCheck = Pick<MeasuredText, 'overflows' | 'missing'>;
+type Measure = (texts: readonly DocumentText[]) => readonly TextCheck[];
 
+/** In points. Smaller addresses are hard to read. */
+const MIN_LABEL_FONT_SIZE = 6;
 /** Ignores rounding differences, in mm. */
 const TOLERANCE = 0.1;
 
-/** Adds an empty page. Without a size it gets the size of the page before it. */
+/** Adds an empty page. Without a size it gets the size and the margins of the page before it. */
 export function addPage(data: DocumentData, input: AddPageInput, newId: NewId): ActionResult<{ page: string }> {
   const pages = sortByOrder(data.pages);
   const before = input.after === undefined ? pages.length - 1 : pages.findIndex(([id]) => id === input.after);
@@ -39,9 +45,13 @@ export function addPage(data: DocumentData, input: AddPageInput, newId: NewId): 
   }
   const { order, renumbered } = orderAt(pages, before + 1);
   const id = newId();
-  const page: DocumentPage = { order, ...pageSize(input, pages[before]?.[1]), elements: {} };
+  const neighbour = pages[before]?.[1];
+  const page: DocumentPage = { order, ...pageSize(input, neighbour), elements: {} };
   if (input.name) {
     page.name = input.name;
+  }
+  if (neighbour?.margins && input.size === undefined && input.width === undefined) {
+    page.margins = neighbour.margins;
   }
   return { patches: [{ pages: { ...renumbered, [id]: page } }], result: { page: id } };
 }
@@ -69,7 +79,7 @@ export function fillLabels(
   data: DocumentData,
   input: FillLabelsInput,
   newId: NewId,
-  measure: (texts: readonly DocumentText[]) => readonly TextCheck[],
+  measure: Measure,
 ): ActionResult<FillLabelsResult> {
   const sheet = findSheet(input);
   const { pageWidth, pageHeight, ...labels } = sheet;
@@ -80,7 +90,14 @@ export function fillLabels(
   }
   const texts = input.texts.map(text => text.replace(/\r\n?/g, '\n').trimEnd());
   const padding = labelPadding(sheet);
-  const fontSize = input.fontSize ?? labelFontSize(sheet, padding, texts);
+  const style = {
+    verticalAlign: 'middle',
+    padding,
+    ...(input.fontFamily && { fontFamily: input.fontFamily }),
+    ...(input.bold && { bold: true }),
+    ...(input.align && { align: input.align }),
+  } as const;
+  const fontSize = input.fontSize ?? labelFontSize(sheet, texts.filter(Boolean), style, measure);
 
   const sorted = sortByOrder(data.pages);
   const last = sorted.at(-1);
@@ -106,11 +123,7 @@ export function fillLabels(
         ...labelBox(sheet, label),
         text: texts[index],
         fontSize,
-        verticalAlign: 'middle',
-        padding,
-        ...(input.fontFamily && { fontFamily: input.fontFamily }),
-        ...(input.bold && { bold: true }),
-        ...(input.align && { align: input.align }),
+        ...style,
       };
       elements[newId()] = element;
       filled.push({ index, element });
@@ -149,12 +162,38 @@ function labelPadding(sheet: LabelSheet): number {
   return Math.min(3, round(sheet.width / 10), round(sheet.height / 10));
 }
 
-/** The largest size up to the default at which the lines of every text fit, if none of them is too long. */
-function labelFontSize(sheet: LabelSheet, padding: number, texts: readonly string[]): number {
+/**
+ * The largest size up to the default at which every text fits on its label. If one is too long even for the smallest
+ * size, the others don't shrink for it: only the number of lines counts then.
+ */
+function labelFontSize(
+  sheet: LabelSheet,
+  texts: readonly string[],
+  style: TextStyle & { padding: number },
+  measure: Measure,
+): number {
   const lines = texts.reduce((most, text) => Math.max(most, text.split('\n').length), 1);
-  const lineHeight = ((sheet.height - 2 * padding) * PX_PER_MM) / PX_PER_PT / lines;
+  const lineHeight = ((sheet.height - 2 * style.padding) * PX_PER_MM) / PX_PER_PT / lines;
   const fitting = Math.floor((lineHeight / TEXT_DEFAULTS.lineHeight) * 2) / 2;
-  return Math.max(6, Math.min(TEXT_DEFAULTS.fontSize, fitting));
+  const largest = Math.max(MIN_LABEL_FONT_SIZE, Math.min(TEXT_DEFAULTS.fontSize, fitting));
+
+  let elements = texts.map((text): DocumentText => ({
+    kind: 'text',
+    order: 1,
+    ...labelBox(sheet, 0),
+    ...style,
+    text,
+    fontSize: largest,
+  }));
+  for (let fontSize = largest; fontSize >= MIN_LABEL_FONT_SIZE; fontSize -= 0.5) {
+    const sized = elements.map(element => ({ ...element, fontSize }));
+    const checks = measure(sized);
+    elements = sized.filter((_, index) => checks[index].overflows);
+    if (!elements.length) {
+      return fontSize;
+    }
+  }
+  return largest;
 }
 
 const uniqueCharacters = (checks: readonly TextCheck[]) =>
@@ -246,28 +285,52 @@ export function deletePage(pageId: string): DocumentPatch {
   return { pages: { [pageId]: null } };
 }
 
-/** Copies elements on top of their page, shifted by `offset` mm to the right and down. */
-export function duplicateElements(
+/** Adds elements on top of a page, shifted by `offset` mm to the right and down. They keep their order. */
+export function insertElements(
   data: DocumentData,
   pageId: string,
-  elementIds: readonly string[],
+  elements: readonly DocumentElement[],
   newId: NewId,
-  offset = 5,
+  offset = 0,
 ): ActionResult<{ elements: string[] }> {
-  const page = getPage(data, pageId);
-  const top = topOrder(page);
-  const copies = pickElements(page, elementIds).map(([, element], index) => ({
-    ...element,
-    order: top + index + 1,
-    x: round(element.x + offset),
-    y: round(element.y + offset),
-  }));
-  const elements = withNewIds(copies, newId);
-  return { patches: [{ pages: { [pageId]: { elements } } }], result: { elements: Object.keys(elements) } };
+  const top = topOrder(getPage(data, pageId));
+  const added = withNewIds(
+    elements.map((element, index) => ({
+      ...element,
+      order: top + index + 1,
+      x: round(element.x + offset),
+      y: round(element.y + offset),
+    })),
+    newId,
+  );
+  return { patches: [{ pages: { [pageId]: { elements: added } } }], result: { elements: Object.keys(added) } };
 }
 
-export function deleteElements(pageId: string, elementIds: readonly string[]): DocumentPatch {
-  return { pages: { [pageId]: { elements: Object.fromEntries(elementIds.map(id => [id, null])) } } };
+/** Moves elements to another page, shifted by what lies between the corners of both pages. They get new ids. */
+export function moveToPage(
+  data: DocumentData,
+  from: string,
+  elementIds: readonly string[],
+  to: string,
+  shift: { dx: number; dy: number },
+  newId: NewId,
+): ActionResult<{ elements: string[] }> {
+  const moved = pickElements(getPage(data, from), elementIds).map(([, element]) => ({
+    ...element,
+    x: element.x + shift.dx,
+    y: element.y + shift.dy,
+  }));
+  const { patches, result } = insertElements(data, to, moved, newId);
+  return { patches: [patchElements(from, elementIds, null), ...patches], result };
+}
+
+/** The same change for several elements. `null` deletes them. */
+export function patchElements(
+  pageId: string,
+  elementIds: readonly string[],
+  patch: UpmadeWidgetPatch<DocumentElement> | null,
+): DocumentPatch {
+  return { pages: { [pageId]: { elements: Object.fromEntries(elementIds.map(id => [id, patch])) } } };
 }
 
 export type StackingMove = 'front' | 'forward' | 'backward' | 'back';
@@ -350,8 +413,11 @@ function getPage(data: DocumentData, pageId: string): DocumentPage {
   return data.pages[pageId];
 }
 
-/** The elements that still exist, from bottom to top. */
-function pickElements(page: DocumentPage, elementIds: readonly string[]): [id: string, element: DocumentElement][] {
+/** Those of the elements that still exist, from bottom to top. */
+export function pickElements(
+  page: DocumentPage,
+  elementIds: readonly string[],
+): [id: string, element: DocumentElement][] {
   const ids = new Set(elementIds);
   return sortByOrder(page.elements).filter(([id]) => ids.has(id));
 }

@@ -60,6 +60,14 @@ const element = (kind: string, properties: Schema, required: readonly string[] =
     ['kind', 'order', 'x', 'y', 'width', 'height', ...required],
   );
 
+const margin = between(0, 2000);
+const margins = object({ top: margin, right: margin, bottom: margin, left: margin }, [
+  'top',
+  'right',
+  'bottom',
+  'left',
+]);
+
 const labelGrid = {
   columns: { type: 'integer', minimum: 1, maximum: 50 },
   rows: { type: 'integer', minimum: 1, maximum: 100 },
@@ -84,6 +92,7 @@ export const documentSchema: Schema = object(
           height: pageLength,
           name: text(200),
           background: color,
+          margins,
           labels: object(labelGrid, Object.keys(labelGrid)),
           elements: {
             type: 'object',
@@ -151,7 +160,10 @@ export const actionSchemas = {
           'Any other sheet, instead of preset. Default: A4, no gaps, centred; without width and height the labels share the page evenly',
       },
       skip: { type: 'integer', minimum: 0, description: 'Number of labels at the start that are already used' },
-      fontSize: { ...fontSize, description: 'Points. Default: 11, or less if the lines of the longest text need it' },
+      fontSize: {
+        ...fontSize,
+        description: 'Points. Default: 11, or less if the longest text needs it, but at least 6',
+      },
       fontFamily,
       bold: flag,
       align,

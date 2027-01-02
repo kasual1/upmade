@@ -1,19 +1,22 @@
+import { applyPatch } from '@upmade/widget';
+import { sortByOrder } from '@upmade/widget/client';
 import {
   addImage,
   addPage,
   alignElements,
   checkLayout,
-  deleteElements,
   deletePage,
-  duplicateElements,
   duplicatePage,
   fillLabels,
+  insertElements,
   movePage,
+  moveToPage,
+  patchElements,
+  pickElements,
   reorderElements,
   type Alignment,
   type StackingMove,
 } from './actions';
-import { sortByOrder } from './order';
 import { initialData } from './schema';
 import type { DocumentData, DocumentElement, DocumentPatch, DocumentText, FillLabelsInput } from './types';
 
@@ -40,22 +43,7 @@ beforeEach(() => {
   ids = 0;
 });
 
-/** RFC 7396. */
-function merge(target: unknown, patch: unknown): unknown {
-  if (typeof patch !== 'object' || patch === null || Array.isArray(patch)) {
-    return patch;
-  }
-  const result: { [key: string]: unknown } = typeof target === 'object' ? { ...target } : {};
-  for (const [key, value] of Object.entries(patch)) {
-    if (value === null) {
-      delete result[key];
-    } else {
-      result[key] = merge(result[key], value);
-    }
-  }
-  return result;
-}
-const apply = (data: DocumentData, ...patches: DocumentPatch[]) => patches.reduce(merge, data) as DocumentData;
+const apply = (data: DocumentData, ...patches: DocumentPatch[]) => patches.reduce(applyPatch<DocumentData>, data);
 const pageIds = (data: DocumentData) => sortByOrder(data.pages).map(([id]) => id);
 const elementIds = (data: DocumentData) => sortByOrder(data.pages.p1.elements).map(([id]) => id);
 
@@ -75,6 +63,14 @@ describe('addPage', () => {
     const data = apply(landscape, ...patches);
     expect(pageIds(data)).toEqual(['p1', 'n1', 'p2']);
     expect(data.pages.n1).toMatchObject({ width: 297, height: 210, name: 'Plan' });
+  });
+
+  it('takes over the margins together with the size', () => {
+    const margins = { top: 20, right: 15, bottom: 20, left: 25 };
+    const data: DocumentData = { pages: { p1: { order: 1, ...A4, margins, elements: {} } } };
+    const add = (input: object) => apply(data, ...addPage(data, input, () => 'n').patches).pages.n;
+    expect(add({}).margins).toEqual(margins);
+    expect(add({ size: 'a5' })).not.toHaveProperty('margins');
   });
 
   it.each([
@@ -162,6 +158,15 @@ describe('fillLabels', () => {
     expect(fill(initialData, { texts: ['A\nB\nC'], preset: 'avery-l7651' }).result.fontSize).toBe(11);
     expect(fill(initialData, { texts: ['A\r\nB\r\nC\r\nD'], preset: 'avery-5167' }).result.fontSize).toBe(6);
     expect(fill(initialData, { texts: ['A\nB\nC'], preset: 'avery-5167', fontSize: 9 }).result.fontSize).toBe(9);
+  });
+
+  it('makes the font smaller until the longest text fits', () => {
+    const fillWith = (text: string, limit: number) =>
+      fill(initialData, { texts: ['Short', text, ''], preset: 'avery-l7651' }, texts =>
+        texts.map(({ text, fontSize }) => ({ overflows: text.length * fontSize! > limit, missing: [] })),
+      ).result;
+    expect(fillWith('A long street name', 150)).toMatchObject({ fontSize: 8, overflowing: [] });
+    expect(fillWith('A text that fits at no size', 100)).toMatchObject({ fontSize: 11, overflowing: [1] });
   });
 
   it('reports texts that do not fit, by their position in the input', () => {
@@ -262,14 +267,33 @@ describe('elements', () => {
   const data = onePage({ a: rect(1), b: rect(2, { x: 50, y: 40, width: 40 }), c: rect(3), d: rect(4) });
 
   it('can be copied on top, a little further down', () => {
-    const { patches, result } = duplicateElements(data, 'p1', ['b', 'a'], newId);
+    const copies = pickElements(data.pages.p1, ['b', 'a']).map(([, element]) => element);
+    const { patches, result } = insertElements(data, 'p1', copies, newId, 5);
     const copied = apply(data, ...patches);
     expect(elementIds(copied)).toEqual(['a', 'b', 'c', 'd', ...result.elements]);
     expect(copied.pages.p1.elements[result.elements[1]]).toMatchObject({ x: 55, y: 45, width: 40 });
   });
 
-  it('can be deleted', () => {
-    expect(elementIds(apply(data, deleteElements('p1', ['b', 'c'])))).toEqual(['a', 'd']);
+  it('can move to another page, where they lie on top', () => {
+    const two = apply(data, { pages: { p2: { order: 2, ...A4, elements: { z: rect(9) } } } });
+    const { patches, result } = moveToPage(two, 'p1', ['b', 'a', 'gone'], 'p2', { dx: 1, dy: -2 }, newId);
+    const moved = apply(two, ...patches);
+    expect(elementIds(moved)).toEqual(['c', 'd']);
+    expect(result.elements.map(id => moved.pages.p2.elements[id])).toEqual([
+      rect(10, { x: 11, y: 8 }),
+      rect(11, { x: 51, y: 38, width: 40 }),
+    ]);
+  });
+
+  it('can be changed and deleted together', () => {
+    const changed = apply(data, patchElements('p1', ['b', 'c'], { opacity: 0.5 }));
+    expect(Object.values(changed.pages.p1.elements).map(({ opacity }) => opacity)).toEqual([
+      undefined,
+      0.5,
+      0.5,
+      undefined,
+    ]);
+    expect(elementIds(apply(data, patchElements('p1', ['b', 'c'], null)))).toEqual(['a', 'd']);
   });
 
   it.each<[StackingMove, string[], string]>([

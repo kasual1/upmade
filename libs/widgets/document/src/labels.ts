@@ -82,3 +82,33 @@ export function labelBox(grid: LabelGrid, index: number): Rect {
     height: grid.height,
   };
 }
+
+/** The label under a point, or null beside the labels. */
+export function labelAt(grid: LabelGrid, x: number, y: number): Rect | null {
+  const column = Math.floor((x - grid.left) / (grid.width + grid.gapX));
+  const row = Math.floor((y - grid.top) / (grid.height + grid.gapY));
+  if (column < 0 || row < 0 || column >= grid.columns || row >= grid.rows) {
+    return null;
+  }
+  const box = labelBox(grid, row * grid.columns + column);
+  return x <= box.x + box.width && y <= box.y + box.height ? box : null;
+}
+
+/**
+ * Splits pasted text into one text per label. Blank lines separate them; rows copied from a spreadsheet become one
+ * label each, with a line for every filled cell.
+ */
+export function splitLabelTexts(pasted: string): string[] {
+  const text = pasted.replace(/\r\n?/g, '\n').trim();
+  const isTable = text.includes('\t') && !/\n[^\S\n]*\n/.test(text);
+  const parts = isTable
+    ? text.split('\n').map(row => row.split('\t').join('\n'))
+    : text.split(/\n(?:[^\S\n]*\n)+/);
+  const tidy = (part: string) =>
+    part
+      .split('\n')
+      .map(line => line.trim())
+      .filter(Boolean)
+      .join('\n');
+  return parts.map(tidy).filter(Boolean);
+}

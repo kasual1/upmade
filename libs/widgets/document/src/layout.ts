@@ -24,6 +24,14 @@ export const PAGE_SIZES: { readonly [name in PageSizeName]: Size } = {
   legal: { width: 215.9, height: 355.6 },
 };
 
+export const PAGE_SIZE_TITLES: { readonly [name in PageSizeName]: string } = {
+  a3: 'A3',
+  a4: 'A4',
+  a5: 'A5',
+  letter: 'Letter',
+  legal: 'Legal',
+};
+
 /** Which preset a page has, or null for a size of its own. */
 export function findPageSize(page: Size): { name: PageSizeName; landscape: boolean } | null {
   const short = Math.min(page.width, page.height);
@@ -81,6 +89,61 @@ export function unionRect(rects: readonly Rect[]): Rect | null {
     width: Math.max(...rects.map(rect => rect.x + rect.width)) - x,
     height: Math.max(...rects.map(rect => rect.y + rect.height)) - y,
   };
+}
+
+/** A side or a corner of a box, by the points of the compass. */
+export type BoxHandle = 'n' | 'ne' | 'e' | 'se' | 's' | 'sw' | 'w' | 'nw';
+
+/** Which way a handle points: -1 is left or up, 1 is right or down. */
+export function handleDirection(handle: BoxHandle): { x: -1 | 0 | 1; y: -1 | 0 | 1 } {
+  return {
+    x: handle.includes('e') ? 1 : handle.includes('w') ? -1 : 0,
+    y: handle.includes('s') ? 1 : handle.includes('n') ? -1 : 0,
+  };
+}
+
+/**
+ * The box after one of its handles was dragged by (dx, dy) on the page. The opposite side stays where it is, also if
+ * the box is turned. `keepRatio` only matters for corners.
+ */
+export function resizeBox(
+  box: Rect & { rotation?: number },
+  handle: BoxHandle,
+  { dx, dy }: { dx: number; dy: number },
+  { keepRatio = false, minimum = 1 } = {},
+): Rect {
+  const direction = handleDirection(handle);
+  const angle = ((box.rotation ?? 0) * Math.PI) / 180;
+  const cos = Math.cos(angle);
+  const sin = Math.sin(angle);
+  let width = Math.max(minimum, box.width + direction.x * (dx * cos + dy * sin));
+  let height = Math.max(minimum, box.height + direction.y * (dy * cos - dx * sin));
+  if (keepRatio && direction.x && direction.y) {
+    const scale = Math.max(width / box.width, height / box.height);
+    width = box.width * scale;
+    height = box.height * scale;
+  }
+  const moveX = (direction.x * (width - box.width)) / 2;
+  const moveY = (direction.y * (height - box.height)) / 2;
+  return {
+    x: round(box.x + (box.width - width) / 2 + moveX * cos - moveY * sin),
+    y: round(box.y + (box.height - height) / 2 + moveX * sin + moveY * cos),
+    width: round(width),
+    height: round(height),
+  };
+}
+
+/** The shift that brings a box back so far that at least `reach` mm of it lie on the page and can be grabbed. */
+export function keepReachable(bounds: Rect, page: Size, reach = 3): { dx: number; dy: number } {
+  const along = (start: number, size: number, room: number) => {
+    const needed = Math.min(reach, size);
+    return Math.max(needed - size - start, Math.min(0, room - needed - start));
+  };
+  return { dx: along(bounds.x, bounds.width, page.width), dy: along(bounds.y, bounds.height, page.height) };
+}
+
+export function intersects(a: Rect, b: Rect): boolean {
+  return a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height;
 }
 
 /** A line of a box that can snap: its two edges and the line through its middle. */

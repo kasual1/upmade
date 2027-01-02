@@ -10,10 +10,10 @@ import {
   PrintScaling,
   type PDFRef,
 } from '@cantoo/pdf-lib';
+import { sortByOrder } from '@upmade/widget/client';
 import { fontOf } from '../fonts';
 import { fitInto, PT_PER_MM, type Rect } from '../layout';
 import type { TextRun } from '../measure';
-import { sortByOrder } from '../order';
 import {
   DEFAULT_LINE_COLOR,
   DEFAULT_STROKE_WIDTH,

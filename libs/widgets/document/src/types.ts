@@ -1,11 +1,11 @@
+import type { UpmadeWidgetPatch } from '@upmade/widget';
+
 /** Everything on a page is in millimetres from the page's top left corner. Font sizes are in points. */
 export interface DocumentData {
   pages: { [id: string]: DocumentPage };
 }
 
-/** A JSON Merge Patch: objects are merged, other values are replaced, `null` removes a key. */
-export type DocumentPatch = Patch<DocumentData>;
-type Patch<V> = V extends object ? { [K in keyof V]?: Patch<V[K]> | null } : V;
+export type DocumentPatch = UpmadeWidgetPatch<DocumentData>;
 
 export interface DocumentPage {
   /** Pages are shown by `order`, then by id. */
@@ -15,9 +15,18 @@ export interface DocumentPage {
   name?: string;
   /** Default: white paper, which the PDF leaves empty. */
   background?: string;
+  /** Guides for the edges of the content in mm. Drawn on screen, never exported. */
+  margins?: PageMargins;
   /** The label sheet this page was made for. Drawn as outlines on screen, never exported. */
   labels?: LabelGrid;
   elements: { [id: string]: DocumentElement };
+}
+
+export interface PageMargins {
+  top: number;
+  right: number;
+  bottom: number;
+  left: number;
 }
 
 export type DocumentElement = DocumentText | DocumentImage | DocumentLine | DocumentRect;

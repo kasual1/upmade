@@ -14,6 +14,8 @@ export interface TextRun {
 export interface MeasuredText {
   /** What to draw: one run per line, or several around a tab or a character that the font lacks. */
   runs: TextRun[];
+  /** The height of all lines in mm, without padding. */
+  height: number;
   /** Whether the text is taller than its box. */
   overflows: boolean;
   /** The characters that the font lacks. */
@@ -27,7 +29,8 @@ const GRAPHEMES = new Intl.Segmenter(undefined, { granularity: 'grapheme' });
 
 /**
  * Lays texts out in hidden elements and reads back where each line ended up. Their fonts have to be registered
- * already. Measuring many texts at once is much faster than one by one.
+ * already. Measuring many texts at once is much faster than one by one. Works outside the visible area, and throws if
+ * the browser doesn't lay out the page at all, as in an iframe with `display: none`.
  */
 export function measureTexts(
   elements: readonly DocumentText[],
@@ -45,8 +48,8 @@ export function measureTexts(
       const { box, content } = boxes[index];
       const { runs, missing } = readRuns(content, box, baselines.get(baselineKey(element))!, coverage(fontOf(element)));
       const room = element.height - 2 * (element.padding ?? TEXT_DEFAULTS.padding);
-      const overflows = content.getBoundingClientRect().height / PX_PER_MM > room + TOLERANCE;
-      return { runs, missing, overflows };
+      const height = content.getBoundingClientRect().height / PX_PER_MM;
+      return { runs, missing, height, overflows: height > room + TOLERANCE };
     });
   } finally {
     root.remove();
@@ -86,7 +89,11 @@ function measureBaselines(elements: readonly DocumentText[], root: HTMLElement):
   for (const [key, { content, foot }] of probes) {
     const range = document.createRange();
     range.selectNodeContents(content.firstChild!);
-    baselines.set(key, foot.getBoundingClientRect().bottom - range.getBoundingClientRect().top);
+    const { top, height } = range.getBoundingClientRect();
+    if (!height) {
+      throw new Error('The texts can only be measured while the widget is on the board and not hidden.');
+    }
+    baselines.set(key, foot.getBoundingClientRect().bottom - top);
   }
   return baselines;
 }

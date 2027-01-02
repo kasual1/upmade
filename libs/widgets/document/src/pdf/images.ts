@@ -1,5 +1,6 @@
 import { JpegEmbedder, PngEmbedder, type PDFContext, type PDFRef } from '@cantoo/pdf-lib';
 import { fitInto, type Size } from '../layout';
+import { loadImage } from '../load-image';
 import type { DocumentImage } from '../types';
 
 export interface EmbeddedImage extends Size {
@@ -79,11 +80,8 @@ function readExifOrientation(tiff: DataView): number {
 async function redraw(image: Blob, uses: readonly DocumentImage[]): Promise<Blob | null> {
   const url = URL.createObjectURL(image);
   try {
-    const source = new Image();
-    source.src = url;
-    try {
-      await source.decode();
-    } catch {
+    const source = await loadImage(url).catch(() => null);
+    if (!source) {
       return null;
     }
     const isVector = image.type === 'image/svg+xml';
