@@ -188,6 +188,8 @@ test.describe('Document widget', () => {
     ]);
     await chooser.setFiles({ name: 'photo.png', mimeType: 'image/png', buffer: await page.screenshot() });
     await expect(image).toBeVisible();
+    // IndexedDB writes in the background.
+    await page.waitForTimeout(500);
 
     await page.reload();
     await widgets.open();

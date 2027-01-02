@@ -53,6 +53,8 @@ export class WidgetsPage extends EditorPage {
   async open(path = '/e2e/widgets') {
     await this.goto(path);
     await this.waitForReady();
+    // A control can't get the focus while the editor is still hidden.
+    await this.engine.waitFor({ state: 'visible' });
     await this.page.evaluate(() => (document.querySelector('upmade-engine') as any).core.store.objects.whenFullySynced());
     await this.setViewportRaw(0, 0, 1);
   }

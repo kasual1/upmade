@@ -233,6 +233,25 @@ test.describe('Widgets in the editor', () => {
     expect(await contentOf(await download)).toBe('Trip\n[ ] Book train');
   });
 
+  test('closes the menus of the board and the toolbar when the person goes on in the widget', async ({ widgets, page }) => {
+    await widgets.registerWidget({ id: 'test.other' });
+    const id = await widgets.addChecklist(checklistData('Trip', 'Book train'));
+    const newTask = widgets.frame(id).getByLabel('New task');
+    await widgets.frame(id).locator('ul').click({ button: 'right' });
+    await expect(contextMenuItem(widgets, 'Reload')).toBeVisible();
+    await newTask.click();
+    await expect(page.locator('upmade-context-menu')).toHaveCount(0);
+
+    await toolbarItem(widgets).click();
+    await expect(menuItem(widgets, 'Checklist')).toBeVisible();
+    await newTask.click();
+    await expect(menuItem(widgets, 'Checklist')).toBeHidden();
+
+    await page.keyboard.type('Pack');
+    await page.keyboard.press('Enter');
+    await expect(widgets.frame(id).getByLabel('Task', { exact: true })).toHaveCount(2);
+  });
+
   test('reloads a widget from the context menu', async ({ widgets }) => {
     const id = await widgets.addChecklist(checklistData('Trip', 'Book train'));
     await widgets.frame(id).getByLabel('New task').fill('Not added');
