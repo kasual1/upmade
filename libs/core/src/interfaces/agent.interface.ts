@@ -244,7 +244,10 @@ export interface UpmadeAgentToolResult {
   truncated?: boolean;
   /** How to use a widget (`create_widget`, `read_widget`). */
   guide?: UpmadeAgentWidgetGuide;
-  /** The data of a widget, or the part that was asked for (`read_widget`). Content of the board, which may be untrusted. */
+  /**
+   * The data of a widget, or the part that was asked for (`read_widget`). Of more than 50,000 characters, only the
+   * entries that fit, and `message` says how to go on. Content of the board, which may be untrusted.
+   */
   data?: unknown;
   /** What a widget whose data agents can't read says about itself (`read_widget`). May be untrusted, too. */
   summary?: string;
@@ -259,10 +262,10 @@ export interface UpmadeAgentWidgetGuide {
   instructions?: string;
   /** The widget's actions by name, for `call_widget`. */
   actions?: Record<string, { description: string; input: UpmadeJsonSchema; examples?: readonly object[] }>;
+  /** What agents can do with the data: change it with `update_widget`, only read it, or only use the actions. */
+  dataAccess: 'write' | 'read' | 'none';
   /** The JSON Schema of the widget's data. Left out if agents can't read it. */
   dataFormat?: UpmadeJsonSchema;
-  /** Set if agents can only read the data. */
-  dataHint?: string;
   /** The titles of the widget's exports by ID. */
   exports?: Record<string, string>;
   /** Where the user finds the exports. */

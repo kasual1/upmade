@@ -2328,7 +2328,7 @@ declare global {
         new (): HTMLUpmadeUtilityPanelElement;
     };
     interface HTMLUpmadeWidgetMenuElementEventMap {
-        "widgetSelect": UpmadeWidgetInfo;
+        "widgetSelect": { widget: UpmadeWidgetInfo; isKeyboard: boolean };
     }
     /**
      * The widgets that can be placed, with their icons, titles and descriptions.
@@ -3717,9 +3717,9 @@ declare namespace LocalJSX {
      */
     interface UpmadeWidgetMenu {
         /**
-          * Emitted with the widget that was picked.
+          * Emitted with the widget that was picked, and whether the keyboard was used for it.
          */
-        "onWidgetSelect"?: (event: UpmadeWidgetMenuCustomEvent<UpmadeWidgetInfo>) => void;
+        "onWidgetSelect"?: (event: UpmadeWidgetMenuCustomEvent<{ widget: UpmadeWidgetInfo; isKeyboard: boolean }>) => void;
         /**
           * Resolved localized strings keyed by term key, supplied by the editor.
           * @default {}

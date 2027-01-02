@@ -135,8 +135,8 @@ export class WidgetPeer {
   }
 }
 
-/** Sends everything one person has to another. */
-export function sync(from: WidgetPeer, to: WidgetPeer): void {
+/** Sends everything one person has to another, or to a server. */
+export function sync(from: { doc: Y.Doc }, to: { doc: Y.Doc }): void {
   Y.applyUpdate(to.doc, Y.encodeStateAsUpdate(from.doc, Y.encodeStateVector(to.doc)), 'network');
 }
 

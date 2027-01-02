@@ -4,7 +4,8 @@ import type { UpmadeAgenticActionRun } from '../managers/agentic-action-run.clas
 import { UpmadeWidgetError } from '../objects/widget-error.class';
 import { UpmadeWidgetObject } from '../objects/widget-object.class';
 import { assertObjectId } from '../../helpers/agentic-validation.helper';
-import { parseJsonObject, refuseWidgetUse, toWidgetRefusal, waitForWidget } from '../../helpers/agentic-widget.helper';
+import type { JsonObject } from '../../helpers/json.helper';
+import { findMissingParent, listMissingRemovals, parseJsonObject, refuseWidgetUse, toWidgetRefusal, waitForWidget } from '../../helpers/agentic-widget.helper';
 
 /** The widget must exist and be usable. Whoever else works in it doesn't matter: changes of its data are merged. */
 function prepareWidget(run: UpmadeAgenticActionRun, objectId: string, use: 'write' | 'call'): UpmadeAgenticPreparation | UpmadeAgenticRefusal {
@@ -37,6 +38,13 @@ function stopWith(run: UpmadeAgenticActionRun, objectId: string, { reason, messa
   return run.stop(reason, [objectId], message);
 }
 
+/** What a patch didn't do, because nothing differs or because it removes what isn't there. */
+function describeOmissions(before: JsonObject, patch: JsonObject, change: object): { message: string } | null {
+  const missing = listMissingRemovals(before, patch).map(label => `"${label}"`);
+  const message = [Object.keys(change).length === 0 && 'Nothing changed.', missing.length > 0 && `There is no ${missing.join(', ')} to remove.`];
+  return message.some(Boolean) ? { message: message.filter(Boolean).join(' ') } : null;
+}
+
 /** A signal that is aborted when the action ends, however it ends. */
 function endOf(run: UpmadeAgenticActionRun): AbortSignal {
   const controller = new AbortController();
@@ -64,12 +72,16 @@ export const updateWidgetExecutor: UpmadeAgenticActionExecutor<UpmadeAgenticUpda
       if (refusal) {
         stopWith(run, objectId, refusal);
       }
-      currentWidget(run, objectId);
     }
-    const result = run.mutate(() => run.map!.updateWidgetData(objectId, [parseJsonObject(data, 'data')]));
+    const before = currentWidget(run, objectId).data;
+    const patch = parseJsonObject(data, 'data');
+    const result = run.mutate(() => run.map!.updateWidgetData(objectId, [patch]));
     if ('error' in result) {
-      stopWith(run, objectId, toWidgetRefusal(new UpmadeWidgetError(result.error), objectId));
+      const refusal = toWidgetRefusal(new UpmadeWidgetError(result.error), objectId);
+      const missing = findMissingParent(before, result.error.path);
+      stopWith(run, objectId, missing ? { ...refusal, message: `${refusal.message} There is no "${missing}" yet, so this would add it.` } : refusal);
     }
+    run.outcomeDetails = describeOmissions(before, patch, result.patch);
     run.finalAttachment = { objectId, anchor: 'center' };
     return [objectId];
   },

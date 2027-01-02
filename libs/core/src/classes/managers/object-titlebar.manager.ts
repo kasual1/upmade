@@ -35,7 +35,9 @@ export const UPMADE_TITLEBAR_EDITABLE_TITLE_ATTRIBUTE = 'data-upmade-titlebar-ed
 /** Marks the input used to rename an object; keyboard input in it never reaches canvas shortcuts. */
 export const UPMADE_TITLEBAR_TITLE_INPUT_ATTRIBUTE = 'data-upmade-titlebar-title-input';
 
-const DEFAULT_LEFT_ELEMENTS: UpmadeTitlebarElement[] = [{ id: 'title', type: 'title' }];
+/** The title. Only widgets can be renamed by default: it's also the name of their exported files. */
+const DEFAULT_TITLE_ELEMENT: UpmadeTitlebarElement = { id: 'title', type: 'title', isEditable: ({ object }) => object instanceof UpmadeWidgetObject };
+const DEFAULT_LEFT_ELEMENTS: UpmadeTitlebarElement[] = [DEFAULT_TITLE_ELEMENT];
 const SECTIONS: UpmadeTitlebarSection[] = ['left', 'center', 'right'];
 
 /** Icons from the default registry that represent each object type. */
@@ -81,11 +83,11 @@ export const UPMADE_WIDGET_EXPORT_TITLEBAR_ELEMENTS: readonly UpmadeTitlebarElem
   },
 ];
 
-/** Default titlebar: the icon of the object's type or widget, its title, and the exports of a widget. */
+/** Default titlebar: the icon of the object's type or widget, its title, which can be edited for a widget, and the exports of a widget. */
 export const UPMADE_DEFAULT_OBJECT_TITLEBAR: UpmadeObjectTitlebarConfig = {
   left: [
     { id: 'type-icon', type: 'icon', icon: ({ object, objectType }) => (object instanceof UpmadeWidgetObject ? object.icon : UPMADE_OBJECT_TYPE_ICONS[objectType]) ?? 'square' },
-    { id: 'title', type: 'title' },
+    DEFAULT_TITLE_ELEMENT,
   ],
   right: [...UPMADE_WIDGET_EXPORT_TITLEBAR_ELEMENTS],
 };

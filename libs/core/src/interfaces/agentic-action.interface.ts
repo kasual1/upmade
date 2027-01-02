@@ -503,7 +503,10 @@ export interface UpmadeAgenticActionResult {
   element?: UpmadeObjectElementInfo;
   /** For `'element-interaction-failed'`: why the element refused the interaction. */
   elementReason?: UpmadeObjectElementInteractionFailureReason;
-  /** What went wrong, in words: for `'element-interaction-failed'` and for actions on widgets. */
+  /**
+   * What went wrong, in words: for `'element-interaction-failed'` and for actions on widgets. A completed `updateWidget`
+   * says here if nothing changed or if there was nothing to remove.
+   */
   message?: string;
   /** For `callWidget`: what the widget's action returned. Comes from the widget, so it may be untrusted. */
   output?: unknown;

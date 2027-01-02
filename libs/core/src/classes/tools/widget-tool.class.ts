@@ -1,13 +1,11 @@
 import { UpmadeEventHelper } from '../../helpers/event.helper';
+import { UpmadeWidgetPlacementHelper } from '../../helpers/widget-placement.helper';
 import type { UpmadeWidgetDefinition } from '../../interfaces/widget.interface';
-import { UpmadeWidgetObject, type UpmadeWidgetCreateOptions } from '../objects/widget-object.class';
+import { UpmadeWidgetObject } from '../objects/widget-object.class';
 import { UpmadeBaseTool } from './base-tool.class';
 
 /** How far the pointer has to move, in screen pixels, before a press is a drag and no longer a click. */
 const DRAG_THRESHOLD = 5;
-
-/** Smallest size a drag gives a widget that declares none, in pixels. */
-const MIN_SIZE = 80;
 
 type Point = { x: number; y: number };
 
@@ -19,8 +17,9 @@ interface Press {
 }
 
 /**
- * Places a widget: a click puts it around the pointer in its own size, a drag gives it the size that was dragged, but
- * never less than its minimum. Selects it and switches to the selection tool then.
+ * Places a widget: a click puts it around the pointer in its own size, or as large as the visible part of the board
+ * allows, a drag gives it the size that was dragged, but never less than its minimum. Selects it and switches to the
+ * selection tool then.
  */
 export class UpmadeWidgetTool extends UpmadeBaseTool {
   override toolType = 'widget' as const;
@@ -32,6 +31,11 @@ export class UpmadeWidgetTool extends UpmadeBaseTool {
 
   /** The widget on the board, once the press is a drag. */
   private _object: UpmadeWidgetObject | null = null;
+
+  /** Whether there is a widget to place. */
+  get hasWidget(): boolean {
+    return this.findDefinition() !== undefined;
+  }
 
   override onDeactivate(): void {
     this.cancel();
@@ -96,12 +100,6 @@ export class UpmadeWidgetTool extends UpmadeBaseTool {
     return registered?.definition;
   }
 
-  /** Scale of the new object: with a locked drawing scale it zooms with the board, otherwise it is as large on every zoom. */
-  private get objectScale(): number {
-    const { lockDrawingScale, scale } = this._core.store.state;
-    return lockDrawingScale ? 1 : scale;
-  }
-
   private toWorld({ clientX, clientY }: PointerEvent): Point {
     const { store } = this._core;
     const { scale, translateX, translateY } = store.state;
@@ -109,8 +107,8 @@ export class UpmadeWidgetTool extends UpmadeBaseTool {
   }
 
   private drag({ point: start, definition }: Press, end: Point): void {
-    const { objectScale } = this;
-    const { minWidth = MIN_SIZE, minHeight = MIN_SIZE } = definition.size;
+    const objectScale = UpmadeWidgetPlacementHelper.getScale(this._core);
+    const { minWidth = UpmadeWidgetPlacementHelper.MIN_SIZE, minHeight = UpmadeWidgetPlacementHelper.MIN_SIZE } = definition.size;
     const width = Math.max(minWidth, Math.abs(end.x - start.x) * objectScale);
     const height = Math.max(minHeight, Math.abs(end.y - start.y) * objectScale);
     // The corner where the drag started stays in place, also when the minimum is larger than what was dragged.
@@ -120,22 +118,19 @@ export class UpmadeWidgetTool extends UpmadeBaseTool {
     if (this._object) {
       this._object.resize(x, y, width, height);
     } else {
-      this._object = this.insert(definition, { x, y, width, height });
+      this._object = UpmadeWidgetObject.create(this._core, definition, { x, y, width, height });
+      this._object.scale = objectScale;
+      this._core.store.objects.insert(this._object);
       this._core.store.objects.setActiveDrawingObject(this._object.id);
     }
     this._core.rerender();
   }
 
-  private insertAround({ point, definition }: Press): UpmadeWidgetObject {
-    const { objectScale } = this;
-    const { width, height } = definition.size;
-    return this.insert(definition, { x: point.x - width / objectScale / 2, y: point.y - height / objectScale / 2 });
-  }
-
-  private insert(definition: UpmadeWidgetDefinition, options: UpmadeWidgetCreateOptions): UpmadeWidgetObject {
-    const object = UpmadeWidgetObject.create(this._core, definition, options);
-    object.scale = this.objectScale;
-    this._core.store.objects.insert(object);
+  private insertAround({ event, definition }: Press): UpmadeWidgetObject {
+    const { store } = this._core;
+    const point = { x: event.clientX - store.offsetX, y: event.clientY - store.offsetY };
+    const object = UpmadeWidgetPlacementHelper.createInView(this._core, definition.id, point);
+    store.objects.insert(object);
     return object;
   }
 

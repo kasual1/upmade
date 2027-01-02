@@ -89,6 +89,8 @@ describe('agents and widgets', () => {
         enum: ['acme.checklist'],
         description: 'The installed widgets:\n- acme.checklist: Checklist. A list of tasks.',
       });
+      // The app or its server can leave other tools out.
+      expect(create.description).not.toMatch(/create_(?!widget)/);
 
       for (const widgets of [[], [{ widget: checklist(), agents: false }]]) {
         const agent = addAgent(await open(widgets));
@@ -157,10 +159,11 @@ describe('agents and widgets', () => {
             add_items: { description: 'Adds tasks.', input: ACTIONS.add_items.inputSchema, examples: [{ texts: ['Book a room'] }] },
             count: { description: 'Counts the tasks.', input: { type: 'object' } },
           },
+          dataAccess: 'write',
           dataFormat: checklist().data.schema,
           exports: { txt: 'Text' },
           exportHint: "The user downloads these with Export in the widget's titlebar.",
-          limits: 'An answer can have at most 50,000 characters of data or result. Read larger data in parts with path.',
+          limits: 'An answer can have at most 50,000 characters of data or result. Larger data comes in parts, and the message says how to go on.',
         },
       });
       expect(peer.widget(answer.objectIds[0])!.userId).toBe('Ada');
@@ -211,6 +214,7 @@ describe('agents and widgets', () => {
 
       const second = await run(agent, 'read_widget', { widget: 'acme.huge' });
       expect(second.guide).not.toHaveProperty('dataFormat');
+      expect(second.guide.dataAccess).toBe('write');
       expect(second.message).toContain('so it lacks dataFormat.');
     });
   });
@@ -232,10 +236,15 @@ describe('agents and widgets', () => {
       peer.add({ id: 'w' });
       const agent = addAgent(peer);
       expect(await run(agent, 'read_widget', { objectId: 'w' })).toMatchObject({
-        guide: { dataFormat: { type: 'object' }, dataHint: 'Read only. Change the data with the actions.' },
+        guide: { dataAccess: 'read', dataFormat: { type: 'object' } },
         data: { title: 'To do' },
       });
-      expect(await run(agent, 'update_widget', { objectId: 'w', data: { title: 'Trip' } })).toMatchObject({ completed: false, reason: 'not-allowed' });
+      expect(await run(agent, 'update_widget', { objectId: 'w', data: { title: 'Trip' } })).toMatchObject({
+        completed: false,
+        reason: 'not-allowed',
+        message: 'Agents can change the widget "acme.checklist" only with its actions.',
+        hint: 'If the message names another way, use that. Otherwise leave these objects as they are and tell the user.',
+      });
     });
 
     it('returns a part of the data without the guide', async () => {
@@ -252,29 +261,83 @@ describe('agents and widgets', () => {
       expect(await read('/constructor')).toMatchObject({ reason: 'invalid-input' });
     });
 
-    it('tells how to read data that is too long for an answer', async () => {
-      const peer = await open();
-      const items = Object.fromEntries(Array.from({ length: 25 }, (_, index) => [`i${index}`, { text: 'x'.repeat(3000 + index) }]));
-      peer.add({ id: 'w', data: { items } });
-      const agent = addAgent(peer);
+    describe('with data that is too long for an answer', () => {
+      const text = (length: number) => 'x'.repeat(length);
+      const openLong = async (data: object) => {
+        const peer = await open([checklist({ data: { version: 1, schema: { type: 'object' }, initial: {} } })]);
+        peer.add({ id: 'w', data });
+        const agent = addAgent(peer);
+        return (input: object = {}) => run(agent, 'read_widget', { objectId: 'w', ...input });
+      };
 
-      const whole = await run(agent, 'read_widget', { objectId: 'w' });
-      expect(whole).toMatchObject({ completed: true, guide: expect.any(Object) });
-      expect(whole).not.toHaveProperty('data');
-      expect(whole.message).toMatch(
-        /^The data has 75,\d{3} characters, more than the 50,000 of an answer\. Read it in parts with path: "\/items" \(75,\d{3}\), "\/title" \(7\)\.$/,
-      );
+      it('returns the entries that fit and how to read the others, until all are read', async () => {
+        const keys = Array.from({ length: 700 }, (_, index) => `i${index}`).sort();
+        const items = Object.fromEntries(keys.map((key, index) => [key, { text: text(70 + (index % 20)), done: false }]));
+        const read = await openLong({ title: 'Trip', items });
 
-      const part = await run(agent, 'read_widget', { objectId: 'w', path: '/items' });
-      expect(part).toMatchObject({ completed: false, reason: 'invalid-input' });
-      expect(part.message).toMatch(/with path: "\/items\/i24" \(3,035\), "\/items\/i23" .* and 5 more\.$/);
-      expect((await run(agent, 'read_widget', { objectId: 'w', path: '/items/i24/text' })).data).toHaveLength(3024);
+        const whole = await read();
+        expect(whole).toMatchObject({ completed: true, guide: { widget: 'acme.checklist' }, data: { title: 'Trip' } });
+        expect(whole.data).not.toHaveProperty('items');
+        expect(whole.message).toMatch(/^This answer covers entries 1 to 2 of 2\. Too long for it, read them with path: "\/items" \(7\d,\d{3} characters\)\.$/);
+
+        const first = await read({ path: '/items' });
+        const count = Object.keys(first.data).length;
+        expect(JSON.stringify(first.data).length).toBeLessThanOrEqual(50_000);
+        expect(JSON.stringify(first.data).length).toBeGreaterThan(49_800);
+        expect(first.message).toBe(`This answer covers entries 1 to ${count} of 700. Go on with path "/items" and from "${keys[count]}".`);
+
+        const second = await read({ path: '/items', from: keys[count] });
+        expect(second).toEqual({ completed: true, objectIds: ['w'], data: expect.any(Object), message: `This answer covers entries ${count + 1} to 700 of 700.` });
+        expect({ ...first.data, ...second.data }).toEqual(items);
+      });
+
+      it('goes on in the whole data, without the guide', async () => {
+        const data = Object.fromEntries(Array.from({ length: 9 }, (_, index) => [`note "${index}"`, text(10_000)]));
+        const read = await openLong(data);
+        expect((await read()).message).toBe('This answer covers entries 1 to 4 of 9. Go on with from "note \\"4\\"".');
+        const second = await read({ from: 'note "4"' });
+        expect(second).not.toHaveProperty('guide');
+        expect(Object.keys(second.data)).toEqual(['note "4"', 'note "5"', 'note "6"', 'note "7"']);
+        expect(second.message).toMatch(/Go on with from "note \\"8\\""\.$/);
+        expect(await read({ from: '' })).toHaveProperty('guide');
+      });
+
+      it('names at most 20 entries that are too long themselves', async () => {
+        const read = await openLong(Object.fromEntries(Array.from({ length: 22 }, (_, index) => [`n/${index + 10}`, text(50_000)])));
+        const { data, message } = await read({ path: '' });
+        expect(data).toEqual({});
+        expect(message).toMatch(/covers entries 1 to 20 of 22\. .*with path: "\/n~110" \(50,002 characters\), .*"\/n~129" \(50,002 characters\)\. Go on with from "n\/30"\.$/);
+        expect(await read({ path: '/n~110' })).toMatchObject({ completed: false, message: '"/n~110" has 50,002 characters, more than the 50,000 of an answer.' });
+      });
+
+      it('returns entries of an array by position', async () => {
+        const read = await openLong({ list: Array.from({ length: 60 }, () => text(1000)) });
+        const { data, message } = await read({ path: '/list' });
+        expect(Object.keys(data)).toHaveLength(49);
+        expect(message).toBe('This answer covers entries 1 to 49 of 60. Go on with path "/list" and from "49".');
+        expect(Object.keys((await read({ path: '/list', from: '49' })).data)[0]).toBe('49');
+      });
+
+      it('never lists keys without a way to the others', async () => {
+        const read = await openLong({ items: Object.fromEntries(Array.from({ length: 25 }, (_, index) => [`i${index + 10}`, 1])) });
+        const names = Array.from({ length: 20 }, (_, index) => `"i${index + 10}"`).join(', ');
+        expect(await read({ path: '/items/x' })).toMatchObject({
+          reason: 'invalid-input',
+          message: `"path": there is nothing at "/items/x". "/items" has ${names} and 5 more. Read path "/items" to see all of them.`,
+        });
+        expect(await read({ path: '/items', from: 'x' })).toMatchObject({
+          reason: 'invalid-input',
+          message: `"from": there is no such key. "/items" has ${names} and 5 more. Read path "/items" to see all of them.`,
+        });
+      });
     });
 
     it.each([
       [{}, 'Give either "objectId" or "widget".'],
       [{ objectId: 'w', widget: 'acme.checklist' }, 'Give either "objectId" or "widget".'],
-      [{ widget: 'acme.checklist', path: '/items' }, '"path" needs "objectId".'],
+      [{ widget: 'acme.checklist', path: '/items' }, '"path" and "from" need "objectId".'],
+      [{ widget: 'acme.checklist', from: 'a' }, '"path" and "from" need "objectId".'],
+      [{ objectId: 'w', from: 5 }, '"from" must be a string.'],
     ])('refuses %j', async (input, message) => {
       const peer = await open();
       peer.add({ id: 'w' });
@@ -295,11 +358,12 @@ describe('agents and widgets', () => {
       expect(answer).toMatchObject({ completed: true, objectIds: ['w'], guide: { widget: 'acme.checklist' }, summary: '3 tasks' });
       expect(answer).not.toHaveProperty('data');
       expect(answer.guide).not.toHaveProperty('dataFormat');
+      expect(answer.guide.dataAccess).toBe('none');
       expect(answer.guide.limits).toBe("An action's result can have at most 50,000 characters. Ask for less at once if there is more.");
       expect(await run(agent, 'read_widget', { objectId: 'w', path: '/items' })).toMatchObject({
         reason: 'not-allowed',
         message: 'Agents can\'t read the data of the widget "acme.checklist", only use its actions.',
-        hint: 'These objects cannot be changed this way.',
+        hint: expect.stringMatching(/^If the message names another way, use that\./),
       });
     });
 
@@ -405,6 +469,31 @@ describe('agents and widgets', () => {
       expect(peer.widget('w')!.data).toEqual({ title: 'To do', items: {} });
       expect(agent.state.canUndo).toBe(false);
       expect(await run(agent, 'update_widget', { objectId: 'log', data: {} })).toMatchObject({ reason: 'not-allowed' });
+    });
+
+    it.each([
+      [{}, 'Nothing changed.'],
+      [{ title: 'To do' }, 'Nothing changed.'],
+      [{ items: { x: null } }, 'Nothing changed. There is no "items.x" to remove.'],
+      [{ title: 'Trip', items: { a: null, x: null, y: null } }, 'There is no "items.x", "items.y" to remove.'],
+      [{ title: 'Trip', items: { a: null } }, undefined],
+    ])('says what %j does not change', async (data, message) => {
+      const peer = await open();
+      peer.add({ id: 'w', data: { items: { a: { text: 'A' } } } });
+      expect(await run(addAgent(peer), 'update_widget', { objectId: 'w', data })).toEqual({ completed: true, objectIds: ['w'], message });
+    });
+
+    it.each([
+      [{ items: { x: { done: true } } }, '"items.x.text" is required. There is no "items.x" yet, so this would add it.'],
+      [{ items: { a: { text: 5 } } }, '"items.a.text" must be a string.'],
+      [{ title: 5 }, '"title" must be a string.'],
+      [{ tags: [{}] }, '"tags[0].text" is required.'],
+    ])('says whether %j was meant for something that is not there', async (data, message) => {
+      const { schema, ...rest } = checklist().data;
+      const tags = { type: 'array', items: { type: 'object', required: ['text'] } };
+      const peer = await open([checklist({ data: { ...rest, schema: { ...schema, properties: { ...(schema.properties as object), tags } } } })]);
+      peer.add({ id: 'w', data: { items: { a: { text: 'A' } }, tags: [{ text: 'A' }] } });
+      expect(await run(addAgent(peer), 'update_widget', { objectId: 'w', data })).toMatchObject({ completed: false, reason: 'invalid-input', message });
     });
 
     it('converts older data first', async () => {
@@ -566,6 +655,37 @@ describe('agents and widgets', () => {
       await run(agent, 'undo', {});
       expect((peer.widget('w')!.data as any).items).toEqual({ go: { text: 'Go' } });
     });
+
+    it('does not stop another agent that is already moving or resizing the widget', async () => {
+      for (const transform of [
+        (agent: UpmadeAgent) => agent.moveObject('w', { x: 900, y: 0 }),
+        (agent: UpmadeAgent) => agent.resizeObject('w', { width: 900 }),
+      ]) {
+        const { peer, agent, finish } = await openSlowWidget();
+        const cursors = peer.core.agenticCursorManager;
+        let now = performance.now();
+        const play = async (until: () => boolean) => {
+          for (let frame = 0; frame < 500 && !until(); frame++) {
+            cursors.tick((now += 16));
+            await settle();
+          }
+        };
+        const right = () => peer.widget('w')!.translateX + peer.widget('w')!.width;
+        const before = right();
+        let isDone = false;
+        const moving = transform(agent).finally(() => (isDone = true));
+        await play(() => right() > before);
+
+        const calling = start(addAgent(peer, 'Bob'), 'call_widget', CALL);
+        const reached = right();
+        await play(() => right() > reached + 50);
+        finish();
+        expect(await calling).toMatchObject({ completed: true });
+        await play(() => isDone);
+        expect(await moving).toMatchObject({ completed: true });
+        expect(peer.widget('w')!.data).toMatchObject({ items: { pack: { text: 'Pack' } } });
+      }
+    });
   });
 
   describe('the history', () => {
@@ -581,6 +701,17 @@ describe('agents and widgets', () => {
       expect(peer.widget('w')!.data).toEqual({ title: 'Journey', items: { c: { text: 'C' } } });
       expect(await run(agent, 'redo', {})).toMatchObject({ completed: true });
       expect(peer.widget('w')!.data).toEqual({ title: 'Journey', items: { a: { text: 'A' }, b: { text: 'B' }, c: { text: 'C' } } });
+    });
+
+    it('keeps the minimum size of a widget, but lets a smaller one stay as it is', async () => {
+      const peer = await open();
+      peer.add({ id: 'w', width: 600, height: 500 });
+      peer.add({ id: 'small', width: 100, height: 400 });
+      const agent = addAgent(peer);
+      const resize = async (objectId: string, size: object) => (await run(agent, 'resize_object', { objectId, ...size })).objects[0];
+      expect(await resize('w', { width: 60, height: 300, handle: 'top-left' })).toMatchObject({ x: 360, y: 200, width: 240, height: 300 });
+      expect(await resize('w', { width: 400, height: 40 })).toMatchObject({ x: 360, y: 200, width: 400, height: 160 });
+      expect(await resize('small', { width: 50, height: 200, keepAspectRatio: false })).toMatchObject({ width: 100, height: 200 });
     });
 
     it('leaves a selected widget in its place', async () => {
@@ -671,7 +802,7 @@ describe('agents and widgets', () => {
       peer.add({ id: 'w', data: { title: 'Trip' } });
       const agent = addAgent(peer);
       expect(await run(agent, 'set_style', { objectIds: ['w'], style: { fillColor: 'red', opacity: 0.5 } })).toMatchObject({ completed: false, reason: 'invalid-target' });
-      const hint = 'This is a widget. Use read_widget and call_widget instead.';
+      const hint = 'This is a widget. Its content can only be used with the tools for widgets, if you have them.';
       expect(await run(agent, 'inspect_elements', { objectId: 'w' })).toMatchObject({ completed: false, reason: 'invalid-target', hint });
       expect(await run(agent, 'interact_with_element', { target: { objectId: 'w', selector: 'button' }, interaction: { type: 'click' } })).toMatchObject({
         completed: false,

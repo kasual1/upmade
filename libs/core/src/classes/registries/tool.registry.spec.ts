@@ -123,6 +123,20 @@ describe('UpmadeToolRegistry', () => {
       expect(registry.getToolByIndex(5)).toBeNull();
       expect(registry.getToolByIndex(-1)).toBeNull();
     });
+
+    it('should keep the indices of other tools by counting widget tools last, and only with a widget to place', () => {
+      const widgetTool = { name: '', toolType: 'widget', hasWidget: false };
+      const ownTool = { name: '', toolType: 'brush' };
+      registry.registerTool('widgets', jest.fn(() => widgetTool) as any);
+      registry.registerTool('own', jest.fn(() => ownTool) as any);
+
+      expect(registry.getToolByIndex(0)).toBe(ownTool);
+      expect(registry.getToolByIndex(1)).toBeNull();
+
+      widgetTool.hasWidget = true;
+      expect(registry.getToolByIndex(0)).toBe(ownTool);
+      expect(registry.getToolByIndex(1)).toBe(widgetTool);
+    });
   });
 
   describe('multi-instance isolation', () => {

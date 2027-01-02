@@ -19,9 +19,9 @@ The widgets that can be placed, with their icons, titles and descriptions.
 
 ## Events
 
-| Event          | Description                              | Type                            |
-| -------------- | ---------------------------------------- | ------------------------------- |
-| `widgetSelect` | Emitted with the widget that was picked. | `CustomEvent<UpmadeWidgetInfo>` |
+| Event          | Description                                                                        | Type                                                              |
+| -------------- | ---------------------------------------------------------------------------------- | ----------------------------------------------------------------- |
+| `widgetSelect` | Emitted with the widget that was picked, and whether the keyboard was used for it. | `CustomEvent<{ widget: UpmadeWidgetInfo; isKeyboard: boolean; }>` |
 
 
 ## Methods

@@ -499,7 +499,7 @@ export declare interface UpmadeStrokeSize extends Components.UpmadeStrokeSize {
 })
 export class UpmadeWidgetMenu {
   protected el: HTMLUpmadeWidgetMenuElement;
-  @Output() widgetSelect = new EventEmitter<UpmadeWidgetMenuCustomEvent<IUpmadeWidgetMenuUpmadeWidgetInfo>>();
+  @Output() widgetSelect = new EventEmitter<UpmadeWidgetMenuCustomEvent<{ widget: IUpmadeWidgetMenuUpmadeWidgetInfo; isKeyboard: boolean }>>();
   constructor(c: ChangeDetectorRef, r: ElementRef, protected z: NgZone) {
     c.detach();
     this.el = r.nativeElement;
@@ -512,9 +512,9 @@ import type { UpmadeWidgetInfo as IUpmadeWidgetMenuUpmadeWidgetInfo } from '@upm
 
 export declare interface UpmadeWidgetMenu extends Components.UpmadeWidgetMenu {
   /**
-   * Emitted with the widget that was picked.
+   * Emitted with the widget that was picked, and whether the keyboard was used for it.
    */
-  widgetSelect: EventEmitter<UpmadeWidgetMenuCustomEvent<IUpmadeWidgetMenuUpmadeWidgetInfo>>;
+  widgetSelect: EventEmitter<UpmadeWidgetMenuCustomEvent<{ widget: IUpmadeWidgetMenuUpmadeWidgetInfo; isKeyboard: boolean }>>;
 }
 
 

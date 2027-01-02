@@ -2,25 +2,17 @@ import { ThemeHelper } from '../../helpers/theme.helper';
 import type { UpmadeTheme } from '../../interfaces/theme.interface';
 import type { UpmadeWidgetContext, UpmadeWidgetInput } from '../../interfaces/widget-protocol.interface';
 import type { UpmadeCore } from '../core/core.class';
+import { UpmadeWidgetFocusHandler } from '../handlers/widget-focus.handler';
 import { UpmadeWidgetInputHandler } from '../handlers/widget-input.handler';
 import { UpmadeWidgetError } from '../objects/widget-error.class';
 import { UpmadeWidgetObject } from '../objects/widget-object.class';
 import { UpmadeWidgetSession } from '../objects/widget-session.class';
 import type { UpmadeObjectMap } from '../structures/object-map.structure';
 
-/** How often it is checked whether the focus has moved from one widget to another, which browsers don't report. */
-const FOCUS_CHECK_INTERVAL = 100;
-
-/** A widget that takes the focus more often than this within the time, in milliseconds, is stopped. */
-const MAX_FOCUS_THEFTS = 10;
-const FOCUS_THEFT_TIME = 5_000;
-
-/**
- * Keeps the running widgets of the board in step with it: their data, theme, size and everything else they know. Also
- * makes sure that only the widget the person uses has the keyboard.
- */
+/** Keeps the running widgets of the board in step with it: their data, theme, size and everything else they know. */
 export class UpmadeWidgetManager {
   private readonly _inputHandler: UpmadeWidgetInputHandler;
+  private readonly _focusHandler: UpmadeWidgetFocusHandler;
   private readonly _sessions = new Map<string, UpmadeWidgetSession>();
   private _map: UpmadeObjectMap<any> | null = null;
   private _stopListening: (() => void) | null = null;
@@ -28,16 +20,11 @@ export class UpmadeWidgetManager {
   private _widgetCount: { map: UpmadeObjectMap<any>; revision: number; hasWidgets: boolean } | null = null;
 
   private _isUpdateScheduled = false;
-
   private _isConnected = false;
-  /** The element that has just lost the focus, until the current event has been handled. */
-  private _lastFocused: HTMLElement | null = null;
-  private _focusedWidgetId: string | null = null;
-  private _focusTimer: ReturnType<typeof setInterval> | undefined;
-  private readonly _focusThefts = new Map<string, number[]>();
 
   constructor(private readonly _core: UpmadeCore) {
     this._inputHandler = new UpmadeWidgetInputHandler(_core);
+    this._focusHandler = new UpmadeWidgetFocusHandler(_core);
   }
 
   /** Whether there are widgets on the board. */
@@ -83,8 +70,15 @@ export class UpmadeWidgetManager {
     if (!session) {
       session = new UpmadeWidgetSession(this._core, this._map!, object.id);
       this._sessions.set(object.id, session);
+      this.watchFocus();
     }
     return session;
+  }
+
+  /** All widgets with a session. */
+  get running(): UpmadeWidgetObject[] {
+    const objects: unknown[] = [...this._sessions.keys()].map(id => this._map?.findById(id));
+    return objects.filter(object => object instanceof UpmadeWidgetObject);
   }
 
   /** The object has lost its iframe. */
@@ -103,6 +97,10 @@ export class UpmadeWidgetManager {
     this._inputHandler.handle(object, input);
   }
 
+  handleFocus(object: UpmadeWidgetObject, hasFocus: boolean): void {
+    this._focusHandler.handleReport(object, hasFocus);
+  }
+
   /** Tells all running widgets what has changed around them. Called after every render. */
   update(): void {
     if (this._sessions.size === 0) {
@@ -113,31 +111,35 @@ export class UpmadeWidgetManager {
       const object = this._map!.findById(id);
       if (object instanceof UpmadeWidgetObject) {
         session.update(object);
+        if (!this.isActive(object)) {
+          this._inputHandler.cancelDrag(id);
+        }
       } else {
         this.closeSession(id);
       }
     });
   }
 
-  /** Starts to watch the focus. Called when the editor is added to the page. */
+  /** Called when the editor is added to the page. */
   connect(): void {
-    if (this._isConnected) {
-      return;
-    }
     this._isConnected = true;
-    window.addEventListener('focusout', this.handleFocusOut, true);
-    window.addEventListener('blur', this.handleWindowBlur);
+    this.watchFocus();
   }
 
   /** Stops all widgets. Called when the editor is removed from the page. */
   disconnect(): void {
     this._isConnected = false;
-    window.removeEventListener('focusout', this.handleFocusOut, true);
-    window.removeEventListener('blur', this.handleWindowBlur);
-    clearInterval(this._focusTimer);
-    this._focusTimer = undefined;
-    this._focusedWidgetId = null;
     this.closeAll();
+    this.watchFocus();
+  }
+
+  /** Only while there are widgets, so that no other board has the work. */
+  private watchFocus(): void {
+    if (this._isConnected && this._sessions.size > 0) {
+      this._focusHandler.start();
+    } else {
+      this._focusHandler.stop();
+    }
   }
 
   /** Listens to the data of the board that is open. The widgets of another one are closed. */
@@ -175,72 +177,7 @@ export class UpmadeWidgetManager {
   private closeSession(id: string): void {
     const session = this._sessions.get(id);
     this._sessions.delete(id);
-    this._focusThefts.delete(id);
     session?.close();
-  }
-
-  private readonly handleFocusOut = (event: FocusEvent): void => {
-    const [element] = event.composedPath();
-    this._lastFocused = element instanceof HTMLElement ? element : null;
-    setTimeout(() => (this._lastFocused = null));
-  };
-
-  /** The window loses the focus to an iframe, or to another window. */
-  private readonly handleWindowBlur = (): void => {
-    const previous = this._lastFocused;
-    // The iframe is the active element only once the event has been handled.
-    setTimeout(() => {
-      this._focusedWidgetId = null;
-      this.checkFocus(previous);
-    });
-  };
-
-  /**
-   * Takes the focus back from a widget the person doesn't use, which could otherwise read what they type, and gives it
-   * to the element or widget that had it.
-   */
-  private checkFocus(previous: HTMLElement | null): void {
-    const widget = this.findFocusedWidget();
-    if (!widget) {
-      clearInterval(this._focusTimer);
-      this._focusTimer = undefined;
-      return;
-    }
-    this._focusTimer ??= setInterval(() => this.checkFocus(null), FOCUS_CHECK_INTERVAL);
-    if (this.isActive(widget)) {
-      this._focusedWidgetId = widget.id;
-      return;
-    }
-
-    widget.elementRef.blur();
-    const previousWidget = this._focusedWidgetId === null ? undefined : this._map?.findById(this._focusedWidgetId);
-    const target = previous ?? (previousWidget instanceof UpmadeWidgetObject && this.isActive(previousWidget) ? previousWidget.elementRef : null);
-    target?.focus({ preventScroll: true });
-    this.countFocusTheft(widget);
-  }
-
-  private findFocusedWidget(): UpmadeWidgetObject | null {
-    const focused = this._core.engine.host?.shadowRoot?.activeElement;
-    if (focused?.tagName !== 'IFRAME') {
-      return null;
-    }
-    for (const id of this._sessions.keys()) {
-      const object = this._map?.findById(id);
-      if (object instanceof UpmadeWidgetObject && object.elementRef === focused) {
-        return object;
-      }
-    }
-    return null;
-  }
-
-  private countFocusTheft({ id }: UpmadeWidgetObject): void {
-    const now = performance.now();
-    const thefts = (this._focusThefts.get(id) ?? []).filter(time => now - time < FOCUS_THEFT_TIME);
-    thefts.push(now);
-    this._focusThefts.set(id, thefts);
-    if (thefts.length > MAX_FOCUS_THEFTS) {
-      this._focusThefts.delete(id);
-      this._sessions.get(id)?.stop('it kept taking the keyboard focus');
-    }
+    this.watchFocus();
   }
 }

@@ -111,6 +111,8 @@ describe('UpmadeWidgetConnection', () => {
   it.each([
     ['an object', () => ({ method: 'upmade/summary' }), 'not text'],
     ['an array without files', () => ['{}', { size: 1 }], 'not text'],
+    ['an empty array', () => [], 'not text'],
+    ['a million files', () => new Array(1_000_000).fill(new Blob()), 'more than 1000 files'],
     ['more than 2 MB of text', () => 'x'.repeat(2_000_001), '2000001 characters'],
     ['a file of more than 32 MB', () => ['{}', Object.defineProperty(new Blob(), 'size', { value: 32_000_001 })], '32000001 bytes'],
   ])('disconnects a widget that sends %s', async (_what, createMessage, reason) => {
@@ -139,5 +141,58 @@ describe('UpmadeWidgetConnection', () => {
     expect(violated).not.toHaveBeenCalled();
     await send('{}');
     expect(violated).toHaveBeenCalledWith('sent more than 2000 messages in a second');
+  });
+
+  describe('with much to do', () => {
+    let now: number;
+
+    beforeEach(() => {
+      jest.useFakeTimers({ doNotFake: ['queueMicrotask', 'nextTick'] });
+      now = performance.now();
+      jest.spyOn(performance, 'now').mockImplementation(() => now);
+      notifications['upmade/summary'].mockImplementation(() => (now += 80));
+    });
+
+    afterEach(() => {
+      jest.restoreAllMocks();
+      jest.useRealTimers();
+    });
+
+    const advance = async (time: number): Promise<void> => {
+      now += time;
+      jest.advanceTimersByTime(time);
+      await settle();
+    };
+    const sendSummaries = (...texts: string[]): Promise<void> => send(...texts.map(text => JSON.stringify({ method: 'upmade/summary', params: { text } })));
+    const readTexts = (): string[] => notifications['upmade/summary'].mock.calls.map(([{ text }]) => text);
+
+    it('leaves the page half of the time, and reads everything in order', async () => {
+      await sendSummaries('1', '2', '3', '4');
+      expect(readTexts()).toEqual(['1', '2']);
+      await sendSummaries('5');
+      await advance(100);
+      expect(readTexts()).toEqual(['1', '2']);
+      await advance(60);
+      expect(readTexts()).toEqual(['1', '2', '3', '4']);
+      await advance(160);
+      expect(readTexts()).toEqual(['1', '2', '3', '4', '5']);
+      expect(violated).not.toHaveBeenCalled();
+    });
+
+    it('reads nothing after the end', async () => {
+      await sendSummaries('1', '2', '3');
+      connection.close('enough');
+      await advance(1_000);
+      expect(readTexts()).toEqual(['1', '2']);
+    });
+
+    it('disconnects a widget that sends much faster than the page can read', async () => {
+      await sendSummaries('1', '2');
+      const text = 'x'.repeat(1_999_000);
+      await send(...Array.from({ length: 32 }, () => text));
+      expect(violated).not.toHaveBeenCalled();
+      await send(text);
+      expect(violated).toHaveBeenCalledWith('sent more than the board can read');
+    });
   });
 });

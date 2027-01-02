@@ -43,6 +43,7 @@ export * from './helpers/html.helper';
 export * from './helpers/tool-config.helper';
 export * from './helpers/widget-toolbar-item.helper';
 export * from './helpers/widget-info.helper';
+export * from './helpers/widget-placement.helper';
 export * from './helpers/object-titlebar.helper';
 export * from './helpers/selection-label.helper';
 export * from './helpers/remote-selection.helper';

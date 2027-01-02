@@ -20,7 +20,7 @@ import { AssetProviderConfig } from './asset-provider.interface';
  *     IndexedDBAssetProvider,
  *     HttpAssetProvider.with({
  *       uploadUrl: () => '/api/assets',
- *       resolveUrl: (id) => `/api/assets/${id}`,
+ *       resolveUrl: (id) => `/api/assets/${encodeURIComponent(id)}`,
  *       headers: async () => ({ Authorization: `Bearer ${await getToken()}` }),
  *     }),
  *   ],

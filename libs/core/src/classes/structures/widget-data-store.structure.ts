@@ -59,6 +59,16 @@ export class UpmadeWidgetDataStore {
     this.map.set(id, entry);
   }
 
+  /** Makes the data of a widget equal to other data of the same version, by writing only the differences. */
+  overwrite(id: string, data: JsonObject): void {
+    const { values } = this.require(id);
+    const patch = JsonHelper.diff(values.data, data);
+    const change = patch && values.prepare([patch]);
+    if (change) {
+      values.commit(change);
+    }
+  }
+
   delete(id: string): void {
     this.map.delete(id);
   }

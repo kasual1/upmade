@@ -219,7 +219,7 @@ export const UpmadeStrokeSize: StencilReactComponent<UpmadeStrokeSizeElement, Up
 });
 
 export type UpmadeWidgetMenuEvents = {
-  onWidgetSelect: EventName<UpmadeWidgetMenuCustomEvent<UpmadeWidgetInfo>>
+  onWidgetSelect: EventName<UpmadeWidgetMenuCustomEvent<{ widget: UpmadeWidgetInfo; isKeyboard: boolean }>>
 };
 
 export const UpmadeWidgetMenu: StencilReactComponent<UpmadeWidgetMenuElement, UpmadeWidgetMenuEvents, Components.UpmadeWidgetMenu> = /*@__PURE__*/ createComponent<UpmadeWidgetMenuElement, UpmadeWidgetMenuEvents, Components.UpmadeWidgetMenu>({

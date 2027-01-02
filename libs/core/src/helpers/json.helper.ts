@@ -33,8 +33,8 @@ const MAX_LABEL_KEY_LENGTH = 60;
 
 const NOTHING: JsonObject = Object.freeze({});
 
-/** A surrogate without its other half. Sent to others, it arrives as a different character. */
-const LONE_SURROGATE = /\p{Surrogate}/u;
+/** Halves of characters such as emojis without their other half. */
+const LONE_SURROGATES = /\p{Surrogate}/gu;
 
 /** Plain JSON and JSON Merge Patches (RFC 7396). */
 export class JsonHelper {
@@ -84,6 +84,14 @@ export class JsonHelper {
   }
 
   /**
+   * Replaces what is left of characters that were cut in half, for example when `slice()` ends inside an emoji. Sent
+   * to others, they arrive like this anyway, and everybody should have the same text.
+   */
+  static toWellFormed(text: string): string {
+    return text.replace(LONE_SURROGATES, '\uFFFD');
+  }
+
+  /**
    * A frozen copy of a value that comes from outside. Throws a `JsonError` for everything that JSON can't hold.
    * `root` names the value in messages. `refuse` can turn down more: it is called for every key of an object and
    * returns the reason, such as "must not be null".
@@ -99,7 +107,10 @@ export class JsonHelper {
     };
 
     const copyValue = (current: unknown): JsonValue => {
-      if (typeof current === 'string' || typeof current === 'boolean') {
+      if (typeof current === 'string') {
+        return JsonHelper.toWellFormed(current);
+      }
+      if (typeof current === 'boolean') {
         return current;
       }
       if (current === null) {
@@ -143,7 +154,7 @@ export class JsonHelper {
       const copy: Record<string, JsonValue> = {};
       for (const key of Object.keys(current)) {
         enter(key);
-        if (key === PROTOTYPE_KEY || LONE_SURROGATE.test(key)) {
+        if (key === PROTOTYPE_KEY || key !== JsonHelper.toWellFormed(key)) {
           fail('is not an allowed key');
         }
         const entry = (current as Record<string, unknown>)[key];

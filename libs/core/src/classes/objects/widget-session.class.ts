@@ -20,7 +20,7 @@ import type { UpmadeRegisteredWidget } from '../registries/widget.registry';
 import type { UpmadeObjectMap } from '../structures/object-map.structure';
 import { UpmadeWidgetDataMap } from '../structures/widget-data.structure';
 import { UpmadeWidgetAssets } from './widget-assets.class';
-import { UPMADE_WIDGET_CHECK_MESSAGE, UPMADE_WIDGET_DRAG_MESSAGE } from './widget-bootstrap.script';
+import { UPMADE_WIDGET_CHECK_MESSAGE, UPMADE_WIDGET_DRAG_MESSAGE, UPMADE_WIDGET_FOCUS_MESSAGE, UPMADE_WIDGET_UNLOAD_MESSAGE } from './widget-bootstrap.script';
 import { UpmadeWidgetConnection, type UpmadeWidgetConnectionHandlers } from './widget-connection.class';
 import { UpmadeWidgetError } from './widget-error.class';
 import type { UpmadeWidgetObject } from './widget-object.class';
@@ -46,8 +46,11 @@ export interface UpmadeWidgetCallOptions {
 type Params<Method extends keyof UpmadeWidgetRequests> = Partial<UpmadeWidgetRequests[Method]['params']>;
 type Result<Method extends keyof UpmadeWidgetRequests> = UpmadeWidgetRequests[Method]['result'];
 
-/** How long after its `load` event a page may take to report that it is ours. */
+/** How long after its `load` event a page may take to connect, in milliseconds. */
 const LOAD_GRACE = 2_000;
+
+/** A widget that starts can keep its page busy, so it gets this many times as long to answer that the page is still ours. */
+const CHECK_ROUNDS = 3;
 
 /** Longest message of a failed action that is passed on. */
 const MAX_MESSAGE = 2_000;
@@ -81,6 +84,8 @@ const fail = (code: UpmadeWidgetErrorCode, message: string, path?: string): neve
   throw new UpmadeWidgetError({ code, message, path });
 };
 
+const createToken = (): string => crypto.getRandomValues(new Uint32Array(4)).join('');
+
 /** An own entry of a definition's actions, exports or resources. */
 const ownEntry = <V>(entries: { readonly [name: string]: V } | undefined, name: string): V | undefined => (entries && Object.hasOwn(entries, name) ? entries[name] : undefined);
 
@@ -106,11 +111,12 @@ export class UpmadeWidgetSession {
   /** Counts the attempts to load the page, because its code may arrive after the next attempt has begun. */
   private _attempt = 0;
   private _hasRetried = false;
-  /** The `load` events since the port has arrived, and whether there was one before. */
+  /** The `load` events since the port has arrived. */
   private _loads = 0;
-  private _hasLoadedEarly = false;
-  private _hasReportedLoad = false;
-  private _timer: ReturnType<typeof setTimeout> | undefined;
+  /** What the page has to answer to prove that it is still ours. */
+  private _check: string | null = null;
+  private _loadTimer: ReturnType<typeof setTimeout> | undefined;
+  private _connectTimer: ReturnType<typeof setTimeout> | undefined;
 
   /** The data the page has. */
   private _reported: JsonObject | null = null;
@@ -222,7 +228,7 @@ export class UpmadeWidgetSession {
     try {
       const content = await loadContent(widget.definition);
       if (attempt === this._attempt && this._object) {
-        this._page = { widget, content, token: crypto.getRandomValues(new Uint32Array(4)).join('') };
+        this._page = { widget, content, token: createToken() };
         window.addEventListener('message', this.handleWindowMessage);
         this._object.showDocument();
       }
@@ -233,7 +239,7 @@ export class UpmadeWidgetSession {
     }
   }
 
-  /** Tells the page what has changed around it, and loads it again if another widget was registered with its ID. */
+  /** Tells the page what has changed around it, and loads it again if the widget was registered differently. */
   update(object: UpmadeWidgetObject): void {
     const widget = this._core.widgetRegistry.get(object.widgetId);
     if (widget && this._widget && !isSameWidget(widget, this._widget)) {
@@ -247,12 +253,16 @@ export class UpmadeWidgetSession {
   }
 
   /** Passes a change of the stored data on to the page. */
-  handleDataChange({ patch, data, origin }: UpmadeWidgetDataChangeEvent): void {
+  handleDataChange({ patch, data, version, origin }: UpmadeWidgetDataChangeEvent): void {
     if (!this._reported) {
       return;
     }
     if (this._conversion) {
       void this.advanceConversion();
+      return;
+    }
+    if (version !== this.targetVersion) {
+      this.reload();
       return;
     }
     this._reported = data as JsonObject;
@@ -358,13 +368,13 @@ export class UpmadeWidgetSession {
   /** Forgets the page and everything it was told. */
   private disconnect(reason: string): void {
     window.removeEventListener('message', this.handleWindowMessage);
-    clearTimeout(this._timer);
+    clearTimeout(this._loadTimer);
+    clearTimeout(this._connectTimer);
     this._connection?.close(reason);
     this._connection = null;
     this._page = null;
     this._loads = 0;
-    this._hasLoadedEarly = false;
-    this._hasReportedLoad = false;
+    this._check = null;
     this._reported = null;
     this._hasAskedForData = false;
     this._conversion = null;
@@ -373,51 +383,62 @@ export class UpmadeWidgetSession {
     this.summary = '';
   }
 
-  /** Accepts the first port of the page. Nothing else the iframe sends to the window is ever read. */
+  /** Accepts the first port of the page, and what the start script reports without it. Nothing else is ever read. */
   private readonly handleWindowMessage = ({ source, data, ports }: MessageEvent): void => {
-    if (!this._page || source !== this._iframe?.contentWindow || data?.type !== UPMADE_WIDGET_PORT_MESSAGE || data.token !== this._page.token || ports.length !== 1) {
+    if (!this._page || data?.token !== this._page.token) {
       return;
     }
-    window.removeEventListener('message', this.handleWindowMessage);
-    clearTimeout(this._timer);
-    this._connection = new UpmadeWidgetConnection(ports[0], {
-      requests: this.requests,
-      notifications: this.notifications,
-      violated: reason => this.stop(`it ${reason}`),
-    });
-    this.updateDraggable(this._object!);
+    if (data.type === UPMADE_WIDGET_UNLOAD_MESSAGE) {
+      this.replaceForeignPage();
+    } else if (data.type === UPMADE_WIDGET_FOCUS_MESSAGE) {
+      this._core.widgetManager.handleFocus(this._object!, data.hasFocus === true);
+    } else if (data.type === UPMADE_WIDGET_PORT_MESSAGE && !this._connection && source === this._iframe?.contentWindow && ports.length === 1) {
+      clearTimeout(this._loadTimer);
+      this._connection = new UpmadeWidgetConnection(ports[0], {
+        requests: this.requests,
+        notifications: this.notifications,
+        violated: reason => this.stop(`it ${reason}`),
+      });
+      this._connectTimer = setTimeout(() => this.stop('its code did not call connect()'), UPMADE_WIDGET_LIMITS.readyTime);
+      this.updateDraggable(this._object!);
+    }
   };
 
   /**
-   * Each page loads once and says so over its port. Everything else is a page that isn't ours. A `load` before the port
-   * is either that of our page, which can overtake the port, or of the blank page an iframe starts with. The next one
-   * can then still be ours, so the page has to say that it is there.
+   * Each page loads once. A `load` before the port is either that of our page, which can overtake the port, or of the
+   * blank page an iframe starts with. So the first one after the port can still be ours, or already that of another page
+   * the widget has opened. Only ours can answer over the port.
    */
   private readonly handleLoad = (): void => {
     if (!this._page) {
       return;
     }
     if (!this._connection) {
-      this._hasLoadedEarly = true;
+      this.replaceUnlessReported(1);
     } else if (++this._loads > 1) {
       this.replaceForeignPage();
-      return;
-    } else if (this._hasLoadedEarly) {
-      this._iframe!.contentWindow?.postMessage({ type: UPMADE_WIDGET_CHECK_MESSAGE }, '*');
-    } else if (this._hasReportedLoad) {
-      return;
+    } else {
+      this._check = createToken();
+      this._iframe!.contentWindow?.postMessage({ type: UPMADE_WIDGET_CHECK_MESSAGE, check: this._check }, '*');
+      this.replaceUnlessReported(CHECK_ROUNDS);
     }
-    clearTimeout(this._timer);
-    this._timer = setTimeout(() => this.replaceForeignPage(), LOAD_GRACE);
   };
 
+  /** In rounds, because a page that keeps the whole tab busy holds up its answer together with the timer. */
+  private replaceUnlessReported(rounds: number): void {
+    clearTimeout(this._loadTimer);
+    this._loadTimer = setTimeout(() => (rounds > 1 ? this.replaceUnlessReported(rounds - 1) : this.replaceForeignPage()), LOAD_GRACE);
+  }
+
   private replaceForeignPage(): void {
-    if (this._hasRetried) {
-      this.stop('its page was replaced by another one, or could not start');
-    } else {
+    if (!this._hasRetried) {
       this._hasRetried = true;
       void this.load();
       this._core.rerender();
+    } else if (this._connection) {
+      this.stop('its page was replaced by another one');
+    } else {
+      this.stop('its page could not start. If your app has a content security policy, it applies to widgets too and has to allow inline scripts');
     }
   }
 
@@ -436,14 +457,16 @@ export class UpmadeWidgetSession {
   };
 
   private readonly notifications: UpmadeWidgetConnectionHandlers['notifications'] = {
-    'upmade/loaded': () => {
-      this._hasReportedLoad = true;
-      clearTimeout(this._timer);
-      if (!this._hasAskedForData) {
-        this._timer = setTimeout(() => this.stop('its code did not call connect()'), UPMADE_WIDGET_LIMITS.readyTime);
+    'upmade/loaded': ({ check }) => {
+      if (check === this._check) {
+        clearTimeout(this._loadTimer);
       }
     },
-    'ui/notifications/initialized': () => this._core.rerender(),
+    'ui/notifications/initialized': () => {
+      // Not before the page knows its first data and context, which these changes are for.
+      void this._map.whenFullySynced().then(() => this.advanceConversion());
+      this._core.rerender();
+    },
     'upmade/ready': () => {
       if (this._context && this._state === 'loading') {
         this.setState('ready');
@@ -471,9 +494,7 @@ export class UpmadeWidgetSession {
       fail('failed', 'The widget is connected already.');
     }
     this._hasAskedForData = true;
-    if (this._hasReportedLoad) {
-      clearTimeout(this._timer);
-    }
+    clearTimeout(this._connectTimer);
     const { data, version } = this.readStored();
     return version < this.targetVersion ? this.initializeConverted() : this.shareData(data);
   }
@@ -483,7 +504,6 @@ export class UpmadeWidgetSession {
     try {
       const { data, from } = await this.convertStored();
       this._conversion = { from, isRunning: false };
-      void this._map.whenFullySynced().then(() => this.advanceConversion());
       return this.shareData(data);
     } catch (error) {
       if (this._connection) {
@@ -565,8 +585,14 @@ export class UpmadeWidgetSession {
 
   private async convertStored(): Promise<{ data: JsonObject; from: JsonObject }> {
     const { data: from, version } = this.readStored();
-    const result = await this._connection!.request('upmade/data/convert', { data: from, version, targetVersion: this.targetVersion });
-    return { data: UpmadeWidgetDataMap.copy(result.data), from };
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(new Error('It took too long.')), UPMADE_WIDGET_LIMITS.readyTime);
+    try {
+      const result = await this._connection!.request('upmade/data/convert', { data: from, version, targetVersion: this.targetVersion }, controller.signal);
+      return { data: UpmadeWidgetDataMap.copy(result.data), from };
+    } finally {
+      clearTimeout(timer);
+    }
   }
 
   /**
@@ -711,8 +737,10 @@ export class UpmadeWidgetSession {
   }
 }
 
+/** Whether a page works with both. New functions for the same services do, because they are looked up with every call. */
 function isSameWidget(a: UpmadeRegisteredWidget, b: UpmadeRegisteredWidget): boolean {
-  return a === b || (a.definition === b.definition && a.approvedHosts.join() === b.approvedHosts.join());
+  const serviceNames = ({ services }: UpmadeRegisteredWidget): string => [...services.keys()].sort().join();
+  return a === b || (a.definition === b.definition && a.approvedHosts.join() === b.approvedHosts.join() && serviceNames(a) === serviceNames(b));
 }
 
 function getChanges(from: UpmadeWidgetContext, to: UpmadeWidgetContext): Partial<UpmadeWidgetContext> {

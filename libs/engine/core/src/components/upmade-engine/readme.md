@@ -891,6 +891,23 @@ Type: `Promise<void>`
 
 
 
+### `insertWidget(widget: string) => Promise<UpmadeWidgetObject | null>`
+
+Inserts a widget as the editor's menus do: in the middle of the view, no larger than what is visible of the canvas
+if its minimum size allows that, and selected. Use `addWidget()` to choose its place, size and data.
+
+#### Parameters
+
+| Name     | Type     | Description                   |
+| -------- | -------- | ----------------------------- |
+| `widget` | `string` | - The ID of one of `widgets`. |
+
+#### Returns
+
+Type: `Promise<UpmadeWidgetObject<any>>`
+
+The added widget.
+
 ### `loadObjectsFromJson(json: string) => Promise<number>`
 
 Loads objects from a workspace JSON string into the current workspace.

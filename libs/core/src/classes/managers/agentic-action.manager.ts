@@ -718,7 +718,7 @@ export class UpmadeAgenticActionManager implements UpmadeAgenticRunHost {
     }
 
     for (const id of run.checkedIds()) {
-      const reason = detectObjectConflict(this._core, map, cache, id, run.knownInstances.get(id), this.isClaimedByOther(id, run.cursorId, 'target'), {
+      const reason = detectObjectConflict(this._core, map, cache, id, run.knownInstances.get(id), this.isClaimedByOther(id, run.cursorId, 'target', run.executing), {
         ownSelection: run.actorKind === 'user',
       });
       if (reason) {
@@ -729,7 +729,7 @@ export class UpmadeAgenticActionManager implements UpmadeAgenticRunHost {
       if (!map.findById(id)) {
         return { reason: run.executing ? 'object-removed' : 'invalid-target', objectIds: [id] };
       }
-      if (this.isClaimedByOther(id, run.cursorId, 'reference')) {
+      if (this.isClaimedByOther(id, run.cursorId, 'reference', run.executing)) {
         return { reason: 'claimed-by-agent', objectIds: [id] };
       }
     }
@@ -757,17 +757,20 @@ export class UpmadeAgenticActionManager implements UpmadeAgenticRunHost {
    * Whether another cursor claims the object. Targets conflict with other cursors' running actions,
    * references and selections; references only conflict with other cursors' running actions. Agents of
    * collaborators count too (people never block on agents: they are checked elsewhere).
+   *
+   * @param isExecuting - The cursor's action already runs: others who only change the data of a widget don't stop it.
    */
-  private isClaimedByOther(objectId: string, cursorId: string, kind: 'target' | 'reference'): boolean {
+  private isClaimedByOther(objectId: string, cursorId: string, kind: 'target' | 'reference', isExecuting = false): boolean {
     if (this._userActors.has(cursorId)) {
       // Actors working as the user only wait for running actions of others, like the user.
       kind = 'reference';
     }
-    if (this._core.remoteAgentManager?.isClaimed(objectId, kind)) {
+    if (this._core.remoteAgentManager?.isClaimed(objectId, kind, isExecuting)) {
       return true;
     }
     for (const [owner, claims] of this._runClaims) {
-      if (owner !== cursorId && claims.has(objectId)) {
+      const isShared = isExecuting && this._running.get(owner)?.checkLevel === 'existence';
+      if (owner !== cursorId && claims.has(objectId) && !isShared) {
         return true;
       }
     }

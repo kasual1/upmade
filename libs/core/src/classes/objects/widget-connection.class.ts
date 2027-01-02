@@ -40,11 +40,21 @@ const MESSAGE_OVERHEAD = 1_000;
 /** Longest error message of a widget that is passed on. */
 const MAX_ERROR_LENGTH = 2_000;
 
+/** Files next to the text of one message. */
+const MAX_FILES = 1_000;
+
+/** Characters that may wait to be read, for a widget that sends faster than the board can work. */
+const MAX_WAITING = 64_000_000;
+
+/** How long the messages of a widget may keep the page busy, in milliseconds, before the rest of it gets its turn. */
+const MAX_WORK = 100;
+
 const isBlob = (value: unknown): value is Blob => value instanceof Blob;
 
 /**
  * The board's end of the port to a widget: JSON-RPC 2.0 as text, with files next to it. Everything that arrives is
- * measured before it is read. A widget that sends too much, too often or anything else is disconnected.
+ * measured before it is read. A widget that sends too much, too often or anything else is disconnected. Reading takes
+ * at most half of the page's time, so a widget with much to do slows down itself and not the board.
  */
 export class UpmadeWidgetConnection {
   private _nextId = 1;
@@ -55,6 +65,11 @@ export class UpmadeWidgetConnection {
   private _openConversions = 0;
   private _secondStart = 0;
   private _messagesInSecond = 0;
+  private readonly _waiting: { json: string; files: Blob[] }[] = [];
+  private _waitingLength = 0;
+  private _pause: ReturnType<typeof setTimeout> | undefined;
+  /** When the page has had as much time for itself as the messages until now have taken. */
+  private _evenAt = 0;
 
   constructor(
     private readonly _port: MessagePort,
@@ -107,6 +122,8 @@ export class UpmadeWidgetConnection {
     this._isClosed = true;
     this._port.onmessage = null;
     this._port.close();
+    clearTimeout(this._pause);
+    this._waiting.length = 0;
     for (const { reject } of this._open.values()) {
       reject(new UpmadeWidgetError({ code: 'gone', message: reason }));
     }
@@ -126,15 +143,38 @@ export class UpmadeWidgetConnection {
   }
 
   private receive(data: unknown): void {
-    const [json, ...files]: unknown[] = Array.isArray(data) ? data : [data];
-    const reason = this.findViolation(json, files);
+    const parts: unknown[] = Array.isArray(data) ? data : [data];
+    const reason = this.findViolation(parts);
     if (reason) {
       this.close(`The widget ${reason}.`);
       this._handlers.violated(reason);
       return;
     }
+    const [json, ...files] = parts as [string, ...Blob[]];
+    this._waiting.push({ json, files });
+    this._waitingLength += json.length;
+    if (this._pause === undefined) {
+      this.readWaiting();
+    }
+  }
 
-    const message = parse(json as string, files as Blob[]);
+  private readWaiting(): void {
+    this._pause = undefined;
+    while (this._waiting.length > 0) {
+      const start = performance.now();
+      if (this._evenAt - start > MAX_WORK) {
+        this._pause = setTimeout(() => this.readWaiting(), this._evenAt - start);
+        return;
+      }
+      const { json, files } = this._waiting.shift()!;
+      this._waitingLength -= json.length;
+      this.read(json, files);
+      this._evenAt = Math.max(this._evenAt, start) + 2 * (performance.now() - start);
+    }
+  }
+
+  private read(json: string, files: Blob[]): void {
+    const message = parse(json, files);
     if (!message) {
       return;
     }
@@ -152,7 +192,7 @@ export class UpmadeWidgetConnection {
     }
   }
 
-  private findViolation(json: unknown, files: unknown[]): string | undefined {
+  private findViolation(parts: unknown[]): string | undefined {
     const now = performance.now();
     if (now - this._secondStart >= 1000) {
       this._secondStart = now;
@@ -161,12 +201,19 @@ export class UpmadeWidgetConnection {
     if (++this._messagesInSecond > UPMADE_WIDGET_LIMITS.messagesPerSecond) {
       return `sent more than ${UPMADE_WIDGET_LIMITS.messagesPerSecond} messages in a second`;
     }
+    if (parts.length > MAX_FILES + 1) {
+      return `sent a message with more than ${MAX_FILES} files`;
+    }
+    const [json, ...files] = parts;
     if (typeof json !== 'string' || !files.every(isBlob)) {
       return 'sent a message that is not text with files';
     }
     const maxLength = this._openConversions > 0 ? UPMADE_WIDGET_LIMITS.data + MESSAGE_OVERHEAD : UPMADE_WIDGET_LIMITS.message;
     if (json.length > maxLength) {
       return `sent a message of ${json.length} characters. It can have at most ${maxLength}`;
+    }
+    if (this._waitingLength + json.length > MAX_WAITING) {
+      return 'sent more than the board can read';
     }
     const largest = Math.max(0, ...files.map(file => file.size));
     return largest > UPMADE_WIDGET_LIMITS.file ? `sent a file of ${largest} bytes. It can have at most ${UPMADE_WIDGET_LIMITS.file}` : undefined;

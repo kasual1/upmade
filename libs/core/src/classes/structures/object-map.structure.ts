@@ -1161,8 +1161,8 @@ export class UpmadeObjectMap<T extends UpmadeBaseObject<any>> {
     this._headless = options?.headless ?? false;
     this._reviver = new UpmadeReviver(core);
 
-    // Create a dedicated Y.Doc for this workspace. It keeps deleted maps, because undo puts restored values back into them.
-    this._ydoc = new Y.Doc({ gcFilter: item => !(item.content instanceof Y.ContentType) });
+    // Create a dedicated Y.Doc for this workspace
+    this._ydoc = new Y.Doc();
     this._objectsMap = this._ydoc.getMap('objects');
     this._metadataMap = this._ydoc.getMap('metadata');
     this._widgetData = new UpmadeWidgetDataStore(this._ydoc);
@@ -2174,10 +2174,17 @@ export class UpmadeObjectMap<T extends UpmadeBaseObject<any>> {
 
   /** Writes a new object, a widget with its data. Call it in a transaction. */
   private addToDocument(object: T): void {
+    const replaced = this._objectsMap?.get(object.id);
     this._objectsMap?.set(object.id, this.serializeForDocument(object));
     if (object instanceof UpmadeWidgetObject) {
-      this._widgetHistory?.forgetAuthors(object.id);
-      this._widgetData?.add(object.id, { data: object.data, version: object.dataVersion });
+      const { id, data, dataVersion } = object;
+      if (replaced?.widgetId === object.widgetId && this._widgetData?.get(id)?.version === dataVersion) {
+        // The same widget, for example from an import. Others may be working in it.
+        this._widgetData?.overwrite(id, data);
+        return;
+      }
+      this._widgetHistory?.forgetAuthors(id);
+      this._widgetData?.add(id, { data, version: dataVersion });
     }
   }
 
@@ -2335,7 +2342,7 @@ export class UpmadeObjectMap<T extends UpmadeBaseObject<any>> {
     if (author !== null) {
       ids.forEach(id => this._widgetHistory?.recordAuthor(id, author));
       transaction.changed.get(this._objectsMap as Y.AbstractType<any>)?.forEach(id => {
-        if (id !== null && store.has(id)) {
+        if (id !== null && isStoredWidget(this._objectsMap?.get(id))) {
           this._widgetHistory?.recordAuthor(id, author);
         }
       });

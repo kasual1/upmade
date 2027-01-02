@@ -14040,7 +14040,7 @@ exports[`agent tools contract with a widget, as agent offers the widget tools to
     "name": "observe_canvas",
   },
   {
-    "description": "Places one of the installed widgets with its top-left corner at (x, y). Prefer a fitting widget over create_iframe; if none fits, use create_iframe. Returns its ID and, unless you give data, its guide: instructions, actions, data format and exports. Then fill it with call_widget or update_widget.",
+    "description": "Places one of the installed widgets with its top-left corner at (x, y). Prefer a fitting widget over writing an interface yourself. Returns its ID and, unless you give data, its guide: instructions, actions, data format and exports. Then fill it with call_widget or update_widget.",
     "inputSchema": {
       "additionalProperties": false,
       "properties": {
@@ -14091,6 +14091,10 @@ exports[`agent tools contract with a widget, as agent offers the widget tools to
     "inputSchema": {
       "additionalProperties": false,
       "properties": {
+        "from": {
+          "description": "Go on with this key, if an answer had only a part of the entries.",
+          "type": "string",
+        },
         "objectId": {
           "description": "ID of an object of type widget from observe_canvas.",
           "type": "string",
@@ -14112,7 +14116,7 @@ exports[`agent tools contract with a widget, as agent offers the widget tools to
     "name": "read_widget",
   },
   {
-    "description": "Changes a widget's data. Objects are merged, every other value (also an array) is replaced, and null removes a key, so send only what changes. Only for widgets whose guide has dataFormat; use call_widget for the others. Works while the user has the widget selected.",
+    "description": "Changes a widget's data. Objects are merged, every other value (also an array) is replaced, and null removes a key, so send only what changes. Only for widgets whose guide says dataAccess "write"; use call_widget for the others. Works while the user has the widget selected.",
     "inputSchema": {
       "additionalProperties": false,
       "properties": {
@@ -14192,7 +14196,7 @@ exports[`agent tools contract with a widget, as user offers the widget tools too
     "name": "observe_canvas",
   },
   {
-    "description": "Places one of the installed widgets with its top-left corner at (x, y). Prefer a fitting widget over create_iframe; if none fits, use create_iframe. Returns its ID and, unless you give data, its guide: instructions, actions, data format and exports. Then fill it with call_widget or update_widget.",
+    "description": "Places one of the installed widgets with its top-left corner at (x, y). Prefer a fitting widget over writing an interface yourself. Returns its ID and, unless you give data, its guide: instructions, actions, data format and exports. Then fill it with call_widget or update_widget.",
     "inputSchema": {
       "additionalProperties": false,
       "properties": {
@@ -14243,6 +14247,10 @@ exports[`agent tools contract with a widget, as user offers the widget tools too
     "inputSchema": {
       "additionalProperties": false,
       "properties": {
+        "from": {
+          "description": "Go on with this key, if an answer had only a part of the entries.",
+          "type": "string",
+        },
         "objectId": {
           "description": "ID of an object of type widget from observe_canvas.",
           "type": "string",
@@ -14264,7 +14272,7 @@ exports[`agent tools contract with a widget, as user offers the widget tools too
     "name": "read_widget",
   },
   {
-    "description": "Changes a widget's data. Objects are merged, every other value (also an array) is replaced, and null removes a key, so send only what changes. Only for widgets whose guide has dataFormat; use call_widget for the others. Works while the user has the widget selected.",
+    "description": "Changes a widget's data. Objects are merged, every other value (also an array) is replaced, and null removes a key, so send only what changes. Only for widgets whose guide says dataAccess "write"; use call_widget for the others. Works while the user has the widget selected.",
     "inputSchema": {
       "additionalProperties": false,
       "properties": {

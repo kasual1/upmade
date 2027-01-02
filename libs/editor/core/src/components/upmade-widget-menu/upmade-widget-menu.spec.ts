@@ -38,8 +38,10 @@ describe('UpmadeWidgetMenu', () => {
 
   it('emits the widget that is picked', () => {
     component.widgets = nine.slice(0, 2);
-    find('button')[1].$attrs$.onClick();
-    expect(select).toHaveBeenCalledWith(nine[1]);
+    find('button')[1].$attrs$.onClick({ detail: 1 });
+    expect(select).toHaveBeenLastCalledWith({ widget: nine[1], isKeyboard: false });
+    find('button')[1].$attrs$.onClick({ detail: 0 });
+    expect(select).toHaveBeenLastCalledWith({ widget: nine[1], isKeyboard: true });
   });
 
   it('has a search field only for more than eight widgets', () => {
@@ -62,7 +64,7 @@ describe('UpmadeWidgetMenu', () => {
     press({ keyCode: 229 });
     expect(select).not.toHaveBeenCalled();
     press({});
-    expect(select).toHaveBeenCalledWith(nine[2]);
+    expect(select).toHaveBeenCalledWith({ widget: nine[2], isKeyboard: true });
 
     select.mockClear();
     search('zzz');

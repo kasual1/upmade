@@ -13,6 +13,7 @@ import { UpmadeColorHelper } from '@upmade/core';
 import { ThemeName } from '@upmade/core';
 import { UpmadeTermKey } from '@upmade/core';
 import { UpmadeWidgetInfo, UpmadeWidgetInfoHelper, UpmadeWidgetTool, UpmadeWidgetToolConfig } from '@upmade/core';
+import { isKeyboardClick } from '../../utils/keyboard.helper';
 
 type ToolConfig = Record<string, any>;
 
@@ -243,9 +244,9 @@ export class UpmadeToolbar {
 
     this.internalToolbar = newToolbar;
 
-    // If no tool is marked as default, activate the first tool control
+    // If no tool is marked as default, activate the first tool control that doesn't place widgets
     if (!hasDefault) {
-      const firstTool = this.internalToolbar.find(c => c.type === 'tool' && c.tool && !this.isControlDisabled(c));
+      const firstTool = this.internalToolbar.find(c => c.type === 'tool' && c.tool && !this.isControlDisabled(c) && !this.getOfferedWidgets(c));
       if (firstTool) {
         await this.upmadeEngine!.setActiveTool(firstTool.name);
         this.activeControl = firstTool;
@@ -304,9 +305,14 @@ export class UpmadeToolbar {
     return this.widgets.filter(widget => (id ? widget.id === id : widget.isInsertable));
   }
 
-  private async selectWidget(control: UpmadeToolbarItem, widget: UpmadeWidgetInfo) {
-    (control.tool as UpmadeWidgetTool).widget = widget.id;
+  /** The next press on the board places the widget. The keyboard can't press there, so it inserts the widget at once. */
+  private async selectWidget(control: UpmadeToolbarItem, widget: UpmadeWidgetInfo, isKeyboard: boolean) {
     this.closeTooltip();
+    if (isKeyboard) {
+      await this.upmadeEngine.insertWidget(widget.id);
+      return;
+    }
+    (control.tool as UpmadeWidgetTool).widget = widget.id;
     await this.handleControlClick(control);
   }
 
@@ -403,7 +409,7 @@ export class UpmadeToolbar {
           onTooltipOpened={() => (this.openWidgetMenu = control.name)}
           onTooltipClosed={this.handleWidgetMenuClosed}
         >
-          <upmade-widget-menu widgets={widgets} terms={this.terms} onWidgetSelect={event => this.selectWidget(control, event.detail)}></upmade-widget-menu>
+          <upmade-widget-menu widgets={widgets} terms={this.terms} onWidgetSelect={({ detail }) => this.selectWidget(control, detail.widget, detail.isKeyboard)}></upmade-widget-menu>
         </upmade-tooltip>
       </div>
     );
@@ -541,7 +547,7 @@ export class UpmadeToolbar {
                   disabled={this.isControlDisabled(control)}
                   key={control.name}
                   data-testid={`tool-${control.name}`}
-                  onClick={() => (widget ? this.selectWidget(control, widget) : this.handleControlClick(control))}
+                  onClick={event => (widget ? this.selectWidget(control, widget, isKeyboardClick(event)) : this.handleControlClick(control))}
                   title={shownControl.label && this.getControlLabel(shownControl)}
                   aria-label={this.getControlLabel(shownControl)}
                   aria-disabled={this.isControlDisabled(control)}

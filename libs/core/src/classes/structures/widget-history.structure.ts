@@ -12,10 +12,12 @@ export const COLLABORATORS: UpmadeWidgetAuthor = Symbol('collaborators');
 
 /** What a step of an undo or redo stack did to widgets. */
 interface StepInfo {
-  /** Widgets whose object or data it changed. */
-  widgetIds: Set<string>;
+  /** Widgets whose object or data it changed, with the version their data had then. Without one if it deleted them. */
+  versions: Map<string, number | undefined>;
   /** Widgets it created, which reverting the step removes again. */
   createdIds: Set<string>;
+  /** Those of them that took the place of a widget, which reverting the step brings back. */
+  replacedIds: Set<string>;
   /** Whether it changed anything but widget data. */
   changesObjects: boolean;
 }
@@ -29,8 +31,9 @@ const STEP_INFO = 'upmade:widgets';
  *   agent. Yjs has an option for this, `ignoreRemoteMapChanges`. But it takes every value as changed once someone else
  *   wrote it at the same time, even if their value lost, and every value as unchanged once the widget was deleted and
  *   restored. So steps with widgets are checked here and applied without that option's protection.
- * - Creating a widget is only undone while nobody else has changed it.
- * - A widget's object isn't restored without its data.
+ * - Values of another version of the data don't fit the data as it is now, so they are left alone.
+ * - Creating a widget, or replacing it as a whole, is only undone while nobody else has changed it.
+ * - A widget's object and its data stay together: neither is restored or deleted without the other.
  */
 export class UpmadeWidgetHistory {
   /** Who changed each widget since it was created or first changed here. */
@@ -65,23 +68,24 @@ export class UpmadeWidgetHistory {
     this._authors.delete(id);
   }
 
-  /** Whether the step changed widgets, or widget data only. */
   hasWidgets(step: Step): boolean {
-    return this.infoOf(step).widgetIds.size > 0;
+    return this.infoOf(step).versions.size > 0;
   }
 
+  /** Whether the step changed nothing but values in the data of widgets. Reverting it never removes a widget. */
   changesOnlyData(step: Step): boolean {
-    const { widgetIds, changesObjects } = this.infoOf(step);
-    return widgetIds.size > 0 && !changesObjects;
+    const { versions, createdIds, changesObjects } = this.infoOf(step);
+    return versions.size > 0 && createdIds.size === 0 && !changesObjects;
   }
 
   /** Call it when steps are merged into another one. */
   mergeSteps(target: Step, sources: readonly Step[]): void {
     const info = this.infoOf(target);
     for (const source of sources) {
-      const { widgetIds, createdIds, changesObjects } = this.infoOf(source);
-      widgetIds.forEach(id => info.widgetIds.add(id));
+      const { versions, createdIds, replacedIds, changesObjects } = this.infoOf(source);
+      versions.forEach((version, id) => info.versions.set(id, info.versions.get(id) ?? version));
       createdIds.forEach(id => info.createdIds.add(id));
+      replacedIds.forEach(id => info.replacedIds.add(id));
       info.changesObjects ||= changesObjects;
     }
     target.meta.set(STEP_INFO, info);
@@ -89,8 +93,8 @@ export class UpmadeWidgetHistory {
 
   /** Call it when a step becomes the user's: what it changed counts as their change then. `remaining` are the steps its author keeps. */
   moveToUser(step: Step, author: UpmadeWidgetAuthor, remaining: readonly Step[]): void {
-    this.infoOf(step).widgetIds.forEach(id => {
-      if (!remaining.some(other => this.infoOf(other).widgetIds.has(id))) {
+    this.infoOf(step).versions.forEach((_version, id) => {
+      if (!remaining.some(other => this.infoOf(other).versions.has(id))) {
         this._authors.get(id)?.delete(author);
       }
       this.recordAuthor(id, LOCAL_USER);
@@ -103,10 +107,13 @@ export class UpmadeWidgetHistory {
    */
   prepare(step: Step, direction: 'undo' | 'redo', author: UpmadeWidgetAuthor): boolean {
     // The user deletes the widget on purpose when they redo its deletion.
-    if ((direction === 'undo' || author !== LOCAL_USER) && this.createdAndChanged(step, author).length > 0) {
+    const deletesOnPurpose = direction === 'redo' && author === LOCAL_USER;
+    const { replacedIds } = this.infoOf(step);
+    if (this.createdAndChanged(step, author).some(id => !deletesOnPurpose || replacedIds.has(id))) {
       return false;
     }
     if (this.hasWidgets(step)) {
+      this.skipOtherVersions(step);
       this.keepNewerChanges(step, author);
     }
     return true;
@@ -128,25 +135,29 @@ export class UpmadeWidgetHistory {
   }
 
   private infoOf(step: Step): StepInfo {
-    return step.meta.get(STEP_INFO) ?? { widgetIds: new Set<string>(), createdIds: new Set<string>(), changesObjects: false };
+    return step.meta.get(STEP_INFO) ?? { versions: new Map(), createdIds: new Set(), replacedIds: new Set(), changesObjects: false };
   }
 
   private recordStep(step: Step, changedTypes: Y.Transaction['changedParentTypes']): void {
     const info = this.infoOf(step);
     step.meta.set(STEP_INFO, info);
+    const addWidget = (id: string) => info.versions.set(id, info.versions.get(id) ?? this._store.get(id)?.version);
 
     for (const event of changedTypes.get(this._store.map) ?? []) {
       if (event.target === this._store.map) {
         event.changes.keys.forEach(({ action }, id) => {
-          info.widgetIds.add(id);
-          if (action === 'add') {
+          addWidget(id);
+          if (action !== 'delete') {
             info.createdIds.add(id);
+          }
+          if (action === 'update') {
+            info.replacedIds.add(id);
           }
         });
       } else {
         const id = this._store.idOf(event.target);
         if (id !== undefined) {
-          info.widgetIds.add(id);
+          addWidget(id);
         }
       }
     }
@@ -154,7 +165,7 @@ export class UpmadeWidgetHistory {
       info.changesObjects = true;
       event.keys.forEach((_change, id) => {
         if (this._store.has(id)) {
-          info.widgetIds.add(id);
+          addWidget(id);
         }
       });
     }
@@ -187,6 +198,28 @@ export class UpmadeWidgetHistory {
     return Y.mergeDeleteSets([kept]);
   }
 
+  /** Takes changes inside of data out of a step if the data has another version now. What is restored as a whole is fine. */
+  private skipOtherVersions(step: Step): void {
+    const ids = new Set<string>();
+    this.infoOf(step).versions.forEach((version, id) => {
+      const current = this._store.get(id)?.version;
+      if (version !== undefined && current !== undefined && version !== current) {
+        ids.add(id);
+      }
+    });
+    if (ids.size === 0) {
+      return;
+    }
+    const isKept = (item: Y.Item): boolean => {
+      const parent = item.parent as Y.AbstractType<any>;
+      return !ids.has(this._store.idOf(parent)!) || this.latest(parent._item!).deleted;
+    };
+    this._doc.transact(transaction => {
+      step.insertions = this.filter(transaction, step.insertions, isKept);
+      step.deletions = this.filter(transaction, step.deletions, isKept);
+    });
+  }
+
   private keepNewerChanges(step: Step, author: UpmadeWidgetAuthor): void {
     this._doc.transact(transaction => {
       const written = new Set<Y.Item>();
@@ -196,6 +229,38 @@ export class UpmadeWidgetHistory {
         }
       });
       step.deletions = this.filter(transaction, step.deletions, item => !this.isOutdated(item, step, written, author));
+      this.keepTogether(transaction, step, written);
+    });
+  }
+
+  /** Makes a step that would delete only the object or only the data of a widget delete both or none of them. */
+  private keepTogether(transaction: Y.Transaction, step: Step, written: ReadonlySet<Y.Item>): void {
+    const restored = new Map<unknown, Set<string | null>>([
+      [this._objects, new Set()],
+      [this._store.map, new Set()],
+    ]);
+    Y.iterateDeletedStructs(transaction, step.deletions, struct => {
+      if (struct instanceof Y.Item && !Y.isDeleted(step.insertions, struct.id)) {
+        restored.get(struct.parent)?.add(struct.parentSub);
+      }
+    });
+    const isDeletedByStep = (map: Y.Map<any>, id: string): boolean => {
+      const current = map._map.get(id);
+      return !!current && !current.deleted && written.has(current) && !restored.get(map)!.has(id);
+    };
+    this.infoOf(step).versions.forEach((_version, id) => {
+      const object = this._objects._map.get(id);
+      const isDataDeleted = isDeletedByStep(this._store.map, id);
+      if (!object || object.deleted || isDataDeleted === isDeletedByStep(this._objects, id)) {
+        return;
+      }
+      if (isDataDeleted) {
+        const added = Y.createDeleteSet();
+        added.clients.set(object.id.client, [{ clock: object.id.clock, len: object.length }]);
+        step.insertions = Y.mergeDeleteSets([step.insertions, added]);
+      } else {
+        step.insertions = this.filter(transaction, step.insertions, item => this.latest(item) !== object);
+      }
     });
   }
 
@@ -223,8 +288,8 @@ export class UpmadeWidgetHistory {
     if (parent._item) {
       const latest = this.latest(parent._item);
       if (latest.deleted) {
-        // Yjs restores it together with the map it is in, or not at all.
-        return false;
+        // Yjs restores it together with the map it is in, or not at all. It fails if that map has been cleaned up.
+        return latest.redone !== null || !(latest.content instanceof Y.ContentType);
       }
       container = (latest.content as Y.ContentType).type;
     }

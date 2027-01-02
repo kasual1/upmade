@@ -6,7 +6,7 @@ import { JsonHelper, type JsonObject, type JsonValue } from '../../helpers/json.
 
 /** One person's copy of a board with one widget. */
 class Client {
-  readonly doc = new Y.Doc({ gcFilter: item => !(item.content instanceof Y.ContentType) });
+  readonly doc = new Y.Doc();
   readonly map = this.doc.getMap<unknown>('data');
   readonly store: UpmadeWidgetDataMap;
   /** Built from the reported patches alone, as a widget's page does it. */

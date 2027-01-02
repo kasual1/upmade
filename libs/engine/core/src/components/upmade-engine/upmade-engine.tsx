@@ -35,6 +35,7 @@ import {
   UpmadeUnknownObject,
   UpmadeWidgetObject,
   UpmadeWidgetCardHelper,
+  UpmadeWidgetPlacementHelper,
   UpmadeWidgetMethods,
   UpmadeWidgetRegistration,
   UpmadeWidgetDefinition,
@@ -1517,6 +1518,20 @@ export class UpmadeEngine implements UpmadeEngineHost, UpmadeWidgetMethods {
   @Method()
   async getRegisteredWidgets(): Promise<UpmadeWidgetInfo[]> {
     return this.core.widgetRegistry.getInfos();
+  }
+
+  /**
+   * Inserts a widget as the editor's menus do: in the middle of the view, no larger than what is visible of the canvas
+   * if its minimum size allows that, and selected. Use `addWidget()` to choose its place, size and data.
+   * @param widget - The ID of one of `widgets`.
+   * @returns The added widget.
+   * @throws An `UpmadeWidgetError` if the widget isn't registered.
+   */
+  @Method()
+  async insertWidget(widget: string): Promise<UpmadeWidgetObject | null> {
+    const object = await this.addObject(UpmadeWidgetPlacementHelper.createInView(this.core, widget));
+    await this.selectObjects([object]);
+    return object;
   }
 
   /**
@@ -4592,6 +4607,7 @@ export class UpmadeEngine implements UpmadeEngineHost, UpmadeWidgetMethods {
                       ref={element => element && object.mount(element)}
                       title={object.title}
                       sandbox={object.sandboxAttribute}
+                      tabindex={object instanceof UpmadeWidgetObject && !this.core.widgetManager.isActive(object) ? -1 : undefined}
                       style={{
                         display: 'block',
                         width: '100%',

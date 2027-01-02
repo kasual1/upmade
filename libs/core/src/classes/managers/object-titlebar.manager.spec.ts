@@ -155,6 +155,18 @@ describe('UpmadeObjectTitlebarManager', () => {
       expect(resolve()[0].context.title).toBe('Trip');
     });
 
+    it('can be renamed in the default titlebar, other objects cannot', () => {
+      peer.add();
+      const isEditable = () => resolve().map(({ owner, sections }) => [owner.__class__, sections.left.find(({ element }) => element.type === 'title')!.isEditable]);
+      expect(isEditable()).toEqual([['UpmadeWidgetObject', true]]);
+
+      peer.engine.objectConfig = { hasTitlebar: true };
+      for (const config of [UPMADE_DEFAULT_OBJECT_TITLEBAR, {}]) {
+        peer.engine.objectTitlebar = config;
+        expect(isEditable()).toEqual([['UpmadeShape', false], ['UpmadeWidgetObject', true]]);
+      }
+    });
+
     it('use the configured titlebar, and have none if the configuration says so', () => {
       peer.add();
       peer.engine.objectTitlebar = { left: [{ id: 'text', type: 'text', text: 'Mine' }] };

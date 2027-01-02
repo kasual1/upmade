@@ -8,7 +8,7 @@ import type { UpmadeWidgetDefinition } from '../interfaces/widget.interface';
  */
 export function createWidgetToolbarItem(widget?: UpmadeWidgetDefinition | string): UpmadeToolbarItem {
   if (widget === undefined) {
-    return { type: 'tool', name: 'widgets', tool: UpmadeWidgetTool, icon: 'layoutTemplate', label: 'toolbar.widgets' };
+    return { type: 'tool', name: 'upmade.widgets', tool: UpmadeWidgetTool, icon: 'layoutTemplate', label: 'toolbar.widgets' };
   }
   const id = typeof widget === 'string' ? widget : widget.id;
   return { type: 'tool', name: id, tool: UpmadeWidgetTool, config: { widget: id } };

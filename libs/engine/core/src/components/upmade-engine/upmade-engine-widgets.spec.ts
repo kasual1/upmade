@@ -13,7 +13,7 @@ jest.mock('@stencil/core', () => ({
 jest.mock('html-to-image', () => ({ toPng: jest.fn(), toSvg: jest.fn() }));
 jest.mock('@upmade/core/src/configs/default-sync.config', () => ({ DEFAULT_SYNC_CONFIG: { providers: [] } }));
 
-import { UpmadeWidgetObject, UpmadeWidgetTool, UpmadeWorkspace, createWidgetToolbarItem } from '@upmade/core';
+import { UpmadeSelectionTool, UpmadeWidgetObject, UpmadeWidgetTool, UpmadeWorkspace, createWidgetToolbarItem } from '@upmade/core';
 import { UpmadeEngine } from './upmade-engine';
 
 // Not exported by the package, so only the test alias finds them.
@@ -371,6 +371,20 @@ describe('UpmadeEngine: widgets', () => {
         { id: 'acme.checklist', title: 'Liste', icon: 'layoutTemplate', isInsertable: true },
         { id: 'acme.note', isInsertable: false },
       ]);
+    });
+
+    it('inserts a widget in the middle of the view and selects it', async () => {
+      engine.host = Object.assign(document.createElement('div'), { closest: () => null });
+      Object.assign(engine.core.store.state, { viewportWidth: 1000, viewportHeight: 700 });
+      engine.objectsAdded = { emit: jest.fn() };
+      engine.activeToolChange = { emit: jest.fn() };
+      await engine.registerTool('selection', UpmadeSelectionTool);
+
+      const widget = await engine.insertWidget('acme.checklist');
+      expect(map.findById(widget.id)).toBe(widget);
+      expect(widget).toMatchObject({ translateX: 340, translateY: 150, width: 320, height: 400 });
+      expect(engine.core.store.selectedObjects).toEqual([widget]);
+      await expect(engine.insertWidget('acme.removed')).rejects.toThrow('The widget "acme.removed" is not registered.');
     });
 
     it('registers the tool of a toolbar item, also one from another copy of the library', async () => {

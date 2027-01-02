@@ -8,9 +8,19 @@ export const UPMADE_WIDGET_DRAG_MESSAGE = 'upmade-widget-drag';
 
 /**
  * The `type` of the window message that asks the start script whether its page is still there. It answers with
- * `upmade/loaded`.
+ * `upmade/loaded` and the `check` of the question.
  */
 export const UPMADE_WIDGET_CHECK_MESSAGE = 'upmade-widget-check';
+
+/**
+ * The `type` of the window message with which the start script reports that its page has got or lost the keyboard
+ * (`hasFocus`, `token`). The board sends it to ask for a report, and with `isReturned` to give the keyboard back to the
+ * element that had it. It doesn't use the port, because the widget could close that.
+ */
+export const UPMADE_WIDGET_FOCUS_MESSAGE = 'upmade-widget-focus';
+
+/** The `type` of the window message that tells the board that another page replaces the widget's. Has its `token`. */
+export const UPMADE_WIDGET_UNLOAD_MESSAGE = 'upmade-widget-unload';
 
 /** Wheel events further apart than this, in milliseconds, belong to different gestures. */
 const WHEEL_GESTURE_GAP = 200;
@@ -31,21 +41,56 @@ export function createWidgetBootstrapScript(token: string): string {
   for (const name of ['RTCPeerConnection', 'webkitRTCPeerConnection', 'RTCDataChannel']) {
     delete globalThis[name];
   }
+  // They replace the whole page and remove the listeners below.
+  for (const name of ['open', 'write', 'writeln']) {
+    delete Document.prototype[name];
+  }
 
   const { port1, port2 } = new MessageChannel();
   const post = port1.postMessage.bind(port1);
+  const postToBoard = parent.postMessage.bind(parent);
   const send = (method, params) => post(JSON.stringify({ jsonrpc: '2.0', method, params }));
   const sendInput = input => send('upmade/input', input);
-  parent.postMessage({ type: '${UPMADE_WIDGET_PORT_MESSAGE}', protocolVersion: ${UPMADE_WIDGET_PROTOCOL_VERSION}, token: '${token}' }, '*', [port2]);
+  postToBoard({ type: '${UPMADE_WIDGET_PORT_MESSAGE}', protocolVersion: ${UPMADE_WIDGET_PROTOCOL_VERSION}, token: '${token}' }, '*', [port2]);
   Object.defineProperty(globalThis, Symbol.for('${UPMADE_WIDGET_PORT}'), { value: port1, configurable: true });
-  const sendLoaded = () => send('upmade/loaded', {});
-  addEventListener('load', sendLoaded);
+  addEventListener('pagehide', ({ persisted }) => {
+    if (!persisted) {
+      postToBoard({ type: '${UPMADE_WIDGET_UNLOAD_MESSAGE}', token: '${token}' }, '*');
+    }
+  }, true);
+
+  const hasFocus = document.hasFocus.bind(document);
+  let isFocused = false;
+  const reportFocus = () => {
+    if (hasFocus() !== isFocused) {
+      isFocused = !isFocused;
+      postToBoard({ type: '${UPMADE_WIDGET_FOCUS_MESSAGE}', token: '${token}', hasFocus: isFocused }, '*');
+    }
+  };
+  reportFocus();
+  addEventListener('focus', reportFocus, true);
+  addEventListener('blur', reportFocus, true);
 
   const textField = 'textarea, select, input:not([type=button], [type=checkbox], [type=color], [type=file], [type=image], [type=radio], [type=range], [type=reset], [type=submit])';
   const control = 'a[href], button, input, label, select, summary, textarea, [draggable=true]';
   const dragHandle = '[${UPMADE_WIDGET_DRAG_ATTRIBUTE}]';
   const elementsOf = event => event.composedPath().filter(target => target instanceof Element);
   const isTextField = element => element?.isContentEditable || element?.matches(textField);
+
+  // The element that had the focus when the window lost it.
+  let lastFocused;
+  let blurred;
+  addEventListener('focusout', event => {
+    [blurred] = elementsOf(event);
+    setTimeout(() => {
+      blurred = undefined;
+    });
+  }, true);
+  addEventListener('blur', ({ target }) => {
+    if (target === window) {
+      lastFocused = blurred;
+    }
+  }, true);
 
   // Calls a listener after those of the widget, so it knows whether one of them called preventDefault().
   const listenLast = (type, listener) => {
@@ -128,6 +173,7 @@ export function createWidgetBootstrapScript(token: string): string {
     }
   });
 
+  // While capturing, so that the widget can't stop the messages before they arrive here.
   let isDraggable = false;
   addEventListener('message', event => {
     if (event.source !== parent) {
@@ -136,11 +182,17 @@ export function createWidgetBootstrapScript(token: string): string {
     if (event.data?.type === '${UPMADE_WIDGET_DRAG_MESSAGE}') {
       event.stopImmediatePropagation();
       isDraggable = event.data.isDraggable === true;
+    } else if (event.data?.type === '${UPMADE_WIDGET_FOCUS_MESSAGE}') {
+      event.stopImmediatePropagation();
+      if (event.data.isReturned && document.activeElement === document.body) {
+        lastFocused?.focus({ preventScroll: true });
+      }
+      reportFocus();
     } else if (event.data?.type === '${UPMADE_WIDGET_CHECK_MESSAGE}') {
       event.stopImmediatePropagation();
-      sendLoaded();
+      send('upmade/loaded', { check: event.data.check });
     }
-  });
+  }, true);
 
   let dragPointer = null;
   const sendMove = (phase, event) => sendInput({ type: 'move', phase, screenX: event.screenX, screenY: event.screenY });
@@ -217,5 +269,26 @@ export function createWidgetBootstrapScript(token: string): string {
   };
   listenLast('dragover', guardDrop);
   listenLast('drop', guardDrop);
+
+  // The page has the address of the app, so a link would open another page in place of the widget, even one to a place in
+  // the page.
+  listenLast('click', event => {
+    const link = elementsOf(event).find(element => element.matches('a[href], area[href]'));
+    if (!link || event.defaultPrevented || link.isContentEditable || link.hasAttribute('download') || (link.getAttribute('target') || '_self') !== '_self') {
+      return;
+    }
+    const href = link.getAttribute('href').trim();
+    if (/^(javascript|mailto|sms|tel):/i.test(href)) {
+      return;
+    }
+    event.preventDefault();
+    if (href.startsWith('#')) {
+      const id = decodeURIComponent(href.slice(1));
+      const place = document.getElementById(id) ?? (id === '' || id === 'top' ? document.documentElement : null);
+      place?.scrollIntoView();
+    } else {
+      console.warn('[Upmade widget] The link to "' + href + '" was not opened, because its page would replace the widget. Show the address as text that can be copied.');
+    }
+  });
 })();`;
 }

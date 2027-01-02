@@ -3,6 +3,7 @@ import { createDefinition, sync, syncAll, useSameRealmClone, WidgetPeer } from '
 import type { ISyncProvider, ProviderConfig } from '../../interfaces/sync-provider.interface';
 import type { UpmadeWidgetDataChangeEvent } from '../../interfaces/widget-data.interface';
 import type { UpmadeWidgetDefinition } from '../../interfaces/widget.interface';
+import { UpmadeReviver } from '../core/reviver.class';
 import { UpmadeWidgetObject } from '../objects/widget-object.class';
 
 jest.mock('../../configs/default-sync.config', () => ({ DEFAULT_SYNC_CONFIG: { providers: [] } }));
@@ -32,6 +33,22 @@ describe('UpmadeObjectMap: widgets (real Yjs)', () => {
     ada.add({ id: 'w', data });
     syncAll(ada, ben);
     ada.map.clearHistory();
+  };
+  const removeWidget = (peer: WidgetPeer) => {
+    peer.map.remove(object => object.id === 'w');
+    peer.map.stopUndoCapturing();
+  };
+  /** Adds a saved widget, as an import does it. */
+  const addAgain = (peer: WidgetPeer, saved: Record<string, unknown>) => {
+    peer.core.addObject(new UpmadeReviver(peer.core).revive(saved));
+    peer.map.stopUndoCapturing();
+  };
+  /** Ben has version 2 of the widget and converts the data. */
+  const convertAsBen = (data: Record<string, unknown>) => {
+    ben.engine.widgets = [freeForm({}, 2)];
+    sync(ada, ben);
+    expect(ben.map.storeConvertedWidgetData('w', 2, data, dataOf(ben)).error).toBeUndefined();
+    sync(ben, ada);
   };
   const reopen = async (...definitions: UpmadeWidgetDefinition[]): Promise<void> => {
     for (const peer of [ada, ben]) {
@@ -155,6 +172,47 @@ describe('UpmadeObjectMap: widgets (real Yjs)', () => {
       expect(ada.map.insert(widget)).toBe(false);
       expect(ada.widget('w')).toBeUndefined();
       expect(error).toHaveBeenCalledTimes(1);
+    });
+
+    it('keeps nothing of a deleted widget once the board is opened again', () => {
+      const sizeOf = (peer: WidgetPeer) => Y.encodeStateAsUpdate(peer.doc).length;
+      ada.add({ id: 'w', data: { items: Object.fromEntries(Array.from({ length: 1000 }, (_, index) => [`item${index}`, { text: `Task ${index}` }])) } });
+      removeWidget(ada);
+      ada.map.undo();
+      ada.map.redo();
+      expect(sizeOf(ada)).toBeGreaterThan(50_000);
+      sync(ada, ben);
+      expect(sizeOf(ben)).toBeLessThan(500);
+    });
+
+    it('writes only the differences if the same widget is added again', () => {
+      share({ items: { a: { text: 'x' } } });
+      const saved = ada.widget('w')!.serialize();
+      update(ada, { title: 'Ada', items: { b: { text: 'y' } } });
+      update(ben, { items: { c: { text: 'Ben' } } });
+      addAgain(ada, saved);
+      expect(dataOf(ada)).toEqual({ title: 'To do', items: { a: { text: 'x' } } });
+      syncAll(ada, ben);
+      expect(dataOf(ada)).toEqual({ title: 'To do', items: { a: { text: 'x' }, c: { text: 'Ben' } } });
+      expect(dataOf(ben)).toEqual(dataOf(ada));
+    });
+
+    it('takes the data of another kind of widget with the same ID as it is', () => {
+      const note = createDefinition({ id: 'acme.note' });
+      ada.engine.widgets = [createDefinition(), note];
+      share({ title: 'List' });
+      const entry = ada.doc.getMap('widgetData').get('w');
+      addAgain(ada, { ...ada.widget('w')!.serialize(), widgetId: 'acme.note' });
+      expect(ada.doc.getMap('widgetData').get('w')).not.toBe(entry);
+      expect(ada.widget('w')).toMatchObject({ widgetId: 'acme.note', data: { title: 'List' } });
+    });
+
+    it('stores the same text for everybody if an emoji was cut in half', () => {
+      share();
+      expect(update(ada, { title: '😀😀'.slice(0, 3) })).toEqual({ title: '😀\uFFFD' });
+      sync(ada, ben);
+      expect(dataOf(ada)).toEqual({ title: '😀\uFFFD', items: {} });
+      expect(dataOf(ben)).toEqual(dataOf(ada));
     });
 
     it('opens a saved board with its widgets', () => {
@@ -504,6 +562,94 @@ describe('UpmadeObjectMap: widgets (real Yjs)', () => {
       syncAll(ada, ben);
       expect(dataOf(ben)).toEqual(dataOf(ada));
     });
+
+    it('goes on when a colleague has deleted a widget that was restored', () => {
+      share();
+      update(ada, { title: 'one' });
+      removeWidget(ada);
+      ada.map.undo();
+      // Undone and written again, so that no step needs the restored data any more.
+      update(ada, { title: 'two' });
+      ada.map.undo();
+      update(ada, { title: 'three' });
+      syncAll(ada, ben);
+      removeWidget(ben);
+      sync(ben, ada);
+      while (ada.map.canUndo()) {
+        ada.map.undo();
+      }
+      expect(ada.map.allObjects()).toEqual([]);
+    });
+
+    it('brings back a widget whose move is undone while a colleague restores it', () => {
+      share();
+      // The higher client id wins.
+      ada.doc.clientID = ben.doc.clientID + 1;
+      ada.moveTo('w', 50);
+      removeWidget(ben);
+      sync(ben, ada);
+      expect(ada.widget('w')).toBeUndefined();
+      ada.map.undo();
+      ben.map.undo();
+      syncAll(ada, ben);
+      expect(ada.widget('w')).toBeDefined();
+      expect(ben.widget('w')).toBeDefined();
+    });
+
+    it('deletes the object of a widget that a colleague has moved together with its data, and restores both', () => {
+      share();
+      removeWidget(ada);
+      ada.map.undo();
+      sync(ada, ben);
+      ben.moveTo('w', 50);
+      sync(ben, ada);
+      ada.map.redo();
+      expect(ada.stored).toEqual({ objects: {}, widgetData: {} });
+      ada.map.undo();
+      expect(ada.widget('w')).toMatchObject({ translateX: 50, data: { title: 'To do' } });
+    });
+
+    it("keeps a colleague's work when adding the same widget again is undone", () => {
+      share();
+      const saved = ada.widget('w')!.serialize() as Record<string, any>;
+      addAgain(ada, { ...saved, translateX: 50, data: { title: 'Import', items: {} } });
+      sync(ada, ben);
+      update(ben, { items: { b: { text: 'Ben' } } });
+      sync(ben, ada);
+      ada.map.undo();
+      expect(ada.widget('w')).toMatchObject({ translateX: 0, data: { title: 'To do', items: { b: { text: 'Ben' } } } });
+      ada.map.redo();
+      expect(ada.widget('w')).toMatchObject({ translateX: 50, data: { title: 'Import', items: { b: { text: 'Ben' } } } });
+    });
+
+    it('undoes and redoes the replacement of a widget only while nobody else has changed it', () => {
+      const imported = { ...ada.add({ id: 'w' }).serialize(), data: { old: true }, dataVersion: 7 };
+      const change = (title: string) => {
+        sync(ada, ben);
+        ben.engine.widgets = [freeForm({}, ben.map.getWidgetData('w')!.version)];
+        update(ben, { title });
+        sync(ben, ada);
+      };
+      sync(ada, ben);
+      addAgain(ada, imported);
+      expect(ada.map.getWidgetData('w')).toEqual({ data: { old: true }, version: 7 });
+      ada.map.undo();
+      expect(ada.map.getWidgetData('w')).toEqual({ data: { title: 'To do', items: {} }, version: 1 });
+      ada.map.redo();
+      change('Ben');
+      ada.map.undo();
+      expect(ada.map.getWidgetData('w')).toEqual({ data: { old: true, title: 'Ben' }, version: 7 });
+
+      // As `updateWorkspace()` does it.
+      ada.map.transaction(() => {
+        ada.map.remove(object => object.id === 'w');
+        addAgain(ada, { ...imported, dataVersion: 8 });
+      });
+      ada.map.undo();
+      change('Ben again');
+      ada.map.redo();
+      expect(ada.map.getWidgetData('w')).toEqual({ data: { old: true, title: 'Ben again' }, version: 7 });
+    });
   });
 
   describe('agents', () => {
@@ -534,6 +680,22 @@ describe('UpmadeObjectMap: widgets (real Yjs)', () => {
       ada.map.updateWidgetData('new', [{ title: 'Ada' }]);
       expect(ada.map.undoAgent('agent').status).toBe('conflict');
       expect(ada.widget('new')!.data.title).toBe('Ada');
+    });
+
+    it('get a conflict when they undo the creation of a widget that a colleague moved while it was deleted', () => {
+      // The higher client id wins.
+      ben.doc.clientID = ada.doc.clientID + 1;
+      ada.asAgent(() => ada.add({ id: 'new' }));
+      sync(ada, ben);
+      ada.map.undoAgent('agent');
+      ben.moveTo('new', 70);
+      syncAll(ada, ben);
+      expect(ada.widget('new')).toBeUndefined();
+
+      expect(ada.map.redoAgent('agent').status).toBe('done');
+      expect(ada.map.changesOnlyWidgetData('agent', 'undo')).toBe(false);
+      expect(ada.map.undoAgent('agent').status).toBe('conflict');
+      expect(ada.widget('new')!.translateX).toBe(70);
     });
 
     it('undo their move, also if a colleague moved the widget at the same time and lost', () => {
@@ -701,6 +863,62 @@ describe('UpmadeObjectMap: widgets (real Yjs)', () => {
       await ada.map.whenFullySynced();
       expect(Object.keys(ada.stored.widgetData)).toEqual(['w']);
       expect(ada.map.canUndo()).toBe(false);
+    });
+
+    describe('leave steps of another version out', () => {
+      const converted = { name: 'To do', items: { a: { label: 'x' } } };
+      beforeEach(() => share({ items: { a: { text: 'x' } } }));
+
+      it('when the user undoes and redoes', () => {
+        update(ada, { title: null });
+        update(ada, { items: { b: { text: 'y' } } });
+        ada.map.undo();
+        convertAsBen(converted);
+        ada.map.redo();
+        ada.map.undo();
+        expect(ada.map.canUndo()).toBe(false);
+        expect(ada.map.getWidgetData('w')).toEqual({ version: 2, data: converted });
+      });
+
+      it('but undo what else they did', () => {
+        ada.map.transaction(() => {
+          ada.widget('w')!.updatePosition(50, 0);
+          update(ada, { title: null });
+        });
+        convertAsBen(converted);
+        ada.map.undo();
+        expect(ada.widget('w')).toMatchObject({ translateX: 0, data: converted });
+        ada.map.redo();
+        expect(ada.widget('w')).toMatchObject({ translateX: 50, data: converted });
+      });
+
+      it('when an agent undoes, or its action is rolled back', () => {
+        ada.asAgent(() => update(ada, { title: null }));
+        ada.asAgent(() => update(ada, { items: { b: { text: 'y' } } }));
+        convertAsBen(converted);
+        ada.map.rollbackAgent('agent', 1);
+        expect(ada.map.undoAgent('agent').status).toBe('conflict');
+        expect(dataOf(ada)).toEqual(converted);
+      });
+
+      it('when the steps of an agent become one of the user', () => {
+        ada.asAgent(() => ada.add({ id: 'new' }));
+        ada.asAgent(() => update(ada, { title: null }));
+        ada.map.moveActorStepToUser('agent', { fromLength: 0, userIndex: 0 });
+        convertAsBen(converted);
+        ada.map.undo();
+        expect(dataOf(ada)).toEqual(converted);
+      });
+
+      it('unless they bring back or remove the widget as a whole', () => {
+        removeWidget(ada);
+        ada.map.undo();
+        convertAsBen(converted);
+        ada.map.redo();
+        expect(ada.widget('w')).toBeUndefined();
+        ada.map.undo();
+        expect(ada.map.getWidgetData('w')).toEqual({ version: 2, data: converted });
+      });
     });
 
     it('moves, copies and deletes widgets that are not registered, with their data', () => {

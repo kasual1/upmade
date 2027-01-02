@@ -3,6 +3,7 @@ import type { UpmadeLocalizedText, UpmadeWidgetDefinition } from '../../interfac
 import { UPMADE_WIDGET_LIMITS } from '../../interfaces/widget-protocol.interface';
 import { JsonHelper, type JsonValue } from '../../helpers/json.helper';
 import { LocalizationHelper } from '../../helpers/localization.helper';
+import { UpmadeToolInputError } from './canvas-tool';
 
 /** Longest guide as JSON. Longer ones leave parts out. */
 const MAX_GUIDE_LENGTH = 24_000;
@@ -51,8 +52,8 @@ function describeDefinition({ id, actions = {}, data, exports = {}, agents = {} 
           ),
         }
       : {}),
+    dataAccess: access,
     ...(access === 'none' ? {} : { dataFormat: data.schema }),
-    ...(access === 'read' ? { dataHint: 'Read only. Change the data with the actions.' } : {}),
     ...(Object.keys(exports).length > 0
       ? {
           exports: Object.fromEntries(Object.entries(exports).map(([name, { title }]) => [name, toAgentText(title)])),
@@ -62,27 +63,75 @@ function describeDefinition({ id, actions = {}, data, exports = {}, agents = {} 
     limits:
       access === 'none'
         ? `An action's result can have at most ${size}. Ask for less at once if there is more.`
-        : `An answer can have at most ${size} of data or result. Read larger data in parts with path.`,
+        : `An answer can have at most ${size} of data or result. Larger data comes in parts, and the message says how to go on.`,
   };
 }
 
-/** The data at a JSON Pointer, or a message why there is none or too much of it. */
-export function readDataPart(data: JsonValue, pointer: string): { data: JsonValue } | { message: string } {
+/**
+ * The data at a JSON Pointer. If that is too much for an answer, only the entries that fit, beginning with the key
+ * `from`, and a message about the others. Throws an `UpmadeToolInputError` if there is nothing to return.
+ */
+export function readDataPart(data: JsonValue, pointer: string, from?: string): Pick<UpmadeAgentToolResult, 'data' | 'message'> {
   if (pointer !== '' && !pointer.startsWith('/')) {
-    return { message: '"path" must be a JSON Pointer that starts with "/", e.g. "/pages/p1".' };
+    throw new UpmadeToolInputError('"path" must be a JSON Pointer that starts with "/", e.g. "/pages/p1".');
   }
   let part = data;
   let parent = '';
   for (const key of pointer.split('/').slice(1)) {
     const child = childOf(part, JsonHelper.unescapeKey(key));
     if (child === undefined) {
-      return { message: `"path": there is nothing at "${parent}/${key}". ${describeKeys(part, parent)}` };
+      throw new UpmadeToolInputError(`"path": there is nothing at "${parent}/${key}". ${describeKeys(part, parent)}`);
     }
     part = child;
     parent += `/${key}`;
   }
-  const { length } = JSON.stringify(part);
-  return length <= MAX_ANSWER_LENGTH ? { data: part } : { message: describeParts(part, pointer, length) };
+  if (from === undefined) {
+    const { length } = JSON.stringify(part);
+    if (length <= MAX_ANSWER_LENGTH) {
+      return { data: part };
+    }
+    if (typeof part !== 'object') {
+      throw new UpmadeToolInputError(`${nameOf(pointer)} has ${format(length)} characters, more than the ${format(MAX_ANSWER_LENGTH)} of an answer.`);
+    }
+  }
+  return readEntries(part, pointer, from);
+}
+
+/** Entries of an object, or of an array by position, from a key on. */
+function readEntries(value: JsonValue, pointer: string, from?: string): Pick<UpmadeAgentToolResult, 'data' | 'message'> {
+  const entries = typeof value === 'object' && value !== null ? Object.entries(value) : [];
+  if (!Array.isArray(value)) {
+    // Keys have no fixed order, but the next answer has to go on where this one ends.
+    entries.sort(([a], [b]) => (a < b ? -1 : 1));
+  }
+  const start = from === undefined ? 0 : entries.findIndex(([key]) => key === from);
+  if (start < 0) {
+    throw new UpmadeToolInputError(`"from": there is no such key. ${describeKeys(value, pointer)}`);
+  }
+  const fitting: [string, JsonValue][] = [];
+  const tooLong: string[] = [];
+  let end = start;
+  let length = 2;
+  for (; end < entries.length; end++) {
+    const [key, part] = entries[end];
+    const partLength = JSON.stringify(part).length;
+    const entryLength = JSON.stringify(key).length + partLength + 2;
+    if (entryLength + 2 > MAX_ANSWER_LENGTH && tooLong.length < MAX_LISTED) {
+      tooLong.push(`"${pointer}/${JsonHelper.escapeKey(key)}" (${format(partLength)} characters)`);
+      continue;
+    }
+    if (length + entryLength > MAX_ANSWER_LENGTH) {
+      break;
+    }
+    fitting.push([key, part]);
+    length += entryLength;
+  }
+  const message = [
+    `This answer covers entries ${format(start + 1)} to ${format(end)} of ${format(entries.length)}.`,
+    tooLong.length > 0 && `Too long for it, read them with path: ${tooLong.join(', ')}.`,
+    end < entries.length && `Go on with ${pointer && `path "${pointer}" and `}from ${JSON.stringify(entries[end][0])}.`,
+  ];
+  return { data: Object.fromEntries(fitting), message: message.filter(Boolean).join(' ') };
 }
 
 /** What an action returned, or a message if that is too much for an answer. */
@@ -103,8 +152,12 @@ function childOf(value: JsonValue, key: string): JsonValue | undefined {
   return JsonHelper.isObject(value) ? JsonHelper.get(value, key) : undefined;
 }
 
+function nameOf(pointer: string): string {
+  return pointer === '' ? 'The data' : `"${pointer}"`;
+}
+
 function describeKeys(value: JsonValue, pointer: string): string {
-  const name = pointer === '' ? 'The data' : `"${pointer}"`;
+  const name = nameOf(pointer);
   if (Array.isArray(value)) {
     return `${name} is an array with ${value.length} entries.`;
   }
@@ -112,23 +165,9 @@ function describeKeys(value: JsonValue, pointer: string): string {
     return `${name} is a single value.`;
   }
   const keys = Object.keys(value).map(key => `"${JsonHelper.escapeKey(key)}"`);
-  return keys.length > 0 ? `${name} has ${listFirst(keys)}.` : `${name} is empty.`;
-}
-
-/** Tells how to read a value in parts, the largest ones first. */
-function describeParts(value: JsonValue, pointer: string, length: number): string {
-  const start = `The data${pointer && ` at "${pointer}"`} has ${format(length)} characters, more than the ${format(MAX_ANSWER_LENGTH)} of an answer.`;
-  if (typeof value !== 'object' || value === null) {
-    return start;
+  if (keys.length === 0) {
+    return `${name} is empty.`;
   }
-  const parts = Object.entries(value)
-    .map(([key, part]) => ({ path: `${pointer}/${JsonHelper.escapeKey(key)}`, length: JSON.stringify(part).length }))
-    .sort((a, b) => b.length - a.length)
-    .map(part => `"${part.path}" (${format(part.length)})`);
-  return `${start} Read it in parts with path: ${listFirst(parts)}.`;
-}
-
-function listFirst(names: string[]): string {
-  const rest = names.length - MAX_LISTED;
-  return names.slice(0, MAX_LISTED).join(', ') + (rest > 0 ? ` and ${format(rest)} more` : '');
+  const rest = keys.length - MAX_LISTED;
+  return `${name} has ${keys.slice(0, MAX_LISTED).join(', ')}${rest > 0 ? ` and ${format(rest)} more. Read path "${pointer}" to see all of them` : ''}.`;
 }

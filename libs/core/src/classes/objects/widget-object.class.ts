@@ -213,9 +213,21 @@ export class UpmadeWidgetObject<T extends UpmadeWidgetTypes = any> extends Upmad
     void this.session.load();
   }
 
-  /** Puts the page into the iframe. Called by the session once it has the widget's code. @internal */
+  /**
+   * Puts the page into the iframe. Called by the session once it has the widget's code. Takes the iframe off the page
+   * for a moment, because one that is loaded again there adds a step to the history of the browser.
+   * @internal
+   */
   showDocument(): void {
+    const iframe = this.elementRef;
+    const { parentNode, nextSibling } = iframe;
+    const hasFocus = this.hasFocusedInputElement();
+    iframe.remove();
     super.loadDocument();
+    parentNode?.insertBefore(iframe, nextSibling);
+    if (hasFocus) {
+      iframe.contentWindow?.focus();
+    }
   }
 
   protected override onIframeAttached(): void {

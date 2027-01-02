@@ -168,6 +168,16 @@ describe('UpmadeWidgetManager', () => {
       expect(peer.core.store.state.isDragging).toBe(false);
     });
 
+    it('ends a move when the person no longer uses the widget', async () => {
+      peer.core.selectObjects([object]);
+      await input({ type: 'move', phase: 'start', screenX: 500, screenY: 500 });
+      peer.core.widgetManager.update();
+      expect(peer.core.store.state.isDragging).toBe(true);
+      peer.core.clearSelection();
+      peer.core.widgetManager.update();
+      expect(peer.core.store.state.isDragging).toBe(false);
+    });
+
     it('ends a move when the widget loses its page', async () => {
       peer.core.selectObjects([object]);
       await input({ type: 'move', phase: 'start', screenX: 500, screenY: 500 });
@@ -178,58 +188,167 @@ describe('UpmadeWidgetManager', () => {
   });
 
   describe('focus', () => {
-    let root: { activeElement: unknown };
     let used: UpmadeWidgetObject;
     let other: UpmadeWidgetObject;
     let pages: WidgetPage[];
+    /** What has the keyboard: an element of the page, or an iframe for the page in it. */
+    let focused: Element;
+    /** The iframe the browser names instead, because `focus()` was called on it. */
+    let pinned: Element | null;
 
-    const focusIframe = ({ iframe }: WidgetPage): void => {
-      iframe.blur = () => (root.activeElement = null);
-      iframe.focus = () => (root.activeElement = iframe);
-      iframe.focus();
+    const setFocus = (element: Element): void => {
+      const before = focused;
+      focused = element;
+      if (before.tagName !== 'IFRAME' && before !== document.body) {
+        window.dispatchEvent(Object.assign(new Event('focusout'), { composedPath: () => [before] }));
+      }
+      if (element.tagName !== 'IFRAME') {
+        pinned = null;
+        window.dispatchEvent(Object.assign(new Event('focusin'), { composedPath: () => [element] }));
+      } else if (before.tagName !== 'IFRAME') {
+        window.dispatchEvent(new Event('blur'));
+      }
     };
+    const prepareIframe = (iframe: HTMLIFrameElement): void => {
+      iframe.contentWindow!.focus = () => setFocus(iframe);
+      jest.spyOn(iframe, 'matches').mockImplementation(selector => selector === ':focus-within' && pinned === iframe);
+      iframe.blur = () => {
+        pinned = pinned === iframe ? null : pinned;
+        focused = focused === iframe ? document.body : focused;
+      };
+    };
+    const createField = (): HTMLElement => {
+      const field = document.createElement('input');
+      field.focus = () => setFocus(field);
+      return field;
+    };
+    const report = ({ token }: WidgetPage, hasFocus: boolean): void => {
+      window.dispatchEvent(Object.assign(new Event('message'), { data: { type: 'upmade-widget-focus', token, hasFocus }, ports: [] }));
+    };
+    const wait = (time = 1): unknown => jest.advanceTimersByTime(time);
 
     beforeEach(async () => {
-      root = { activeElement: null };
-      peer.engine.host = { shadowRoot: root };
+      [focused, pinned] = [document.body, null];
+      Object.defineProperty(document, 'activeElement', { get: () => pinned ?? focused, configurable: true });
       [used, other] = [peer.add(), peer.add()];
       pages = [await WidgetPage.openReady(used), await WidgetPage.openReady(other)];
+      pages.forEach(({ iframe }) => prepareIframe(iframe));
       peer.core.widgetManager.connect();
+      wait();
     });
 
     it('gives the focus back to the element a widget took it from', () => {
-      const element = document.createElement('input');
-      element.focus = jest.fn();
-      window.dispatchEvent(Object.assign(new Event('focusout'), { composedPath: () => [element] }));
-      focusIframe(pages[1]);
-      window.dispatchEvent(new Event('blur'));
-      jest.advanceTimersByTime(1);
-
-      expect(root.activeElement).toBeNull();
-      expect(element.focus).toHaveBeenCalledTimes(1);
+      const field = createField();
+      field.focus();
+      wait();
+      setFocus(pages[1].iframe);
+      wait();
+      expect(focused).toBe(field);
     });
 
-    it('gives the focus back to the selected widget another one took it from', () => {
+    it('gives the focus back to the selected widget another one took it from, and to its element', () => {
       peer.core.selectObjects([used]);
-      focusIframe(pages[0]);
-      window.dispatchEvent(new Event('blur'));
-      jest.advanceTimersByTime(1);
-      expect(root.activeElement).toBe(pages[0].iframe);
+      setFocus(pages[0].iframe);
+      report(pages[0], true);
+      setFocus(pages[1].iframe);
+      wait(100);
+      expect(focused).toBe(pages[0].iframe);
+      expect(pages[0].windowMessages.at(-1)).toEqual({ type: 'upmade-widget-focus', isReturned: true });
 
-      focusIframe(pages[1]);
-      jest.advanceTimersByTime(100);
-      expect(root.activeElement).toBe(pages[0].iframe);
+      setFocus(pages[1].iframe);
+      report(pages[1], true);
+      expect(focused).toBe(pages[0].iframe);
+
+      setFocus(pages[1].iframe);
+      report(pages[0], false);
+      expect(focused).toBe(pages[0].iframe);
+      expect(other.session.state).toBe('ready');
+    });
+
+    it('gives the focus back to an iframe of the app', () => {
+      const { iframe } = new WidgetPage();
+      prepareIframe(iframe);
+      setFocus(iframe);
+      wait(100);
+      setFocus(pages[1].iframe);
+      wait(100);
+      expect(focused).toBe(iframe);
+    });
+
+    it('asks the widgets while the browser names an iframe that may have lost the focus', () => {
+      const { iframe } = new WidgetPage();
+      prepareIframe(iframe);
+      setFocus(iframe);
+      pinned = iframe;
+      wait(100);
+      focused = pages[1].iframe;
+      pages[1].windowMessages.length = 0;
+      wait(100);
+      expect(pages[1].windowMessages).toEqual([{ type: 'upmade-widget-focus' }]);
+
+      report(pages[1], true);
+      expect(focused).toBe(iframe);
+      expect(pinned).toBeNull();
+    });
+
+    it('gives the focus back to the selected widget also if the browser names it all the time', () => {
+      peer.core.selectObjects([used]);
+      setFocus(pages[0].iframe);
+      report(pages[0], true);
+      pinned = pages[0].iframe;
+      setFocus(pages[1].iframe);
+      pages[1].windowMessages.length = 0;
+      report(pages[0], false);
+      expect(pages[1].windowMessages).toEqual([{ type: 'upmade-widget-focus' }]);
+      report(pages[1], true);
+      expect(focused).toBe(pages[0].iframe);
+    });
+
+    it('lets the person go from the selected widget to something else', () => {
+      const { iframe } = new WidgetPage();
+      prepareIframe(iframe);
+      for (const element of [createField(), iframe]) {
+        peer.core.selectObjects([used]);
+        setFocus(pages[0].iframe);
+        report(pages[0], true);
+        pinned = pages[0].iframe;
+        setFocus(element);
+        report(pages[0], false);
+        wait(1_000);
+        expect(focused).toBe(element);
+      }
+    });
+
+    it('does not count it as taken when the person stops using a widget', () => {
+      for (let count = 0; count <= 20; count++) {
+        peer.core.selectObjects([other]);
+        setFocus(pages[1].iframe);
+        report(pages[1], true);
+        peer.core.clearSelection();
+        focused = pages[1].iframe;
+        wait(100);
+        expect(focused).toBe(document.body);
+      }
+      expect(other.session.state).toBe('ready');
     });
 
     it('stops a widget that keeps taking the focus', () => {
       for (let count = 0; count <= 10; count++) {
-        focusIframe(pages[1]);
-        window.dispatchEvent(new Event('blur'));
-        jest.advanceTimersByTime(1);
+        expect(other.session.state).toBe('ready');
+        setFocus(pages[1].iframe);
+        wait(10_000);
       }
 
       expect(other.session.state).toBe('failed');
       expect(logged.mock.calls[0][0]).toContain('focus');
+    });
+
+    it('is only watched while there are widgets', () => {
+      const count = jest.getTimerCount();
+      peer.core.widgetManager.disconnect();
+      expect(jest.getTimerCount()).toBe(count - 1);
+      peer.core.widgetManager.connect();
+      expect(jest.getTimerCount()).toBe(count - 1);
     });
   });
 });

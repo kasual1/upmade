@@ -28,7 +28,8 @@ describe('UpmadeWidgetTool', () => {
         createDefinition({ id: 'acme.note', size: { width: 100, height: 60 } }),
       ],
     });
-    peer.core.store.state.host = document.createElement('div');
+    peer.engine.host = peer.core.store.state.host = document.createElement('div');
+    Object.assign(peer.core.store.state, { viewportWidth: 1000, viewportHeight: 700 });
     peer.core.toolRegistry.registerTool('selection', UpmadeSelectionTool);
     tool = peer.core.toolRegistry.registerTool('widget', UpmadeWidgetTool) as UpmadeWidgetTool;
     peer.core.store.setState('activeTool', tool);
@@ -48,6 +49,22 @@ describe('UpmadeWidgetTool', () => {
     expect(peer.core.store.selectionGroup!.objectIds).toEqual([widget.id]);
     expect(peer.core.store.state.activeTool!.toolType).toBe('selection');
     expect(peer.callsOf('emitObjectsAdded')).toEqual([[[widget]]]);
+  });
+
+  it('moves and shrinks a widget that a click would put outside of the view', () => {
+    Object.assign(peer.core.store.state, { viewportWidth: 390, viewportHeight: 300, translateX: 1000 });
+    down(380, 20);
+    up(380, 20);
+    expect(widgets()[0]).toMatchObject({ translateX: -938, translateY: 42, width: 320, height: 250 });
+  });
+
+  it('knows whether it has a widget to place', () => {
+    expect(tool.hasWidget).toBe(true);
+    tool.widget = 'acme.removed';
+    expect(tool.hasWidget).toBe(false);
+    tool.widget = '';
+    peer.engine.widgets = [{ widget: createDefinition(), insertable: false }];
+    expect(tool.hasWidget).toBe(false);
   });
 
   it('places the widget it is set to, also one the insert menus leave out', () => {

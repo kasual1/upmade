@@ -181,7 +181,16 @@ describe('JsonSchemaHelper', () => {
 
       const result = messages(schema, value);
       expect(result).toHaveLength(10);
-      result.forEach(message => expect(message.length).toBeLessThan(300));
+      result.forEach(message => expect(message.length).toBeLessThan(1_200));
+    });
+
+    it('cuts a long list of allowed values between two of them and says how many are missing', () => {
+      const values = Array.from({ length: 100 }, (_, i) => `avery-${5100 + i}`);
+      const [message] = messages({ properties: { preset: { enum: values } } }, { preset: 'avery-1' });
+
+      expect(message).toBe(`"preset" must be one of ${values.slice(0, 71).map(value => `"${value}"`).join(', ')} and 29 more.`);
+      expect(messages({ enum: values.slice(0, 71) }, 'avery-1')[0]).toMatch(/"avery-5170"\.$/);
+      expect(messages({ const: 'x'.repeat(300) }, 'x')[0]).toBe(`"data" must be "${'x'.repeat(199)}….`);
     });
 
     it('copes with very many errors', () => {

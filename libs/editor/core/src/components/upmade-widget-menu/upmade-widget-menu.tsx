@@ -1,6 +1,6 @@
 import { Component, Event, EventEmitter, Host, Method, Prop, State, h } from '@stencil/core';
 import { UpmadeTermKey, UpmadeWidgetInfo, UpmadeWidgetInfoHelper } from '@upmade/core';
-import { isComposingKey } from '../../utils/keyboard.helper';
+import { isComposingKey, isKeyboardClick } from '../../utils/keyboard.helper';
 
 /** With more widgets than this, the menu has a search field. */
 const MAX_WITHOUT_SEARCH = 8;
@@ -17,8 +17,8 @@ export class UpmadeWidgetMenu {
   /** Resolved localized strings keyed by term key, supplied by the editor. */
   @Prop() terms: Partial<Record<UpmadeTermKey, string>> = {};
 
-  /** Emitted with the widget that was picked. */
-  @Event() widgetSelect: EventEmitter<UpmadeWidgetInfo>;
+  /** Emitted with the widget that was picked, and whether the keyboard was used for it. */
+  @Event() widgetSelect: EventEmitter<{ widget: UpmadeWidgetInfo; isKeyboard: boolean }>;
 
   @State() query: string = '';
 
@@ -44,7 +44,7 @@ export class UpmadeWidgetMenu {
   private handleSearchKeyDown = (event: KeyboardEvent): void => {
     if (event.key === 'Enter' && !isComposingKey(event) && this.shownWidgets.length > 0) {
       event.preventDefault();
-      this.widgetSelect.emit(this.shownWidgets[0]);
+      this.widgetSelect.emit({ widget: this.shownWidgets[0], isKeyboard: true });
     }
   };
 
@@ -101,7 +101,7 @@ export class UpmadeWidgetMenu {
               aria-label={widget.title}
               aria-describedby={`description-${index}`}
               tabIndex={index === 0 ? 0 : -1}
-              onClick={() => this.widgetSelect.emit(widget)}
+              onClick={event => this.widgetSelect.emit({ widget, isKeyboard: isKeyboardClick(event) })}
             >
               {UpmadeWidgetInfoHelper.isImage(widget.icon) ? <img src={widget.icon} alt="" draggable={false} /> : <upmade-icon name={widget.icon} size={24}></upmade-icon>}
               <span class="text">

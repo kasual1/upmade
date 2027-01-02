@@ -6,13 +6,16 @@ import { AGENTIC_WIDGET_READY_MS } from '../constants/agentic-action.constants';
 import type { UpmadeAgenticActionFailureReason } from '../interfaces/agentic-action.interface';
 import type { UpmadeWidgetErrorCode } from '../interfaces/widget-protocol.interface';
 import type { UpmadeAgenticRefusal } from '../types/agentic-action.types';
-import { JsonHelper, type JsonObject } from './json.helper';
+import { JsonHelper, type JsonObject, type JsonPath, type JsonValue } from './json.helper';
 
 /** What an agent wants to do with a widget: learn about it, read its data, change its data or run an action. */
 export type UpmadeAgenticWidgetUse = 'describe' | 'read' | 'write' | 'call';
 
 /** Why the elements inside a widget can't be listed or used. */
-export const WIDGET_ELEMENTS_MESSAGE = 'This is a widget. Use read_widget and call_widget instead.';
+export const WIDGET_ELEMENTS_MESSAGE = 'This is a widget. Its content can only be used with the tools for widgets, if you have them.';
+
+/** Missing keys named in a message. */
+const MAX_MISSING = 10;
 
 const ERROR_REASONS: Record<UpmadeWidgetErrorCode, UpmadeAgenticActionFailureReason> = {
   'invalid': 'invalid-input',
@@ -94,4 +97,30 @@ export function parseJsonObject(value: unknown, field: string): JsonObject {
     throw new TypeError(`"${field}" must be a JSON object.`);
   }
   return parsed;
+}
+
+/** The object that has to be added for a value at a JSON Pointer, such as `items.a` for `/items/a/text`, if it isn't there yet. */
+export function findMissingParent(data: JsonObject, pointer = ''): string | undefined {
+  const path = pointer.split('/').slice(1, -1).map(JsonHelper.unescapeKey);
+  let value: JsonValue | undefined = data;
+  for (let index = 0; index < path.length && JsonHelper.isObject(value); index++) {
+    value = JsonHelper.get(value, path[index]);
+    if (value === undefined) {
+      return JsonHelper.toLabel(path.slice(0, index + 1));
+    }
+  }
+  return undefined;
+}
+
+/** The keys that a merge patch removes, but that aren't there. At most 10. */
+export function listMissingRemovals(data: JsonValue | undefined, patch: JsonObject, path: JsonPath = []): string[] {
+  return Object.entries(patch)
+    .flatMap(([key, value]) => {
+      const current = JsonHelper.isObject(data) ? JsonHelper.get(data, key) : undefined;
+      if (JsonHelper.isObject(value)) {
+        return listMissingRemovals(current, value, [...path, key]);
+      }
+      return value === null && current === undefined ? [JsonHelper.toLabel([...path, key])] : [];
+    })
+    .slice(0, MAX_MISSING);
 }

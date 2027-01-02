@@ -59,7 +59,7 @@ describe('JsonHelper', () => {
         path: '/a/__proto__',
       });
       expect(errorOf({ '\ud83d': 1 }).message).toContain('is not an allowed key.');
-      expect(JsonHelper.copy({ '😀': '\ud83d' })).toEqual({ '😀': '\ud83d' });
+      expect(JsonHelper.copy({ '😀': '😀' })).toEqual({ '😀': '😀' });
     });
 
     it('names the value and asks whether to refuse more', () => {

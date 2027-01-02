@@ -96,20 +96,24 @@ export const readWidgetTool = defineCanvasTool<UpmadeReadWidgetToolInput>({
   inputSchema: ({ widgets }) => readWidgetToolSchema(widgets.map(({ definition }) => definition.id)),
   removedFirst: true,
   example: { objectId: 'a' },
-  prepare: ({ objectId, widget, path }, ctx) => {
+  prepare: ({ objectId, widget, path, from }, ctx) => {
     if ((objectId === undefined) === (widget === undefined)) {
       ctx.invalid('Give either "objectId" or "widget".');
     }
-    if (path !== undefined && objectId === undefined) {
-      ctx.invalid('"path" needs "objectId".');
+    // Some models send an empty string for what they leave out.
+    const start = from === undefined || from === '' ? undefined : toolInput.string(from, 'from');
+    const part = path ?? (start === undefined ? undefined : '');
+    if (part !== undefined && objectId === undefined) {
+      ctx.invalid('"path" and "from" need "objectId".');
     }
     return {
       ...(objectId === undefined ? {} : { objectId: toolInput.string(objectId, 'objectId') }),
       ...(widget === undefined ? {} : { widget }),
-      ...(path === undefined ? {} : { path: toolInput.string(path, 'path') }),
+      ...(part === undefined ? {} : { path: toolInput.string(part, 'path') }),
+      ...(start === undefined ? {} : { from: start }),
     };
   },
-  execute: async ({ objectId, widget, path }, ctx) => {
+  execute: async ({ objectId, widget, path, from }, ctx) => {
     if (!ctx.core || !ctx.isAdded) {
       return ctx.removedResult();
     }
@@ -121,11 +125,11 @@ export const readWidgetTool = defineCanvasTool<UpmadeReadWidgetToolInput>({
     }
     // Changes queued in the same reply come first.
     await ctx.whenIdle();
-    return readWidgetObject(objectId, path, ctx);
+    return readWidgetObject(objectId, path, from, ctx);
   },
 });
 
-async function readWidgetObject(objectId: string, path: string | undefined, ctx: UpmadeCanvasToolContext): Promise<string> {
+async function readWidgetObject(objectId: string, path: string | undefined, from: string | undefined, ctx: UpmadeCanvasToolContext): Promise<string> {
   let object = findWidget(objectId, ctx);
   if (typeof object === 'string') {
     return object;
@@ -148,8 +152,7 @@ async function readWidgetObject(objectId: string, path: string | undefined, ctx:
   }
   const { definition, data, session } = object;
   if (path !== undefined) {
-    const part = readDataPart(data as JsonObject, path);
-    return 'message' in part ? ctx.invalid(part.message) : formatAgentToolResult({ completed: true, objectIds: [objectId], data: part.data });
+    return formatAgentToolResult({ completed: true, objectIds: [objectId], ...readDataPart(data as JsonObject, path, from) });
   }
   const { guide, message: omitted } = createWidgetGuide(definition!);
   const content: Partial<UpmadeAgentToolResult> = isDataVisible ? readDataPart(data as JsonObject, '') : { summary: session.summary || undefined, message: failure?.message };
@@ -178,7 +181,7 @@ export const updateWidgetTool = defineCanvasTool<UpmadeUpdateWidgetToolInput, Up
   inputSchema: UPDATE_WIDGET_TOOL_SCHEMA,
   example: { objectId: 'a', data: '{"items":{"i1":{"done":true}}}' },
   prepare: ({ objectId, data }, ctx) => ({ type: 'updateWidget', objectId: toolInput.string(objectId, 'objectId'), data: jsonObject(data, 'data', ctx) }),
-  execute: (action, ctx) => ctx.perform(action, { describeObjects: false }),
+  execute: (action, ctx) => ctx.perform(action, { describeObjects: false, details: ({ message }) => ({ message }) }),
 });
 
 /** Runs one of a widget's actions. */

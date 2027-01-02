@@ -203,6 +203,9 @@ const USER_REASON_HINTS: Partial<Record<UpmadeAgenticActionFailureReason, string
   'not-allowed': 'This is not possible when working as the user.',
 };
 
+/** For a refusal with a message about what isn't allowed, whoever the tools act for. */
+const NOT_ALLOWED_HINT = 'If the message names another way, use that. Otherwise leave these objects as they are and tell the user.';
+
 const DEFAULT_MAX_TEXT_LENGTH = 2000;
 const MAX_RESULT_OBJECTS = 10;
 /** Input text after which a call that has no placeholder yet stops trying to place one. */
@@ -240,8 +243,7 @@ function refusalResult(
     ...(objectIds && objectIds.length > 0 ? { objectIds } : {}),
     ...(details.message ? { message: details.message } : {}),
     ...(details.element ? { element: details.element } : {}),
-    // A message about what isn't allowed doesn't depend on who the tools act for.
-    hint: hintFor(reason === 'not-allowed' && details.message ? 'agent' : kind, reason),
+    hint: reason === 'not-allowed' && details.message ? NOT_ALLOWED_HINT : hintFor(kind, reason),
   });
 }
 

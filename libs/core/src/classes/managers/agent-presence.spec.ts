@@ -408,6 +408,23 @@ describe('agent presence', () => {
       expect(core.agenticActionManager.isClaimedByOtherAgent('claim', 'local-agent')).toBe(true);
     });
 
+    it('lets an action that already runs go on while remote agents only change the data of a widget', () => {
+      const { core } = createCore();
+      const isClaimed = (agents: unknown[], id: string, isExecuting: boolean) => {
+        core.remoteAgentManager.handleAwarenessStates(new Map([[2, { agents }]]), 1);
+        return core.remoteAgentManager.isClaimed(id, 'target', isExecuting);
+      };
+      const calling = remoteAgent({ id: 'caller', activeAction: 'callWidget' });
+
+      ['claim', 'sel'].forEach(id => {
+        expect(isClaimed([calling], id, false)).toBe(true);
+        expect(isClaimed([calling], id, true)).toBe(false);
+        expect(isClaimed([remoteAgent()], id, true)).toBe(true);
+        expect(isClaimed([calling, remoteAgent()], id, true)).toBe(true);
+        expect(isClaimed([remoteAgent(), calling], id, true)).toBe(true);
+      });
+    });
+
     it('falls back to the center for anchors it does not know and keeps the other cursors moving', () => {
       const { core, map } = createCore();
       map.findById.mockReturnValue({ rotation: 0, boundingBox: { x: 0, y: 0, width: 100, height: 100 } });

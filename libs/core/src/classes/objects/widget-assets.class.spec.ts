@@ -73,6 +73,31 @@ describe('UpmadeWidgetAssets', () => {
     await expect(get('in-data')).rejects.toMatchObject({ code: 'not-found' });
   });
 
+  it.each(['../me', 'a/b', 'a?b', 'a#b', '..', '%2e%2e', 'a b', '', 'x'.repeat(129)])('does not ask the storage for the id "%s"', async id => {
+    const local = new FakeLocalProvider();
+    const peer = await createPeer(local, new FakeRemoteProvider());
+    const page = await WidgetPage.openReady(peer.add({ data: { photo: { $asset: id } } }));
+    const fetchBlob = jest.spyOn(peer.core.assetResolver, 'fetchBlob');
+
+    await expect(page.request('upmade/assets/get', { id })).rejects.toMatchObject({ code: 'not-found' });
+    expect(fetchBlob).not.toHaveBeenCalled();
+  });
+
+  it('stores as many files as a person adds at once, but not any number', async () => {
+    const peer = await createPeer(new FakeLocalProvider());
+    const page = await WidgetPage.openReady(peer.add());
+    const add = (count: number): Promise<unknown> => Promise.all(Array.from({ length: count }, () => put(page, png('photo'))));
+
+    await add(300);
+    await expect(add(1)).rejects.toMatchObject({ code: 'too-large' });
+    jest.advanceTimersByTime(60_000);
+    await expect(add(1)).resolves.toBeDefined();
+
+    const large = Object.defineProperty(png('photo'), 'size', { value: 30_000_000 });
+    await Promise.all(Array.from({ length: 66 }, () => put(page, large)));
+    await expect(put(page, large)).rejects.toMatchObject({ code: 'too-large' });
+  });
+
   it('says so when a file is missing', async () => {
     const peer = await createPeer(new FakeLocalProvider());
     const page = await WidgetPage.openReady(peer.add({ data: { photo: { $asset: 'lost' } } }));

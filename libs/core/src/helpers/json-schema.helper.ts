@@ -36,8 +36,11 @@ const DRAFT = '2020-12';
 /** More don't help anyone to correct a value. */
 const MAX_ERRORS = 10;
 
-/** Longest list or pattern quoted in a message. */
+/** Longest value or pattern quoted in a message. */
 const MAX_QUOTE_LENGTH = 200;
+
+/** Longest list of allowed values in a message. */
+const MAX_LIST_LENGTH = 1_000;
 
 /** Keywords that look at an object as a whole, so that a change of one key can make any other key invalid. */
 const WHOLE_OBJECT_KEYWORDS = [
@@ -641,8 +644,11 @@ function mustBe(types: readonly string[]): string {
 }
 
 function oneOf(values: readonly JsonValue[]): string {
-  const unique = [...new Set(values.map(value => JSON.stringify(value)))];
-  return unique.length === 1 ? `must be ${shorten(unique[0])}` : `must be one of ${shorten(unique.join(', '))}`;
+  const unique = [...new Set(values.map(quote))];
+  let length = 0;
+  const shown = unique.filter(value => (length += value.length + 2) <= MAX_LIST_LENGTH);
+  const rest = unique.length - shown.length;
+  return `must be ${unique.length > 1 ? 'one of ' : ''}${shown.join(', ')}${rest > 0 ? ` and ${rest} more` : ''}`;
 }
 
 function quote(value: unknown): string {

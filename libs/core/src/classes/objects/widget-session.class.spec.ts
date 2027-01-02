@@ -164,15 +164,35 @@ describe('UpmadeWidgetSession', () => {
       page.notify('upmade/loaded', {});
       await page.connect();
 
+      page.isReplaced = true;
       page.iframe.dispatchEvent(new Event('load'));
-      expect(page.windowMessages.at(-1)).toEqual({ type: 'upmade-widget-check' });
-      jest.advanceTimersByTime(2_000);
+      page.notify('upmade/loaded', { check: 'guessed' });
+      await settle();
+      jest.advanceTimersByTime(6_000);
       await settle();
       expect(page.token).not.toBe(token);
       expect(object.session.state).toBe('loading');
     });
 
-    it('treats a page that never reports as a foreign one', async () => {
+    it('loads the page again as soon as it says that another one replaces it', async () => {
+      const peer = await createPeer();
+      const object = peer.add();
+      const page = await WidgetPage.openReady(object);
+      const { token } = page;
+      const sendUnload = async (data: object): Promise<void> => {
+        window.dispatchEvent(Object.assign(new Event('message'), { source: null, data: { type: 'upmade-widget-unload', ...data }, ports: [] }));
+        await settle();
+      };
+
+      await sendUnload({ token: 'wrong' });
+      expect(page.token).toBe(token);
+      await sendUnload({ token });
+      expect(page.token).not.toBe(token);
+      await sendUnload({ token });
+      expect(object.session.state).toBe('loading');
+    });
+
+    it('treats a page that never reports as a foreign one, and names a likely cause', async () => {
       const peer = await createPeer();
       const object = peer.add();
       const page = new WidgetPage();
@@ -185,6 +205,11 @@ describe('UpmadeWidgetSession', () => {
       jest.advanceTimersByTime(2_000);
       await settle();
       expect(page.token).not.toBe(token);
+
+      page.iframe.dispatchEvent(new Event('load'));
+      jest.advanceTimersByTime(2_000);
+      expect(object.session.state).toBe('failed');
+      expect(logged.mock.calls[0][0]).toContain('content security policy');
     });
 
     it('stops a widget that never calls connect()', async () => {
@@ -268,6 +293,27 @@ describe('UpmadeWidgetSession', () => {
       peer.core.widgetManager.update();
       await settle();
       expect(page.token).not.toBe(token);
+    });
+
+    it('loads the page again when the app provides other services, but not for new functions', async () => {
+      const warned = jest.spyOn(console, 'warn').mockImplementation(() => undefined);
+      const widget = createDefinition({ permissions: { services: { rates: { reason: 'Converts.' }, news: { reason: 'Shows news.' } } } } as Partial<UpmadeWidgetDefinition>);
+      const peer = await createPeer([{ widget, services: { rates: async () => 1 } }]);
+      const page = await WidgetPage.openReady(peer.add());
+      const { token } = page;
+
+      peer.engine.widgets = [{ widget, services: { rates: async () => 2 } }];
+      peer.core.widgetManager.update();
+      await settle();
+      expect(page.token).toBe(token);
+
+      peer.engine.widgets = [{ widget, services: { rates: async () => 2, news: async () => 3 } }];
+      peer.core.widgetManager.update();
+      await settle();
+      expect(page.token).not.toBe(token);
+      await page.load();
+      expect((await page.connect()).services).toEqual(['rates', 'news']);
+      warned.mockRestore();
     });
 
     it('can be used again after its iframe was removed', async () => {
@@ -494,7 +540,10 @@ describe('UpmadeWidgetSession', () => {
       expect(context.readOnly).toBe(true);
 
       await settle();
-      expect(page.receivedAs('ui/notifications/host-context-changed').at(-1)).toMatchObject({ readOnly: false });
+      const order = page.received
+        .filter(({ result, method }) => result || method === 'ui/notifications/host-context-changed')
+        .map(({ result, params }) => (result?.context ?? params).readOnly);
+      expect(order).toEqual([true, false]);
       expect(object.data).toEqual({ name: 'Trip' });
       expect(object.availability).toBe('ready');
       await expect(page.request('upmade/data/update', { patches: [{ name: 'Later' }] })).resolves.toEqual({ patch: { name: 'Later' } });
@@ -527,6 +576,49 @@ describe('UpmadeWidgetSession', () => {
       await settle();
       expect(peer.map.getWidgetData(object.id)).toMatchObject({ version: 2, data: { name: 'Journey' } });
       expect(object.session.isReadOnly).toBe(false);
+    });
+
+    it('converts again when the stored data is replaced by that of an earlier version', async () => {
+      const peer = await createPeer();
+      const object = peer.add({ data: { title: 'Trip' } });
+      const older = await createPeer([definition], 'older');
+      // Of two changes at the same time, that of the higher number stays.
+      older.doc.clientID = 2 ** 32 - 1;
+      sync(peer, older);
+      peer.engine.widgets = [newer];
+      const page = await WidgetPage.openReady(object, convert);
+      const { token } = page;
+      expect(peer.map.getWidgetData(object.id)).toMatchObject({ version: 2, data: { name: 'Trip' } });
+
+      older.core.removeObject(older.widget(object.id)!);
+      older.map.undo();
+      sync(older, peer);
+      await settle();
+      expect(peer.map.getWidgetData(object.id)!.version).toBe(1);
+      expect(page.token).not.toBe(token);
+
+      await page.load();
+      const { data } = await page.connect();
+      expect(data).toEqual({ name: 'Trip' });
+      expect(peer.map.getWidgetData(object.id)).toMatchObject({ version: 2, data: { name: 'Trip' } });
+    });
+
+    it('stops a widget that takes too long to convert its data', async () => {
+      const peer = await createPeer();
+      const object = peer.add({ data: { title: 'Trip' } });
+      peer.engine.widgets = [newer];
+      const page = await WidgetPage.open(object);
+      page.answer = () => new Promise(() => undefined);
+      page.request('ui/initialize', {}).catch(() => undefined);
+      await settle();
+
+      jest.advanceTimersByTime(29_000);
+      await settle();
+      expect(object.session.state).toBe('loading');
+      jest.advanceTimersByTime(1_000);
+      await settle();
+      expect(object.session.state).toBe('failed');
+      expect(logged.mock.calls[0][0]).toContain('converted');
     });
 
     it('stops a widget that converts its data into something else than an object', async () => {

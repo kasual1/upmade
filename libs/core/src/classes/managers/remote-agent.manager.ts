@@ -39,6 +39,9 @@ interface RemoteAgentEntry {
 
 const MAX_NAME_LENGTH = 100;
 
+/** Actions that only change the data of a widget, which several can do at once. */
+const WIDGET_DATA_ACTIONS: ReadonlySet<string | null> = new Set<UpmadeAgenticActionType>(['updateWidget', 'callWidget']);
+
 /**
  * The agents collaborators share through awareness. Keeps one entry per agent and client, glides each
  * cursor to its latest position (updates arrive at most every 100 ms) and keeps attached cursors on
@@ -53,8 +56,9 @@ export class UpmadeRemoteAgentManager {
   private readonly _frameListeners = new Set<() => void>();
   private _structureKey = '';
   private _rafId: number | null = null;
-  private _claimed = new Set<string>();
-  private _selected = new Set<string>();
+  /** Object IDs, with whether an agent does more with the object than change the data of a widget. */
+  private _claimed = new Map<string, boolean>();
+  private _selected = new Map<string, boolean>();
   private _generation = 0;
 
   constructor(core: UpmadeCore) {
@@ -180,10 +184,12 @@ export class UpmadeRemoteAgentManager {
 
   /**
    * Whether a remote agent works on the object. Targets conflict with remote agents' running actions and
-   * selections, references only with their running actions.
+   * selections, references only with their running actions. An action that is already `isExecuting` doesn't conflict
+   * with agents who only change the data of a widget.
    */
-  isClaimed(objectId: string, kind: 'target' | 'reference'): boolean {
-    return this._claimed.has(objectId) || (kind === 'target' && this._selected.has(objectId));
+  isClaimed(objectId: string, kind: 'target' | 'reference', isExecuting = false): boolean {
+    const conflicts = (claims: Map<string, boolean>) => (isExecuting ? claims.get(objectId) === true : claims.has(objectId));
+    return conflicts(this._claimed) || (kind === 'target' && conflicts(this._selected));
   }
 
   /** Subscribes to structural changes (agents added or removed, name, color, icon, status, activity, selection). */
@@ -250,11 +256,12 @@ export class UpmadeRemoteAgentManager {
   }
 
   private rebuildClaims(): void {
-    this._claimed = new Set();
-    this._selected = new Set();
-    this._entries.forEach(entry => {
-      entry.agent.claimedObjectIds.forEach(id => this._claimed.add(id));
-      entry.agent.selectedObjectIds.forEach(id => this._selected.add(id));
+    this._claimed = new Map();
+    this._selected = new Map();
+    this._entries.forEach(({ agent }) => {
+      const isExclusive = !WIDGET_DATA_ACTIONS.has(agent.activeAction);
+      agent.claimedObjectIds.forEach(id => this._claimed.set(id, isExclusive || this._claimed.get(id) === true));
+      agent.selectedObjectIds.forEach(id => this._selected.set(id, isExclusive || this._selected.get(id) === true));
     });
   }
 

@@ -79,9 +79,13 @@ export const resizeObjectExecutor: UpmadeAgenticActionExecutor<UpmadeAgenticResi
       scale: group.scale,
       rotation: group.rotation,
     };
+    // A widget that is already smaller than its minimum size can stay that way.
+    const minimum = group.minimumSize ?? { width: 0, height: 0 };
+    const targetWidth = Math.max(frame.width * factorX, Math.min(minimum.width, frame.width));
+    const targetHeight = Math.max(frame.height * factorY, Math.min(minimum.height, frame.height));
     const fixed = fixedCorner(frame, handle);
     const start = computeAnchoredResize(frame, handle, fixed, frame.width, frame.height);
-    const end = computeAnchoredResize(frame, handle, fixed, frame.width * factorX, frame.height * factorY);
+    const end = computeAnchoredResize(frame, handle, fixed, targetWidth, targetHeight);
 
     // Groups keep their child snapshots stable while the agent resizes them (like a user resize).
     const locked = Array.from(collectWithDescendants(map, [id]))

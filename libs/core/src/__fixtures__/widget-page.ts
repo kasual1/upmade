@@ -1,3 +1,4 @@
+import { UPMADE_WIDGET_CHECK_MESSAGE } from '../classes/objects/widget-bootstrap.script';
 import { UpmadeWidgetObject } from '../classes/objects/widget-object.class';
 import { UPMADE_WIDGET_PORT_MESSAGE } from '../interfaces/widget-protocol.interface';
 
@@ -38,8 +39,10 @@ export async function settle(): Promise<void> {
 
 export class WidgetPage {
   readonly iframe: HTMLIFrameElement & { srcdoc: string };
-  /** What the board sent to the window of the page. */
+  /** What the board sent to the window of the page, without its questions whether the page is still there. */
   readonly windowMessages: any[] = [];
+  /** Whether another page is in the iframe, which doesn't answer these questions. */
+  isReplaced = false;
   /** Everything the page received over its port, in order. */
   readonly received: any[] = [];
   port: TestPort | null = null;
@@ -51,7 +54,7 @@ export class WidgetPage {
 
   constructor() {
     this.iframe = document.createElement('iframe') as any;
-    Object.defineProperty(this.iframe, 'contentWindow', { value: { postMessage: (message: unknown) => this.windowMessages.push(message) } });
+    Object.defineProperty(this.iframe, 'contentWindow', { value: { postMessage: (message: any) => this.receiveWindowMessage(message), focus: () => undefined } });
   }
 
   /** Puts a widget of the board into a page. The page has loaded but hasn't called `connect()`. */
@@ -81,8 +84,6 @@ export class WidgetPage {
   async load(): Promise<void> {
     this.sendPort();
     this.iframe.dispatchEvent(new Event('load'));
-    await settle();
-    this.notify('upmade/loaded', {});
     await settle();
   }
 
@@ -119,6 +120,14 @@ export class WidgetPage {
   /** The params of everything the board sent with a method. */
   receivedAs(method: string): any[] {
     return this.received.filter(message => message.method === method).map(message => message.params);
+  }
+
+  private receiveWindowMessage(message: any): void {
+    if (message.type !== UPMADE_WIDGET_CHECK_MESSAGE) {
+      this.windowMessages.push(message);
+    } else if (!this.isReplaced) {
+      this.notify('upmade/loaded', { check: message.check });
+    }
   }
 
   private receive(data: string | [string, ...Blob[]]): void {

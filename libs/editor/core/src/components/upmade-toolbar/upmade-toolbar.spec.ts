@@ -17,6 +17,7 @@ describe('UpmadeToolbar: widgets', () => {
   let component: UpmadeToolbar;
   let tool: any;
   let setActiveTool: jest.Mock;
+  let insertWidget: jest.Mock;
 
   const image = 'data:image/png;base64,AA==';
   const checklist = { id: 'acme.checklist', title: 'Checklist', description: 'Tasks', icon: 'layoutTemplate', size: { width: 320, height: 400 }, isInsertable: true };
@@ -39,7 +40,8 @@ describe('UpmadeToolbar: widgets', () => {
     component.host = { shadowRoot: null } as any;
     tool = { toolType: 'widget', widget: '' };
     setActiveTool = jest.fn().mockResolvedValue(undefined);
-    component.upmadeEngine = { getTool: async () => tool, setActiveTool } as any;
+    insertWidget = jest.fn().mockResolvedValue({});
+    component.upmadeEngine = { getTool: async () => tool, setActiveTool, insertWidget } as any;
     component.terms = { 'toolbar.widgets': 'Widżety' };
     (globalThis as any).document ??= { dispatchEvent: () => true };
     await show(createWidgetToolbarItem());
@@ -56,9 +58,9 @@ describe('UpmadeToolbar: widgets', () => {
     expect(button().$attrs$).toMatchObject({ 'aria-label': 'Poll', 'title': 'Poll' });
     expect(find('img')[0].$attrs$.src).toBe(image);
 
-    await button().$attrs$.onClick();
+    await button().$attrs$.onClick({ detail: 1 });
     expect(tool.widget).toBe('acme.poll');
-    expect(setActiveTool).toHaveBeenCalledWith('widgets');
+    expect(setActiveTool).toHaveBeenCalledWith('upmade.widgets');
   });
 
   it('shows several widgets in a menu', async () => {
@@ -69,9 +71,26 @@ describe('UpmadeToolbar: widgets', () => {
 
     const [menu] = find('upmade-widget-menu');
     expect(menu.$attrs$.widgets).toEqual([checklist, poll]);
-    await menu.$attrs$.onWidgetSelect({ detail: checklist });
+    await menu.$attrs$.onWidgetSelect({ detail: { widget: checklist, isKeyboard: false } });
     expect(tool.widget).toBe('acme.checklist');
-    expect(setActiveTool).toHaveBeenCalledWith('widgets');
+    expect(setActiveTool).toHaveBeenCalledWith('upmade.widgets');
+  });
+
+  it('inserts a widget that is picked with the keyboard at once', async () => {
+    component.widgets = [poll];
+    await button().$attrs$.onClick({ detail: 0 });
+    component.widgets = [checklist, poll];
+    await find('upmade-widget-menu')[0].$attrs$.onWidgetSelect({ detail: { widget: checklist, isKeyboard: true } });
+    expect(insertWidget.mock.calls).toEqual([['acme.poll'], ['acme.checklist']]);
+    expect(setActiveTool).not.toHaveBeenCalled();
+  });
+
+  it('starts with the first other tool if none is the default', async () => {
+    const pen = { type: 'tool', name: 'pen', tool: { toolType: 'brush' }, icon: 'pen' };
+    component.upmadeEngine!.getTool = async (name: string) => (name === 'pen' ? pen.tool : tool) as any;
+    component.toolbarItems = [createWidgetToolbarItem(), pen as any];
+    await (component as any).initializeTools();
+    expect(setActiveTool.mock.calls).toEqual([['pen']]);
   });
 
   it('changes with the widgets without touching the active tool', () => {

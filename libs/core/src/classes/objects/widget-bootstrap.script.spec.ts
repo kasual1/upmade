@@ -5,6 +5,9 @@ type Listener = (event: any) => void;
 
 class FakeElement {
   isContentEditable = false;
+  attributes: Record<string, string> = {};
+  readonly scrollIntoView = jest.fn();
+  readonly focus = jest.fn();
   constructor(
     readonly name: string,
     readonly style: Record<string, string> = {},
@@ -12,7 +15,16 @@ class FakeElement {
   ) {
     Object.assign(this, { scrollTop: 0, scrollHeight: 0, clientHeight: 0, scrollLeft: 0, scrollWidth: 0, clientWidth: 0 }, sizes);
   }
+  hasAttribute(name: string): boolean {
+    return name in this.attributes;
+  }
+  getAttribute(name: string): string | null {
+    return this.attributes[name] ?? null;
+  }
   matches(selector: string): boolean {
+    if (selector === 'a[href], area[href]') {
+      return 'href' in this.attributes;
+    }
     return selector.startsWith('textarea') ? this.name === 'input' : selector.startsWith('a[href]') ? ['input', 'button'].includes(this.name) : this.name === 'handle';
   }
 }
@@ -24,14 +36,27 @@ class FakeWindow {
   readonly listeners: { type: string; listener: Listener; isCapture: boolean }[] = [];
   readonly root = new FakeElement('html', { overflowX: 'visible', overflowY: 'visible' });
   readonly body = new FakeElement('body', { overflowX: 'visible', overflowY: 'visible' });
+  readonly places: Record<string, FakeElement> = {};
+  readonly warn = jest.fn();
   readonly parent = { postMessage: (...args: any[]) => this.posted.push(args) };
   readonly global: Record<PropertyKey, any>;
   hasHandle = false;
+  hasFocus = false;
   time = 0;
+  readonly document: Record<string, unknown>;
+  readonly window: unknown;
 
   constructor() {
     const isCapture = (options: any): boolean => options === true || options?.capture === true;
     const port1 = { postMessage: (json: string) => this.sent.push(JSON.parse(json)) };
+    this.document = {
+      documentElement: this.root,
+      body: this.body,
+      activeElement: this.body,
+      querySelector: () => (this.hasHandle ? {} : null),
+      getElementById: (id: string) => this.places[id] ?? null,
+      hasFocus: () => this.hasFocus,
+    };
     this.global = createContext({
       Element: FakeElement,
       MessageChannel: class {
@@ -43,7 +68,14 @@ class FakeWindow {
       RTCDataChannel: class {},
       parent: this.parent,
       innerHeight: 400,
-      document: { documentElement: this.root, body: this.body, querySelector: () => (this.hasHandle ? {} : null) },
+      document: this.document,
+      Document: class {
+        open(): void {}
+        write(): void {}
+        writeln(): void {}
+      },
+      console: { warn: this.warn },
+      setTimeout,
       getComputedStyle: (element: FakeElement) => element.style,
       addEventListener: (type: string, listener: Listener, options?: unknown) => {
         if (!this.listeners.some(entry => entry.type === type && entry.listener === listener)) {
@@ -55,7 +87,13 @@ class FakeWindow {
         if (index !== -1) this.listeners.splice(index, 1);
       },
     });
+    this.window = runInContext('globalThis.window = globalThis', this.global);
     runInContext(createWidgetBootstrapScript('abc'), this.global);
+  }
+
+  /** Dispatches a message of the board. */
+  receive(data: Record<string, unknown>): void {
+    this.dispatch('message', { source: this.parent, data });
   }
 
   /** Dispatches an event to the script, and to `widget` as if it was a listener of the widget on the window. */
@@ -90,16 +128,123 @@ describe('widget start script', () => {
     expect(['RTCPeerConnection', 'webkitRTCPeerConnection', 'RTCDataChannel'].filter(name => name in page.global)).toEqual([]);
     expect(page.posted).toEqual([[{ type: 'upmade-widget-port', protocolVersion: 1, token: 'abc' }, '*', ['port2']]]);
     expect(page.global[Symbol.for('upmade.widget.port')]).toBeDefined();
-
-    page.dispatch('load');
-    expect(page.sent).toEqual([{ jsonrpc: '2.0', method: 'upmade/loaded', params: {} }]);
+    expect(Object.getOwnPropertyNames(page.global.Document.prototype)).toEqual(['constructor']);
   });
 
   it('tells only the board that the page is still there', () => {
-    page.dispatch('message', { source: {}, data: { type: 'upmade-widget-check' } });
+    page.dispatch('message', { source: {}, data: { type: 'upmade-widget-check', check: '1' } });
     expect(page.sent).toEqual([]);
-    page.dispatch('message', { source: page.parent, data: { type: 'upmade-widget-check' } });
-    expect(page.sent).toEqual([{ jsonrpc: '2.0', method: 'upmade/loaded', params: {} }]);
+    page.receive({ type: 'upmade-widget-check', check: '2' });
+    expect(page.sent).toEqual([{ jsonrpc: '2.0', method: 'upmade/loaded', params: { check: '2' } }]);
+  });
+
+  it.each(['message', 'focus', 'blur', 'pagehide'])('hears "%s" before the widget can stop it', type => {
+    expect(page.listeners.find(listener => listener.type === type)?.isCapture).toBe(true);
+  });
+
+  it('tells the board when another page replaces this one, but not when the browser only keeps it', () => {
+    page.posted.length = 0;
+    page.dispatch('pagehide', { persisted: true });
+    expect(page.posted).toEqual([]);
+    page.dispatch('pagehide', { persisted: false });
+    expect(page.posted).toEqual([[{ type: 'upmade-widget-unload', token: 'abc' }, '*']]);
+  });
+
+  describe('keyboard focus', () => {
+    const reports = (): boolean[] => page.posted.filter(([{ type }]) => type === 'upmade-widget-focus').map(([{ hasFocus }]) => hasFocus);
+    const setFocus = (hasFocus: boolean, field?: FakeElement): void => {
+      page.hasFocus = hasFocus;
+      page.document.activeElement = page.body;
+      if (!hasFocus && field) {
+        page.dispatch('focusout', { target: field }, [field]);
+      }
+      page.dispatch(hasFocus ? 'focus' : 'blur', { target: page.window });
+    };
+
+    beforeEach(() => {
+      jest.useFakeTimers();
+      page = new FakeWindow();
+    });
+
+    afterEach(() => {
+      jest.useRealTimers();
+    });
+
+    it('is reported when it changes and when the board asks, also if the widget replaces functions', () => {
+      page.document.hasFocus = () => false;
+      setFocus(true);
+      page.dispatch('focus', { target: new FakeElement('input') });
+      expect(reports()).toEqual([true]);
+      setFocus(false);
+      expect(reports()).toEqual([true, false]);
+
+      page.receive({ type: 'upmade-widget-focus' });
+      expect(reports()).toEqual([true, false]);
+      page.hasFocus = true;
+      page.receive({ type: 'upmade-widget-focus' });
+      expect(reports()).toEqual([true, false, true]);
+      expect(page.posted.at(-1)).toEqual([{ type: 'upmade-widget-focus', token: 'abc', hasFocus: true }, '*']);
+    });
+
+    it('goes back to the element that had it when the window lost it', () => {
+      const field = new FakeElement('input');
+      setFocus(true);
+      setFocus(false, field);
+      jest.runAllTimers();
+      page.hasFocus = true;
+      page.receive({ type: 'upmade-widget-focus' });
+      expect(field.focus).not.toHaveBeenCalled();
+      page.receive({ type: 'upmade-widget-focus', isReturned: true });
+      expect(field.focus).toHaveBeenCalledTimes(1);
+
+      page.document.activeElement = field;
+      page.receive({ type: 'upmade-widget-focus', isReturned: true });
+      expect(field.focus).toHaveBeenCalledTimes(1);
+    });
+
+    it('does not go back to an element the person has left before', () => {
+      const field = new FakeElement('input');
+      setFocus(true);
+      page.dispatch('focusout', { target: field }, [field]);
+      jest.runAllTimers();
+      setFocus(false);
+      page.receive({ type: 'upmade-widget-focus', isReturned: true });
+      expect(field.focus).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('links', () => {
+    const click = (attributes: Record<string, string>, init: Record<string, unknown> = {}): any => {
+      const link = Object.assign(new FakeElement('a'), { attributes });
+      return page.dispatch('click', init, [new FakeElement('span'), link]);
+    };
+
+    it('scroll to a place in the page', () => {
+      page.places['kapitel ü'] = new FakeElement('h2');
+      expect(click({ href: '#kapitel%20%C3%BC' }).defaultPrevented).toBe(true);
+      expect(page.places['kapitel ü'].scrollIntoView).toHaveBeenCalledTimes(1);
+      click({ href: '#' });
+      click({ href: '#top' });
+      expect(page.root.scrollIntoView).toHaveBeenCalledTimes(2);
+      expect(click({ href: '#nowhere' }).defaultPrevented).toBe(true);
+      expect(page.warn).not.toHaveBeenCalled();
+    });
+
+    it.each(['https://example.com', '/about', ''])('do not replace the widget with "%s", and the console says why', href => {
+      expect(click({ href }).defaultPrevented).toBe(true);
+      expect(click({ href, target: '_self' }).defaultPrevented).toBe(true);
+      expect(page.warn.mock.calls[0][0]).toContain(`"${href}"`);
+    });
+
+    it('belong to the widget if it handles them or if they open no page here', () => {
+      click({ href: '#x' }, { defaultPrevented: true });
+      expect(click({ href: 'javascript:void 0' }).defaultPrevented).toBe(false);
+      expect(click({ href: 'mailto:me@example.com' }).defaultPrevented).toBe(false);
+      expect(click({ href: 'https://example.com', target: '_blank' }).defaultPrevented).toBe(false);
+      expect(click({ href: 'blob:x', download: 'x.txt' }).defaultPrevented).toBe(false);
+      expect(page.dispatch('click', {}, [new FakeElement('button')]).defaultPrevented).toBe(false);
+      expect(page.warn).not.toHaveBeenCalled();
+    });
   });
 
   it('sends Escape, undo and redo', () => {

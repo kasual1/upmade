@@ -419,6 +419,13 @@ export namespace Components {
          */
         "importFromJson": (json: string) => Promise<void>;
         /**
+          * Inserts a widget as the editor's menus do: in the middle of the view, no larger than what is visible of the canvas if its minimum size allows that, and selected. Use `addWidget()` to choose its place, size and data.
+          * @param widget - The ID of one of `widgets`.
+          * @returns The added widget.
+          * @throws An `UpmadeWidgetError` if the widget isn't registered.
+         */
+        "insertWidget": (widget: string) => Promise<UpmadeWidgetObject | null>;
+        /**
           * When false, non-modified wheel events do not pan the viewport.
           * @default true
          */

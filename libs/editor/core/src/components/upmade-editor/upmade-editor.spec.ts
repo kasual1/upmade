@@ -2106,18 +2106,12 @@ describe('UpmadeEditor', () => {
         expect(chatItems()).toMatchObject([{ id: 'widgets', children: [{ id: 'acme.checklist' }, { id: 'acme.poll', label: 'Poll', iconSrc: poll.icon }] }]);
       });
 
-      it('add the widget to the middle of the board and select it', async () => {
-        const added = { id: 'new' };
-        mockEngine.addWidget = jest.fn().mockResolvedValue(added);
-        mockEngine.getViewport.mockResolvedValue({ width: 1000, height: 600 });
-        mockEngine.screenToWorld.mockImplementation(async (x: number, y: number) => ({ x: x + 10, y }));
+      it('insert the widget', async () => {
+        mockEngine.insertWidget = jest.fn().mockResolvedValue({ id: 'new' });
         await register(checklist);
         const [item] = chatItems();
         item.action(item, null);
-        await new Promise(resolve => setTimeout(resolve));
-
-        expect(mockEngine.addWidget).toHaveBeenCalledWith('acme.checklist', { x: 350, y: 100 });
-        expect(mockEngine.selectObjects).toHaveBeenCalledWith([added]);
+        expect(mockEngine.insertWidget.mock.calls).toEqual([['acme.checklist']]);
       });
     });
 

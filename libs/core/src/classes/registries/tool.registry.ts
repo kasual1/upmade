@@ -1,5 +1,6 @@
 import { UpmadeCore } from "../core/core.class";
 import { UpmadeBaseTool } from "../tools/base-tool.class";
+import type { UpmadeWidgetTool } from "../tools/widget-tool.class";
 
 /**
  * A per-engine registry for managing drawing tools in the Upmade library.
@@ -65,12 +66,16 @@ export class UpmadeToolRegistry {
 
   /**
    * Retrieves a registered tool by its index in the registry.
-   * The index is based on the order tools were registered.
+   * The index is based on the order tools were registered. Tools that place widgets come after all others, and only
+   * count while they have a widget to place, so that widgets don't change the numbers of the other tools.
    *
    * @param index - The zero-based index of the tool in the registry.
    * @returns The tool instance at the specified index, or `null` if the index is out of bounds.
    */
   getToolByIndex(index: number): UpmadeBaseTool | null {
-    return Object.values(this.registry)[index] ?? null;
+    const tools = Object.values(this.registry);
+    const isWidgetTool = (tool: UpmadeBaseTool): tool is UpmadeWidgetTool => tool.toolType === "widget";
+    const widgetTools = tools.filter(isWidgetTool).filter(tool => tool.hasWidget);
+    return [...tools.filter(tool => !isWidgetTool(tool)), ...widgetTools][index] ?? null;
   }
 }

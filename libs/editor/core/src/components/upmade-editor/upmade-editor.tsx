@@ -1541,21 +1541,8 @@ export class UpmadeEditor implements UpmadeWidgetMethods {
         id: widget.id,
         label: widget.title,
         ...(UpmadeWidgetInfoHelper.isImage(widget.icon) ? { iconSrc: widget.icon } : { icon: widget.icon }),
-        action: () => void this.insertWidget(widget),
+        action: () => void this.engineRef.insertWidget(widget.id),
       }));
-  }
-
-  /** Adds a widget to the middle of the board and selects it. */
-  private async insertWidget({ id, size }: UpmadeWidgetInfo): Promise<void> {
-    const { width, height } = await this.engineRef.getViewport();
-    const center = await this.engineRef.screenToWorld(width / 2, height / 2);
-    const widget = await this.engineRef.addWidget(id, {
-      x: center.x - size.width / 2,
-      y: center.y - size.height / 2,
-    });
-    if (widget) {
-      await this.engineRef.selectObjects([widget]);
-    }
   }
 
   /** The widget, if it is all that is selected. */
