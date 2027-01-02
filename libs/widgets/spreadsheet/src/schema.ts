@@ -13,6 +13,7 @@ export const INITIAL_DATA: SpreadsheetData = {
   formats: { number: {}, bold: {}, italic: {}, underline: {}, strike: {}, color: {}, fill: {}, align: {}, wrap: {}, border: {} },
   heights: {},
   widths: {},
+  frozen: {},
 };
 
 const LINE_ID = '^[a-z0-9]{1,16}$';
@@ -41,7 +42,7 @@ const format = (value: object) => ({
 export const SPREADSHEET_SCHEMA = {
   type: 'object',
   additionalProperties: false,
-  required: ['rows', 'cols', 'deletedRows', 'deletedCols', 'cells', 'formats', 'heights', 'widths'],
+  required: ['rows', 'cols', 'deletedRows', 'deletedCols', 'cells', 'formats', 'heights', 'widths', 'frozen'],
   properties: {
     rows: lines(MAX_ROWS, ORDER),
     cols: lines(MAX_COLS, ORDER),
@@ -72,5 +73,6 @@ export const SPREADSHEET_SCHEMA = {
     },
     heights: lines(MAX_ROWS, SIZE),
     widths: lines(MAX_COLS, SIZE),
+    frozen: { type: 'object', additionalProperties: false, properties: { row: { const: true }, col: { const: true } } },
   },
 };

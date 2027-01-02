@@ -50,6 +50,8 @@ export interface SpreadsheetData {
   readonly heights: { readonly [rowId: string]: number };
   /** Column widths in pixels. */
   readonly widths: { readonly [colId: string]: number };
+  /** Whether the first row and the first column stay in view while scrolling. */
+  readonly frozen: { readonly row?: true; readonly col?: true };
 }
 
 type PatchMap<V> = { [key: string]: V | null };
@@ -64,6 +66,7 @@ export interface SpreadsheetPatch {
   formats?: { [P in keyof SpreadsheetFormat]?: PatchMap<SpreadsheetFormat[P]> };
   heights?: PatchMap<number>;
   widths?: PatchMap<number>;
+  frozen?: PatchMap<true>;
 }
 
 /** Positions, counted from 0. All four belong to the range. */
@@ -80,8 +83,23 @@ export type SpreadsheetResult = string | number | boolean | null | { readonly er
 /** Format changes as agents and the toolbar send them. `null` removes a property. */
 export type SpreadsheetFormatChange = { readonly [P in keyof SpreadsheetFormat]?: SpreadsheetFormat[P] | null };
 
-/** A value as agents read and write it: formulas in A1 form, errors as their text, `null` for an empty cell. */
+/** A value as agents read and write it: formulas in A1 form, errors as their text, dates as `2026-03-01`, `null` for an empty cell. */
 export type SpreadsheetInput = string | number | boolean | null;
+
+/** Where lines are drawn in a range. `all` is around every cell. */
+export type SpreadsheetBorders = 'all' | 'outline' | 'top' | 'bottom' | 'none';
+
+/** Formats as agents set them: borders by name, and the width of the columns. */
+export type SpreadsheetAgentFormat = Omit<SpreadsheetFormatChange, 'border'> & {
+  readonly border?: SpreadsheetBorders;
+  /** In pixels. `auto` makes the columns as wide as their content. */
+  readonly width?: number | 'auto';
+};
+
+/** Every action that takes cell names also takes the layout token of the last answer, and refuses to work if rows or columns have moved since. */
+interface WithLayout {
+  layout?: string;
+}
 
 export interface SpreadsheetTypes {
   data: SpreadsheetData;
@@ -91,15 +109,16 @@ export interface SpreadsheetTypes {
       output: { range: string; values: SpreadsheetInput[][]; formulas: { [cell: string]: string }; layout: string };
     };
     set_cells: {
-      input: { cells: { [cell: string]: SpreadsheetInput }; layout?: string };
-      output: { changed: number; results: { [cell: string]: SpreadsheetInput } };
+      input: WithLayout & { cells: { [cell: string]: SpreadsheetInput } };
+      output: { changed: number; results: { [cell: string]: SpreadsheetInput }; omitted?: number; errors?: { [cell: string]: string } };
     };
-    insert_rows: { input: { before: number; count?: number }; output: { inserted: string } };
-    insert_columns: { input: { before: string; count?: number }; output: { inserted: string } };
-    delete_rows: { input: { from: number; count?: number }; output: { deleted: string } };
-    delete_columns: { input: { from: string; count?: number }; output: { deleted: string } };
-    format_cells: { input: { range: string; format: SpreadsheetFormatChange }; output: { range: string } };
-    sort_range: { input: { range: string; by: string; descending?: boolean }; output: { rows: number } };
+    insert_rows: { input: WithLayout & { before: number; count?: number }; output: { inserted: string; layout: string } };
+    insert_columns: { input: WithLayout & { before: string; count?: number }; output: { inserted: string; layout: string } };
+    delete_rows: { input: WithLayout & { from: number; count?: number }; output: { deleted: string; brokenFormulas?: string[]; layout: string } };
+    delete_columns: { input: WithLayout & { from: string; count?: number }; output: { deleted: string; brokenFormulas?: string[]; layout: string } };
+    format_cells: { input: WithLayout & { range: string; format: SpreadsheetAgentFormat }; output: { range: string } };
+    sort_range: { input: WithLayout & { range: string; by: string; descending?: boolean }; output: { rows: number; layout: string } };
   };
   exports: 'csv' | 'xlsx';
+  resources: 'engine' | 'xlsx';
 }

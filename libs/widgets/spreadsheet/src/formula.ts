@@ -47,6 +47,14 @@ export interface ResolvedReference extends SpreadsheetRange {
   readonly kind: 'cell' | 'range' | 'columns' | 'rows';
 }
 
+/** A reference in a formula that someone is typing. */
+export interface TypedReference {
+  /** The first character and the one after the last. */
+  readonly start: number;
+  readonly end: number;
+  readonly reference: ResolvedReference;
+}
+
 export const BROKEN_REFERENCE = '#REF!';
 
 export function isFormula(value: unknown): value is string {
@@ -91,6 +99,40 @@ export function encodeFormula(text: string, layout: SheetLayout): string {
     const start = `${rowFix}${row[0]}:${colFix}${col[0]}`;
     return kind === 'cell' ? `{${start}}` : `{${start}~${endRowFix}${row[1]}:${endColFix}${col[1]}}`;
   }
+}
+
+/** The references in a formula as it was typed, with their places in the text. Leaves out those outside the sheet. */
+export function findReferences(text: string, { rows, cols }: SheetLayout): TypedReference[] {
+  return [...text.matchAll(TYPED)].flatMap(match => {
+    const [, colFix, col, rowFix, row, endColFix, endCol, endRowFix, endRow, firstColFix, firstCol, lastColFix, lastCol, firstRowFix, firstRow, lastRowFix, lastRow] = match;
+    const lastRowIndex = rows.length - 1;
+    const lastColIndex = cols.length - 1;
+    const kind = col ? (endCol ? 'range' : 'cell') : firstCol ? 'columns' : firstRow ? 'rows' : undefined;
+    if (!kind) return [];
+    const reference = sortEnds(
+      {
+        top: kind === 'columns' ? 0 : Number(row ?? firstRow) - 1,
+        bottom: kind === 'columns' ? lastRowIndex : Number(endRow ?? lastRow ?? row) - 1,
+        left: kind === 'rows' ? 0 : columnIndex(col ?? firstCol),
+        right: kind === 'rows' ? lastColIndex : columnIndex(endCol ?? lastCol ?? col),
+      },
+      {
+        top: !!(rowFix || firstRowFix),
+        bottom: !!(endRow ? endRowFix : rowFix || lastRowFix),
+        left: !!(colFix || firstColFix),
+        right: !!(endCol ? endColFix : colFix || lastColFix),
+      },
+      kind,
+    );
+    if (reference.top > lastRowIndex || reference.left > lastColIndex) return [];
+    return [
+      {
+        start: match.index,
+        end: match.index + match[0].length,
+        reference: { ...reference, bottom: Math.min(reference.bottom, lastRowIndex), right: Math.min(reference.right, lastColIndex) },
+      },
+    ];
+  });
 }
 
 /** Turns a stored formula into the form people write. References to deleted cells become `#REF!`. */
@@ -164,7 +206,12 @@ export function shiftReference(reference: ResolvedReference, rows: number, cols:
   const bottom = reference.bottom + (fixed.bottom || kind === 'columns' ? 0 : rows);
   const left = reference.left + (fixed.left || kind === 'rows' ? 0 : cols);
   const right = reference.right + (fixed.right || kind === 'rows' ? 0 : cols);
-  // `B$5:B2` copied downwards: the ends have passed each other.
+  // `B$5:B2` copied downwards: the ends may have passed each other.
+  return sortEnds({ top, left, bottom, right }, fixed, kind);
+}
+
+/** Puts the upper left end first. Each end keeps its `$`. */
+function sortEnds({ top, left, bottom, right }: SpreadsheetRange, fixed: ResolvedReference['fixed'], kind: ResolvedReference['kind']): ResolvedReference {
   const isFlipped = top > bottom;
   const isMirrored = left > right;
   return {

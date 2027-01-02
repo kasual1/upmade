@@ -115,7 +115,7 @@ function formatGeneral(value: number, locale: string): string {
 const formatters = new Map<string, Intl.NumberFormat>();
 
 /** Creating a formatter takes longer than using it. */
-function numberFormatter(locale: string, options: Intl.NumberFormatOptions): Intl.NumberFormat {
+export function numberFormatter(locale: string, options: Intl.NumberFormatOptions): Intl.NumberFormat {
   const key = locale + JSON.stringify(options);
   let formatter = formatters.get(key);
   if (!formatter) formatters.set(key, (formatter = new Intl.NumberFormat(locale, options)));
@@ -124,7 +124,8 @@ function numberFormatter(locale: string, options: Intl.NumberFormatOptions): Int
 
 const separatorCache = new Map<string, { decimal: string; group: string }>();
 
-function separators(locale: string): { decimal: string; group: string } {
+/** How a language writes numbers. */
+export function separators(locale: string): { decimal: string; group: string } {
   let found = separatorCache.get(locale);
   if (!found) {
     const parts = new Intl.NumberFormat(locale, { useGrouping: true }).formatToParts(1_234_567.8);
@@ -251,7 +252,7 @@ function formatDate(value: number, kind: 'date' | 'datetime' | 'time', locale: s
 }
 
 /** `2026-03-01`, `2026-03-01 14:30` or `14:30`, with seconds if there are any. */
-function isoDate(value: number, kind: 'date' | 'datetime' | 'time'): string | undefined {
+export function isoDate(value: number, kind: 'date' | 'datetime' | 'time'): string | undefined {
   const iso = toDate(value)?.toISOString();
   if (!iso) return undefined;
   const day = iso.slice(0, 10);

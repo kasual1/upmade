@@ -347,6 +347,11 @@ describe('setBorders', () => {
     expect(borders(outline)).toEqual({ '2:2': 'tbl', '2:3': 'tr', '3:2': 'bl', '3:3': 'rb' });
   });
 
+  it('draws one line above or below the range', () => {
+    expect(borders(change(createSheet(), data => setBorders(data, range('A1:B2'), 'bottom')))).toEqual({ '2:1': 'b', '2:2': 'b' });
+    expect(borders(change(createSheet(), data => setBorders(data, range('A2:B3'), 'top')))).toEqual({ '2:1': 't', '2:2': 't' });
+  });
+
   it('removes lines that belong to a neighbour too', () => {
     const sheet = change(createSheet(), data => setBorders(data, range('A1:C3'), 'all'), data => setBorders(data, range('B2'), 'none'));
     expect(borders(sheet)).toEqual({

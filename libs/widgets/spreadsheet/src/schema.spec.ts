@@ -20,6 +20,7 @@ describe('SPREADSHEET_SCHEMA', () => {
     data = applyPatch(data, formatRange(data, { ...all, bottom: 10_001 }, { number: 'number:2', color: '#ff0000', align: 'center', wrap: true }));
     data = applyPatch(data, formatRange(data, all, { number: null, color: null, align: null, wrap: null }));
     data = applyPatch(data, setBorders(data, all, 'outline'));
+    data = applyPatch(data, { frozen: { row: true } });
     expect(validator.validate(data).errors).toEqual([]);
   });
 
@@ -36,6 +37,7 @@ describe('SPREADSHEET_SCHEMA', () => {
     [{ formats: { number: { '1:1': '0.00' } } }],
     [{ formats: { size: { '1:1': 12 } } }],
     [{ widths: { 1: -5 } }],
+    [{ frozen: { row: 3 } }],
     [{ sheets: {} }],
     [{ cells: null }],
   ])('refuses %j', patch => {

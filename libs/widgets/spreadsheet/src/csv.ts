@@ -3,6 +3,8 @@ import type { SpreadsheetResult } from './types';
 export interface CsvOptions {
   /** Default: a comma. Spreadsheets in languages with a decimal comma expect a semicolon. */
   separator?: string;
+  /** Default: a point. */
+  decimal?: string;
   /** Starts the text with a byte order mark, without which Excel garbles umlauts. */
   bom?: boolean;
 }
@@ -14,16 +16,22 @@ const SEPARATORS = ['\t', ',', ';', '|'];
 const LOOKS_LIKE_FORMULA = /^(?:[=@\t\r]|[+-](?![\d\s().,/-]*$))/;
 
 /** Writes a table as CSV, as described in RFC 4180. */
-export function writeCsv(rows: readonly (readonly (string | SpreadsheetResult)[])[], { separator = ',', bom = false }: CsvOptions = {}): string {
-  const lines = rows.map(row => row.map(value => writeField(value, separator)).join(separator));
+export function writeCsv(rows: readonly (readonly (string | SpreadsheetResult)[])[], { separator = ',', decimal = '.', bom = false }: CsvOptions = {}): string {
+  const lines = rows.map(row => row.map(value => writeField(value, separator, decimal)).join(separator));
   return (bom ? BOM : '') + lines.map(line => `${line}\r\n`).join('');
 }
 
-function writeField(value: SpreadsheetResult, separator: string): string {
+function writeField(value: SpreadsheetResult, separator: string, decimal: string): string {
   if (value === null) return '';
   if (typeof value === 'boolean') return value ? 'TRUE' : 'FALSE';
-  if (typeof value === 'number') return String(value);
-  const text = typeof value === 'object' ? value.error : LOOKS_LIKE_FORMULA.test(value) ? `'${value}` : value;
+  const text =
+    typeof value === 'number'
+      ? String(value).replace('.', decimal)
+      : typeof value === 'object'
+        ? value.error
+        : LOOKS_LIKE_FORMULA.test(value)
+          ? `'${value}`
+          : value;
   return text.includes(separator) || /["\r\n]|^\s|\s$/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
 }
 

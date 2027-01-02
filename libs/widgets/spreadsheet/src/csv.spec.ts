@@ -11,6 +11,11 @@ describe('writeCsv', () => {
     expect(writeCsv([['a;b', 'c,d']], { separator: ';', bom: true })).toBe('\ufeff"a;b";c,d\r\n');
   });
 
+  it('takes another decimal separator', () => {
+    expect(writeCsv([[1.5, '1.5', -0.25]], { separator: ';', decimal: ',' })).toBe('1,5;1.5;-0,25\r\n');
+    expect(writeCsv([[1.5]], { decimal: ',' })).toBe('"1,5"\r\n');
+  });
+
   it('marks texts that other programs would run as a formula', () => {
     expect(writeCsv([['=1+1', '@SUM(A1)', '-a', '+49 (30) 123-45', '-5', '- item', -5]])).toBe("'=1+1,'@SUM(A1),'-a,+49 (30) 123-45,-5,'- item,-5\r\n");
   });

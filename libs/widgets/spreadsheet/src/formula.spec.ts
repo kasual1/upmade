@@ -1,4 +1,4 @@
-import { decodeFormula, encodeFormula, shiftFormula } from './formula';
+import { decodeFormula, encodeFormula, findReferences, referenceName, shiftFormula } from './formula';
 import { getLayout } from './layout';
 import { deleteLines, insertLines } from './sheet';
 import { applyPatch, createRandom, createSheet } from './test-utils';
@@ -50,6 +50,25 @@ describe('encodeFormula and decodeFormula', () => {
 
   it('breaks references that make no sense', () => {
     expect(decodeFormula('={nope:1}+{1:}+{1:1~nope:2}', layout)).toBe('=#REF!+#REF!+#REF!');
+  });
+});
+
+describe('findReferences', () => {
+  const find = (text: string) => findReferences(text, layout).map(({ start, end, reference }) => [text.slice(start, end), referenceName(reference), reference.kind]);
+
+  it('finds cells, ranges, columns and rows with their places', () => {
+    expect(find('=b2+$C$3*SUM(B$9:$A2)-SUM($B:A)/SUM(3:$2)&"D4"')).toEqual([
+      ['b2', 'B2', 'cell'],
+      ['$C$3', '$C$3', 'cell'],
+      ['B$9:$A2', '$A2:B$9', 'range'],
+      ['$B:A', 'A:$B', 'columns'],
+      ['3:$2', '$2:3', 'rows'],
+    ]);
+  });
+
+  it('ends ranges with the sheet and leaves out what lies outside', () => {
+    expect(find('=A2:A99999+A99999')).toEqual([['A2:A99999', 'A2:A10000', 'range']]);
+    expect(find('=LOG10(1)+A1B')).toEqual([]);
   });
 });
 

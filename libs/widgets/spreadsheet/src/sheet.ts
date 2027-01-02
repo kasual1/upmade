@@ -18,6 +18,7 @@ import { cellKey, cellPosition, getLayout, type SheetAxis, type SheetLayout } fr
 import { MAX_CELLS, MAX_COLS, MAX_ROWS, MAX_SIZE, MIN_SIZE } from './limits';
 import { PatchBuilder } from './patch';
 import type {
+  SpreadsheetBorders,
   SpreadsheetData,
   SpreadsheetFormat,
   SpreadsheetFormatChange,
@@ -385,8 +386,8 @@ export function formatRange(data: SpreadsheetData, range: SpreadsheetRange, chan
   return builder.build();
 }
 
-/** Draws or removes lines: around every cell, around the range, or none. */
-export function setBorders(data: SpreadsheetData, range: SpreadsheetRange, lines: 'all' | 'outline' | 'none'): SpreadsheetPatch {
+/** Draws lines in a range, or removes all of them. */
+export function setBorders(data: SpreadsheetData, range: SpreadsheetRange, lines: SpreadsheetBorders): SpreadsheetPatch {
   if (lines === 'all') return formatRange(data, range, { border: 'trbl' });
   const layout = getLayout(data);
   const builder = new PatchBuilder(data);
@@ -402,10 +403,11 @@ export function setBorders(data: SpreadsheetData, range: SpreadsheetRange, lines
   const [topSide, rightSide, bottomSide, leftSide] = lines === 'none' ? ['b', 'l', 't', 'r'] : ['t', 'r', 'b', 'l'];
   checkCount(2 * (bottom - top + right - left + 2));
   for (let col = left; col <= right; col++) {
-    mark(top - outside, col, topSide);
-    mark(bottom + outside, col, bottomSide);
+    if (lines !== 'bottom') mark(top - outside, col, topSide);
+    if (lines !== 'top') mark(bottom + outside, col, bottomSide);
   }
-  for (let row = top; row <= bottom; row++) {
+  const hasSides = lines === 'outline' || lines === 'none';
+  for (let row = top; hasSides && row <= bottom; row++) {
     mark(row, left - outside, leftSide);
     mark(row, right + outside, rightSide);
   }
@@ -633,7 +635,8 @@ function stepOf(values: readonly number[]): number | undefined {
 
 /** Passes every reference of every formula through `replace` and writes the formulas that change. */
 function rewriteFormulas(data: SpreadsheetData, builder: PatchBuilder, replace: (reference: Reference, match: string, key: string) => string): void {
-  for (const [key, value] of Object.entries(data.cells)) {
+  for (const key of Object.keys(data.cells)) {
+    const value = data.cells[key];
     if (!isFormula(value) || !value.includes('{')) continue;
     const next = mapReferences(value, (reference, match) => replace(reference, match, key));
     if (next !== value) builder.setCell(key, next);
