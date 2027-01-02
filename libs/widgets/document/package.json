@@ -1,0 +1,59 @@
+{
+  "name": "@upmade/widget-document",
+  "version": "0.7.3",
+  "homepage": "https://upmade.io/",
+  "description": "Designed pages with text, images and label sheets, and PDF export: a widget for the Upmade infinite canvas.",
+  "keywords": [
+    "upmade",
+    "upmade-widget",
+    "document",
+    "pdf",
+    "labels"
+  ],
+  "license": "MIT",
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    },
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "dist/",
+    "fonts/*-OFL.txt",
+    "README.md",
+    "LICENSE.md"
+  ],
+  "publishConfig": {
+    "access": "public"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/kasual1/upmade.git",
+    "directory": "libs/widgets/document"
+  },
+  "scripts": {
+    "build": "upmade-widget build",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "jest --maxWorkers=2",
+    "clean": "rimraf dist node_modules",
+    "release": "npm publish"
+  },
+  "dependencies": {
+    "@upmade/widget": "^0.7.3"
+  },
+  "devDependencies": {
+    "@cantoo/fontkit": "^2.0.12",
+    "@cantoo/pdf-lib": "^2.11.1",
+    "@cfworker/json-schema": "^4.6.1",
+    "@types/jest": "^29.5.14",
+    "@types/node": "^22.14.1",
+    "@upmade/widget-kit": "^0.7.3",
+    "jest": "^29.7.0",
+    "jest-environment-jsdom": "^29.7.0",
+    "ts-jest": "^29.4.4"
+  }
+}

@@ -449,17 +449,20 @@ Approved servers are plain host names with an optional port; anything else is re
 
 ```ts
 {
-  rows: {}, cols: {},                          // id: order, or [order, 1] when deleted; only those that differ from the default
+  rows: {}, cols: {},                          // id: order; only those that differ from the default
+  deletedRows: {}, deletedCols: {},            // id: true
+  heights: {}, widths: {},
   cells: { '2:1': 'Rent', '2:2': 950 },        // "row id:column id"
-  formats: { '2:2': 'currency' },
+  formats: { bold: { '1:1': true } },          // one map per property, so two people can format the same cell
 }
 ```
 
 - **Rows and columns have fixed ids.** With `A1` as the key, an edit would land in the wrong row when someone inserts a row at the same time. People and agents still see `A1`. Formulas are stored with these ids too.
 - **Actions:** `get_range`, `set_cells`, `insert_rows`, `insert_columns`, `delete_rows`, `delete_columns`, `format_cells`, `sort_range`. `get_range` returns a layout token that `set_cells` checks, so an agent doesn't write into a row that has moved.
 - **Exports:** CSV, and XLSX with `write-excel-file` (MIT, 21 KB).
-- **Library:** IronCalc (MIT/Apache-2.0, about 1.1 MB compressed) ran in the sandbox with cell-by-cell sharing. It is still 0.x, and about 20 of its methods have to be redirected. Fallback: RevoGrid with `fast-formula-parser` (MIT, about 255 KB), with fewer functions and its own toolbar to build. The data doesn't depend on the library, so it can be replaced later.
-- **Ruled out:** HyperFormula (GPL or paid), Univer (2.8 MB, XLSX only in the paid version), jspreadsheet (formulas need `eval`).
+- **Library:** IronCalc (MIT/Apache-2.0, 818 KB compressed, loaded on demand) calculates; the grid is our own. IronCalc's ready-made interface was tried and rejected: it stores an edit by position, so typing in B4 while a row is inserted above overwrites the neighbour's value.
+- **Ruled out:** HyperFormula (GPL or paid), Univer (2.8 MB, XLSX only in the paid version), jspreadsheet (formulas need `eval`), `fast-formula-parser` (no SUMIFS, XLOOKUP or LET).
+- **Limits:** 20,000 rows, 512 columns, 50,000 filled cells.
 
 ## 9. Phases in detail
 
@@ -547,8 +550,6 @@ Done when a widget created with `init` outside the repository builds from the pa
 
 ### Phase 8: spreadsheet widget
 
-Starts with a short trial of IronCalc's fill, column and formatting operations; then the library is fixed.
-
 Done when a row insert and a cell edit at the same time both survive, 5,000 pasted cells are one undo step, and CSV and XLSX open in Excel.
 
 ### Phase 9: services and servers
@@ -565,7 +566,6 @@ Document and spreadsheet in `apps/app`, whose asset server only accepts images t
 
 | Point | Proposal |
 |---|---|
-| Spreadsheet library | IronCalc, decided after the trial in phase 8 |
 | Free-form tool parameters with OpenAI and Gemini | Test in phase 4, JSON strings as the fallback |
 | Firefox and Safari | All trials ran in Chromium. Phase 2 repeats them in Firefox and WebKit |
 

@@ -43,6 +43,7 @@
     "release": "npm publish"
   },
   "dependencies": {
+    "@cfworker/json-schema": "^4.6.1",
     "@hocuspocus/provider": "^3.4.0",
     "@types/lodash": "^4.17.20",
     "browser-image-compression": "^2.0.2",
