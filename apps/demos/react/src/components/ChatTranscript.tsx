@@ -1,4 +1,4 @@
-import { useSyncExternalStore } from "react";
+import { useEffect, useRef, useSyncExternalStore } from "react";
 import type { UpmadeChatMessage, UpmadeChatSession } from "@upmade/react-editor";
 import "./ChatTranscript.css";
 
@@ -9,7 +9,7 @@ function describeMessage(message: UpmadeChatMessage): string {
   return message.parts
     .map(part => {
       if (part.type === "text") return part.text;
-      if (part.type === "tool-call") return `→ ${part.name}`;
+      if (part.type === "tool-call") return part.name === "call_widget" ? `→ ${part.name}: ${(part.input as { action: string }).action}` : `→ ${part.name}`;
       if (part.type === "tool-result") return `← ${part.name}${part.isError ? " (failed)" : ""}`;
       return `[${part.type}]`;
     })
@@ -25,9 +25,16 @@ export function ChatTranscript({ session }: { session: UpmadeChatSession }) {
     onChange => session.on("change", onChange),
     () => session.messages,
   );
+  const listRef = useRef<HTMLOListElement | null>(null);
+
+  // Keeps the newest message in view.
+  useEffect(() => {
+    const panel = listRef.current?.parentElement;
+    panel?.scrollTo({ top: panel.scrollHeight, behavior: "smooth" });
+  }, [messages]);
 
   return (
-    <ol className="chat-transcript" aria-label="Conversation">
+    <ol ref={listRef} className="chat-transcript" aria-label="Conversation">
       {messages.length === 0 && <li className="empty">The conversation shows up here.</li>}
       {messages.map((message, index) => (
         <li key={index} data-role={message.role}>

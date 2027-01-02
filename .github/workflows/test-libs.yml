@@ -261,8 +261,8 @@ jobs:
         if: matrix.project == 'vue'
         run: npm run build -w libs/editor/vue
 
-      - name: Build the widget of the demos
-        run: npm run build -w apps/widgets/checklist
+      - name: Build the widgets of the demos
+        run: npm run build -w apps/widgets/checklist -w apps/widgets/photo
 
       - name: Install Playwright browsers
         run: npx playwright install --with-deps chromium

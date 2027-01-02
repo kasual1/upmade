@@ -45,3 +45,24 @@ export const SHOPPING_LIST = {
   A5: 'Total',
   D5: '=SUM(D2:D4)',
 };
+
+export const BUDGET = {
+  A1: 'Item',
+  B1: 'Planned',
+  C1: 'Spent',
+  A2: 'Design',
+  B2: 250,
+  C2: 240,
+  A3: 'Printing',
+  B3: 180,
+  C3: 195,
+  A4: 'Envelopes',
+  B4: 45,
+  C4: 38,
+  A5: 'Label sheets',
+  B5: 24,
+  C5: 24,
+  A6: 'Postage',
+  B6: 310,
+  C6: 0,
+};

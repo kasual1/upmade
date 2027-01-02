@@ -26,8 +26,10 @@ import { AiIntegrationInstructionsPage } from "./pages/advanced/ai-integration/A
 import { AiIntegrationPromptEndPage } from "./pages/advanced/ai-integration/AiIntegrationPromptEndPage";
 import { GenerativeUiBuildPage } from "./pages/advanced/generative-ui/GenerativeUiBuildPage";
 import { GenerativeUiTitlebarPage } from "./pages/advanced/generative-ui/GenerativeUiTitlebarPage";
+import { WidgetsAgentsPage } from "./pages/advanced/widgets/WidgetsAgentsPage";
 import { WidgetsControlPage } from "./pages/advanced/widgets/WidgetsControlPage";
 import { WidgetsDocumentSpreadsheetPage } from "./pages/advanced/widgets/WidgetsDocumentSpreadsheetPage";
+import { WidgetsServicesPage } from "./pages/advanced/widgets/WidgetsServicesPage";
 import { UserManagementLoginPage } from "./pages/advanced/user-management/UserManagementLoginPage";
 import { UserManagementLogoutPage } from "./pages/advanced/user-management/UserManagementLogoutPage";
 import { UserManagementProvidersPage } from "./pages/advanced/user-management/UserManagementProvidersPage";
@@ -184,6 +186,8 @@ export const demoRoutes: readonly DemoRoute[] = [
   { path: "/advanced/generative-ui/titlebar", title: "Generated UI Titlebar", category: "Advanced", context: "Generative UI", component: GenerativeUiTitlebarPage },
   { path: "/advanced/widgets/document-spreadsheet", title: "Document and Spreadsheet", category: "Advanced", context: "Widgets", component: WidgetsDocumentSpreadsheetPage },
   { path: "/advanced/widgets/control", title: "Control a Widget", category: "Advanced", context: "Widgets", component: WidgetsControlPage },
+  { path: "/advanced/widgets/agents", title: "Widgets and Agents", category: "Advanced", context: "Widgets", component: WidgetsAgentsPage },
+  { path: "/advanced/widgets/services", title: "App Services", category: "Advanced", context: "Widgets", component: WidgetsServicesPage },
 
   { path: "/customization/theming/apply", title: "Apply Themes", category: "Customization", context: "Theming", component: ThemingApplyPage },
   { path: "/customization/theming/custom", title: "Custom Themes", category: "Customization", context: "Theming", component: ThemingCustomPage },

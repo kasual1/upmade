@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, effect, input, signal } from '@angular/core';
+import { afterRenderEffect, ChangeDetectionStrategy, Component, effect, ElementRef, inject, input, signal } from '@angular/core';
 import type { UpmadeChatMessage, UpmadeChatSession } from '@upmade/angular-editor';
 
 const ROLE_LABELS: Record<UpmadeChatMessage['role'], string> = { user: 'You', assistant: 'Model', tool: 'Tools' };
@@ -8,7 +8,7 @@ function describeMessage(message: UpmadeChatMessage): string {
   return message.parts
     .map(part => {
       if (part.type === 'text') return part.text;
-      if (part.type === 'tool-call') return `→ ${part.name}`;
+      if (part.type === 'tool-call') return part.name === 'call_widget' ? `→ ${part.name}: ${(part.input as { action: string }).action}` : `→ ${part.name}`;
       if (part.type === 'tool-result') return `← ${part.name}${part.isError ? ' (failed)' : ''}`;
       return `[${part.type}]`;
     })
@@ -55,12 +55,21 @@ export class ChatTranscriptComponent {
 
   readonly describe = describeMessage;
 
+  private readonly host: HTMLElement = inject(ElementRef).nativeElement;
+
   constructor() {
     // Follows the bound session: a new session (e.g. after a reload) shows its own messages.
     effect(onCleanup => {
       const session = this.session();
       this.messages.set(session.messages);
       onCleanup(session.on('change', () => this.messages.set(session.messages)));
+    });
+
+    // Keeps the newest message in view.
+    afterRenderEffect(() => {
+      this.messages();
+      const panel = this.host.parentElement;
+      panel?.scrollTo({ top: panel.scrollHeight, behavior: 'smooth' });
     });
   }
 }

@@ -18,7 +18,7 @@ const TASKS: Checklist['data'] = {
   },
 }
 
-const infoPanel = useInfoPanel({ hasToolbarToggle: true })
+const infoPanel = useInfoPanel({ hasToolbarToggle: true, showOnMobile: true })
 const editor = getEditorRef('editor')
 const themes = [vueThemeLight, vueThemeDark]
 const widgets = ref([checklistWidget])
@@ -29,7 +29,7 @@ const tasks = computed(() => Object.values(data.value?.items ?? {}))
 const doneCount = computed(() => tasks.value.filter(task => task.done).length)
 
 function onReady() {
-  void editor.value?.addWidget(checklistWidget, { x: -160, y: -160, width: 320, height: 300, data: TASKS })
+  void editor.value?.addWidget(checklistWidget, { x: -160, y: -185, width: 320, height: 300, data: TASKS })
 }
 
 function onObjectsChange(event: CustomEvent<UpmadeBaseObject[]>) {
@@ -82,6 +82,10 @@ async function exportText() {
         theme="light"
         :themes="themes"
         :widgets="widgets"
+        :isPanningEnabled="false"
+        :isZoomingEnabled="false"
+        :isMoreMenuVisible="false"
+        :isWorkspaceManagerVisible="false"
         :style="editorStyle"
         @isReady="onReady"
         @objectsChange="onObjectsChange"

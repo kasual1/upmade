@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { shallowRef, watch } from 'vue'
+import { nextTick, ref, shallowRef, watch } from 'vue'
 import type { UpmadeChatMessage, UpmadeChatSession } from '@upmade/vue-editor'
 
 /**
@@ -15,7 +15,8 @@ function describeMessage(message: UpmadeChatMessage): string {
   return message.parts
     .map(part => {
       if (part.type === 'text') return part.text
-      if (part.type === 'tool-call') return `→ ${part.name}`
+      if (part.type === 'tool-call')
+        return part.name === 'call_widget' ? `→ ${part.name}: ${(part.input as { action: string }).action}` : `→ ${part.name}`
       if (part.type === 'tool-result') return `← ${part.name}${part.isError ? ' (failed)' : ''}`
       return `[${part.type}]`
     })
@@ -33,10 +34,19 @@ watch(
   },
   { immediate: true },
 )
+
+const list = ref<HTMLOListElement | null>(null)
+
+// Keeps the newest message in view.
+watch(messages, async () => {
+  await nextTick()
+  const panel = list.value?.parentElement
+  panel?.scrollTo({ top: panel.scrollHeight, behavior: 'smooth' })
+})
 </script>
 
 <template>
-  <ol class="chat-transcript" aria-label="Conversation">
+  <ol ref="list" class="chat-transcript" aria-label="Conversation">
     <li v-if="messages.length === 0" class="empty">The conversation shows up here.</li>
     <li v-for="(message, index) in messages" :key="index" :data-role="message.role">
       <span class="role">{{ ROLE_LABELS[message.role] }}</span>

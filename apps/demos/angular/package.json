@@ -21,6 +21,7 @@
     "@upmade/angular-editor": "file:../../../libs/editor/angular/dist/lib",
     "@upmade/widget-checklist": "file:../../widgets/checklist",
     "@upmade/widget-document": "file:../../../libs/widgets/document",
+    "@upmade/widget-photo": "file:../../widgets/photo",
     "@upmade/widget-spreadsheet": "file:../../../libs/widgets/spreadsheet",
     "@lucide/angular": "^1.27.0",
     "rxjs": "~7.8.0",

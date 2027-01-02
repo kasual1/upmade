@@ -17,6 +17,7 @@
     "@upmade/react-editor": "file:../../../libs/editor/react/dist",
     "@upmade/widget-checklist": "file:../../widgets/checklist",
     "@upmade/widget-document": "file:../../../libs/widgets/document",
+    "@upmade/widget-photo": "file:../../widgets/photo",
     "@upmade/widget-spreadsheet": "file:../../../libs/widgets/spreadsheet",
     "postprocessing": "^6.39.4",
     "react": "^19.2.3",

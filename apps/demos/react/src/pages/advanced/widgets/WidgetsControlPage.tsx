@@ -19,7 +19,7 @@ const TASKS: Checklist["data"] = {
 
 export function WidgetsControlPage() {
   const editorRef = useRef<HTMLUpmadeEditorElement | null>(null);
-  const infoPanel = useInfoPanel({ hasToolbarToggle: true });
+  const infoPanel = useInfoPanel({ hasToolbarToggle: true, showOnMobile: true });
   const [checklist, setChecklist] = useState<UpmadeWidgetObject<Checklist> | null>(null);
   const [data, setData] = useState<Checklist["data"] | null>(null);
   const [exportedText, setExportedText] = useState("");
@@ -63,7 +63,11 @@ export function WidgetsControlPage() {
           theme="light"
           themes={THEMES}
           widgets={WIDGETS}
-          onIsReady={() => void editorRef.current?.addWidget(checklistWidget, { x: -160, y: -160, width: 320, height: 300, data: TASKS })}
+          isPanningEnabled={false}
+          isZoomingEnabled={false}
+          isMoreMenuVisible={false}
+          isWorkspaceManagerVisible={false}
+          onIsReady={() => void editorRef.current?.addWidget(checklistWidget, { x: -160, y: -185, width: 320, height: 300, data: TASKS })}
           onObjectsChange={(event) => onObjectsChange(event.detail)}
           style={contentEditorStyle}
         />

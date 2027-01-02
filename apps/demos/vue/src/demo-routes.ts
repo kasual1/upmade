@@ -551,6 +551,20 @@ export const demoRoutes = [
     component: () => import('./pages/advanced/widgets/WidgetsControlPage.vue'),
   },
   {
+    path: '/advanced/widgets/agents',
+    title: 'Widgets and Agents',
+    category: 'advanced',
+    context: 'Widgets',
+    component: () => import('./pages/advanced/widgets/WidgetsAgentsPage.vue'),
+  },
+  {
+    path: '/advanced/widgets/services',
+    title: 'App Services',
+    category: 'advanced',
+    context: 'Widgets',
+    component: () => import('./pages/advanced/widgets/WidgetsServicesPage.vue'),
+  },
+  {
     path: '/customization/theming/apply',
     title: 'Apply',
     category: 'customization',

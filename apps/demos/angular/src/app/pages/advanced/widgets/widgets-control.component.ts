@@ -40,10 +40,14 @@ const TASKS: Checklist['data'] = {
         [theme]="'light'"
         [themes]="themes"
         [widgets]="widgets"
+        [isPanningEnabled]="false"
+        [isZoomingEnabled]="false"
+        [isMoreMenuVisible]="false"
+        [isWorkspaceManagerVisible]="false"
         (isReady)="onReady()"
         (objectsChange)="onObjectsChange($event)"
       ></upmade-editor>
-      <app-info-panel #infoPanel [hasToolbarToggle]="true">
+      <app-info-panel #infoPanel [hasToolbarToggle]="true" [showOnMobile]="true">
         <h3>{{ data()?.title ?? 'No checklist' }}</h3>
         <p>{{ doneCount() }} of {{ tasks().length }} done</p>
         <h3>Export</h3>
@@ -90,7 +94,7 @@ export class WidgetsControlComponent {
   readonly doneCount = computed(() => this.tasks().filter((task) => task.done).length);
 
   onReady(): void {
-    void this.editor().addWidget(checklistWidget, { x: -160, y: -160, width: 320, height: 300, data: TASKS });
+    void this.editor().addWidget(checklistWidget, { x: -160, y: -185, width: 320, height: 300, data: TASKS });
   }
 
   onObjectsChange(event: CustomEvent<UpmadeBaseObject[]>): void {
