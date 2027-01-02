@@ -168,10 +168,32 @@ describe('UpmadeWidgetSession', () => {
       page.iframe.dispatchEvent(new Event('load'));
       page.notify('upmade/loaded', { check: 'guessed' });
       await settle();
-      jest.advanceTimersByTime(6_000);
+      jest.advanceTimersByTime(30_000);
       await settle();
       expect(page.token).not.toBe(token);
       expect(object.session.state).toBe('loading');
+    });
+
+    it('waits for the answer of a page that is held up by the start of other widgets', async () => {
+      const peer = await createPeer();
+      const object = peer.add();
+      const page = new WidgetPage();
+      object.session.start();
+      object.mount(page.iframe);
+      await settle();
+      const { token } = page;
+      const notify = jest.spyOn(page, 'notify').mockReturnValueOnce(undefined);
+      await page.load();
+
+      jest.advanceTimersByTime(20_000);
+      const [answer] = notify.mock.calls;
+      expect(answer[0]).toBe('upmade/loaded');
+      page.notify(...answer);
+      await page.connect();
+      jest.advanceTimersByTime(60_000);
+      await settle();
+      expect(page.token).toBe(token);
+      expect(object.session.state).toBe('ready');
     });
 
     it('loads the page again as soon as it says that another one replaces it', async () => {

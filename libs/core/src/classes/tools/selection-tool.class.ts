@@ -621,6 +621,7 @@ export class UpmadeSelectionTool extends UpmadeBaseTool {
 
     if (event.shiftKey || event.ctrlKey) {
       this.selectionHandler.toggleObjectInSelection(owner);
+      this.deferEmbeddedInteractivity(owner);
       this._core.rerender();
       return true;
     }

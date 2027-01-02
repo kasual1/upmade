@@ -1326,6 +1326,32 @@ describe('UpmadeSelectionTool', () => {
       expect(embedded.isInteractive).toBe(true);
     });
 
+    it('defers interactivity of an embedded owner that Shift adds to the selection', () => {
+      const embedded: any = {
+        id: 'embed-1',
+        isInteractive: false,
+        isSelected: false,
+        mount: jest.fn(),
+        unmount: jest.fn(),
+        hasFocusedInputElement: jest.fn(),
+        getEmbeddedContentRoots: jest.fn(() => []),
+      };
+      embedded.setIsInteractive = jest.fn((value: boolean) => {
+        embedded.isInteractive = value;
+      });
+      mockCore.objectTitlebarManager.getOwnerFromEvent.mockReturnValue(embedded);
+      tool.selectionHandler.toggleObjectInSelection = jest.fn(() => {
+        embedded.setIsInteractive(true);
+        mockCore.store.selectionGroup = { id: 'sg', objects: [embedded], objectIds: ['other', 'embed-1'] };
+      });
+
+      tool.handlePointerDown(createMouseEvent({ pointerId: 1, shiftKey: true } as Partial<PointerEvent>));
+      expect(embedded.isInteractive).toBe(false);
+
+      tool.handlePointerUp(createMouseEvent({ pointerId: 1 } as Partial<PointerEvent>));
+      expect(embedded.isInteractive).toBe(true);
+    });
+
     it('restores deferred interactivity when the press is cancelled, e.g. by a long-press menu', () => {
       const embedded: any = {
         id: 'embed-1',

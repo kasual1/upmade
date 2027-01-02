@@ -19,6 +19,12 @@ export const UPMADE_WIDGET_CHECK_MESSAGE = 'upmade-widget-check';
  */
 export const UPMADE_WIDGET_FOCUS_MESSAGE = 'upmade-widget-focus';
 
+/**
+ * The `type` of the window message that tells the board to close its menus, because the person clicks in the widget or
+ * opens another menu there. Not sent together with the `menu` input, which could arrive first. Has the `token`.
+ */
+export const UPMADE_WIDGET_PRESS_MESSAGE = 'upmade-widget-press';
+
 /** The `type` of the window message that tells the board that another page replaces the widget's. Has its `token`. */
 export const UPMADE_WIDGET_UNLOAD_MESSAGE = 'upmade-widget-unload';
 
@@ -165,11 +171,21 @@ export function createWidgetBootstrapScript(token: string): string {
     }
   });
 
+  const sendPress = () => postToBoard({ type: '${UPMADE_WIDGET_PRESS_MESSAGE}', token: '${token}' }, '*');
+  // On a Mac, Ctrl and a click open the menu.
+  addEventListener('pointerdown', event => {
+    if (event.button === 0 && !event.ctrlKey) {
+      sendPress();
+    }
+  }, true);
+
   // A text field keeps the menu of the browser, which can paste and check the spelling.
   listenLast('contextmenu', event => {
     if (!event.defaultPrevented && !isTextField(elementsOf(event)[0])) {
       event.preventDefault();
       sendInput({ type: 'menu', x: event.clientX, y: event.clientY });
+    } else {
+      sendPress();
     }
   });
 

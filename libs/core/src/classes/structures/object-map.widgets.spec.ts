@@ -192,6 +192,7 @@ describe('UpmadeObjectMap: widgets (real Yjs)', () => {
       update(ben, { items: { c: { text: 'Ben' } } });
       addAgain(ada, saved);
       expect(dataOf(ada)).toEqual({ title: 'To do', items: { a: { text: 'x' } } });
+      expect(ada.map.allObjects()).toEqual([ada.widget('w')]);
       syncAll(ada, ben);
       expect(dataOf(ada)).toEqual({ title: 'To do', items: { a: { text: 'x' }, c: { text: 'Ben' } } });
       expect(dataOf(ben)).toEqual(dataOf(ada));
@@ -457,6 +458,58 @@ describe('UpmadeObjectMap: widgets (real Yjs)', () => {
       expect(dataOf(ada)).toEqual({ title: 'Ben', items: { a: { text: 'x' } } });
     });
 
+    it('restores the value that a colleague wrote between two updates of a group', () => {
+      share();
+      update(ben, { items: { b: { text: 'Ben' } } });
+      sync(ben, ada);
+      update(ada, { items: { b: { text: 'Ada' } } }, { group: 'g' });
+      update(ada, { title: 'Ada' }, { group: 'g' });
+      sync(ada, ben);
+      update(ben, { title: 'Ben' });
+      sync(ben, ada);
+      update(ada, { title: 'Ada again' }, { group: 'g' });
+      ada.map.undo();
+      expect(dataOf(ada)).toEqual({ title: 'Ben', items: { b: { text: 'Ben' } } });
+    });
+
+    it('goes back to the value from before it was removed and set again', () => {
+      share();
+      update(ada, { title: null });
+      update(ada, { title: 'Again' });
+      const titles = (['undo', 'undo', 'redo', 'redo'] as const).map(direction => {
+        ada.map[direction]();
+        return ada.widget('w')!.data.title;
+      });
+      expect(titles).toEqual([undefined, 'To do', undefined, 'Again']);
+    });
+
+    it.each(['ab', null])('goes back to the value from before a group that went on with %p after an undo', title => {
+      share();
+      const changes = [() => removeWidget(ada), () => ada.map.transaction(() => update(ada, { title: 'b' }))];
+      for (const change of changes) {
+        update(ada, { title: 'a' }, { group: 'typing' });
+        change();
+        ada.map.undo();
+        update(ada, { title }, { group: 'typing' });
+        expect(ada.map.undoState.undoStackSize).toBe(1);
+        ada.map.undo();
+        expect(ada.widget('w')!.data.title).toBe('To do');
+      }
+    });
+
+    it("doesn't bring back the object of a widget without its data after a step that was made while the data was incomplete", () => {
+      share();
+      ada.moveTo('w', 50);
+      // For example while the updates of a colleague arrive in another order.
+      ada.doc.transact(() => (ada.doc.getMap('widgetData').get('w') as Y.Map<unknown>).delete('version'), 'network');
+      ada.map.undo();
+      sync(ada, ben);
+      ben.map.reset();
+      sync(ben, ada);
+      ada.map.redo();
+      expect(ada.stored).toEqual({ objects: {}, widgetData: {} });
+    });
+
     it('stops after a data step of which nothing is left', () => {
       ada.add({ id: 'w' });
       ada.moveTo('w', 50);
@@ -622,6 +675,20 @@ describe('UpmadeObjectMap: widgets (real Yjs)', () => {
       expect(ada.widget('w')).toMatchObject({ translateX: 50, data: { title: 'Import', items: { b: { text: 'Ben' } } } });
     });
 
+    it('undoes the creation only while nobody else has changed the widget, also if it was deleted and added again', () => {
+      const saved = ada.add({ id: 'w' }).serialize() as Record<string, unknown>;
+      sync(ada, ben);
+      update(ben, { title: 'Ben' });
+      sync(ben, ada);
+      removeWidget(ada);
+      addAgain(ada, saved);
+      ada.map.undo();
+      expect(ada.widget('w')).toBeUndefined();
+      ada.map.undo();
+      ada.map.undo();
+      expect(dataOf(ada)).toEqual({ title: 'Ben', items: {} });
+    });
+
     it('undoes and redoes the replacement of a widget only while nobody else has changed it', () => {
       const imported = { ...ada.add({ id: 'w' }).serialize(), data: { old: true }, dataVersion: 7 };
       const change = (title: string) => {
@@ -696,6 +763,49 @@ describe('UpmadeObjectMap: widgets (real Yjs)', () => {
       expect(ada.map.changesOnlyWidgetData('agent', 'undo')).toBe(false);
       expect(ada.map.undoAgent('agent').status).toBe('conflict');
       expect(ada.widget('new')!.translateX).toBe(70);
+    });
+
+    it('delete a widget of others again when they redo it, unless someone has changed the widget since', () => {
+      ada.asAgent(() => removeWidget(ada));
+      expect(ada.map.undoAgent('agent').status).toBe('done');
+      expect(ada.map.redoAgent('agent').status).toBe('done');
+      expect(ada.widget('w')).toBeUndefined();
+      expect(ada.map.undoAgent('agent').status).toBe('done');
+      update(ada, { title: 'Ada' });
+      expect(ada.map.redoAgent('agent').status).toBe('conflict');
+      expect(dataOf(ada)).toEqual({ title: 'Ada', items: {} });
+    });
+
+    it('bring back a widget with its data, also if a colleague has moved and deleted it at the same time', () => {
+      // The higher client id wins.
+      ben.doc.clientID = ada.doc.clientID + 1;
+      ada.asAgent(() => removeWidget(ada));
+      ben.moveTo('w', 50);
+      removeWidget(ben);
+      syncAll(ada, ben);
+      expect(ada.map.undoAgent('agent').status).toBe('done');
+      expect(dataOf(ada)).toEqual({ title: 'To do', items: {} });
+    });
+
+    it("don't bring back the object of a widget without its data", () => {
+      removeWidget(ada);
+      ada.asAgent(() => {
+        ada.add({ id: 'new' });
+        sync(ada, ben);
+        ben.moveTo('new', 50);
+        sync(ben, ada);
+        ada.map.remove(object => object.id === 'new');
+      });
+      ada.map.undoAgent('agent');
+      expect(ada.stored).toEqual({ objects: {}, widgetData: {} });
+    });
+
+    it('have the last word when they remove a value that the user changed twice in one step', () => {
+      update(ada, { title: 'a' }, { group: 'typing' });
+      update(ada, { title: 'ab' }, { group: 'typing' });
+      ada.asAgent(() => update(ada, { title: null }));
+      ada.map.undo();
+      expect(dataOf(ada)).toEqual({ items: {} });
     });
 
     it('undo their move, also if a colleague moved the widget at the same time and lost', () => {

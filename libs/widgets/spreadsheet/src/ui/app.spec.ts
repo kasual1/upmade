@@ -282,6 +282,22 @@ it('leaves a cell when somebody clicks on the board', async () => {
   expect([await saved(host), isEditing()]).toEqual([{ A1: 'kept' }, false]);
 });
 
+it('opens the menu of the cell with the Menu key, but not while somebody types', async () => {
+  await open({ cells: { A1: 1 } });
+  const openMenu = () => document.activeElement!.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true }));
+
+  expect(openMenu()).toBe(false);
+  expect(document.activeElement!.getAttribute('role')).toBe('menuitem');
+  expect(openMenu()).toBe(false);
+  expect(document.querySelectorAll('[role=menu]')).toHaveLength(1);
+  press('Escape');
+  expect(document.activeElement).toBe(field());
+
+  type('2');
+  expect(openMenu()).toBe(true);
+  expect(document.querySelector('[role=menu]')).toBeNull();
+});
+
 it('tries again after the formula engine could not be loaded', async () => {
   const load = jest.fn(createEngine).mockRejectedValueOnce(new Error('offline'));
   await open({ cells: { A1: '=1+1' }, loadEngine: load });

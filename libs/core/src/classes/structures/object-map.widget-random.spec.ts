@@ -165,13 +165,13 @@ describe('widgets on a shared board, at random (real Yjs)', () => {
       const isAgent = action === 'agentUndo' || action === 'agentRedo';
       const undoManager = isAgent ? (peer.map as any)._agents.get('agent')?.undoManager : peer.map.undoManager;
       const stack = action === 'redo' || action === 'agentRedo' ? undoManager?.redoStack : undoManager?.undoStack;
-      const step = stack?.[stack.length - 1];
+      const steps = [...(stack ?? [])];
+      const step = steps[steps.length - 1];
       const history = (peer.map as any)._widgetHistory;
       const changesOnlyData = !!step && history.changesOnlyData(step);
       const length = stack?.length ?? 0;
       const before = ids.map(id => {
         const object = peer.widget(id);
-        const authors: Set<unknown> = history._authors.get(id) ?? new Set();
         return (
           object && {
             id,
@@ -179,7 +179,7 @@ describe('widgets on a shared board, at random (real Yjs)', () => {
             data: object.data as JsonObject,
             version: object.dataVersion,
             entry: storedEntry(peer, id),
-            authors: new Set(authors),
+            changes: Array.from<[unknown, number]>(history._authors.get(id) ?? []),
             writers: new Map(expectations[peers.indexOf(peer)].get(id)!.writers),
           }
         );
@@ -199,7 +199,7 @@ describe('widgets on a shared board, at random (real Yjs)', () => {
           const own = isAgent ? peer.map.getAgentOrigin('agent') : LOCAL_USER;
           if (changesOnlyData) {
             report(`${action}: a data step removed the widget`);
-          } else if (action !== 'redo' && Array.from(state.authors).some(author => author !== own)) {
+          } else if (action !== 'redo' && state.changes.some(([author, time]) => author !== own && time > history.infoOf(steps[stack.length]).time)) {
             report(`${action}: removed a widget that others changed`);
           }
           continue;

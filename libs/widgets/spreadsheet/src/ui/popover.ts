@@ -120,7 +120,7 @@ export function openMenu(anchor: PopoverAnchor, label: string, groups: readonly 
     buttons.push(button);
     return button;
   };
-  const menu = h('div', { class: 'menu', role: 'menu', 'aria-label': label, onmousedown: keepFocus });
+  const menu = h('div', { class: 'menu', role: 'menu', 'aria-label': label, onmousedown: keepFocus, oncontextmenu: event => event.preventDefault() });
   for (const group of groups.filter(({ length }) => length > 0)) {
     if (menu.childElementCount > 0) menu.append(h('div', { class: 'menu-line', role: 'separator' }));
     menu.append(...group.map(toButton));

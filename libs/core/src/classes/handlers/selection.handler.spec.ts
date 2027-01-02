@@ -1008,6 +1008,51 @@ describe('UpmadeSelectionHandler', () => {
     });
   });
 
+  describe('embedded content in a selection of several objects', () => {
+    const createEmbedded = () =>
+      ({
+        id: 'embed-1',
+        isInteractive: false,
+        isSelected: false,
+        mount: jest.fn(),
+        unmount: jest.fn(),
+        setIsInteractive: jest.fn(),
+        hasFocusedInputElement: jest.fn(),
+        getEmbeddedContentRoots: jest.fn(() => []),
+        hitTest: jest.fn(() => true),
+      }) as unknown as UpmadeBaseObject & { setIsInteractive: jest.Mock };
+    const gesture = (...events: PointerEvent[]) => {
+      const [down, ...rest] = events.map(event => Object.assign(event, { shiftKey: true }));
+      selectionHandler.handlePointerDown(down);
+      const up = rest.pop()!;
+      rest.forEach(event => selectionHandler.handlePointerMove(event));
+      selectionHandler.handlePointerUp(up);
+    };
+
+    it.each([
+      ['takes pointer input once it is added with Shift', ['other'], true],
+      ['hands pointer input back once it is removed with Shift', ['other', 'embed-1'], false],
+    ])('%s', (_title, objectIds, isInteractive) => {
+      const embedded = createEmbedded();
+      mockSelectionGroup = { ...createMockSelectionGroup(), objectIds, objects: [{ id: 'other' } as unknown as UpmadeBaseObject] };
+      (mockCore.getObjectsFromPointerEvent as jest.Mock).mockReturnValue([embedded]);
+
+      gesture(createPointerEvent('pointerdown'), createPointerEvent('pointerup'));
+
+      expect(embedded.setIsInteractive.mock.calls).toEqual([[isInteractive]]);
+    });
+
+    it('takes pointer input once it is added by dragging with Shift', () => {
+      const embedded = createEmbedded();
+      mockSelectionGroup = { ...createMockSelectionGroup(), addObjects: jest.fn() } as typeof mockSelectionGroup;
+      mockSelectedObjects = [embedded];
+
+      gesture(createPointerEvent('pointerdown'), createPointerEvent('pointermove', { clientX: 200, clientY: 200 }), createPointerEvent('pointerup'));
+
+      expect(embedded.setIsInteractive.mock.calls).toEqual([[true]]);
+    });
+  });
+
   describe('hasObjectsChanged state', () => {
     it('should reset hasObjectsChanged to false on pointer up', () => {
       mockState.hasObjectsChanged = true;

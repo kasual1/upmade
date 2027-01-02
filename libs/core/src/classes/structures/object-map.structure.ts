@@ -1406,6 +1406,7 @@ export class UpmadeObjectMap<T extends UpmadeBaseObject<any>> {
     if (this._remotePending.size > 0) {
       [...changedKeys, ...deletedKeys].forEach(key => this.forgetRemotePending(key));
     }
+    const previousSelection = this._core?.store.selectionGroup;
     const objectsToUpdate: any[] = [];
     const selectionGroupsToUpdate: UpmadeSelectionGroup[] = [];
     const objectsToDelete = [...deletedKeys];
@@ -1536,6 +1537,9 @@ export class UpmadeObjectMap<T extends UpmadeBaseObject<any>> {
 
     // Invalidate the store's selection cache so it fetches the updated SelectionGroup
     this._core?.store.invalidateSelectionCache();
+    if (this._core?.store.selectionGroup !== previousSelection) {
+      this.updateInteractivity();
+    }
 
     this._core?.rerender();
 
@@ -1572,6 +1576,20 @@ export class UpmadeObjectMap<T extends UpmadeBaseObject<any>> {
     for (const callback of this._objectsChangeCallbacks) {
       callback();
     }
+  }
+
+  /**
+   * Embedded content takes pointer input only while it is selected. Undo and redo change the selection without
+   * `addSelectionGroup()` and `removeSelectionGroup()`, which normally see to that.
+   */
+  private updateInteractivity(): void {
+    const selectedIds = new Set(this._core!.store.selectionGroup?.objectIds);
+    this._idMap.forEach(object => {
+      const isSelected = selectedIds.has(object.id);
+      if (object.isInteractive !== isSelected && ObjectHelper.isUpmadeEmbeddedObject(object)) {
+        object.setIsInteractive(isSelected);
+      }
+    });
   }
 
   /**
@@ -1899,6 +1917,10 @@ export class UpmadeObjectMap<T extends UpmadeBaseObject<any>> {
       console.error(`[Upmade] Widget "${object.id}" has no data and can't be added.`);
       return false;
     }
+    if (this._idMap.has(object.id)) {
+      // E.g. when an export is loaded while its objects are still on the board.
+      this.quadtree.remove(({ id }) => id === object.id);
+    }
     this.quadtree.insert(object);
     this._idMap.set(object.id, object);
 
@@ -2183,7 +2205,6 @@ export class UpmadeObjectMap<T extends UpmadeBaseObject<any>> {
         this._widgetData?.overwrite(id, data);
         return;
       }
-      this._widgetHistory?.forgetAuthors(id);
       this._widgetData?.add(id, { data, version: dataVersion });
     }
   }

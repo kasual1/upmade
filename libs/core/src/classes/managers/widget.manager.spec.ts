@@ -1,4 +1,5 @@
-import { WidgetPeer, useSameRealmClone } from '../../__fixtures__/widget-board';
+import * as Y from 'yjs';
+import { WidgetPeer, sync, useSameRealmClone } from '../../__fixtures__/widget-board';
 import { WidgetPage, settle } from '../../__fixtures__/widget-page';
 import type { UpmadeWidgetObject } from '../objects/widget-object.class';
 
@@ -57,6 +58,37 @@ describe('UpmadeWidgetManager', () => {
     peer.core.selectObjects([first]);
     peer.core.store.state.isEnabled = false;
     expect(widgetManager.isActive(first)).toBe(false);
+  });
+
+  it('follows the selection when undo and redo change it', () => {
+    const { widgetManager } = peer.core;
+    const { id } = peer.add();
+    const getState = () => {
+      const widget = peer.widget(id)!;
+      return { isActive: widgetManager.isActive(widget), isInteractive: widget.isInteractive };
+    };
+    peer.core.selectObjects([peer.widget(id)!]);
+    expect(getState()).toEqual({ isActive: true, isInteractive: true });
+
+    peer.core.undo();
+    expect(peer.core.store.selectionGroup).toBeNull();
+    expect(getState()).toEqual({ isActive: false, isInteractive: false });
+
+    peer.core.redo();
+    expect(getState()).toEqual({ isActive: true, isInteractive: true });
+  });
+
+  it('lets the last of several selected widgets be used once a colleague has deleted the others', () => {
+    const [first, second] = [peer.add(), peer.add()];
+    peer.core.selectObjects([first, second]);
+
+    const colleague = new Y.Doc();
+    sync(peer, { doc: colleague });
+    colleague.transact(() => ['objects', 'widgetData'].forEach(name => colleague.getMap(name).delete(first.id)));
+    sync({ doc: colleague }, peer);
+
+    expect(peer.widget(first.id)).toBeUndefined();
+    expect(peer.core.widgetManager.isActive(peer.widget(second.id)!)).toBe(true);
   });
 
   it('keeps the theme for widgets until it changes', () => {
@@ -152,6 +184,29 @@ describe('UpmadeWidgetManager', () => {
         { type: 'wheel', ctrlKey: false, deltaX: 2_000, deltaY: 0 },
         { type: 'contextmenu', button: 2, clientX: 160, clientY: 450 },
       ]);
+    });
+
+    it('closes the open menus when the person clicks in the widget', () => {
+      const hideContextMenu = jest.spyOn(peer.engine, 'hideContextMenu').mockReturnValue(undefined);
+      const dismissed = jest.fn();
+      window.addEventListener('upmade-dismiss-menus', dismissed);
+      document.addEventListener('upmadeTooltipCloseAll', dismissed);
+      const press = (): boolean => window.dispatchEvent(Object.assign(new Event('message'), { data: { type: 'upmade-widget-press', token: page.token }, ports: [] }));
+      const { state } = peer.core.store;
+      Object.assign(state, { isContextMenuVisible: true, isEnabled: false });
+      press();
+      expect(hideContextMenu).not.toHaveBeenCalled();
+
+      peer.core.selectObjects([object]);
+      press();
+      expect(hideContextMenu).toHaveBeenCalledTimes(1);
+      expect(dismissed).toHaveBeenCalledTimes(2);
+
+      state.isContextMenuVisible = false;
+      press();
+      expect(hideContextMenu).toHaveBeenCalledTimes(1);
+      window.removeEventListener('upmade-dismiss-menus', dismissed);
+      document.removeEventListener('upmadeTooltipCloseAll', dismissed);
     });
 
     it('moves the widget by the distance the pointer moves on the screen', async () => {
@@ -330,6 +385,51 @@ describe('UpmadeWidgetManager', () => {
         expect(focused).toBe(document.body);
       }
       expect(other.session.state).toBe('ready');
+    });
+
+    it('does not count it as taken when a widget closes a dialog because the person leaves it', () => {
+      const field = createField();
+      for (let count = 0; count <= 20; count++) {
+        peer.core.selectObjects([other]);
+        peer.core.widgetManager.update();
+        peer.core.clearSelection();
+        field.focus();
+        setFocus(pages[1].iframe);
+        report(pages[1], true);
+        expect(focused).toBe(field);
+        peer.core.widgetManager.update();
+        setFocus(pages[1].iframe);
+        wait(1_000);
+        expect(focused).toBe(field);
+      }
+      expect(other.session.state).toBe('ready');
+    });
+
+    it('leaves the focus to the selected widget while the board is disabled, for example by an open menu', () => {
+      peer.core.selectObjects([other]);
+      peer.core.store.state.isEnabled = false;
+      createField().focus();
+      setFocus(pages[1].iframe);
+      wait(100);
+      expect(focused).toBe(pages[1].iframe);
+    });
+
+    it('listens to the keys of the selected widget also if the browser names another iframe', async () => {
+      const { iframe } = new WidgetPage();
+      prepareIframe(iframe);
+      peer.core.selectObjects([used]);
+      setFocus(iframe);
+      pinned = iframe;
+      wait(100);
+      pages[0].notify('upmade/input', { type: 'leave' });
+      await settle();
+      expect(peer.core.store.selectionGroup).not.toBeNull();
+
+      setFocus(pages[0].iframe);
+      report(pages[0], true);
+      pages[0].notify('upmade/input', { type: 'leave' });
+      await settle();
+      expect(peer.core.store.selectionGroup).toBeNull();
     });
 
     it('stops a widget that keeps taking the focus', () => {

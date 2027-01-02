@@ -493,13 +493,7 @@ export class UpmadeSelectionHandler extends UpmadeBaseHandler {
       return;
     }
 
-    const wasSelected = existingGroup.objectIds.includes(object.id);
-    existingGroup.addOrRemove(object);
-    this.removeDescendantsOfSelectedGroups(existingGroup);
-    // Selecting made embedded content interactive; a deselected embed must hand pointer input back to the canvas.
-    if (wasSelected && ObjectHelper.isUpmadeEmbeddedObject(object)) {
-      object.setIsInteractive(false);
-    }
+    this.toggleInGroup(existingGroup, object);
     if (existingGroup.objects.length === 0) {
       this._core.removeSelectionGroup();
       return;
@@ -507,6 +501,16 @@ export class UpmadeSelectionHandler extends UpmadeBaseHandler {
 
     void this._core.engine.triggerSelectionChange();
     this._core.rerender();
+  }
+
+  /** Adds an object to the group or removes it. Embedded content takes pointer input only while it is selected. */
+  private toggleInGroup(selectionGroup: UpmadeSelectionGroup, object: UpmadeBaseObject): void {
+    const wasSelected = selectionGroup.objectIds.includes(object.id);
+    selectionGroup.addOrRemove(object);
+    this.removeDescendantsOfSelectedGroups(selectionGroup);
+    if (ObjectHelper.isUpmadeEmbeddedObject(object)) {
+      object.setIsInteractive(!wasSelected);
+    }
   }
 
   /**
@@ -534,8 +538,7 @@ export class UpmadeSelectionHandler extends UpmadeBaseHandler {
 
     const existingGroup = this._core.store.selectionGroup;
     if (shiftKey && existingGroup) {
-      existingGroup.addOrRemove(objectToSelect);
-      this.removeDescendantsOfSelectedGroups(existingGroup);
+      this.toggleInGroup(existingGroup, objectToSelect);
       if (existingGroup.objects.length === 0) {
         this._core.removeSelectionGroup();
       } else {
@@ -596,6 +599,11 @@ export class UpmadeSelectionHandler extends UpmadeBaseHandler {
 
     if (shiftKey && existingGroup) {
       existingGroup.addObjects(filteredObjects);
+      for (const object of filteredObjects) {
+        if (ObjectHelper.isUpmadeEmbeddedObject(object)) {
+          object.setIsInteractive(true);
+        }
+      }
       this.removeDescendantsOfSelectedGroups(existingGroup);
       this._previouslySelectedObjects.clear();
       this._core.rerender();

@@ -35,7 +35,7 @@ export class UpmadeWidgetInputHandler extends UpmadeBaseHandler {
       case 'leave':
       case 'undo':
       case 'redo':
-        if (object.hasFocusedInputElement()) {
+        if (this._core.widgetManager.hasFocus(object)) {
           this.handleKey(input.type);
         }
         break;
@@ -50,6 +50,18 @@ export class UpmadeWidgetInputHandler extends UpmadeBaseHandler {
         this.handleMove(object, input);
         break;
     }
+  }
+
+  /** Closes the menus of the board and the editor, as a press anywhere else does. An open menu disables the board. */
+  handlePress(object: UpmadeWidgetObject): void {
+    if (!object.isInteractive) {
+      return;
+    }
+    if (this._core.store.state.isContextMenuVisible) {
+      void this._core.engine.hideContextMenu();
+    }
+    window.dispatchEvent(new CustomEvent('upmade-dismiss-menus'));
+    document.dispatchEvent(new CustomEvent('upmadeTooltipCloseAll'));
   }
 
   /** Ends a drag that started inside the widget, because nothing more will come from it. */

@@ -51,6 +51,12 @@ export class GridPointer {
     scroller.addEventListener('click', event => this.isTouch && this.handleTap(event));
     scroller.addEventListener('dblclick', event => this.handleDoubleClick(event));
     scroller.addEventListener('contextmenu', event => this.handleMenu(event));
+    // From the Menu key. While somebody types, the browser shows its own menu for text.
+    options.editor.cellField.input.addEventListener('contextmenu', event => {
+      if (options.editor.isOpen) return;
+      event.preventDefault();
+      options.onMenu({ x: event.clientX, y: event.clientY });
+    });
   }
 
   /** Ends a drag without its result, e.g. with Escape. */

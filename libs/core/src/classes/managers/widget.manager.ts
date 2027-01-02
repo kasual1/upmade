@@ -89,12 +89,25 @@ export class UpmadeWidgetManager {
 
   /** Whether the person uses the widget: it is the only selected object, and the board isn't disabled. */
   isActive(object: UpmadeWidgetObject): boolean {
-    const selected = this._core.store.selectionGroup?.objectIds;
-    return object.isInteractive && !this._core.store.isDisabled && selected?.length === 1 && selected[0] === object.id;
+    return this.mayHaveFocus(object) && !this._core.store.isDisabled;
+  }
+
+  /** Whether the person can click into the widget. That still works while the board is disabled, for example by an open menu. */
+  mayHaveFocus(object: UpmadeWidgetObject): boolean {
+    const selected = this._core.store.selectionGroup?.objects;
+    return object.isInteractive && selected?.length === 1 && selected[0].id === object.id;
   }
 
   handleInput(object: UpmadeWidgetObject, input: Partial<UpmadeWidgetInput>): void {
     this._inputHandler.handle(object, input);
+  }
+
+  handlePress(object: UpmadeWidgetObject): void {
+    this._inputHandler.handlePress(object);
+  }
+
+  hasFocus(object: UpmadeWidgetObject): boolean {
+    return this._focusHandler.hasFocus(object);
   }
 
   handleFocus(object: UpmadeWidgetObject, hasFocus: boolean): void {

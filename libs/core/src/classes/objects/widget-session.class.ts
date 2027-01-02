@@ -20,7 +20,7 @@ import type { UpmadeRegisteredWidget } from '../registries/widget.registry';
 import type { UpmadeObjectMap } from '../structures/object-map.structure';
 import { UpmadeWidgetDataMap } from '../structures/widget-data.structure';
 import { UpmadeWidgetAssets } from './widget-assets.class';
-import { UPMADE_WIDGET_CHECK_MESSAGE, UPMADE_WIDGET_DRAG_MESSAGE, UPMADE_WIDGET_FOCUS_MESSAGE, UPMADE_WIDGET_UNLOAD_MESSAGE } from './widget-bootstrap.script';
+import { UPMADE_WIDGET_CHECK_MESSAGE, UPMADE_WIDGET_DRAG_MESSAGE, UPMADE_WIDGET_FOCUS_MESSAGE, UPMADE_WIDGET_PRESS_MESSAGE, UPMADE_WIDGET_UNLOAD_MESSAGE } from './widget-bootstrap.script';
 import { UpmadeWidgetConnection, type UpmadeWidgetConnectionHandlers } from './widget-connection.class';
 import { UpmadeWidgetError } from './widget-error.class';
 import type { UpmadeWidgetObject } from './widget-object.class';
@@ -49,8 +49,11 @@ type Result<Method extends keyof UpmadeWidgetRequests> = UpmadeWidgetRequests[Me
 /** How long after its `load` event a page may take to connect, in milliseconds. */
 const LOAD_GRACE = 2_000;
 
-/** A widget that starts can keep its page busy, so it gets this many times as long to answer that the page is still ours. */
-const CHECK_ROUNDS = 3;
+/**
+ * Browsers can run all widgets in one process. While many of them start, none can answer that its page is still ours, so
+ * they get this many times as long for it.
+ */
+const CHECK_ROUNDS = 15;
 
 /** Longest message of a failed action that is passed on. */
 const MAX_MESSAGE = 2_000;
@@ -157,6 +160,11 @@ export class UpmadeWidgetSession {
   /** Whether the page has its data, so that it can show something. */
   get isConnected(): boolean {
     return this._context !== null;
+  }
+
+  /** How long ago the person has left the widget, in milliseconds. 0 while they use it. */
+  get unusedFor(): number {
+    return this._context?.active ? 0 : performance.now() - this._leftAt;
   }
 
   /** Whether the page may not change the data yet, because its converted data isn't stored. */
@@ -392,6 +400,8 @@ export class UpmadeWidgetSession {
       this.replaceForeignPage();
     } else if (data.type === UPMADE_WIDGET_FOCUS_MESSAGE) {
       this._core.widgetManager.handleFocus(this._object!, data.hasFocus === true);
+    } else if (data.type === UPMADE_WIDGET_PRESS_MESSAGE) {
+      this._core.widgetManager.handlePress(this._object!);
     } else if (data.type === UPMADE_WIDGET_PORT_MESSAGE && !this._connection && source === this._iframe?.contentWindow && ports.length === 1) {
       clearTimeout(this._loadTimer);
       this._connection = new UpmadeWidgetConnection(ports[0], {
@@ -563,7 +573,7 @@ export class UpmadeWidgetSession {
     if (caller === 'agent') {
       fail('not-allowed', "A widget can't save files during an agent's action.");
     }
-    if (caller === 'user' && !this._context?.active && now - this._leftAt >= DOWNLOAD_GRACE) {
+    if (caller === 'user' && this.unusedFor >= DOWNLOAD_GRACE) {
       fail('not-allowed', 'A widget can only save files while a person uses it.');
     }
     this._downloads = this._downloads.filter(time => now - time < DOWNLOAD_TIME);

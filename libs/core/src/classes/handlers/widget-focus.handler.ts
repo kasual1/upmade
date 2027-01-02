@@ -11,6 +11,12 @@ const MAX_THEFTS = 10;
 const THEFT_TIME = 600_000;
 
 /**
+ * What a widget does this soon after the person has left it isn't counted, in milliseconds. For example, it may close a
+ * dialog then, and the browser gives the focus back to the button that has opened it.
+ */
+const LEAVE_TIME = 1_000;
+
+/**
  * Makes sure that only the widget the person uses has the keyboard. Any other could read what they type into the page,
  * into another widget or into an iframe of the app. What has lost the focus to such a widget gets it back.
  *
@@ -43,11 +49,16 @@ export class UpmadeWidgetFocusHandler extends UpmadeBaseHandler {
     this._owner = null;
   }
 
+  /** Whether a widget that is active has the keyboard, also while the browser still names another iframe. */
+  hasFocus(widget: UpmadeWidgetObject): boolean {
+    return widget.hasFocusedInputElement() || this._owner === widget.elementRef;
+  }
+
   /** A widget has reported that its page got or lost the focus. */
   handleReport(widget: UpmadeWidgetObject, hasFocus: boolean): void {
     if (!hasFocus) {
       this.check();
-    } else if (this._core.widgetManager.isActive(widget)) {
+    } else if (this._core.widgetManager.mayHaveFocus(widget)) {
       this._owner = widget.elementRef;
     } else {
       const focused = findFocused();
@@ -60,7 +71,7 @@ export class UpmadeWidgetFocusHandler extends UpmadeBaseHandler {
   private readonly handleFocusIn = (event: FocusEvent): void => {
     const [element] = event.composedPath();
     const widget = this.findWidget(element);
-    if (element instanceof Element && (!widget || this._core.widgetManager.isActive(widget))) {
+    if (element instanceof Element && (!widget || this._core.widgetManager.mayHaveFocus(widget))) {
       this._owner = element;
     }
   };
@@ -83,7 +94,7 @@ export class UpmadeWidgetFocusHandler extends UpmadeBaseHandler {
   private check(): void {
     const focused = findFocused();
     const widget = this.findWidget(focused);
-    if (widget && !this._core.widgetManager.isActive(widget)) {
+    if (widget && !this._core.widgetManager.mayHaveFocus(widget)) {
       this.takeBack(widget);
       return;
     }
@@ -113,7 +124,7 @@ export class UpmadeWidgetFocusHandler extends UpmadeBaseHandler {
     }
     const widget = this.findWidget(owner);
     if (widget) {
-      if (this._core.widgetManager.isActive(widget)) {
+      if (this._core.widgetManager.mayHaveFocus(widget)) {
         returnFocus(widget);
       }
     } else if (isIframe(owner)) {
@@ -125,7 +136,7 @@ export class UpmadeWidgetFocusHandler extends UpmadeBaseHandler {
   }
 
   private count({ session }: UpmadeWidgetObject): void {
-    if (!session.isRunning) {
+    if (!session.isRunning || session.unusedFor < LEAVE_TIME) {
       return;
     }
     const now = performance.now();

@@ -429,7 +429,7 @@ export class UpmadeCore {
       '[Upmade] A network sync provider is configured, but no remote asset storage provider ' +
         'was found. Images added on this device will only be available locally and will appear ' +
         'broken on other devices. Configure a remote asset provider (e.g. HttpAssetProvider) ' +
-        'via the `assetStorage` prop to enable cross-device image sync.',
+        'via the `assetStorageConfig` prop to enable cross-device image sync.',
     );
   }
 

@@ -354,6 +354,21 @@ describe('widget start script', () => {
     expect(event.defaultPrevented).toBe(false);
   });
 
+  it('tells the board to close its menus, unless the next one is its own', () => {
+    const count = (): number => page.posted.filter(([{ type, token }]) => type === 'upmade-widget-press' && token === 'abc').length;
+    page.dispatch('pointerdown', { button: 2 });
+    page.dispatch('pointerdown', { button: 0, ctrlKey: true });
+    page.dispatch('contextmenu', { clientX: 1, clientY: 2 });
+    expect(count()).toBe(0);
+
+    page.dispatch('pointerdown', { button: 0, defaultPrevented: true }, [new FakeElement('button')]);
+    expect(count()).toBe(1);
+    page.dispatch('contextmenu', { clientX: 1, clientY: 2, defaultPrevented: true });
+    expect(count()).toBe(2);
+    page.dispatch('contextmenu', { clientX: 1, clientY: 2 }, [new FakeElement('input')]);
+    expect(count()).toBe(3);
+  });
+
   describe('moving', () => {
     const handle = new FakeElement('handle');
     const press = (path: FakeElement[]): any => page.dispatch('pointerdown', { button: 0, isPrimary: true, pointerId: 1, screenX: 10, screenY: 20 }, path);

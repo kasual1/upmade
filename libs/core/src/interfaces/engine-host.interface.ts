@@ -29,6 +29,7 @@ export interface UpmadeEngineHost {
 
   triggerSelectionChange(): Promise<void>;
   addObject<T extends UpmadeBaseObject>(object: T): Promise<T | null>;
+  hideContextMenu(): Promise<void>;
 
   emitObjectsChange(): void;
   /** Emits `cursorLabelAction`: a button on a cursor label was clicked. */
