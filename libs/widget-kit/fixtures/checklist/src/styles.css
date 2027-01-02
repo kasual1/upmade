@@ -1,0 +1,91 @@
+* {
+  box-sizing: border-box;
+}
+
+body {
+  display: flex;
+  flex-direction: column;
+  height: 100vh;
+  padding: 12px;
+  background: var(--upmade-color-background);
+  color: var(--upmade-color-text);
+  font: 14px/1.4 var(--upmade-font-family);
+}
+
+input,
+button {
+  border: 0;
+  border-radius: calc(var(--upmade-radius) / 2);
+  background: none;
+  color: inherit;
+  font: inherit;
+}
+
+:focus-visible {
+  outline: 2px solid var(--upmade-color-accent);
+}
+
+.title {
+  padding: 4px;
+  font-size: 18px;
+  font-weight: 600;
+}
+
+ul {
+  flex: 1;
+  margin: 8px 0;
+  padding: 2px;
+  overflow-y: auto;
+  list-style: none;
+}
+
+li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 2px 4px;
+}
+
+li .text {
+  flex: 1;
+  min-width: 0;
+  padding: 4px;
+}
+
+li.done .text {
+  color: var(--upmade-color-text-muted);
+  text-decoration: line-through;
+}
+
+li button {
+  width: 28px;
+  height: 28px;
+  color: var(--upmade-color-text-muted);
+  cursor: pointer;
+}
+
+[type='checkbox'] {
+  width: 16px;
+  height: 16px;
+  accent-color: var(--upmade-color-accent);
+}
+
+.new {
+  display: flex;
+  gap: 8px;
+}
+
+.new input {
+  flex: 1;
+  min-width: 0;
+  padding: 8px;
+  border: 1px solid var(--upmade-color-border);
+  background: var(--upmade-color-surface);
+}
+
+.new button {
+  padding: 8px 12px;
+  background: var(--upmade-color-accent);
+  color: var(--upmade-color-accent-text);
+  cursor: pointer;
+}
