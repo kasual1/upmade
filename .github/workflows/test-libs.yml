@@ -43,6 +43,10 @@ jobs:
             libs/editor/angular/dist/lib
             libs/editor/react/dist
             libs/editor/vue/dist
+            libs/widget/dist
+            libs/widget-kit/dist
+            libs/widgets/document/dist
+            libs/widgets/spreadsheet/dist
 
   # --- Run Unit Tests (after Stencil build) ---
   test-unit:
@@ -108,6 +112,9 @@ jobs:
       - name: Build Upmade Vue library
         if: matrix.project == 'vue'
         run: npm run build -w libs/editor/vue
+
+      - name: Build the widget of the e2e apps
+        run: npm run build -w apps/widgets/checklist
 
       - name: Install Playwright browsers
         run: npx playwright install --with-deps chromium

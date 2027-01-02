@@ -1,21 +1,30 @@
 import type { Command, CommandContext } from './commands/command.js';
 import { build } from './commands/build.js';
+import { check } from './commands/check.js';
+import { init } from './commands/init.js';
 import { UpmadeWidgetBuildError } from './errors.js';
 
-const commands: Record<string, Command> = { build };
+const commands: Record<string, Command> = { init, check, build };
 
-const help = `Usage: upmade-widget <command>
+const describe = (name: string, { summary, options = {} }: Command) =>
+  [
+    `  ${name.padEnd(8)} ${summary}`,
+    ...Object.entries(options).map(([option, text]) => `           ${option.padEnd(11)}  ${text}`),
+  ].join('\n');
+
+const help = `Usage: upmade-widget <command> [options]
 
 Commands:
 ${Object.entries(commands)
-  .map(([name, { summary }]) => `  ${name.padEnd(8)} ${summary}`)
+  .map(([name, command]) => describe(name, command))
   .join('\n')}
 
-Run it in the folder of your widget package.`;
+Run "check" and "build" in the folder of your widget package.`;
 
 /** Runs the command line and returns the exit code. */
 export async function run([name, ...args]: string[], context: CommandContext): Promise<number> {
-  if (name === undefined || name === 'help' || name === '--help' || name === '-h') {
+  const isHelp = (argument: string) => argument === '--help' || argument === '-h';
+  if (name === undefined || name === 'help' || isHelp(name) || args.some(isHelp)) {
     context.log(help);
     return 0;
   }

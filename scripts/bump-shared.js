@@ -13,6 +13,10 @@ const paths = {
   editorReact: path.resolve(__dirname, '../libs/editor/react/package.json'),
   editorVue: path.resolve(__dirname, '../libs/editor/vue/package.json'),
   server: path.resolve(__dirname, '../libs/server/package.json'),
+  widget: path.resolve(__dirname, '../libs/widget/package.json'),
+  widgetKit: path.resolve(__dirname, '../libs/widget-kit/package.json'),
+  widgetDocument: path.resolve(__dirname, '../libs/widgets/document/package.json'),
+  widgetSpreadsheet: path.resolve(__dirname, '../libs/widgets/spreadsheet/package.json'),
   version: path.resolve(__dirname, '../libs/core/src/constants/version.ts'),
 };
 
@@ -67,8 +71,8 @@ export const UPMADE_VERSION = '${version}';
   fs.writeFileSync(paths.version, content, 'utf8');
 }
 
-// Bumps @upmade/core, @upmade/engine, @upmade/editor and all framework wrappers to the
-// same new version, keeping cross-package (peer) dependencies in sync.
+// Bumps @upmade/core, @upmade/engine, @upmade/editor, all framework wrappers, @upmade/server and the widget
+// packages to the same new version, keeping cross-package (peer) dependencies in sync.
 function bump(bumpVersion) {
   const enginePackage = readJson(paths.engineCore);
   const newVersion = bumpVersion(enginePackage.version);
@@ -122,6 +126,21 @@ function bump(bumpVersion) {
     packageJson.version = newVersion;
     for (const field of ['dependencies', 'peerDependencies']) {
       for (const name of ['@upmade/editor', '@upmade/engine']) {
+        if (packageJson[field]?.[name]) {
+          packageJson[field][name] = `^${newVersion}`;
+        }
+      }
+    }
+    writeJson(paths[key], packageJson);
+    console.log(`Updated ${packageJson.name} package to version ${newVersion}`);
+  });
+
+  // @upmade/widget, its kit, and the widgets built with both
+  ['widget', 'widgetKit', 'widgetDocument', 'widgetSpreadsheet'].forEach((key) => {
+    const packageJson = readJson(paths[key]);
+    packageJson.version = newVersion;
+    for (const field of ['dependencies', 'devDependencies']) {
+      for (const name of ['@upmade/widget', '@upmade/widget-kit']) {
         if (packageJson[field]?.[name]) {
           packageJson[field][name] = `^${newVersion}`;
         }

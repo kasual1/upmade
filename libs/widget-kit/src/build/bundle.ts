@@ -2,10 +2,14 @@ import path from 'node:path';
 import { stripVTControlCharacters } from 'node:util';
 import { build, createLogger, type InlineConfig, type Logger, type Plugin, type Rollup } from 'vite';
 import { UpmadeWidgetBuildError } from '../errors.js';
+import { findEvals } from './eval.js';
 import { inlineWorkers } from './inline-workers.js';
+import { resourceUrls } from './resource-urls.js';
 
 export interface BundleOptions {
   root: string;
+  /** The files in `resources` that aren't scripts: their names by real path. They are never bundled as well. */
+  resources: ReadonlyMap<string, string>;
   /** Keeps the exports of the file. Used for the scripts in `resources`. */
   keepExports?: boolean;
 }
@@ -20,11 +24,11 @@ export interface Bundle {
 }
 
 const STYLES = /\.(?:css|less|pcss|postcss|sass|scss|sss|styl|stylus)$/;
-/** `Function("return this")` is left out: libraries have it as a fallback that never runs in a browser. */
-const EVAL = /(?<![\w$.])(?:eval|(?:new\s+)?Function)\((?!(["'`])return this\1\))/;
-
-/** A better warning follows for the first. The second is about "use client", which means nothing in a widget. */
-const IGNORED_LOGS = new Set<string | undefined>(['EVAL', 'MODULE_LEVEL_DIRECTIVE']);
+/**
+ * A better warning follows for the first. The second is about "use client", which means nothing in a widget, the third
+ * about comments in libraries.
+ */
+const IGNORED_LOGS = new Set<string | undefined>(['EVAL', 'MODULE_LEVEL_DIRECTIVE', 'INVALID_ANNOTATION']);
 /** Something in CSS that the browser would load from the web. */
 const WEB_ADDRESS = /(?:@import\s*|url\()["']?((?:https?:)?\/\/[^"')\s]+)/;
 
@@ -64,11 +68,12 @@ function createWarningLogger(warnings: string[]): Logger {
 }
 
 /** Bundles a file of the widget with Vite and the author's `vite.config`, if there is one. */
-export async function bundle(file: string, { root, keepExports = false }: BundleOptions): Promise<Bundle> {
+export async function bundle(file: string, { root, resources, keepExports = false }: BundleOptions): Promise<Bundle> {
   const files = new Set<string>();
+  const evals = new Set<string>();
   const warnings: string[] = [];
   const name = path.relative(root, file);
-  const plugins = () => [inlineWorkers(), collectFiles(files)];
+  const plugins = () => [inlineWorkers(), resourceUrls(resources), collectFiles(files), findEvals(evals)];
   const config: InlineConfig = {
     root,
     mode: 'production',
@@ -124,10 +129,8 @@ export async function bundle(file: string, { root, keepExports = false }: Bundle
   if (problems.length) {
     throw new UpmadeWidgetBuildError(problems);
   }
-  if (EVAL.test(chunk.code)) {
-    const sources = Object.entries(chunk.modules)
-      .filter(([, { code }]) => code && EVAL.test(code))
-      .map(([id]) => toDisplayPath(root, withoutQuery(id)));
+  if (evals.size) {
+    const sources = [...evals].map(id => toDisplayPath(root, withoutQuery(id)));
     warnings.push(
       `${name} has code with eval() or new Function(), which fail in a widget. Check that it works without them: ${sources.join(', ')}.`,
     );

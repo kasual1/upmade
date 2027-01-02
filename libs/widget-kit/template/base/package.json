@@ -1,0 +1,36 @@
+{
+  "name": "{{name}}",
+  "version": "0.1.0",
+  "description": "{{title}}: a widget for the Upmade infinite canvas.",
+  "keywords": [
+    "upmade-widget"
+  ],
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    },
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "dist/"
+  ],
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "check": "upmade-widget check",
+    "build": "upmade-widget build",
+    "prepublishOnly": "npm run typecheck && npm test && npm run check && npm run build"
+  },
+  "dependencies": {
+    "@upmade/widget": ">={{version}} <2"
+  },
+  "devDependencies": {
+    "@upmade/widget-kit": "^{{version}}",
+    "jsdom": "^29.1.1",
+    "typescript": "~6.0.0",
+    "vite": "^7.3.0",
+    "vitest": "^5.1.2"
+  }
+}

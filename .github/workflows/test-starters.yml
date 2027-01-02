@@ -1,5 +1,5 @@
 # Packs the publishable packages and checks that a minimal Angular, React and Vue starter for both the editor
-# and the engine compiles against them and runs in a browser.
+# and the engine compiles against them and runs in a browser. Also creates, builds and loads widgets with the kit.
 name: Test starters
 
 on:
@@ -27,5 +27,5 @@ jobs:
         run: npm run build
       - name: Install browser for starter smoke tests
         run: npx playwright install --with-deps chromium
-      - name: Validate all six starters against the packed packages
+      - name: Validate all six starters and the widget kit against the packed packages
         run: npm run test:starters

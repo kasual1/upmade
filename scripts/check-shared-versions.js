@@ -1,6 +1,9 @@
 const fs = require('fs');
 const { paths, VERSION_PATTERN } = require('./bump-shared');
 
+// The packages that others depend on.
+const INTERNAL_PACKAGES = ['@upmade/core', '@upmade/engine', '@upmade/editor', '@upmade/widget', '@upmade/widget-kit'];
+
 function checkSharedVersions() {
   const packages = Object.entries(paths)
     .filter(([key]) => key !== 'version')
@@ -17,7 +20,7 @@ function checkSharedVersions() {
       errors.push(`${pkg.name}: expected ${version}, received ${pkg.version}`);
     }
     for (const field of ['dependencies', 'peerDependencies', 'devDependencies']) {
-      for (const name of ['@upmade/core', '@upmade/engine', '@upmade/editor']) {
+      for (const name of INTERNAL_PACKAGES) {
         const range = pkg[field]?.[name];
         if (range && range !== `^${version}` && range !== version) {
           errors.push(`${pkg.name} ${field}.${name}: expected ^${version} or ${version}, received ${range}`);
@@ -38,7 +41,7 @@ function checkSharedVersions() {
 
 if (require.main === module) {
   try {
-    console.log(`All ten publishable packages and UPMADE_VERSION match ${checkSharedVersions()}`);
+    console.log(`All publishable packages and UPMADE_VERSION match ${checkSharedVersions()}`);
   } catch (error) {
     console.error(error.message);
     process.exitCode = 1;

@@ -39,12 +39,18 @@ export const definition = (id: string, changes = ''): string => `defineWidget({
 export const config = (changes = ''): string =>
   `import { defineWidget } from '@upmade/widget';\nexport const widget = ${definition('acme.test', changes)};\n`;
 
-/** Creates a widget package in a temporary folder, next to an installed `@upmade/widget`. */
-export async function createPackage(files: Record<string, string | Uint8Array> = {}): Promise<string> {
+/** Creates a temporary folder with an installed `@upmade/widget`. */
+export async function createFolder(): Promise<string> {
   const root = await realpath(await mkdtemp(path.join(tmpdir(), 'upmade-widget-')));
   folders.push(root);
   await mkdir(path.join(root, 'node_modules/@upmade'), { recursive: true });
   await symlink(path.join(LIBS, 'widget'), path.join(root, 'node_modules/@upmade/widget'), 'junction');
+  return root;
+}
+
+/** Creates a widget package. */
+export async function createPackage(files: Record<string, string | Uint8Array> = {}): Promise<string> {
+  const root = await createFolder();
   await writeFiles(root, {
     'package.json': packageJson(),
     'widget.config.ts': config(),
@@ -63,7 +69,7 @@ export async function writeFiles(root: string, files: Record<string, string | Ui
 
 export async function createChecklist(): Promise<string> {
   const root = await createPackage();
-  await cp(path.join(LIBS, 'widget-kit/fixtures/checklist'), root, {
+  await cp(path.join(LIBS, '../apps/widgets/checklist'), root, {
     recursive: true,
     filter: source => path.basename(source) !== 'dist',
   });

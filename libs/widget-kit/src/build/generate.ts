@@ -1,4 +1,4 @@
-import { readFile } from 'node:fs/promises';
+import { readFile, realpath } from 'node:fs/promises';
 import path from 'node:path';
 import { UPMADE_WIDGET_LIMITS } from '@upmade/widget';
 import { UpmadeWidgetBuildError } from '../errors.js';
@@ -40,7 +40,14 @@ export async function generateWidget(
   const warnings: string[] = [];
   const loaders: string[] = [];
 
-  const content = await bundle(entry, { root });
+  const resourceFiles = new Map<string, string>();
+  for (const { name, file } of resources) {
+    if (!SCRIPT.test(file)) {
+      resourceFiles.set(await realpath(file), name);
+    }
+  }
+
+  const content = await bundle(entry, { root, resources: resourceFiles });
   const { script, css } = content;
   files.set(
     `${folder}content.js`,
@@ -58,7 +65,7 @@ export async function generateWidget(
     const source = path.relative(root, file);
     const outputPath = `${folder}resources/${name}.js`;
     if (SCRIPT.test(file)) {
-      const resource = await bundle(file, { root, keepExports: true });
+      const resource = await bundle(file, { root, resources: resourceFiles, keepExports: true });
       if (resource.css) {
         throw new UpmadeWidgetBuildError([
           `${source} imports styles, but a resource can't bring any. Import them in ${path.relative(root, entry)}.`,

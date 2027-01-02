@@ -1,10 +1,8 @@
-* {
-  box-sizing: border-box;
-}
-
-body {
+/* The variables come from the theme of the board. */
+main {
   display: flex;
   flex-direction: column;
+  box-sizing: border-box;
   height: 100vh;
   padding: 12px;
   background: var(--upmade-color-background);
@@ -46,13 +44,22 @@ li {
   padding: 2px 4px;
 }
 
-li .text {
+label {
+  display: flex;
   flex: 1;
-  min-width: 0;
-  padding: 4px;
+  gap: 8px;
+  overflow-wrap: anywhere;
 }
 
-li.done .text {
+[type='checkbox'] {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  margin: 2px 0;
+  accent-color: var(--upmade-color-accent);
+}
+
+:checked + span {
   color: var(--upmade-color-text-muted);
   text-decoration: line-through;
 }
@@ -64,28 +71,8 @@ li button {
   cursor: pointer;
 }
 
-[type='checkbox'] {
-  width: 16px;
-  height: 16px;
-  accent-color: var(--upmade-color-accent);
-}
-
 .new {
-  display: flex;
-  gap: 8px;
-}
-
-.new input {
-  flex: 1;
-  min-width: 0;
   padding: 8px;
   border: 1px solid var(--upmade-color-border);
   background: var(--upmade-color-surface);
-}
-
-.new button {
-  padding: 8px 12px;
-  background: var(--upmade-color-accent);
-  color: var(--upmade-color-accent-text);
-  cursor: pointer;
 }

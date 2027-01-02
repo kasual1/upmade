@@ -1,10 +1,13 @@
 import { defineWidget } from '@upmade/widget';
-import type { Checklist } from './src/types';
+import type { WidgetTypes } from './src/types';
 
-export const checklistWidget = defineWidget<Checklist>({
-  id: 'acme.checklist',
-  title: { en: 'Checklist', de: 'Checkliste' },
-  description: { en: 'A list of tasks to tick off.', de: 'Eine Liste mit Aufgaben zum Abhaken.' },
+export type { WidgetTypes };
+
+export const {{exportName}} = defineWidget<WidgetTypes>({
+  // Boards store the id. Never change it once somebody uses the widget.
+  id: '{{id}}',
+  title: '{{title}}',
+  description: 'A list of tasks to tick off.',
   size: { width: 320, height: 400, minWidth: 220, minHeight: 200 },
   entry: './src/main.ts',
 
@@ -46,13 +49,11 @@ export const checklistWidget = defineWidget<Checklist>({
           texts: { type: 'array', minItems: 1, items: { type: 'string', minLength: 1, maxLength: 500 } },
         },
       },
-      outputSchema: { type: 'object', required: ['added'], properties: { added: { type: 'integer' } } },
       examples: [{ texts: ['Buy milk', 'Call Anna'] }],
     },
   },
   exports: { txt: { title: 'Text', extension: 'txt', mimeType: 'text/plain' } },
   agents: {
-    instructions: 'Use add_items for new tasks. Tick a task off by setting its "done" to true. Delete it with null.',
-    data: 'write',
+    instructions: 'Use add_items for new tasks. To tick a task off, set its "done" to true. To delete it, set it to null.',
   },
 });

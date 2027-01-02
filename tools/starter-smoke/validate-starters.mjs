@@ -11,7 +11,8 @@ import { compileScript, compileTemplate, parse as parseVue } from '@vue/compiler
 import { runBrowserSmoke } from './browser-smoke.mjs';
 
 // Packs the publishable Upmade packages, adds each starter in fixtures/ to its own temporary app and checks
-// that every starter compiles against the packed packages and runs in a browser.
+// that every starter compiles against the packed packages and runs in a browser. Also creates and builds widgets
+// with the packed kit.
 const scriptDirectory = path.dirname(fileURLToPath(import.meta.url));
 const repositoryRoot = path.resolve(scriptDirectory, '../..');
 const fixturesRoot = path.join(scriptDirectory, 'fixtures');
@@ -71,7 +72,7 @@ async function packDependency(name, relativeDirectory) {
   await mkdir(path.dirname(targetDirectory), { recursive: true });
   await rename(path.join(stagingDirectory, 'package'), targetDirectory);
   const manifest = JSON.parse(await readFile(path.join(targetDirectory, 'package.json'), 'utf8'));
-  const declarationPath = manifest.types ?? manifest.typings;
+  const declarationPath = manifest.types ?? manifest.typings ?? manifest.exports?.['.']?.types;
   if (!name.startsWith('@stencil/')) {
     assert(declarationPath, `${name} package does not declare TypeScript declarations`);
     await readFile(path.join(targetDirectory, ...declarationPath.split('/')));
@@ -325,6 +326,58 @@ async function smokeServerPackage(archive) {
   }
 }
 
+/** Loads all parts of the widgets in the given packages, like a board does. */
+const widgetSmokeScript = `import assert from 'node:assert/strict';
+import { isWidgetDefinition } from '@upmade/widget';
+
+for (const name of process.argv.slice(2)) {
+  const widgets = Object.values(await import(name));
+  assert(widgets.length > 0, \`\${name} exports nothing\`);
+  for (const widget of widgets) {
+    assert(isWidgetDefinition(widget), \`\${name} exports something that is not a widget\`);
+    assert((await widget.content()).script, \`\${widget.id} has no script\`);
+    for (const [resource, load] of Object.entries(widget.resources ?? {})) {
+      assert((await load()).length > 0, \`\${widget.id} has an empty resource "\${resource}"\`);
+    }
+  }
+}
+`;
+
+/**
+ * Creates a widget for each framework with the packed kit, outside the repository, so nothing can resolve from the
+ * monorepo's node_modules. Checks, tests, builds and packs each, and loads them and our own widgets in an app.
+ */
+async function smokeWidgetPackages(packed) {
+  const archives = names => names.map(name => packed.get(name).archive);
+  const directory = await mkdtemp(path.join(os.tmpdir(), 'upmade-widgets-'));
+  try {
+    const appDirectory = path.join(directory, 'app');
+    await mkdir(appDirectory);
+    await writeFile(path.join(appDirectory, 'package.json'), '{ "name": "widget-smoke", "private": true }\n', 'utf8');
+    await writeFile(path.join(appDirectory, 'smoke.mjs'), widgetSmokeScript, 'utf8');
+    const install = (files, cwd, ...options) => run('npm', ['install', ...files, ...options, '--no-audit', '--no-fund'], cwd);
+    install(archives(['widget', 'widget-kit', 'widget-document', 'widget-spreadsheet']), appDirectory);
+
+    const names = ['@upmade/widget-document', '@upmade/widget-spreadsheet'];
+    for (const framework of ['vanilla', 'react', 'vue', 'svelte']) {
+      const name = `acme-widget-${framework}-list`;
+      const widgetDirectory = path.join(directory, name);
+      run('npx', ['upmade-widget', 'init', `../${name}`, '--framework', framework], appDirectory);
+      install(archives(['widget', 'widget-kit']), widgetDirectory, '--no-save');
+      for (const script of ['typecheck', 'test', 'build']) run('npm', ['run', script], widgetDirectory, 120_000);
+      run('npm', ['run', 'check', '--', '--strict'], widgetDirectory, 120_000);
+      const pack = run('npm', ['pack', '--json'], widgetDirectory);
+      install([path.join(widgetDirectory, normalizePackResult(JSON.parse(pack)).filename)], appDirectory);
+      names.push(name);
+    }
+    run('node', ['smoke.mjs', ...names], appDirectory, 60_000);
+    console.log(`Smoke-tested packed @upmade/widget-kit: created, checked, tested and built a widget for 4 frameworks, and `
+      + `loaded ${names.length} widget packages.`);
+  } finally {
+    await rm(directory, { recursive: true, force: true });
+  }
+}
+
 async function main() {
   verifyPackResultFormats();
   const engineManifest = JSON.parse(await readFile(path.join(repositoryRoot, 'libs/engine/core/package.json'), 'utf8'));
@@ -345,11 +398,16 @@ async function main() {
     ['react-editor', 'libs/editor/react'],
     ['vue-editor', 'libs/editor/vue'],
     ['server', 'libs/server'],
+    ['widget', 'libs/widget'],
+    ['widget-kit', 'libs/widget-kit'],
+    ['widget-document', 'libs/widgets/document'],
+    ['widget-spreadsheet', 'libs/widgets/spreadsheet'],
     ['@stencil/vue-output-target', path.relative(repositoryRoot, vueRuntimePackage)],
   ];
   const packed = new Map();
   for (const [name, directory] of packages) packed.set(name, await packDependency(name, directory));
   await smokeServerPackage(packed.get('server').archive);
+  await smokeWidgetPackages(packed);
 
   const contexts = [];
   const generatedSources = [];

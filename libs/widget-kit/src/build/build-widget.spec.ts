@@ -204,6 +204,31 @@ console.log(workers);
   });
 });
 
+describe('a module that the widget does not need', () => {
+  it('can be replaced in vite.config, in all bundles', async () => {
+    const root = await createPackage({
+      'widget.config.ts': config(`resources: { extra: './src/extra.ts' }`),
+      'vite.config.ts': `import { fileURLToPath } from 'node:url';
+export default { resolve: { alias: { 'large-library': fileURLToPath(new URL('./src/empty.ts', import.meta.url)) } } };`,
+      'src/main.ts': `import a from 'large-library'; console.log(a, new Worker(new URL('./worker.ts', import.meta.url)));`,
+      'src/worker.ts': `import a from 'large-library'; postMessage(['worker', a]);`,
+      'src/extra.ts': `import a from 'large-library'; export default ['extra', a];`,
+      'src/empty.ts': `export default 'replaced';`,
+      'node_modules/large-library/package.json': '{ "name": "large-library", "version": "1.0.0", "main": "index.js" }',
+      'node_modules/large-library/index.js': `module.exports = 'large';`,
+    });
+    expect((await buildWidget({ root })).warnings).toEqual([]);
+    for (const [file, count] of [
+      ['dist/content.js', 2],
+      ['dist/resources/extra.js', 1],
+    ] as const) {
+      const text = await read(root, file);
+      expect(text.match(/replaced/g)).toHaveLength(count);
+      expect(text).not.toContain('large');
+    }
+  });
+});
+
 describe('resources', () => {
   it('are scripts with their exports or bytes, loaded on demand', async () => {
     const bytes = Uint8Array.from({ length: 1000 }, (_, index) => index % 256);
@@ -229,6 +254,42 @@ const bytes = await widget.resources['data.bin']();
 report({ double: math.double(4), name: math.default, isBytes: bytes instanceof Uint8Array, bytes: [...bytes] });`,
     );
     expect(result).toEqual({ double: 8, name: 'math', isBytes: true, bytes: [...bytes] });
+  });
+
+  it('are not in the bundles as well', async () => {
+    const root = await createPackage({
+      'widget.config.ts': config(
+        `resources: { engine: './src/engine.ts', 'add.wasm': './node_modules/adder/add.wasm' }`,
+      ),
+      // Like the output of wasm-bindgen: the URL is only used without an argument.
+      'node_modules/adder/index.js': `export default async function init(source) {
+  if (source === undefined) source = new URL('add.wasm', import.meta.url);
+  const bytes = source instanceof URL ? await (await fetch(source)).arrayBuffer() : source;
+  return (await WebAssembly.instantiate(bytes)).instance.exports.add;
+}
+export const other = new URL('other.wasm', import.meta.url);`,
+      'node_modules/adder/add.wasm': WASM,
+      'node_modules/adder/other.wasm': Buffer.from('other'),
+      'node_modules/adder/package.json': JSON.stringify({
+        name: 'adder',
+        version: '1.0.0',
+        type: 'module',
+        license: 'MIT',
+      }),
+      'src/engine.ts': `export { default, other } from 'adder';`,
+    });
+    await buildWidget({ root });
+    const script = await read(root, 'dist/resources/engine.js');
+    expect(script).not.toContain(WASM.toString('base64').slice(0, 20));
+    expect(script).toContain(Buffer.from('other').toString('base64').slice(0, 6));
+    const result = await runInNode(
+      root,
+      `import { widget } from './dist/index.js';
+const { default: init } = await import('data:text/javascript,' + encodeURIComponent(await widget.resources.engine()));
+const add = await init(await widget.resources['add.wasm']());
+report([add(1, 2), await init().catch(error => String(error.cause))]);`,
+    );
+    expect(result).toEqual([3, expect.stringContaining('unknown scheme')]);
   });
 
   it("can't bring styles", async () => {
@@ -401,6 +462,44 @@ describe('licenses', () => {
     expect(warnings).toEqual([]);
   });
 
+  it('are collected next to files of the package itself', async () => {
+    const root = await createPackage({
+      'widget.config.ts': config(`resources: { 'a.ttf': './fonts/serif/a.ttf' }, icon: 'data:image/png;base64,'`),
+      LICENSE: 'Of the widget',
+      'main.css': `@font-face { font-family: a; src: url('./fonts/a.woff2') }`,
+      'src/main.ts': `import '../main.css'; import '../vendor/script.js';`,
+      'src/license.ts': 'A file with code.',
+      'fonts/a.woff2': 'font',
+      'fonts/Inter-OFL.txt': 'Of Inter',
+      'fonts/README.md': 'No license',
+      'fonts/serif/a.ttf': 'font',
+      'fonts/serif/OFL.txt': 'Of the serif font',
+      'fonts/unused/LICENSE': 'Of something else',
+      'vendor/script.js': 'console.log(1);',
+      'vendor/LICENSE-MIT': 'Of the script',
+    });
+    await buildWidget({ root });
+    const line = '-'.repeat(80);
+    expect(await read(root, 'dist/THIRD_PARTY_LICENSES.txt')).toBe(`Built by upmade-widget.
+
+fonts/Inter-OFL.txt
+
+Of Inter
+
+${line}
+
+fonts/serif/OFL.txt
+
+Of the serif font
+
+${line}
+
+vendor/LICENSE-MIT
+
+Of the script
+`);
+  });
+
   it('warns about a package without one', async () => {
     const root = await createPackage({
       'src/main.ts': `import a from 'nobody'; console.log(a);`,
@@ -485,6 +584,31 @@ it('warns about what will fail later', async () => {
     'src/main.ts has code with eval() or new Function(), which fail in a widget. Check that it works without them: src/main.ts.',
     "The styles of src/main.ts load https://acme.com/font.css, which doesn't work in a widget. Put the file into the package.",
     `acme.test has 1.0 MB of code, and every copy on a board loads it. Move what it doesn't need at the start to "resources".`,
+  ]);
+});
+
+it("doesn't warn about code of libraries that never runs", async () => {
+  const root = await createPackage({
+    'src/main.ts': `import './polyfill.js'; import './runtime.js'; import './global.js'; import './debug.js';`,
+    'src/polyfill.js': `globalThis.setImmediate = function (callback) {
+  // Callback can either be a function or a string
+  if (typeof callback !== "function") {
+    callback = new Function("" + callback);
+  }
+  return setTimeout(callback);
+};`,
+    'src/runtime.js': `try { regeneratorRuntime = 1; } catch { Function("r", "regeneratorRuntime = r")(1); }`,
+    'src/global.js': `console.log(typeof self === 'object' ? self : Function('return this')());`,
+    'src/debug.js': 'console.log(name => `Function(${name})`);',
+  });
+  expect((await buildWidget({ root })).warnings).toEqual([]);
+  await writeFiles(root, {
+    'src/global.js': `const text = location.hash; console.log(new Function('' + text));`,
+    'src/debug.js': `console.log(new Worker(new URL('./worker.js', import.meta.url)));`,
+    'src/worker.js': `onmessage = ({ data }) => eval(data);`,
+  });
+  expect((await buildWidget({ root })).warnings).toEqual([
+    expect.stringMatching(/without them: src\/worker\.js, src\/global\.js\.$/),
   ]);
 });
 
