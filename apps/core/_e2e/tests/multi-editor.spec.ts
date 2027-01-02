@@ -98,6 +98,26 @@ async function setupTwoEditors(page: import('@playwright/test').Page) {
     },
     { timeout: 15_000 }
   );
+
+  // The engine is ready a moment before the editor shows it. A press before that hits nothing.
+  await page.waitForFunction(() =>
+    Array.from(document.querySelectorAll('upmade-editor')).every(editor => {
+      const { left, top, width, height } = editor.getBoundingClientRect();
+      return document.elementFromPoint(left + width / 2, top + height / 2)?.tagName === 'UPMADE-ENGINE';
+    })
+  );
+}
+
+/** Waits until the two editors have these numbers of objects. */
+async function waitForObjectCounts(page: import('@playwright/test').Page, first: number, second: number) {
+  await expect
+    .poll(() =>
+      page.evaluate(() => {
+        const editors = Array.from(document.querySelectorAll('upmade-editor')) as any[];
+        return Promise.all(editors.map(async editor => (await editor.findObjects(() => true)).length as number));
+      })
+    )
+    .toEqual([first, second]);
 }
 
 async function addRectangle(page: import('@playwright/test').Page, editorIndex: number, x: number, y: number) {
@@ -266,10 +286,7 @@ test.describe('Multiple Editors', () => {
   test('should keep object collections isolated per editor instance', async ({ page }) => {
     await addRectangle(page, 0, 120, 120);
 
-    await page.waitForFunction(async () => {
-      const editors = Array.from(document.querySelectorAll('upmade-editor')) as any[];
-      return (await editors[0]?.getObjectsTotalCount?.()) === 1;
-    });
+    await waitForObjectCounts(page, 1, 0);
 
     const firstAfterAdd = await getCounts(page, 0);
     const secondAfterAdd = await getCounts(page, 1);
@@ -279,10 +296,7 @@ test.describe('Multiple Editors', () => {
 
     await addRectangle(page, 1, 280, 200);
 
-    await page.waitForFunction(async () => {
-      const editors = Array.from(document.querySelectorAll('upmade-editor')) as any[];
-      return (await editors[0]?.getObjectsTotalCount?.()) === 1 && (await editors[1]?.getObjectsTotalCount?.()) === 1;
-    });
+    await waitForObjectCounts(page, 1, 1);
 
     const firstFinal = await getCounts(page, 0);
     const secondFinal = await getCounts(page, 1);
@@ -324,20 +338,14 @@ test.describe('Multiple Editors', () => {
     await addRectangle(page, 0, 100, 120);
     await addRectangle(page, 1, 300, 260);
 
-    await page.waitForFunction(async () => {
-      const editors = Array.from(document.querySelectorAll('upmade-editor')) as any[];
-      return (await editors[0]?.getObjectsTotalCount?.()) === 1 && (await editors[1]?.getObjectsTotalCount?.()) === 1;
-    });
+    await waitForObjectCounts(page, 1, 1);
 
     await page.evaluate(async () => {
       const editor = document.querySelectorAll('upmade-editor')[0] as any;
       await editor.undo();
     });
 
-    await page.waitForFunction(async () => {
-      const editors = Array.from(document.querySelectorAll('upmade-editor')) as any[];
-      return (await editors[0]?.getObjectsTotalCount?.()) === 0;
-    });
+    await waitForObjectCounts(page, 0, 1);
 
     const firstFinal = await getCounts(page, 0);
     const secondFinal = await getCounts(page, 1);
@@ -356,10 +364,7 @@ test.describe('Multiple Editors', () => {
       { x: 300, y: 130 },
     ]);
 
-    await page.waitForFunction(async () => {
-      const editors = Array.from(document.querySelectorAll('upmade-editor')) as any[];
-      return (await editors[0]?.getObjectsTotalCount?.()) === 1;
-    });
+    await waitForObjectCounts(page, 1, 0);
 
     const firstObjects = await page.evaluate(() => {
       const editor = document.querySelectorAll('upmade-editor')[0] as any;
@@ -380,10 +385,7 @@ test.describe('Multiple Editors', () => {
 
     await dragInEditor(page, 1, { x: 110, y: 110 }, { x: 330, y: 250 });
 
-    await page.waitForFunction(async () => {
-      const editors = Array.from(document.querySelectorAll('upmade-editor')) as any[];
-      return (await editors[1]?.findObjects?.(() => true)).length === 1;
-    });
+    await waitForObjectCounts(page, 0, 1);
 
     const secondObjects = await page.evaluate(() => {
       const editor = document.querySelectorAll('upmade-editor')[1] as any;
@@ -403,10 +405,7 @@ test.describe('Multiple Editors', () => {
 
     await dragInEditor(page, 0, { x: 120, y: 180 }, { x: 360, y: 260 });
 
-    await page.waitForFunction(async () => {
-      const editors = Array.from(document.querySelectorAll('upmade-editor')) as any[];
-      return (await editors[0]?.findObjects?.(() => true)).length === 1;
-    });
+    await waitForObjectCounts(page, 1, 0);
 
     const firstObjects = await page.evaluate(() => {
       const editor = document.querySelectorAll('upmade-editor')[0] as any;
@@ -426,17 +425,11 @@ test.describe('Multiple Editors', () => {
     const imageA = await addImage(page, 0);
     const imageB = await addImage(page, 1);
 
-    await page.waitForFunction(async () => {
-      const editors = Array.from(document.querySelectorAll('upmade-editor')) as any[];
-      return (await editors[0]?.getObjectsTotalCount?.()) === 1 && (await editors[1]?.getObjectsTotalCount?.()) === 1;
-    });
+    await waitForObjectCounts(page, 1, 1);
 
     await removeObjectById(page, 0, imageA.id);
 
-    await page.waitForFunction(async () => {
-      const editors = Array.from(document.querySelectorAll('upmade-editor')) as any[];
-      return (await editors[0]?.getObjectsTotalCount?.()) === 0 && (await editors[1]?.getObjectsTotalCount?.()) === 1;
-    });
+    await waitForObjectCounts(page, 0, 1);
 
     const firstObjects = await page.evaluate(() => {
       const editor = document.querySelectorAll('upmade-editor')[0] as any;
@@ -456,10 +449,7 @@ test.describe('Multiple Editors', () => {
     await addRectangle(page, 0, 140, 140);
     await addRectangle(page, 1, 180, 180);
 
-    await page.waitForFunction(async () => {
-      const editors = Array.from(document.querySelectorAll('upmade-editor')) as any[];
-      return (await editors[0]?.getObjectsTotalCount?.()) === 1 && (await editors[1]?.getObjectsTotalCount?.()) === 1;
-    });
+    await waitForObjectCounts(page, 1, 1);
 
     await setActiveTool(page, 0, 'eraser');
     await drawStrokeInEditor(page, 0, [
@@ -468,10 +458,7 @@ test.describe('Multiple Editors', () => {
       { x: 280, y: 190 },
     ]);
 
-    await page.waitForFunction(async () => {
-      const editors = Array.from(document.querySelectorAll('upmade-editor')) as any[];
-      return (await editors[0]?.getObjectsTotalCount?.()) === 0;
-    });
+    await waitForObjectCounts(page, 0, 1);
 
     const countsA = await getCounts(page, 0);
     const countsB = await getCounts(page, 1);
