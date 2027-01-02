@@ -193,8 +193,9 @@ export interface LayoutProblem {
    * - `text-overflow`: the text is taller than its box.
    * - `outside-page`: a part of a text, or all of another element, lies off the page.
    * - `missing-characters`: the font lacks `characters`. The PDF leaves them out.
+   * - `missing-image`: the image isn't there or can't be shown. The PDF leaves it out.
    */
-  problem: 'text-overflow' | 'outside-page' | 'missing-characters';
+  problem: 'text-overflow' | 'outside-page' | 'missing-characters' | 'missing-image';
   characters?: string;
 }
 

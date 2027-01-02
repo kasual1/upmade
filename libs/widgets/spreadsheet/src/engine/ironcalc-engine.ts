@@ -29,10 +29,9 @@ export class IronCalcEngine implements FormulaEngine {
   }
 
   /**
-   * `wasm` is the library's `wasm_bg.wasm`, loaded once per page. In a bundle it can be left out, because the library
-   * names its own file. `timeZone` decides when TODAY() changes.
+   * `wasm` is the library's `wasm_bg.wasm`, loaded once per page. `timeZone` decides when TODAY() changes.
    */
-  public static async create(wasm?: InitInput | Promise<InitInput>, timeZone = 'UTC'): Promise<IronCalcEngine> {
+  public static async create(wasm: InitInput, timeZone = 'UTC'): Promise<IronCalcEngine> {
     await init({ module_or_path: wasm });
     return new IronCalcEngine(timeZone);
   }

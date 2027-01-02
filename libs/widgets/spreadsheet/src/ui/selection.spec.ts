@@ -46,6 +46,13 @@ describe('cycle', () => {
     expect(cycle(selectCell(0, 0), 'down', layout)).toEqual(selectCell(1, 0));
   });
 
+  it('returns with Enter to the column where the Tabs began', () => {
+    const go = (selection: Selection, ...directions: Direction[]) => directions.reduce((current, direction) => cycle(current, direction, layout), selection).active;
+    expect(go(selectCell(0, 1), 'right', 'right', 'down')).toEqual({ row: 1, col: 1 });
+    expect(go(selectCell(0, 1), 'right', 'right', 'down', 'right', 'down')).toEqual({ row: 2, col: 1 });
+    expect(go(selectCell(0, 1), 'right', 'left', 'left', 'down')).toEqual({ row: 1, col: 1 });
+  });
+
   it('goes through a larger selection and starts again', () => {
     let selection = selectRange({ top: 1, left: 1, bottom: 2, right: 2 });
     const visit = (direction: Direction) => {

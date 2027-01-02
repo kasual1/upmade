@@ -52,9 +52,11 @@ Rows and columns have ids that never change, so that two people can insert rows 
 
 ```ts
 const sheet = await upmade.addWidget(spreadsheetWidget);
-await upmade.callWidget(sheet, 'set_cells', {
-  cells: { A1: 'Flour', B1: 1.2, A2: 'Oil', B2: 9.8, A3: 'Total', B3: '=SUM(B1:B2)' },
-});
+if (sheet) {
+  const { results } = await upmade.callWidget(sheet, 'set_cells', {
+    cells: { A1: 'Flour', B1: 1.2, A2: 'Oil', B2: 9.8, A3: 'Total', B3: '=SUM(B1:B2)' },
+  });
+}
 ```
 
 ## Agents

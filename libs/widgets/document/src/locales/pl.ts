@@ -114,9 +114,9 @@ export const pl: Texts = {
   pdfWithoutCharacters: 'Plik PDF jest zapisany, ale bez tych znaków, których brakuje w czcionkach: {characters}',
   pdfWithoutImages: 'Plik PDF jest zapisany, ale nie udało się wczytać niektórych obrazów.',
   imageFailed: 'Tego pliku nie można użyć jako obrazu.',
-  imageMissing: 'Nie można wczytać obrazu.',
   problems: 'Sprawdź przed drukowaniem: {count}',
   'text-overflow': 'Tekst się nie mieści',
   'outside-page': 'Leży poza stroną',
   'missing-characters': 'Nie da się wydrukować: {characters}',
+  'missing-image': 'Nie można wczytać obrazu',
 };

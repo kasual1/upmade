@@ -235,8 +235,15 @@ export function addImage(
   return { patches: [{ pages: { [pageId]: { elements: { [id]: element } } } }], result: { page: pageId, element: id } };
 }
 
-/** Lists what a reader of the data can't see. Texts that aren't in `texts` are not checked for their content. */
-export function checkLayout(data: DocumentData, texts: ReadonlyMap<DocumentText, TextCheck>): LayoutProblem[] {
+/**
+ * Lists what a reader of the data can't see. Texts that aren't in `texts` are not checked for their content.
+ * `missingImages` has the ids of images that can't be shown.
+ */
+export function checkLayout(
+  data: DocumentData,
+  texts: ReadonlyMap<DocumentText, TextCheck>,
+  missingImages: ReadonlySet<string>,
+): LayoutProblem[] {
   const problems: LayoutProblem[] = [];
   for (const [page, { width, height, elements }] of sortByOrder(data.pages)) {
     for (const [element, item] of sortByOrder(elements)) {
@@ -257,6 +264,9 @@ export function checkLayout(data: DocumentData, texts: ReadonlyMap<DocumentText,
       }
       if (check?.missing.length) {
         problems.push({ page, element, problem: 'missing-characters', characters: check.missing.join('') });
+      }
+      if (item.kind === 'image' && missingImages.has(item.image.$asset)) {
+        problems.push({ page, element, problem: 'missing-image' });
       }
     }
   }

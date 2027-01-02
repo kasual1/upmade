@@ -5,6 +5,7 @@ import {
   type DocumentRect,
   type DocumentText,
 } from '../types';
+import { fontOf } from '../fonts';
 import { PX_PER_MM } from '../layout';
 import { TEXT_CONTENT_CSS, textBoxCss } from '../text-style';
 import { h, setAttribute } from './dom';
@@ -88,6 +89,8 @@ export class ElementView {
       this.content.style.cssText = TEXT_CONTENT_CSS;
       this.root.append(h('div', { className: 'text-box' }, this.content));
     }
+    // The lines break in the right places only with the real font.
+    this.editor.fonts.load(fontOf(element)).catch(console.warn);
     const box = this.content.parentElement!;
     box.style.cssText = textBoxCss(element);
     Object.assign(box.style, paint(element));
@@ -124,7 +127,7 @@ export class ElementView {
       const url = await images.load(image);
       content = h('img', { src: url, alt: '', draggable: false });
     } catch {
-      content = h('div', { className: 'image-missing', title: texts.imageMissing }, icon('image'));
+      content = h('div', { className: 'image-missing', title: texts['missing-image'] }, icon('image'));
     }
     if (isCurrent()) {
       content.style.setProperty('object-fit', (this.element as { fit?: string }).fit ?? 'contain');

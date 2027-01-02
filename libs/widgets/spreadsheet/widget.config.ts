@@ -40,7 +40,11 @@ export const spreadsheetWidget = defineWidget<SpreadsheetTypes>({
   icon: ICON,
   size: { width: 760, height: 480, minWidth: 320, minHeight: 240 },
   entry: './src/main.ts',
-  resources: { engine: './src/resources/engine.ts', xlsx: './src/resources/xlsx.ts' },
+  resources: {
+    engine: './src/resources/engine.ts',
+    'engine.wasm': '@ironcalc/wasm/wasm_bg.wasm',
+    xlsx: './src/resources/xlsx.ts',
+  },
   data: { version: SPREADSHEET_DATA_VERSION, schema: SPREADSHEET_SCHEMA, initial: INITIAL_DATA },
   actions: {
     get_range: {

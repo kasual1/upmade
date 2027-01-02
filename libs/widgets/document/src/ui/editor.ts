@@ -447,9 +447,9 @@ export class Editor {
 
   async findProblems(): Promise<void> {
     const { data } = this;
-    const measured = await this.fonts.measureAll(data);
+    const [measured, missingImages] = await Promise.all([this.fonts.measureAll(data), this.images.findMissing(data)]);
     if (data === this.data) {
-      this.problems = checkLayout(data, measured);
+      this.problems = checkLayout(data, measured, missingImages);
       this.refresh();
     }
   }

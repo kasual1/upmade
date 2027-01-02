@@ -7,7 +7,11 @@ import { SpreadsheetApp } from './ui/app';
 
 /** Connects to the board and shows the sheet in `root`. */
 export async function start(root: HTMLElement): Promise<SpreadsheetApp> {
-  const results = new SheetResults(async () => (await widget.resources.import('engine')).createEngine());
+  const results = new SheetResults(async () => {
+    const { resources } = widget;
+    const [{ createEngine }, wasm] = await Promise.all([resources.import('engine'), resources.load('engine.wasm')]);
+    return createEngine(wasm);
+  });
   const exports = {
     csv: ({ data }: { data: SpreadsheetData }) => exportCsv(data, results, widget.context.locale),
     xlsx: async ({ data }: { data: SpreadsheetData }) =>

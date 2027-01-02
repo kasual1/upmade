@@ -33,6 +33,7 @@ const text = (order: number, values: Partial<DocumentText> = {}): DocumentText =
   text: 'Hallo',
   ...values,
 });
+const image = (order: number, $asset: string) => rect(order, { kind: 'image', image: { $asset } });
 const onePage = (elements: { [id: string]: DocumentElement }): DocumentData => ({
   pages: { p1: { order: 1, ...A4, elements } },
 });
@@ -219,16 +220,19 @@ it('checkLayout reports what a reader of the data can not see', () => {
     bleeding: rect(3, { x: -5 }),
     lost: rect(4, { x: 300 }),
     cut: text(5, { x: 195 }),
+    photo: image(6, 'there'),
+    gone: image(7, 'gone'),
   });
   const checks = new Map([
     [long, { overflows: true, missing: [] }],
     [emoji, { overflows: false, missing: ['😀', '漢'] }],
   ]);
-  expect(checkLayout(data, checks)).toEqual([
+  expect(checkLayout(data, checks, new Set(['gone']))).toEqual([
     { page: 'p1', element: 'long', problem: 'text-overflow' },
     { page: 'p1', element: 'emoji', problem: 'missing-characters', characters: '😀漢' },
     { page: 'p1', element: 'lost', problem: 'outside-page' },
     { page: 'p1', element: 'cut', problem: 'outside-page' },
+    { page: 'p1', element: 'gone', problem: 'missing-image' },
   ]);
 });
 

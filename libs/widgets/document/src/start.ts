@@ -38,7 +38,8 @@ export async function start(): Promise<void> {
       },
       async check_layout(_input, { data }) {
         const content = data.get();
-        return { problems: checkLayout(content, await fonts.measureAll(content)) };
+        const [measured, missingImages] = await Promise.all([fonts.measureAll(content), images.findMissing(content)]);
+        return { problems: checkLayout(content, measured, missingImages) };
       },
     },
     exports: {

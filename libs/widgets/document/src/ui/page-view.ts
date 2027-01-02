@@ -100,6 +100,9 @@ export class PageView {
       this.paper,
       views.map(({ root }) => root),
     );
+    const elements = sorted.filter(([element]) => selected.has(element)).map(([, element]) => element);
+    // First the handles: they must not lie over a text that is opened at a point.
+    this.selection.replaceChildren(...drawSelection(elements, editor.editing !== null));
     sorted.forEach(([element, item], index) =>
       views[index].update(item, {
         isSelected: selected.has(element),
@@ -107,8 +110,6 @@ export class PageView {
         isEditing: selected.has(element) && editor.editing === element,
       }),
     );
-    const elements = sorted.filter(([element]) => selected.has(element)).map(([, element]) => element);
-    this.selection.replaceChildren(...drawSelection(elements, editor.editing !== null));
   }
 
   remove(): void {

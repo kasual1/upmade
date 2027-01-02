@@ -2,7 +2,7 @@ import type { UpmadeWidgetClient } from '@upmade/widget/client';
 import type { Size } from './layout';
 import { loadImage } from './load-image';
 import { createSvgFile } from './svg';
-import type { DocumentTypes } from './types';
+import type { DocumentData, DocumentTypes } from './types';
 
 type Asset = { $asset: string };
 
@@ -12,15 +12,26 @@ export class ImageLibrary {
 
   constructor(private readonly assets: UpmadeWidgetClient<DocumentTypes>['assets']) {}
 
-  /** An address for `<img>`. Rejects if the image isn't there; the next call tries again. */
+  /** An address for `<img>`. Rejects if the browser can't show the image; the next call tries again. */
   load({ $asset }: Asset): Promise<string> {
     let url = this.urls.get($asset);
     if (!url) {
-      url = this.assets.get({ $asset }).then(file => URL.createObjectURL(file));
+      url = this.read($asset);
       this.urls.set($asset, url);
       url.catch(() => this.urls.delete($asset));
     }
     return url;
+  }
+
+  /** The ids of the images in a document that can't be shown. */
+  async findMissing(data: DocumentData): Promise<Set<string>> {
+    const ids = new Set(
+      Object.values(data.pages)
+        .flatMap(page => Object.values(page.elements))
+        .flatMap(element => (element.kind === 'image' ? [element.image.$asset] : [])),
+    );
+    const results = await Promise.allSettled([...ids].map($asset => this.load({ $asset })));
+    return new Set([...ids].filter((_, index) => results[index].status === 'rejected'));
   }
 
   /** Stores a file. Rejects if the browser can't show it as an image. */
@@ -34,6 +45,17 @@ export class ImageLibrary {
 
   async getSize(image: Asset): Promise<Size> {
     return readImageSize(await this.load(image));
+  }
+
+  private async read($asset: string): Promise<string> {
+    const url = URL.createObjectURL(await this.assets.get({ $asset }));
+    try {
+      await loadImage(url);
+    } catch (error) {
+      URL.revokeObjectURL(url);
+      throw error;
+    }
+    return url;
   }
 
   private async store(image: Blob): Promise<{ image: Asset; size: Size }> {

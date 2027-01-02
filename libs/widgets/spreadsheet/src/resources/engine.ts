@@ -1,7 +1,7 @@
 import { IronCalcEngine } from '../engine/ironcalc-engine';
 import type { FormulaEngine } from '../engine/formula-engine';
 
-/** The formula engine with its WebAssembly code. About 2.5 MB, so the widget loads it with the first formula. */
-export function createEngine(): Promise<FormulaEngine> {
-  return IronCalcEngine.create(undefined, Intl.DateTimeFormat().resolvedOptions().timeZone);
+/** `wasm` is the resource `engine.wasm`. It has about 2.4 MB, so the widget loads both with the first formula. */
+export function createEngine(wasm: Uint8Array<ArrayBuffer>): Promise<FormulaEngine> {
+  return IronCalcEngine.create(wasm, Intl.DateTimeFormat().resolvedOptions().timeZone);
 }

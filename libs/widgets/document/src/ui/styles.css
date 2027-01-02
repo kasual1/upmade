@@ -277,6 +277,10 @@ input[type='number']::-webkit-inner-spin-button {
   align-items: center;
 }
 
+.page {
+  scroll-margin-top: 4px;
+}
+
 .page-header {
   display: flex;
   align-items: center;
@@ -539,6 +543,15 @@ input[type='number']::-webkit-inner-spin-button {
   top: 100%;
 }
 
+/* Beside the text, not on its first and last letter. */
+.outline[data-kind='text'] > .handle-w {
+  left: -7px;
+}
+
+.outline[data-kind='text'] > .handle-e {
+  left: calc(100% + 7px);
+}
+
 .handle-start,
 .handle-end {
   top: calc(var(--dy) * var(--scale) * 1px);
@@ -554,6 +567,21 @@ input[type='number']::-webkit-inner-spin-button {
 .handle-rotate {
   top: calc(100% + 22px);
   left: 50%;
+}
+
+/* Leaves room to drag a low element in its middle. */
+@container (height < 26px) {
+  .handle-n {
+    top: -7px;
+  }
+
+  .handle-s {
+    top: calc(100% + 7px);
+  }
+
+  .handle-rotate {
+    top: calc(100% + 29px);
+  }
 }
 
 .element[aria-selected='true'] {

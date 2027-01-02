@@ -82,7 +82,7 @@ describe('typing', () => {
     press('Enter');
     await frame();
     expect(await saved(host)).toEqual({ A1: 'Tea', B1: 2.5 });
-    expect([cell(0, 0), cell(0, 1), nameBox().value]).toEqual(['Tea', '2.5', 'B2']);
+    expect([cell(0, 0), cell(0, 1), nameBox().value]).toEqual(['Tea', '2.5', 'A2']);
   });
 
   it('shows the same text in the formula bar', async () => {

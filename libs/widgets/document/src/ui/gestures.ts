@@ -276,8 +276,13 @@ export function connectGestures(editor: Editor, pages: PagesView): { readonly is
         const bounds = elementBounds({ ...element, ...change } as DocumentElement);
         view.feedback.replaceChildren(...drawGuides(guides), drawBadge(badge, bounds));
       },
-      end() {
+      end(last, isClick) {
         view.feedback.replaceChildren();
+        // The handles cover the edge of the text, but a click there means the text.
+        if (isClick && document.elementsFromPoint(last.clientX, last.clientY).includes(view.find(id)!)) {
+          editor.edit(last);
+          return;
+        }
         void editor.fitTexts(group);
       },
     };

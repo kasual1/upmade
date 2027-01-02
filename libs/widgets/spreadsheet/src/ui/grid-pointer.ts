@@ -3,6 +3,7 @@ import { MAX_SIZE, MIN_SIZE } from '../limits';
 import { fillRange, type SheetAxisName } from '../sheet';
 import type { SpreadsheetRange } from '../types';
 import type { CellEditor } from './cell-editor';
+import { keepFocus } from './dom';
 import type { GridHit, GridView } from './grid-view';
 import { contains, selectAll, selectCell, selectLines, selectRange, type Selection } from './selection';
 import type { SheetController } from './sheet-controller';
@@ -42,7 +43,7 @@ export class GridPointer {
     this.options = options;
     const { scroller } = options.grid;
     // Otherwise a click takes the focus from the field that everything is typed into.
-    scroller.addEventListener('mousedown', event => event.preventDefault());
+    scroller.addEventListener('mousedown', keepFocus);
     scroller.addEventListener('pointerdown', event => this.handleDown(event));
     scroller.addEventListener('pointermove', event => this.handleMove(event));
     scroller.addEventListener('pointerup', () => this.finish(true));

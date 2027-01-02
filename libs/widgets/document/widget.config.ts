@@ -31,7 +31,7 @@ Label sheets
 - Labels on the sheet are normal texts. Change them like any other text.
 
 Check
-- After larger changes, call check_layout. It measures the real text and returns what doesn't fit, with page and element ids. Fix it: make the box higher, move what is below it, shorten the text or use a smaller font size. Then check again.
+- After larger changes, call check_layout. It measures the real text and returns what doesn't fit or can't be printed, with page and element ids. Fix it: make the box higher, move what is below it, shorten the text or use a smaller font size. Then check again.
 - The widget exports a PDF with exactly the line breaks of the screen.
 
 Example patch: a title and a paragraph on page p1
@@ -119,7 +119,7 @@ export const documentWidget = defineWidget<DocumentTypes>({
     check_layout: {
       title: 'Check layout',
       description:
-        'Measures all texts with the real fonts and returns "problems": texts that are taller than their box, elements that lie outside their page, and characters that can\'t be printed.',
+        'Measures all texts with the real fonts and returns "problems": texts that are taller than their box, elements that lie outside their page, characters that can\'t be printed, and images that can\'t be loaded.',
       inputSchema: actionSchemas.check_layout,
       outputSchema: {
         type: 'object',
@@ -133,7 +133,7 @@ export const documentWidget = defineWidget<DocumentTypes>({
               properties: {
                 page: { type: 'string' },
                 element: { type: 'string' },
-                problem: { enum: ['text-overflow', 'outside-page', 'missing-characters'] },
+                problem: { enum: ['text-overflow', 'outside-page', 'missing-characters', 'missing-image'] },
                 characters: { type: 'string' },
               },
             },

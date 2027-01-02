@@ -113,8 +113,10 @@ export class SpreadsheetApp {
   private listen(): void {
     const { root, widget } = this;
     root.addEventListener('keydown', event => this.handleKey(event));
-    // The page has the focus after somebody has chosen the widget on the board.
-    window.addEventListener('focus', () => this.takeFocus());
+    let isTouch = false;
+    window.addEventListener('pointerdown', event => (isTouch = event.pointerType === 'touch'), true);
+    // The page has the focus after somebody has chosen the widget on the board. A finger would open the phone's keyboard.
+    window.addEventListener('focus', () => isTouch || this.takeFocus());
     document.addEventListener('keydown', event => {
       if (event.target === document.body) this.takeFocus();
     });

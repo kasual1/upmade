@@ -120,5 +120,5 @@ export interface SpreadsheetTypes {
     sort_range: { input: WithLayout & { range: string; by: string; descending?: boolean }; output: { rows: number; layout: string } };
   };
   exports: 'csv' | 'xlsx';
-  resources: 'engine' | 'xlsx';
+  resources: 'engine' | 'engine.wasm' | 'xlsx';
 }

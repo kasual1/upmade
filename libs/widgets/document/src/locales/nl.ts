@@ -115,9 +115,9 @@ export const nl: Texts = {
   pdfWithoutCharacters: 'De pdf is opgeslagen, maar zonder deze tekens, die in de lettertypen ontbreken: {characters}',
   pdfWithoutImages: 'De pdf is opgeslagen, maar sommige afbeeldingen konden niet worden geladen.',
   imageFailed: 'Dit bestand kan niet als afbeelding worden gebruikt.',
-  imageMissing: 'De afbeelding kan niet worden geladen.',
   problems: 'Controleren vóór het afdrukken: {count}',
   'text-overflow': 'Tekst past niet',
   'outside-page': 'Ligt buiten de pagina',
   'missing-characters': 'Niet af te drukken: {characters}',
+  'missing-image': 'De afbeelding kan niet worden geladen',
 };

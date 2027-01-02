@@ -75,6 +75,17 @@ Agents can write the data directly and call these actions. Apps can call them to
 | `add_image`    | Adds SVG markup or an image of the document                                                            |
 | `check_layout` | Measures all texts and returns what doesn't fit or can't be printed, with page and element ids         |
 
+```ts
+const labels = await upmade.addWidget(documentWidget);
+if (labels) {
+  const { overflowing } = await upmade.callWidget(labels, 'fill_labels', {
+    preset: 'avery-l7160',
+    texts: ['Anna Berg\n12 Main Street\nSpringfield', 'Ben Lowe\n3 Park Lane\nRiverside'],
+  });
+  const file = await upmade.exportWidget(labels, 'pdf');
+}
+```
+
 `fill_labels` takes a `grid` with columns, rows and sizes, or one of these as `preset`:
 
 | Page   | Presets                                                                                                         |
@@ -93,6 +104,7 @@ The format `pdf` contains all pages. Texts stay texts that can be searched and c
 - A text has one style. Use several texts for several styles.
 - There are three fonts: Inter, Noto Serif and JetBrains Mono, each in regular, bold and italic. They cover Latin, Greek and Cyrillic.
 - Other characters, such as emoji, Chinese or Arabic, show up on the screen but not in the PDF. The widget and `check_layout` say which ones.
+- Images that can't be loaded are left out of the PDF. The widget and `check_layout` say where.
 - Exporting and checking need a widget that the browser lays out. It may be outside the visible area, but not in an element with `display: none`.
 - A document has at most 500 pages, and 8 MB of data without its images.
 

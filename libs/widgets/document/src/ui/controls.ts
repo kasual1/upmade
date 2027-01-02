@@ -3,8 +3,14 @@ import { h, setAttribute } from './dom';
 import { icon, type IconName } from './icons';
 import type { Texts } from '../locales';
 
-/** Keeps the focus where it is, so that a click on a button doesn't take it from an open text. */
-const keepFocus = (event: MouseEvent) => event.preventDefault();
+/**
+ * Keeps the focus where it is, so that a click on a button doesn't take it from an open text. The page itself gets it
+ * if the board has it, because the next keys are meant for the document.
+ */
+function keepFocus(event: MouseEvent): void {
+  event.preventDefault();
+  if (!document.hasFocus()) window.focus();
+}
 
 export function iconButton(name: IconName, label: string, onclick: () => void): HTMLButtonElement {
   return h(

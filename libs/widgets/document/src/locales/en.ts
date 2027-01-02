@@ -118,11 +118,11 @@ export const en = {
   pdfWithoutCharacters: 'The PDF is saved, but without these characters, which the fonts lack: {characters}',
   pdfWithoutImages: 'The PDF is saved, but some images could not be loaded.',
   imageFailed: 'This file can’t be used as an image.',
-  imageMissing: 'The image can’t be loaded.',
   problems: 'Check before printing: {count}',
   'text-overflow': 'Text doesn’t fit',
   'outside-page': 'Lies outside the page',
   'missing-characters': 'Can’t be printed: {characters}',
+  'missing-image': 'The image can’t be loaded',
 };
 
 export type Texts = typeof en;

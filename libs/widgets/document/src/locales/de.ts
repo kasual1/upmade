@@ -115,9 +115,9 @@ export const de: Texts = {
   pdfWithoutCharacters: 'Das PDF ist gespeichert, aber ohne diese Zeichen, die den Schriften fehlen: {characters}',
   pdfWithoutImages: 'Das PDF ist gespeichert, aber einige Bilder konnten nicht geladen werden.',
   imageFailed: 'Diese Datei lässt sich nicht als Bild verwenden.',
-  imageMissing: 'Das Bild kann nicht geladen werden.',
   problems: 'Vor dem Drucken prüfen: {count}',
   'text-overflow': 'Text passt nicht',
   'outside-page': 'Liegt außerhalb der Seite',
   'missing-characters': 'Nicht druckbar: {characters}',
+  'missing-image': 'Das Bild kann nicht geladen werden',
 };

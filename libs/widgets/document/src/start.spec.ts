@@ -229,6 +229,15 @@ describe('actions', () => {
     const { problems } = await host.callAction('check_layout', {});
     expect(problems).toEqual([{ page: 'p1', element: 'a', problem: 'text-overflow' }]);
   });
+
+  it('report images that are not there', async () => {
+    host.assets.set('there', new Blob(['x'], { type: 'image/png' }));
+    const image = (order: number, $asset: string) =>
+      ({ kind: 'image', order, x: 20, y: 100, width: 40, height: 20, image: { $asset } }) as const;
+    host.update({ pages: { p1: { elements: { photo: image(3, 'there'), gone: image(4, 'gone') } } } });
+    const { problems } = await host.callAction('check_layout', {});
+    expect(problems).toEqual([{ page: 'p1', element: 'gone', problem: 'missing-image' }]);
+  });
 });
 
 it('describes the document to agents', () => {

@@ -23,9 +23,10 @@ export function setAttribute(element: Element, name: string, value: string | und
   else if (element.getAttribute(name) !== value) element.setAttribute(name, value);
 }
 
-/** Keeps the focus where it is when somebody clicks on an element. */
+/** Keeps the focus where it is when somebody clicks on an element. The page itself gets it if the board has it. */
 export function keepFocus(event: Event): void {
   event.preventDefault();
+  if (!document.hasFocus()) window.focus();
 }
 
 /** Runs a function in the next frame, once for all calls until then. */

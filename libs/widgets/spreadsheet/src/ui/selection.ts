@@ -14,6 +14,8 @@ export interface Selection {
   readonly anchor: Cell;
   readonly focus: Cell;
   readonly kind: 'cells' | 'rows' | 'cols' | 'all';
+  /** The column where the person began to go right with Tab. Enter returns to it in the next row. */
+  readonly tabStart?: number;
 }
 
 export type Direction = 'up' | 'down' | 'left' | 'right';
@@ -93,7 +95,8 @@ export function cycle({ active, ...selection }: Selection, direction: Direction,
   const range = getRange(selection as Selection, layout);
   if (isSingleCell(range)) {
     const next = step(active, direction, layout);
-    return selectCell(next.row, next.col);
+    const { tabStart = active.col } = selection;
+    return direction === 'left' || direction === 'right' ? { ...selectCell(next.row, next.col), tabStart } : selectCell(next.row, tabStart);
   }
   const height = range.bottom - range.top + 1;
   const width = range.right - range.left + 1;
@@ -110,7 +113,14 @@ export function cycle({ active, ...selection }: Selection, direction: Direction,
 export function followLayout(selection: Selection, from: SheetLayout, to: SheetLayout): Selection {
   const follow = ({ row, col }: Cell): Cell => ({ row: followLine(row, from.rows, to.rows), col: followLine(col, from.cols, to.cols) });
   const active = follow(selection.active);
-  const next = { ...selection, active, anchor: follow(selection.anchor), focus: follow(selection.focus) };
+  const { tabStart } = selection;
+  const next = {
+    ...selection,
+    active,
+    anchor: follow(selection.anchor),
+    focus: follow(selection.focus),
+    ...(tabStart !== undefined && { tabStart: followLine(tabStart, from.cols, to.cols) }),
+  };
   const [before, after] = [getRange(selection, from), getRange(next, to)];
   const grown = Math.abs(after.bottom - after.top - before.bottom + before.top);
   const widened = Math.abs(after.right - after.left - before.right + before.left);
