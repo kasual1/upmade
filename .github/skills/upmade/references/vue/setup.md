@@ -129,7 +129,7 @@ async function onReady() {
 </template>
 ```
 
-Engine-only extras: it additionally exposes `exportAsJson`, `importFromJson`, `getIsPublic`, `saveSettings`, `loadSettings`, and the `workspace` prop. Editor-only extras: `toolbar`, `customSvgIcons`, `loginConfig`, UI visibility flags, `openLoginDialog`, `setLoginLoading`.
+Engine-only extras: it additionally exposes `getIsPublic`, `saveSettings`, `loadSettings`, and the `workspace` prop. Editor-only extras: `toolbar`, `customSvgIcons`, `loginConfig`, UI visibility flags, `openLoginDialog`, `setLoginLoading`.
 
 ## Prop stability (the Vue-specific rule)
 

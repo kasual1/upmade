@@ -65,7 +65,7 @@ The app sends no `Content-Security-Policy` header. Widgets run in iframes that i
 | --- | --- | --- |
 | `script-src` | `'unsafe-inline'` | The code of the widgets |
 | `script-src` | `blob:` | The PDF export, the formulas and the Excel export, which load when they are needed |
-| `script-src` | `'wasm-unsafe-eval'` | The formulas and the Excel export of the spreadsheet |
+| `script-src` | `'wasm-unsafe-eval'` | The formulas of the spreadsheet, also when a sheet with formulas is exported |
 | `style-src` | `'unsafe-inline'` | The styles of the widgets |
 | `img-src` | `data:` and `blob:` | Icons, and images in documents |
 | `connect-src` | The origin of `R2_PUBLIC_BASE_URL` | The files of widgets, because `GET /api/assets/:id` redirects there |

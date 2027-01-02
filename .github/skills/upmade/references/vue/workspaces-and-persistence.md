@@ -12,8 +12,8 @@ const editor = getEditorRef('editor'); // top level of <script setup>; 'editor' 
 const workspaces = await editor.value?.getWorkspaces();
 const active = await editor.value?.getActiveWorkspace();
 
-// Create — constructor takes (id, name)
-const ws = new UpmadeWorkspace(crypto.randomUUID(), 'Board 2');
+// Create
+const ws = new UpmadeWorkspace({ id: crypto.randomUUID(), name: 'Board 2' });
 await editor.value?.createWorkspace(ws);
 
 await editor.value?.updateWorkspace(ws);  // rename etc. (mutate metadata, then update)
@@ -27,11 +27,11 @@ Drive the active workspace via the `:activeWorkspaceId` prop backed by a `ref`, 
 ```vue
 <script setup lang="ts">
 import { ref } from 'vue';
-import { UpmadeEditor, type ActiveWorkspaceChangeEvent, type UpmadeWorkspace } from '@upmade/vue-editor';
+import { UpmadeEditor, type ActiveWorkspaceChangeEvent, type EditorIsReadyEvent } from '@upmade/vue-editor';
 
 const activeWorkspaceId = ref<string | undefined>(undefined);
 
-function onReady(event: CustomEvent<{ activeWorkspace: UpmadeWorkspace }>) {
+function onReady(event: CustomEvent<EditorIsReadyEvent>) {
   activeWorkspaceId.value = event.detail.activeWorkspace.id;
 }
 
@@ -97,7 +97,7 @@ If you change `syncConfig` after init (e.g. after login), call `await editor.val
 
 ## Collaboration extras
 
-- Pass the current user for presence: `:user="currentUser"` with `IUpmadeUser` shape `{ id, displayName?, firstName?, lastName?, email?, profileImageUrl?, color?, isGuest? }`; show others via `activeUsers`. The editor treats `isGuest: true` (or no user) as logged out. On a shared board, everybody needs an `id` of their own, also guests (`crypto.randomUUID()`): without it, people take each other's selection away.
+- Pass the current user for presence: `:user="currentUser"` with `IUpmadeUser` shape `{ id, displayName?, firstName?, lastName?, email?, profileImageUrl?, color?, isGuest? }`; show others via `activeUsers`. The editor treats `isGuest: true` (or no user) as logged out. On a shared board, everybody needs an `id` of their own, also guests (`{ id: crypto.randomUUID(), isGuest: true }`): without it, people take each other's selection away.
 - Live remote cursors/presence arrive on `@awarenessChange` → `(event as CustomEvent<Map<number, Record<string, any>>>).detail`.
 - Shared/public workspaces: `await editor.value?.loadSharedWorkspace(token)`; observe `@isPublicChange`.
 - The files of images and widgets are stored via the `:assetStorageConfig` prop; default is IndexedDB-backed. HTTP/presigned-URL providers exist for server storage. A server has to accept every type of file that the widgets on the board store, with up to 32 MB each.
@@ -108,11 +108,9 @@ If you change `syncConfig` after init (e.g. after login), call `await editor.val
 // JSON round-trip
 await editor.value?.downloadAsJson('board.json');          // download file
 await editor.value?.importFromFile();                      // open file picker, import
+const json = await editor.value!.exportAsJson();           // serialize active workspace
+await editor.value?.importFromJson(json);                  // import as a NEW workspace and switch to it
 const n = await editor.value?.loadObjectsFromJson(json);   // merge objects into CURRENT workspace; returns count
-
-// Engine-only granular APIs (engine = getEngineRef('engine')):
-const json = await engine.value?.exportAsJson();           // serialize active workspace
-await engine.value?.importFromJson(json);                  // import as a NEW workspace and switch to it
 
 // Images
 const dataUrl = await editor.value?.getScreenshot('png'); // data URL or null

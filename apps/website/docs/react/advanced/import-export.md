@@ -51,7 +51,7 @@ To import a previously exported workspace, call `importFromJson()` on the editor
 
 [Widgets](./widgets.md#versions-and-missing-widgets) that your app hasn't registered are imported too. They show a placeholder until you register them.
 
-To load the objects of an export into the current workspace instead, call [`loadObjectsFromJson()`](../api-reference/engine.md#loadobjectsfromjson) on the engine. Of a widget that is still on the board, this only writes what differs, and undoing it keeps what others have changed since.
+To load the objects of an export into the current workspace instead, call [`loadObjectsFromJson()`](../api-reference/editor.md#loadobjectsfromjson). Of a widget that is still on the board, this only writes what differs, and undoing it keeps what others have changed since.
 
 ## Objects From Newer Versions
 

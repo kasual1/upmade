@@ -293,7 +293,7 @@ Next to what the application needs itself, the page with the board has to allow:
 | --- | --- | --- |
 | `script-src` | `'unsafe-inline'` | The code of every widget |
 | `script-src` | `blob:` | Code that a widget loads later: the PDF export of the document, the formulas and the Excel export of the spreadsheet |
-| `script-src` | `'wasm-unsafe-eval'` | WebAssembly for the formulas and the Excel export of the spreadsheet |
+| `script-src` | `'wasm-unsafe-eval'` | WebAssembly for the formulas of the spreadsheet, also when a sheet with formulas is exported |
 | `style-src` | `'unsafe-inline'` | The styles of every widget |
 | `img-src` | `data:` and `blob:` | Icons and images |
 | `connect-src` | The hosts in `network`, and the server of `assetStorageConfig` | Requests of widgets, and their files |
@@ -333,8 +333,8 @@ Keep the titlebar. People move a widget by it, because a selected widget gets th
 
 ## Files, collaboration and missing widgets
 
-- Files in a widget are stored where the board keeps its images (`assetStorageConfig`). A server for them has to accept every type of file that the widgets store, with up to 32 MB each. If it gives files ids of its own, use only letters from A to Z, digits, `-`, `_` and `.`, at most 128 characters, and no `.` at the beginning. Widgets can't read other files. Encode the id in `resolveUrl`: `/api/assets/${encodeURIComponent(id)}`.
-- On a shared board, everybody needs a `user` with an `id` of their own, also guests: `{ id: crypto.randomUUID(), displayName: 'Guest' }`. Otherwise people take each other's selection away and stop each other while they type in a widget.
+- Files in a widget are stored where the board keeps its images (`assetStorageConfig`). A server for them has to accept every type of file that the widgets store, with up to 32 MB each, and to store it under the `id` from the `metadata` of the upload. Only then others see the file. The app can write a reference to a file that is on the server already into the data, as `{ $asset: id }`. Such an id has only letters from A to Z, digits, `-`, `_` and `.`, at most 128 characters, and no `.` at the beginning. Widgets can't read other files. Encode the id in `resolveUrl`: `/api/assets/${encodeURIComponent(id)}`.
+- On a shared board, everybody needs a `user` with an `id` of their own, also guests: `{ id: crypto.randomUUID(), displayName: 'Guest', isGuest: true }`. With `isGuest`, the editor still offers them to sign in. Otherwise people take each other's selection away and stop each other while they type in a widget.
 - Different parts of the data are merged. If two people change the same value, the last change wins. If somebody deletes a widget and undoes that, changes of others that hadn't arrived before are lost. A sync provider of your own needs `synced` if its `connect()` resolves before the board has the server's data.
 - A board stores the data of a widget, never its code. A widget that isn't registered, or whose data comes from a newer version of its package, shows a placeholder and keeps its data. Register or update the package. Don't delete the object.
 - PNG and SVG exports of the board show a card with the icon and the title of a widget.

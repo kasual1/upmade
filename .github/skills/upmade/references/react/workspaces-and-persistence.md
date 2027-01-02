@@ -10,8 +10,8 @@ import { UpmadeWorkspace } from '@upmade/react-editor';
 const workspaces = await editor.getWorkspaces();
 const active = await editor.getActiveWorkspace();
 
-// Create — constructor takes (id, name)
-const ws = new UpmadeWorkspace(crypto.randomUUID(), 'Board 2');
+// Create
+const ws = new UpmadeWorkspace({ id: crypto.randomUUID(), name: 'Board 2' });
 await editor.createWorkspace(ws);
 
 await editor.updateWorkspace(ws);        // rename etc. (mutate metadata, then update)
@@ -77,7 +77,7 @@ If you change `syncConfig` after init (e.g. after login), call `await editor.rei
 
 ## Collaboration extras
 
-- Pass the current user for presence: `user={currentUser}` with `IUpmadeUser` shape `{ id, displayName?, firstName?, lastName?, email?, profileImageUrl?, color?, isGuest? }`; show others via `activeUsers`. The editor treats `isGuest: true` (or no user) as logged out. On a shared board, everybody needs an `id` of their own, also guests (`crypto.randomUUID()`): without it, people take each other's selection away.
+- Pass the current user for presence: `user={currentUser}` with `IUpmadeUser` shape `{ id, displayName?, firstName?, lastName?, email?, profileImageUrl?, color?, isGuest? }`; show others via `activeUsers`. The editor treats `isGuest: true` (or no user) as logged out. On a shared board, everybody needs an `id` of their own, also guests (`{ id: crypto.randomUUID(), isGuest: true }`): without it, people take each other's selection away.
 - Live remote cursors/presence arrive on `onAwarenessChange` → `Map<number, Record<string, any>>`.
 - Shared/public workspaces: `await editor.loadSharedWorkspace(token)`; observe `onIsPublicChange`.
 - The files of images and widgets are stored via the `assetStorageConfig` prop; default is IndexedDB-backed. HTTP/presigned-URL providers exist for server storage. A server has to accept every type of file that the widgets on the board store, with up to 32 MB each.
@@ -88,11 +88,9 @@ If you change `syncConfig` after init (e.g. after login), call `await editor.rei
 // JSON round-trip
 await editor.downloadAsJson('board.json');          // download file
 await editor.importFromFile();                      // open file picker, import
+const json = await editor.exportAsJson();           // serialize active workspace
+await editor.importFromJson(json);                  // import as a NEW workspace and switch to it
 const n = await editor.loadObjectsFromJson(json);   // merge objects into CURRENT workspace; returns count
-
-// Engine-only granular APIs:
-const json = await engine.exportAsJson();           // serialize active workspace
-await engine.importFromJson(json);                  // import as a NEW workspace and switch to it
 
 // Images
 const dataUrl = await editor.getScreenshot('png'); // data URL or null

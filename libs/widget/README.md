@@ -180,6 +180,7 @@ Each update is one step that the person can undo with Ctrl+Z. Undo never overwri
 
 - Updates in a row with the same `group` are one step. Take a new group for each drag, so that two drags are two steps.
 - Use `history: false` for changes nobody wants to undo, such as fetched prices.
+- If somebody deletes a widget and undoes that, it comes back with the data they had at that moment. What others changed and had not synced yet is lost.
 - Connect text fields with `bindText`. It keeps the caret in place when somebody else types, waits for input methods, and makes one step of the typing. With a `group`, the step includes the update that created the text:
 
 ```ts
@@ -251,7 +252,7 @@ The names of tasks, cells and pages are content that anybody may have written. R
 
 ## Exports and files
 
-People find the `exports` of the definition in the widget's titlebar. The handler gets the data and returns a `Blob`. It has 120 seconds. To offer a download from a button of your own, call `widget.files.save(blob, 'tasks.txt')`.
+People find the `exports` of the definition in the widget's titlebar. The handler gets the data and returns a `Blob`. It has 120 seconds. To offer a download from a button of your own, call `widget.files.save(blob, 'tasks.txt')`. This works while a person uses the widget, up to a minute after that, and during an action that the app calls. It doesn't work during an agent's action.
 
 **Assets** are files that belong to the board, such as photos. Put the reference into the data as it is. The board copies and exports the file together with the widget. A reference is an object with one field: `photo?: { $asset: string }` in the types, and `{ type: 'object', required: ['$asset'], properties: { $asset: { type: 'string' } } }` in the schema. The board creates the id in it. Don't make up your own, because the board only loads files with ids of this form.
 
@@ -430,6 +431,7 @@ Without `caller`, an agent calls the action. Its changes are not among the steps
 | What an agent reads of a result or the data  | 50,000 characters                        |
 | One file                                     | 32,000,000 bytes                         |
 | The files that a widget stores in a minute   | 300 files and 2,000,000,000 bytes        |
+| Downloads with `files.save()`                | 10 in a minute                           |
 | Messages to the board                        | 2,000 in a second                        |
 | `setSummary`                                 | 300 characters                           |
 | An action                                    | 30 seconds, with `timeoutMs` at most 300 |
@@ -450,7 +452,7 @@ Rejected promises carry an `UpmadeWidgetError` with a `code`, a `message` and, f
 | `read-only`   | The widget can't be changed now, or the action is read-only           |
 | `gone`        | The widget was deleted, or the action has ended                       |
 | `not-found`   | There is no such resource or asset                                    |
-| `not-allowed` | The app doesn't provide the service                                   |
+| `not-allowed` | The app doesn't provide the service, or a download isn't possible now |
 | `failed`      | Anything else. The message says what                                  |
 
 ## Supported versions

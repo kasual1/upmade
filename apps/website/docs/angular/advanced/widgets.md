@@ -422,9 +422,25 @@ Use the same version of a widget in all your apps. If somebody changes data offl
 
 ## Files
 
-Files that people add to a widget, such as photos, are stored where the board keeps its images: in the browser, or where `assetStorageConfig` says. If you have a server for them, it has to accept every type of file that your widgets store, with up to 32 MB each.
+Files that people add to a widget, such as photos, are stored where the board keeps its images: in the browser, unless you set `assetStorageConfig`. Without a server for them, other people don't see these files. Name your server and pass the configuration to the editor with `[assetStorageConfig]="assetStorageConfig"`:
 
-If your server gives files IDs of its own, widgets can only read files whose ID has at most 128 characters, consists of letters from A to Z, digits, `-`, `_`, and `.`, and doesn't begin with a `.`. Encode the ID in `resolveUrl`, for example `/api/assets/${encodeURIComponent(id)}`.
+```ts
+import { HttpAssetProvider, IndexedDBAssetProvider, type UpmadeAssetStorageConfig } from '@upmade/angular-editor';
+
+readonly assetStorageConfig: UpmadeAssetStorageConfig = {
+  providers: [
+    IndexedDBAssetProvider, // keeps a copy in the browser
+    HttpAssetProvider.with({
+      uploadUrl: () => '/api/assets',
+      resolveUrl: (id) => `/api/assets/${encodeURIComponent(id)}`,
+    }),
+  ],
+};
+```
+
+- The server gets each file as a `POST` request with a form: the `file`, and `metadata` as JSON with the `id` and the type. It has to store the file under this `id`, because the board asks for it with the same one.
+- It has to accept every type of file that your widgets store, with up to 32 MB each.
+- Your app can also write a reference to a file that is on the server already into the data, as `{ $asset: id }`. Widgets can only read files whose ID has at most 128 characters, consists of letters from A to Z, digits, `-`, `_`, and `.`, and doesn't begin with a `.`.
 
 The data of a widget only has references to its files. When you [export the board as JSON](./import-export.md#exporting-the-workspace), the files of widgets are handled like images.
 
@@ -497,7 +513,7 @@ If your page has a [content security policy](https://developer.mozilla.org/docs/
 |-----------|-------|----------------|
 | `script-src` | `'unsafe-inline'` | The code of every widget |
 | `script-src` | `blob:` | Code that a widget loads when it needs it, such as the PDF export of the document and the formulas of the spreadsheet |
-| `script-src` | `'wasm-unsafe-eval'` | WebAssembly, for the formulas and the Excel export of the spreadsheet |
+| `script-src` | `'wasm-unsafe-eval'` | WebAssembly, for the formulas of the spreadsheet, also when a sheet with formulas is exported |
 | `style-src` | `'unsafe-inline'` | The styles of every widget |
 | `img-src` | `data:` and `blob:` | Icons of widgets, and images in them |
 | `connect-src` | Such as `https://api.acme.com`, for a WebSocket also `wss://api.acme.com` | [Servers](#servers) that you have approved, and the server of your [files](#files) |

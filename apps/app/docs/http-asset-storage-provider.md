@@ -24,7 +24,7 @@ Expected HTTP service behavior:
 
 - `uploadUrl` should point to an endpoint that accepts a `POST` request with `multipart/form-data`.
 - The request body contains a `file` field with the uploaded blob and a `metadata` field containing JSON metadata such as the asset id, mime type, width, height, and original filename.
-- The endpoint may return JSON with an optional `id` and `url`. If no `id` is returned, Upmade uses the generated metadata id.
+- Store the asset under the `id` of the metadata. Upmade asks for it with the same id, also if the endpoint returns another one.
 - The same id can be uploaded more than once: after a lost response, or when someone imports an exported workspace (its assets keep their ids). Answer with success and keep the stored asset; don't let a second upload replace it.
 - `resolveUrl` must return a stable URL that Upmade can `fetch` for any viewer of the asset, not only its uploader. A cross-origin URL needs CORS for the app's origin.
 - `headers` is optional and should be used to attach fresh auth headers for each request.
