@@ -51,6 +51,8 @@ To import a previously exported workspace, use `importFromJson()`. This creates 
 
 [Widgets](./widgets.md#versions-and-missing-widgets) that your app hasn't registered are imported too. They show a placeholder until you register them.
 
+To load the objects of an export into the current workspace instead, call [`loadObjectsFromJson()`](../api-reference/engine.md#loadobjectsfromjson) on the engine. Of a widget that is still on the board, this only writes what differs, and undoing it keeps what others have changed since.
+
 ## Objects From Newer Versions
 
 A workspace can contain objects that your version of Upmade can't read, for example of a type that a later version added. The workspace still loads, with a placeholder for each of these objects. Users can move and delete a placeholder, but not copy it. Everything else that is stored for the object stays unchanged.

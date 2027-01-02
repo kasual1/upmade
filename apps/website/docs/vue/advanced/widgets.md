@@ -63,13 +63,17 @@ const widgets = [documentWidget, spreadsheetWidget]
 
 At first, your app only loads a short description of each widget. The code of a widget follows when it first comes into view on a board.
 
+If your page has a content security policy, it has to [allow the code of widgets](#content-security-policy).
+
 Other widgets have the keyword [`upmade-widget`](https://www.npmjs.com/search?q=keywords:upmade-widget) on npm. A widget is code of somebody else, so read [what the sandbox prevents](#security) before you add one.
 
 ## Toolbar and Chat Menu
 
 Registered widgets show up in the toolbar and in the "+" menu of the [chat box](../fundamentals/controls.md#ai-chatbox). One widget gets a button of its own. Several are in a list, with a search field if there are more than eight.
 
-People click or drag on the board to place a widget. They click a widget to select it, and then they can use it. They move it by its titlebar.
+People click on the board to place a widget, or drag to choose its size. After a click, it gets its own size, or a smaller one if it doesn't fit into the visible part of the board. From the "+" menu, or if somebody chooses it with the keyboard, the widget goes to the middle of the view at once.
+
+People click a widget to select it, and then they can use it. Only the selected widget can be reached with the Tab key. They move it by its titlebar, and click the title of a selected widget to rename it.
 
 To keep a widget out of these menus, for example because only your code adds it, register it with `insertable: false`:
 
@@ -98,7 +102,7 @@ const toolbarItems: UpmadeToolbarItem[] = [
 const chatBoxMenuItems = [UPMADE_CHAT_BOX_MENU_FILE_ITEM, UPMADE_CHAT_BOX_MENU_WIDGETS_ITEM]
 ```
 
-For context menus of your own, see [Controls](../fundamentals/controls.md#context-menu).
+For context menus of your own, see [Controls](../fundamentals/controls.md#context-menu). If you build your own interface around the engine, [`getRegisteredWidgets()`](../api-reference/engine.md#getregisteredwidgets) has the entries for a menu, and [`insertWidget()`](../api-reference/engine.md#insertwidget) places a widget like the menus of the editor do.
 
 ## Add a Widget
 
@@ -139,7 +143,19 @@ async function addInvitation() {
 
 All options can be left out. `x` and `y` are the top-left corner on the board, and 0 unless you set them. `width` and `height` come from the widget unless you set them. `data` is merged into the data the widget starts with. Its format is described by the widget's types and its README.
 
-`addWidget()` returns the widget. The methods below take this object or its `id`.
+`addWidget()` returns the widget. The methods below take this object or its `id`. Keep the object in a `shallowRef()`, because `ref()` changes its type, and TypeScript then refuses it:
+
+```ts
+import { shallowRef } from 'vue'
+import type { UpmadeWidgetObject } from '@upmade/vue-editor'
+import type { DocumentTypes } from '@upmade/widget-document'
+
+const invitation = shallowRef<UpmadeWidgetObject<DocumentTypes> | null>(null)
+
+async function addDocument() {
+  invitation.value = (await editor.value?.addWidget(documentWidget)) ?? null
+}
+```
 
 ## Change the Data
 
@@ -164,6 +180,21 @@ async function postpone(invitation: UpmadeWidgetObject<DocumentTypes>) {
 ```
 
 This is a [JSON Merge Patch](https://www.rfc-editor.org/rfc/rfc7396): objects are merged, arrays and other values are replaced, and `null` removes a key. Each call is one undo step. If the result doesn't fit the widget, the promise rejects and nothing changes.
+
+To find a widget again, for example after a reload, look for its type. TypeScript then knows its `data`, too:
+
+```ts
+import { type UpmadeBaseObject, UpmadeWidgetObject } from '@upmade/vue-editor'
+import { documentWidget, type DocumentTypes } from '@upmade/widget-document'
+
+const isDocument = (object: UpmadeBaseObject): object is UpmadeWidgetObject<DocumentTypes> =>
+  object instanceof UpmadeWidgetObject && object.widgetId === documentWidget.id
+
+async function findDocuments() {
+  const objects = await editor.value?.getAllObjects()
+  return objects?.filter(isDocument) ?? []
+}
+```
 
 `objectsUpdated` tells your app when the data changes, no matter who changed it:
 
@@ -249,7 +280,7 @@ async function sendInvoice(invoice: UpmadeWidgetObject<DocumentTypes>) {
 }
 ```
 
-`invoice.exports` lists the formats with their titles.
+`invoice.exports` lists the formats with their titles. The file is named after the widget.
 
 When you [export the board](./import-export.md) as PNG or SVG, the picture shows a card with the icon and the title in place of a widget.
 
@@ -347,7 +378,7 @@ const widgets: UpmadeWidgetRegistration[] = [
 - `signal` is aborted when nobody needs the result anymore.
 - `caller` is `'user'`, `'agent'`, or `'app'`. It doesn't prove that a person clicked. Before something that can't be taken back, such as sending an email, ask the user in your own dialog.
 
-If a widget asks for a service that your app doesn't provide, the console says which one and how to add it. The rest of the widget works without it.
+If a widget asks for a service that your app doesn't provide, the console says which one and how to add it. The rest of the widget works without it. To add or remove a service later, pass a new array. Running widgets that are affected load again then. If you only replace the function of a service, they keep running.
 
 In the demo below, press "Remove Background". The photo widget gives its picture to a function of the app, and gets it back without the background. The panel shows the call.
 
@@ -359,7 +390,7 @@ In the demo below, press "Remove Background". The photo widget gives its picture
 
 ## Servers
 
-A widget can't reach any server unless you approve it. List the hosts in `network`, each with a port if it isn't the usual one:
+A widget can't load data from any server unless you approve it. List the hosts in `network`, each with a port if it isn't the usual one:
 
 ```ts
 import { ratesWidget } from '@acme/widget-rates'
@@ -367,15 +398,16 @@ import { ratesWidget } from '@acme/widget-rates'
 const widgets = [{ widget: ratesWidget, network: ['api.acme.com'] }]
 ```
 
-Only hosts that the widget asks for are approved. The console names those that are missing. The server gets everything the widget sends, but no cookies. It sees `Origin: null` and has to allow it with CORS, so a server of your own is easier to reach with a service.
+Only hosts that the widget asks for are approved. The console names those that are missing. The server gets everything the widget sends, but no cookies. It sees `Origin: null` and has to allow it with CORS, so a server of your own is easier to reach with a service. If your page has a content security policy, it has to [allow these hosts](#content-security-policy) too.
 
 ## Working Together and Undo
 
-Several people and agents can use a widget at the same time:
+Several people and agents can use a widget at the same time. For this, everybody needs a [`user`](./collaboration.md#users) with an ID of their own. Otherwise, people take each other's selection away, also while somebody types in the widget.
 
 - Different parts of the data are merged. If two people change the same value, the last change wins.
 - Undo takes back your own changes, one at a time. It never overwrites what somebody else changed later.
 - A model in a chat session works as the user, so the user can undo everything that one prompt changed in one step. An [agent](./ai-agents.md) has an undo history of its own, as on the rest of the board.
+- If somebody deletes a widget and undoes that, the widget comes back with the data they had at that moment. What others changed in it and had not synced yet, for example while they were offline, is lost. What they removed comes back.
 - The selection, the scroll position, and half-typed text aren't shared. They are lost when the page reloads.
 
 A widget in a group can't be used. Ungroup it first.
@@ -391,11 +423,13 @@ A board stores the data of its widgets, never their code. So it depends on your 
 | The widget isn't registered | A placeholder: "This widget is not installed" | Install and register it |
 | The data comes from a newer version of the widget | A placeholder: "This object needs a newer version" | Update the widget's package |
 | The data comes from an older version | The widget. It converts the data when it opens | Nothing |
-| The widget crashed | A placeholder with a "Reload" button | Reload it. Its data is stored |
+| The widget crashed, or the board stopped it | A placeholder with a "Reload" button | Reload it. Its data is stored. The console says why it was stopped |
 
 A placeholder keeps the data. People can move, copy, and delete it, and it is part of exports of the board.
 
 To convert older data, the board has to be in sync with the server first. Until then, the widget can only be read. A provider of your own needs [`synced`](../api-reference/providers.md#sync-provider-interface) if its `connect()` resolves earlier.
+
+Use the same version of a widget in all your apps. If somebody changes data offline with an older version while others convert it, these changes arrive unconverted, and the widget may not show them. And undo leaves out changes from before a conversion.
 
 `widget.availability` tells your code whether a widget can be used. See [Widget Object](../api-reference/objects.md#widget-object).
 
@@ -403,11 +437,13 @@ To convert older data, the board has to be in sync with the server first. Until 
 
 Files that people add to a widget, such as photos, are stored where the board keeps its images: in the browser, or where `assetStorageConfig` says. If you have a server for them, it has to accept every type of file that your widgets store, with up to 32 MB each.
 
+If your server gives files IDs of its own, widgets can only read files whose ID has at most 128 characters, consists of letters from A to Z, digits, `-`, `_`, and `.`, and doesn't begin with a `.`. Encode the ID in `resolveUrl`, for example `/api/assets/${encodeURIComponent(id)}`.
+
 The data of a widget only has references to its files. When you [export the board as JSON](./import-export.md#exporting-the-workspace), the files of widgets are handled like images.
 
 ## Titlebar and Rotation
 
-Widgets have a [titlebar](../fundamentals/controls.md#object-titlebar) by default, with an icon, the title, and the exports. They can't be rotated. Both are defaults of [`objectConfig`](../fundamentals/objects.md#configuring-objects), so functions of your own replace them. Include the widgets there:
+Widgets have a [titlebar](../fundamentals/controls.md#object-titlebar) by default, with an icon, the title, which people can change, and the exports. They can't be rotated. Both are defaults of [`objectConfig`](../fundamentals/objects.md#configuring-objects), so functions of your own replace them. Include the widgets there:
 
 ```ts
 import { UpmadeIframeObject, UpmadeWidgetObject, type UpmadeObjectConfig } from '@upmade/vue-editor'
@@ -429,23 +465,67 @@ const objectTitlebar: UpmadeObjectTitlebarConfig = {
 }
 ```
 
+## Theme
+
+Widgets follow the [theme](../customization/themes.md) of your app, also when it changes. They know these values of it:
+
+| In a widget | In your theme |
+|-------------|---------------|
+| Background | `dialog.backgroundColor` |
+| Bars and other areas on it | `textInput.suffixBackground` |
+| Text | `global.textPrimary` |
+| Less important text | `textInput.suffixColor` |
+| Lines | `global.borderColor` |
+| Buttons and other accents | `global.primaryColor` |
+| Text on an accent | `global.primaryTextColor` |
+| Errors | `notificationCard.errorPillColor` |
+| Font | `global.fontFamily` |
+| Rounded corners | `object.borderRadius` |
+
+What your theme leaves out comes from the built-in light or dark theme. So if the bars in a widget look gray next to your own colors, set `textInput.suffixBackground`.
+
 ## Security
 
 A widget is code of somebody else on a board with other people's work. The sandbox holds it back:
 
 - It can't read your page, its cookies, its storage, or other objects on the board. It knows its own data, name, and size, the theme, and the language.
-- It can only reach the servers that you approve, and only call the services that you provide. Nothing on a board can add to that.
+- It can only load data from the servers that you approve, and only call the services that you provide. Nothing on a board can add to that.
 - The board checks every change, and stops a widget that sends too much.
 
 This is a guard, not full isolation. The sandbox doesn't prevent the following:
 
-- A widget opens another page in its own frame and puts data into the address. Your app stops this with `frame-src` in its [content security policy](https://developer.mozilla.org/docs/Web/HTTP/Reference/Headers/Content-Security-Policy/frame-src).
-- An approved server gets everything the widget knows.
-- A widget takes the keyboard focus. The board gives it back at once and stops a widget that keeps trying, but the widget can see a key that is pressed in this moment.
-- A widget shows something false, such as a form that asks for a password.
-- An endless loop in a widget slows down or freezes your page.
+- **Data gets out.** A widget can send out what it knows by putting it into an address that the browser loads, also without an approved server. With `frame-src` in your [content security policy](#content-security-policy), you can keep it from opening other pages in its frame. But no policy stops every way.
+- **An approved server** gets everything the widget knows.
+- **A widget sees keys that aren't meant for it.** The selected widget can take the keyboard focus at any time, also from other fields on your page. If another widget takes it, the board gives it back, and stops the widget when that happens more than 10 times in 10 minutes. Until the board reacts, the widget sees what is typed. In our tests in Chromium, this was usually none to three of 36 keys, and at most nine. Firefox and Safari aren't measured yet. Afterwards, people may have to click into their field again, above all if it is in an iframe of your app.
+- **A widget shows something false,** such as a form that asks for a password.
+- **An endless loop** in a widget slows down or freezes your page.
 
-So only register widgets you trust, and look at what has changed before you update them.
+So only register widgets you trust with the data of the board, and look at what has changed before you update them.
+
+## Content Security Policy
+
+If your page has a [content security policy](https://developer.mozilla.org/docs/Web/HTTP/Guides/CSP), it applies to the widgets on the board too. Next to what your app needs itself, it has to allow the following:
+
+| Directive | Value | What it is for |
+|-----------|-------|----------------|
+| `script-src` | `'unsafe-inline'` | The code of every widget |
+| `script-src` | `blob:` | Code that a widget loads when it needs it, such as the PDF export of the document and the formulas of the spreadsheet |
+| `script-src` | `'wasm-unsafe-eval'` | WebAssembly, for the formulas and the Excel export of the spreadsheet |
+| `style-src` | `'unsafe-inline'` | The styles of every widget |
+| `img-src` | `data:` and `blob:` | Icons of widgets, and images in them |
+| `connect-src` | Such as `https://api.acme.com`, for a WebSocket also `wss://api.acme.com` | [Servers](#servers) that you have approved, and the server of your [files](#files) |
+
+For a page with the document, the spreadsheet, and a widget that uses `api.acme.com`, this policy is enough:
+
+```text
+default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' blob:; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' https://api.acme.com; frame-src 'none'
+```
+
+- **No nonce, no hash, and no `'strict-dynamic'`** in `script-src`. Browsers ignore `'unsafe-inline'` next to them, and no widget starts. This is only about the page with the board, so your other pages can keep a stricter policy.
+- **`frame-src 'none'`** is fine, unless your app shows other pages in iframes itself.
+- **Other widgets may need more:** `font-src data:` for fonts that they bring along, `media-src data: blob:` for sounds and videos, and `worker-src blob:` for workers if your policy has this directive.
+
+If the policy blocks a widget, people see "This widget stopped working", and the console says why.
 
 ## Limits
 
@@ -454,9 +534,11 @@ So only register widgets you trust, and look at what has changed before you upda
 | Data of a widget, as JSON | 8,000,000 characters |
 | One update, or all updates of an action | 1,000,000 characters |
 | One file | 32,000,000 bytes |
+| The files that a widget stores in a minute | 300 files and 2,000,000,000 bytes |
 | An action | 30 seconds, or up to 300 if the widget asks for it |
 | An export | 120 seconds |
-| What an agent reads at once | 50,000 characters |
+| Converting older data | 30 seconds |
+| What an agent reads at once | 50,000 characters. It reads larger data in parts |
 
 Every widget on a board is a page of its own. It starts when it comes into view and then keeps running, so many large widgets make a board slower.
 

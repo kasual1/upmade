@@ -32,9 +32,11 @@ Paths are relative to `libs/core/src/`.
 | `UpmadeWidgetDataStore`, `UpmadeWidgetDataMap` | `classes/structures/widget-data-store.structure.ts`, `widget-data.structure.ts` | object map | The stored data: root map `widgetData`, one flat map per widget. Checks limits and the schema before it writes |
 | `UpmadeWidgetHistory` | `classes/structures/widget-history.structure.ts` | object map | Rules for undoing steps that contain widgets, for the user and for agents |
 | `UpmadeObjectMap` | `classes/structures/object-map.structure.ts` | store | The only writer: `updateWidgetData()`, `storeConvertedWidgetData()`, `onWidgetDataChange()` |
-| `UpmadeWidgetManager` | `classes/managers/widget.manager.ts` | `core.widgetManager` | The sessions, the widgets' theme, which widget is active, focus. Runs after each render |
+| `UpmadeWidgetManager` | `classes/managers/widget.manager.ts` | `core.widgetManager` | The sessions, the widgets' theme, which widget is active. Runs after each render |
 | `UpmadeWidgetExportManager` | `classes/managers/widget-export.manager.ts` | `core.widgetExportManager` | Runs exports and downloads |
 | `UpmadeWidgetInputHandler` | `classes/handlers/widget-input.handler.ts` | `UpmadeWidgetManager` | Input that the start script reports. Only the one selected widget is heard |
+| `UpmadeWidgetFocusHandler` | `classes/handlers/widget-focus.handler.ts` | `UpmadeWidgetManager` | Gives the keyboard back when a widget takes it that isn't the active one, and stops a widget that keeps trying |
+| `UpmadeWidgetPlacementHelper` | `helpers/widget-placement.helper.ts` | `UpmadeWidgetTool`, `insertWidget()` of the engine | Size and place of a widget that people insert, so that it lies in the visible part of the board with its titlebar. `addWidget()` and agents don't use it |
 | Agents | `classes/agent/widget-tool-definitions.ts`, `widget-guide.ts`, `classes/executors/widget-data.executor.ts` | agent | `create_widget`, `read_widget`, `update_widget`, `call_widget` |
 
 How a widget starts: the object comes into view or is used, the session loads the code from the registration (`content()`), builds the page and waits for its port. The client then sends `ui/initialize` and gets the data and the context. `ready()` in the widget sends `upmade/ready`, and actions and exports can run.
@@ -59,10 +61,10 @@ Both sides have their own copy of the types, so that neither package needs the o
 - **Code and rights come only from the registration.** Never read code, hosts, services, limits or permissions from the document, the clipboard, an import, or a message of the page. A board can only say which `id` it needs.
 - **The start script runs before any code of the widget**, and its order with the content security policy in `<head>` is part of that. Keep the script as text. It doesn't trust globals that the widget can replace, such as `postMessage`.
 - **Data of the board is never in the `srcdoc`.** The page gets it over its port. Code is embedded as JSON with `<` escaped.
-- **Only the port counts.** The session accepts one port, from its own iframe with its own token. Nothing else the window receives is read.
+- **Only the port counts.** The session accepts one port, from its own iframe with its own token. Besides it, only two window messages of the start script are read, with the same token: that the page has got or lost the focus, and that another page replaces it. A widget can close its port, but can't keep them from being sent.
 - **Everything from the page is unchecked input.** Measure before parsing, check against the schema, and answer with an `UpmadeWidgetError`. A violation of the protocol stops the widget. Texts from a widget are untrusted content for agents.
 - **Write data only through `updateWidgetData()`**, and never in `deserialize()` or a render. An update that fails changes nothing.
-- **Undo is per author.** Steps of the user and of each agent are separate by transaction origin. A step restores only values that are still the ones it wrote. Creating a widget is undone only while nobody else has changed it. Conversions, background updates (`history: false`) and clean-up have origins without history.
+- **Undo is per author.** Steps of the user and of each agent are separate by transaction origin. A step restores only values that are still the ones it wrote, and only in data of the version it changed. Creating or replacing a widget is undone only while nobody else has changed it. Conversions, background updates (`history: false`) and clean-up have origins without history.
 - **`null` is never a value.** In a merge patch it removes a key. Data, schemas and initial data can't contain it, and patches are never joined, because joining loses it.
 - **The object and its data belong together.** Both entries are written and deleted in one transaction. `serializeWithoutData()` is for the document, `serialize()` with the data for the clipboard, copies and JSON. A new field is only saved when it is in `SAVED_FIELDS`.
 - **A handler without a promise answers at once.** The order of an update's answer and the changes of others depends on it, so don't make `upmade/data/update` async.
@@ -96,7 +98,7 @@ Widgets don't get the theme of the app, only the tokens in `WIDGET_TOKENS` of `h
 
 1. Add it to `WIDGET_TOKENS`, read from a variable that both built-in themes have.
 2. Add the same name to the tokens in `libs/widget/src/testing/test-host.ts`.
-3. Update the count in `theme.helper.spec.ts` and the table in `libs/widget/README.md`.
+3. Update the count in `theme.helper.spec.ts`, the table in `libs/widget/README.md`, and the one under "Theme" in the website's `advanced/widgets.md`.
 
 Renaming or removing a token breaks published widgets. For CSS variables of the insert menu (`widgetMenu`), see [theme.md](theme.md).
 
@@ -123,6 +125,8 @@ The browser tests and the tests of the kit and the official widgets use the buil
 - Both copies of the types changed together, `npm test -w libs/widget` passes
 - No new way for a board or a page to get code, hosts or services
 - Limits checked before parsing, data checked before writing
+- A new source in the page's content security policy also has to be allowed by the policy of the app: update "Content Security Policy" in the docs, the skill and `apps/app/README.md`
+- The docs promise only what the browser guarantees. The sandbox doesn't keep a widget from sending out what it knows
 - Each new write has the right origin: one undo step of its author, or none on purpose
 - Works after a synced change has replaced the object, and after a reload of the page
 - Missing, newer and failed widgets still show their placeholder and keep their data

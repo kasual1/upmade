@@ -876,7 +876,7 @@ Applies to the menu that the editor opens from a titlebar `menu` element, see [O
 
 ## Widget Menu
 
-Applies to the list of [widgets](../advanced/widgets.md#toolbar-and-chat-menu) that opens from the toolbar.
+Applies to the list of [widgets](../advanced/widgets.md#toolbar-and-chat-menu) that opens from the toolbar. For the values that the widgets themselves use, see [Theme](../advanced/widgets.md#theme).
 
 | Property | Light default | Dark default |
 |----------|---------------|--------------|

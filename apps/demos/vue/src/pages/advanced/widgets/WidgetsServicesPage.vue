@@ -21,7 +21,7 @@ const infoPanel = useInfoPanel({ hasToolbarToggle: true, showOnMobile: true })
 const editor = getEditorRef('editor')
 const themes = [vueThemeLight, vueThemeDark]
 /** Where the board finds its pictures: the photo "mug" is the file mug.webp of this app. */
-const assetStorage = { providers: [HttpAssetProvider.with({ resolveUrl: id => `${id}.webp`, quiet: true })] }
+const assetStorage = { providers: [HttpAssetProvider.with({ resolveUrl: id => `${encodeURIComponent(id)}.webp`, quiet: true })] }
 const photo = shallowRef<UpmadeWidgetObject | null>(null)
 const log = ref<string[]>([])
 

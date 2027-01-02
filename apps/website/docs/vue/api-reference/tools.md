@@ -286,7 +286,7 @@ Toolbar items configure initial text tool settings using `UpmadeTextToolConfig`:
 
 ## Widget Tool
 
-`UpmadeWidgetTool` places a registered [widget](../advanced/widgets.md). A click adds it in its own size, and a drag gives it the size that was dragged, but at least its minimum size. The widget is selected then, and the selection tool becomes active.
+`UpmadeWidgetTool` places a registered [widget](../advanced/widgets.md). A click adds it in its own size, or as large as the visible part of the board allows. A drag gives it the size that was dragged, but at least its minimum size. The widget is selected then, and the selection tool becomes active. In the editor, people who choose a widget with the keyboard get it in the middle of the view at once, without this tool.
 
 ### Properties
 
@@ -306,8 +306,12 @@ Tool settings interface (`UpmadeWidgetToolConfig`):
 `createWidgetToolbarItem()` returns the item for `toolbarItems`. Without an argument, it lists all registered widgets. With a widget, it is a button for this one, also if the widget is registered with `insertable: false`:
 
 ```ts
-import { createWidgetToolbarItem, type UpmadeToolbarItem } from '@upmade/vue-editor'
+import { createWidgetToolbarItem, UpmadeSelectionTool, type UpmadeToolbarItem } from '@upmade/vue-editor'
 import { spreadsheetWidget } from '@upmade/widget-spreadsheet'
 
-const toolbarItems: UpmadeToolbarItem[] = [createWidgetToolbarItem(), createWidgetToolbarItem(spreadsheetWidget)]
+const toolbarItems: UpmadeToolbarItem[] = [
+  { type: 'tool', name: 'select', tool: UpmadeSelectionTool, icon: 'cursor', isDefault: true },
+  createWidgetToolbarItem(),
+  createWidgetToolbarItem(spreadsheetWidget),
+]
 ```

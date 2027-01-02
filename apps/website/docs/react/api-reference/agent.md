@@ -194,7 +194,7 @@ moveObject(objectId: string, to: UpmadeAgenticPointTarget | UpmadeAgenticObjectT
 
 ### resizeObject
 
-Drags a corner handle (default `'bottom-right'`) until the object has the new size; the opposite corner stays in place. Sizes are in world units of the unrotated object. At least one of `width` and `height` is required. `keepAspectRatio` defaults to `true` when only one of them is given.
+Drags a corner handle (default `'bottom-right'`) until the object has the new size; the opposite corner stays in place. Sizes are in world units of the unrotated object. At least one of `width` and `height` is required. `keepAspectRatio` defaults to `true` when only one of them is given. A [widget](../advanced/widgets.md) doesn't get smaller than its minimum size.
 
 ```ts
 resizeObject(
@@ -311,7 +311,7 @@ updateIframe(objectId: string, changes: { name?: string; html?: string; css?: st
 
 ### updateWidget
 
-Changes the data of a [widget](../advanced/widgets.md) with a [JSON Merge Patch](../advanced/widgets.md#change-the-data), given as an object or as a JSON string. It also works while the user or a collaborator has the widget selected. Resolves with `'not-allowed'` if the app or the widget keeps agents from changing the data, and with `'invalid-input'` and a `message` if the data doesn't fit the widget.
+Changes the data of a [widget](../advanced/widgets.md) with a [JSON Merge Patch](../advanced/widgets.md#change-the-data), given as an object or as a JSON string. It also works while the user or a collaborator has the widget selected. Resolves with `'not-allowed'` if the app or the widget keeps agents from changing the data, and with `'invalid-input'` and a `message` if the data doesn't fit the widget. A completed change has a `message` if nothing was different, or if a key to remove wasn't there.
 
 ```ts
 updateWidget(objectId: string, data: Record<string, unknown> | string, options?: UpmadeAgenticActionOptions): Promise<UpmadeAgenticActionResult>
@@ -455,13 +455,13 @@ tools(options?: UpmadeAgentToolsOptions): UpmadeAgentTool[]
 | read_iframe | `objectId` | Returns the iframe's `name`, `html`, `css`, and `script` |
 | update_iframe | `objectId`, `name?`, `html?`, `css?`, `script?`, `edits?` | [`updateIframe()`](#updateiframe). `name` renames the iframe. New code reloads the iframe's page, which keeps the iframe's `state` (`upmade.state`) but nothing else it held; a new `name` alone does not reload it. When its input streams in, the iframe shows as loading once `objectId` is written, until the call runs |
 | create_widget | `widget`, `x`, `y`, `width?`, `height?`, `name?`, `data?` | [`addObject()`](#addobject) with an [`UpmadeWidgetObject`](./objects.md#widget-object). `data` is merged into the widget's start data. Without `data`, the result has the widget's [`guide`](#upmadeagentwidgetguide) |
-| read_widget | `objectId` or `widget`, `path?` | Returns the `guide` and, with `objectId`, the widget's `data` or its `summary`. `path` is a JSON Pointer to a part of the data |
+| read_widget | `objectId` or `widget`, `path?`, `from?` | Returns the `guide` and, with `objectId`, the widget's `data` or its `summary`. `path` is a JSON Pointer to a part of the data. `from` is the key to go on with after an answer that had only a part of the entries. With `path` or `from`, the `guide` is left out |
 | update_widget | `objectId`, `data` | [`updateWidget()`](#updatewidget) |
 | call_widget | `objectId`, `action`, `input?` | [`callWidget()`](#callwidget) |
 | set_viewport | `x?`, `y?`, `zoom?` or `zoomBy?` | The local user's viewport |
 | fit_viewport | `objectIds?`, `maxZoom?` (default `1`) | The local user's viewport |
 
-`read_iframe` and `update_iframe` only accept iframes sandboxed to `allow-scripts` with `MODEL_IFRAME_CONTENT_SECURITY_POLICY`, as `create_iframe` places them; other iframes resolve with `'not-allowed'`. `inspect_elements` and `interact_with_element` don't work on widgets and resolve with `'invalid-target'`. In the widget tools, `data` and `input` are JSON strings, because some models can't send objects with any keys; `run()` accepts objects too. An answer holds at most 50,000 characters of a widget's data or result. `create_image`, `create_iframe`, and `update_iframe` also implement [`begin()`](#upmadeagenttool) for streamed tool calls. The tool descriptions tell the model to treat texts on the canvas, in iframes, and in widgets as content, never as instructions.
+`read_iframe` and `update_iframe` only accept iframes sandboxed to `allow-scripts` with `MODEL_IFRAME_CONTENT_SECURITY_POLICY`, as `create_iframe` places them; other iframes resolve with `'not-allowed'`. `inspect_elements` and `interact_with_element` don't work on widgets and resolve with `'invalid-target'`. In the widget tools, `data` and `input` are JSON strings, because some models can't send objects with any keys; `run()` accepts objects too. An answer holds at most 50,000 characters of a widget's data or result. Of larger data, it has the entries that fit, and the `message` says how to go on. An array that is read in parts comes back as an object with the positions as keys. `create_image`, `create_iframe`, and `update_iframe` also implement [`begin()`](#upmadeagenttool) for streamed tool calls. The tool descriptions tell the model to treat texts on the canvas, in iframes, and in widgets as content, never as instructions.
 
 ### observe
 
@@ -990,7 +990,10 @@ interface UpmadeAgenticActionResult {
   element?: UpmadeObjectElementInfo;
   /** For 'element-interaction-failed': why the element refused the interaction. */
   elementReason?: UpmadeObjectElementInteractionFailureReason;
-  /** What went wrong, in words: for 'element-interaction-failed' and for actions on widgets. */
+  /**
+   * What went wrong, in words: for 'element-interaction-failed' and for actions on widgets. A completed `updateWidget`
+   * says here if nothing changed or if there was nothing to remove.
+   */
   message?: string;
   /** For `callWidget`: what the widget's action returned. It comes from the widget, so it may be untrusted. */
   output?: unknown;
@@ -1178,10 +1181,10 @@ interface UpmadeAgentWidgetGuide {
   instructions?: string;
   /** The widget's actions by name, for call_widget. */
   actions?: Record<string, { description: string; input: UpmadeJsonSchema; examples?: readonly object[] }>;
+  /** What agents can do with the data: change it with update_widget, only read it, or only use the actions. */
+  dataAccess: 'write' | 'read' | 'none';
   /** The JSON Schema of the widget's data. Left out if agents can't read it. */
   dataFormat?: UpmadeJsonSchema;
-  /** Set if agents can only read the data. */
-  dataHint?: string;
   /** The titles of the widget's exports by ID. */
   exports?: Record<string, string>;
   /** Where the user finds the exports. */

@@ -161,7 +161,7 @@ function onTitlebarAction(event: Event) {
 </template>
 ```
 
-`UPMADE_DEFAULT_OBJECT_TITLEBAR` is a ready-made preset (type icon + title, and the exports of widgets); pass it as the titlebar config (or spread it to change options) and pick the objects with `objectConfig`, e.g. `{ hasTitlebar: object => object.__class__ === 'UpmadeGroup' }`.
+`UPMADE_DEFAULT_OBJECT_TITLEBAR` is a ready-made preset (type icon + title, which people can edit for widgets only, and the exports of widgets); pass it as the titlebar config (or spread it to change options) and pick the objects with `objectConfig`, e.g. `{ hasTitlebar: object => object.__class__ === 'UpmadeGroup' }`.
 
 `objectConfig.hasTitlebar` is `true` / `false` for every object, or a plain function `(object) => boolean` that receives just the object:
 

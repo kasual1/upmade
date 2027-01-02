@@ -1027,7 +1027,7 @@ Widgets are small apps on the board that come from npm packages. See [Widgets](.
 
 | Property | Type | Description |
 |----------|------|-------------|
-| widgets | readonly UpmadeWidgetRegistration[] | The widgets that the board can show. Each item is a widget's definition, as its package exports it, or [`UpmadeWidgetOptions`](./editor.md#upmadewidgetoptions) with more settings. If two items have the same ID, the first one counts. Pass a new array to change it. Widgets on the board only reload if their own registration is different. |
+| widgets | readonly UpmadeWidgetRegistration[] | The widgets that the board can show. Each item is a widget's definition, as its package exports it, or [`UpmadeWidgetOptions`](./editor.md#upmadewidgetoptions) with more settings. If two items have the same ID, the first one counts. Pass a new array to change it. Widgets on the board only reload if their own registration is different: the definition, the approved servers, or the names of the services. |
 
 ### Events
 
@@ -1082,6 +1082,14 @@ Returns the registered widgets in the order of `widgets`, with texts in the curr
 getRegisteredWidgets(): Promise<UpmadeWidgetInfo[]>
 ```
 
+#### insertWidget
+
+Inserts a registered widget by its ID, like the menus of the editor do: in the middle of the view, selected, and no larger than the visible part of the canvas if its minimum size allows that. Use it for a menu of your own. To choose the place, size, and data, call [addWidget](#addwidget) instead.
+
+```ts
+insertWidget(widget: string): Promise<UpmadeWidgetObject | null>
+```
+
 ### Types
 
 #### UpmadeWidgetInfo
@@ -1094,5 +1102,5 @@ A registered widget, as [getRegisteredWidgets](#getregisteredwidgets) returns it
 | icon | string | A `data:image/` URL, or the name of an [icon](./icons.md). |
 | id | string | The ID of the definition. |
 | isInsertable | boolean | Whether menus should offer the widget, see `insertable` of [`UpmadeWidgetOptions`](./editor.md#upmadewidgetoptions). |
-| size | `{ width: number; height: number }` | The size in which the widget is added, in pixels. |
+| size | `{ width: number; height: number }` | The widget's own size, in pixels. |
 | title | string | The name of the widget. |

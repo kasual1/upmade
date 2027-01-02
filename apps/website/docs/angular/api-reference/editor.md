@@ -1151,14 +1151,14 @@ No titlebar-specific methods. Titlebar menus are rendered by the editor itself. 
 
 #### UpmadeObjectTitlebarConfig
 
-The content and behaviour of the titlebars, set with the `objectTitlebar` prop. `UPMADE_DEFAULT_OBJECT_TITLEBAR` shows the object's type icon followed by its title, and for a [widget](../advanced/widgets.md) its own icon and its exports on the right. In a configuration of your own, spread `UPMADE_WIDGET_EXPORT_TITLEBAR_ELEMENTS` into a section to show the exports of widgets there. Nothing shows for other objects.
+The content and behaviour of the titlebars, set with the `objectTitlebar` prop. `UPMADE_DEFAULT_OBJECT_TITLEBAR` shows the object's type icon followed by its title, and for a [widget](../advanced/widgets.md) its own icon, a title that users can edit, and its exports on the right. In a configuration of your own, spread `UPMADE_WIDGET_EXPORT_TITLEBAR_ELEMENTS` into a section to show the exports of widgets there. Nothing shows for other objects.
 
 | Property | Type | Description |
 |----------|------|-------------|
 | center | UpmadeTitlebarElement[] (optional) | Elements of the center section. See [`UpmadeTitlebarElement`](#upmadetitlebarelement). |
 | draggable | boolean (optional) | Whether dragging the titlebar moves its object. Defaults to `true`. |
 | hideBelowWidth | number (optional) | Hides the titlebars of objects narrower than this many screen pixels. Defaults to `40`. |
-| left | UpmadeTitlebarElement[] (optional) | Elements of the left section. Defaults to a single title element, `[{ id: 'title', type: 'title' }]`. |
+| left | UpmadeTitlebarElement[] (optional) | Elements of the left section. Defaults to a single title element, which users can edit for widgets only. |
 | right | UpmadeTitlebarElement[] (optional) | Elements of the right section. |
 | rotation | 'follow' \| 'upright' (optional) | `'follow'` turns the titlebar with its object, `'upright'` keeps it level above the object's rotated bounding box. Defaults to `'follow'`. |
 | title | (object: UpmadeBaseObject) => string \| undefined (optional) | Resolves the title of an object, shown by `title` elements and as the label of the object's chat box chip. An empty result falls back to the object's `name`, then to a localized type label such as `Shape`. |
@@ -1339,7 +1339,7 @@ Widgets are small apps on the board that come from npm packages. See [Widgets](.
 
 | Property | Type | Description |
 |----------|------|-------------|
-| widgets | readonly UpmadeWidgetRegistration[] | The widgets that the board can show. Each item is a widget's definition, as its package exports it, or [`UpmadeWidgetOptions`](#upmadewidgetoptions) with more settings. If two items have the same ID, the first one counts. Pass a new array to change it. Widgets on the board only reload if their own registration is different. |
+| widgets | readonly UpmadeWidgetRegistration[] | The widgets that the board can show. Each item is a widget's definition, as its package exports it, or [`UpmadeWidgetOptions`](#upmadewidgetoptions) with more settings. If two items have the same ID, the first one counts. Pass a new array to change it. Widgets on the board only reload if their own registration is different: the definition, the approved servers, or the names of the services. |
 
 ### Events
 

@@ -97,7 +97,7 @@ If you change `syncConfig` after init (e.g. after login), call `await editor.val
 
 ## Collaboration extras
 
-- Pass the current user for presence: `:user="currentUser"` with `IUpmadeUser` shape `{ id, displayName?, firstName?, lastName?, email?, profileImageUrl?, color?, isGuest? }`; show others via `activeUsers`. The editor treats `isGuest: true` (or no user) as logged out.
+- Pass the current user for presence: `:user="currentUser"` with `IUpmadeUser` shape `{ id, displayName?, firstName?, lastName?, email?, profileImageUrl?, color?, isGuest? }`; show others via `activeUsers`. The editor treats `isGuest: true` (or no user) as logged out. On a shared board, everybody needs an `id` of their own, also guests (`crypto.randomUUID()`): without it, people take each other's selection away.
 - Live remote cursors/presence arrive on `@awarenessChange` → `(event as CustomEvent<Map<number, Record<string, any>>>).detail`.
 - Shared/public workspaces: `await editor.value?.loadSharedWorkspace(token)`; observe `@isPublicChange`.
 - The files of images and widgets are stored via the `:assetStorageConfig` prop; default is IndexedDB-backed. HTTP/presigned-URL providers exist for server storage. A server has to accept every type of file that the widgets on the board store, with up to 32 MB each.

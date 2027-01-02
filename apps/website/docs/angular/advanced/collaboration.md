@@ -43,6 +43,22 @@ Network providers share presence: collaborators see each other's cursors and sel
   repoFiles={['src/app/pages/advanced/collaboration/collaboration-realtime.component.ts']}
 />
 
+## Users
+
+Give everybody on the board a [`user`](./user-management.md#setting-the-user) with an ID of their own. The ID tells whose selection is whose. Without it, or with the same ID, people take each other's selection away, and stop each other while they type in a [widget](./widgets.md). Two tabs with the same ID count as one person, too.
+
+Signed-in people have an ID already. For everybody else, make one up:
+
+```ts
+import { type IUpmadeUser } from '@upmade/angular-editor';
+
+readonly user: IUpmadeUser = { id: crypto.randomUUID(), displayName: 'Guest' };
+```
+
+```html
+<upmade-editor [user]="user" [syncConfig]="syncConfig"></upmade-editor>
+```
+
 ## Widgets
 
 The data of [widgets](./widgets.md#working-together-and-undo) is part of the document, so the same providers share it. Before you register the first widget, update all apps that open your boards to Upmade 0.7.4 or later.

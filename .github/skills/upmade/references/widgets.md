@@ -7,8 +7,8 @@ A widget is a small app on the board that comes as an npm package, such as a doc
 - **All clients need 0.7.4 or later before the first widget is registered.** This goes for every app and every open tab that shows the same boards. Check the installed versions, and tell the user if another app shares the boards.
 - **Is a widget the right thing?** For one interface that a model writes for one task, use generated UI (`UpmadeIframeObject`). For a function that a model can call, use a tool of the app. For a component of the app with full access to the page, use a dynamic object. A widget is for the same small app on many boards, with data that people and agents share.
 - Widgets are a preview until Upmade 1.0.
-- A widget is code of somebody else. Only register packages that the user trusts.
-- If the page has a content security policy, it also applies to widgets. The document and the spreadsheet need at least `script-src 'unsafe-inline' 'wasm-unsafe-eval' blob:`, `style-src 'unsafe-inline'`, `img-src data: blob:` and `font-src data:`. Hosts in `network` belong in `connect-src`. Ask the user before you loosen a policy.
+- A widget is code of somebody else. The sandbox keeps it away from the page and from other objects, but a widget can send out what it knows, and no policy stops every way. Only register packages that the user trusts with the data of the board.
+- If the page has a content security policy, it also applies to widgets, see [Content security policy](#content-security-policy). Ask the user before you loosen it.
 
 ## Install
 
@@ -27,7 +27,7 @@ Their data, actions and limits are in `node_modules/@upmade/widget-document/READ
 
 Pass the definitions to `widgets`, and use the methods after the ready event. To change `widgets` later, pass a new array.
 
-React:
+React. In Next.js, put `'use client'` at the top of the file, because widgets contain functions and a server component can't pass these on:
 
 ```tsx
 import { useRef } from 'react';
@@ -108,7 +108,7 @@ export class BoardComponent {
 }
 ```
 
-The engine has the same prop and the same methods. It has no toolbar, so register `UpmadeWidgetTool` with `{ widget: 'upmade.document' }` if people place widgets there.
+The engine has the same prop and the same methods. It has no menus. For a menu of the application, `getRegisteredWidgets()` has the entries, and `insertWidget('upmade.document')`, a method of the engine only, places a widget in the middle of the view. To let people click or drag on the board, register `UpmadeWidgetTool` with `{ widget: 'upmade.document' }`.
 
 An entry of `widgets` is a definition or an object with more settings. Type such a list as `UpmadeWidgetRegistration[]`:
 
@@ -205,6 +205,21 @@ export async function addPrices(editor: UpmadeWidgetMethods) {
 - `exportWidget` returns a `File`. `widget.downloadExport('pdf')` saves it like the titlebar does, and `widget.exports` lists the formats.
 - The names and inputs of actions have types if you pass the definition or a typed `UpmadeWidgetObject<DocumentTypes>`. With an id, any name is accepted.
 - `widget.availability` is `'ready'` if the widget can be used.
+- Vue: keep a widget in a `shallowRef()`, or keep only its `id`. `ref()` changes the type of the object, and TypeScript then refuses it.
+
+To find the widgets of a type again, for example after a reload:
+
+```ts
+import { UpmadeWidgetObject, type UpmadeBaseObject } from '@upmade/react-editor';
+import { documentWidget, type DocumentTypes } from '@upmade/widget-document';
+
+const isDocument = (object: UpmadeBaseObject): object is UpmadeWidgetObject<DocumentTypes> =>
+  object instanceof UpmadeWidgetObject && object.widgetId === documentWidget.id;
+
+export async function findDocuments(editor: { getAllObjects(): Promise<UpmadeBaseObject[]> }) {
+  return (await editor.getAllObjects()).filter(isDocument);
+}
+```
 
 To follow the data, use `objectsUpdated` (`onObjectsUpdated` in React, `@objectsUpdated` in Vue, `(objectsUpdated)` in Angular) and pass `event.detail`:
 
@@ -268,9 +283,28 @@ export const widgets: UpmadeWidgetRegistration[] = [
 - **Service**: a function of the app. Keys stay in the app or on its server, and the widget only gets the result. Files arrive as `Blob`. If it throws, the widget gets the message. The second argument has `signal` and `caller` (`'user'`, `'agent'` or `'app'`). `caller` doesn't prove that a person clicked, so ask in a dialog of the app before something that can't be taken back.
 - **Server**: hosts in `network`, each with a port if it isn't the usual one. Requests have no cookies and `Origin: null`, and the server has to allow that with CORS. If the server belongs to the application, prefer a service.
 
+Running widgets load again if `widgets` changes their definition, their hosts or the names of their services. Replacing only the function of a service doesn't reload them.
+
+## Content security policy
+
+Next to what the application needs itself, the page with the board has to allow:
+
+| Directive | Value | What it is for |
+| --- | --- | --- |
+| `script-src` | `'unsafe-inline'` | The code of every widget |
+| `script-src` | `blob:` | Code that a widget loads later: the PDF export of the document, the formulas and the Excel export of the spreadsheet |
+| `script-src` | `'wasm-unsafe-eval'` | WebAssembly for the formulas and the Excel export of the spreadsheet |
+| `style-src` | `'unsafe-inline'` | The styles of every widget |
+| `img-src` | `data:` and `blob:` | Icons and images |
+| `connect-src` | The hosts in `network`, and the server of `assetStorageConfig` | Requests of widgets, and their files |
+
+- No nonce, hash or `'strict-dynamic'` in `script-src`: browsers then ignore `'unsafe-inline'`, and no widget starts. Use them on other pages only.
+- `frame-src 'none'` is fine for widgets.
+- Other widgets may need `font-src data:`, `media-src data: blob:` or `worker-src blob:`.
+
 ## Titlebar and rotation
 
-By default, a widget has a titlebar with its icon, its title and its exports, and it can't be rotated. Functions in `objectConfig` replace these defaults for all objects, and an `objectTitlebar` of the application replaces the content for widgets too. So include the widgets there. This gives generated UI a titlebar as well:
+By default, a widget has a titlebar with its icon, its title, which people can change, and its exports, and it can't be rotated. Functions in `objectConfig` replace these defaults for all objects, and an `objectTitlebar` of the application replaces the content for widgets too. So include the widgets there. This gives generated UI a titlebar as well:
 
 ```ts
 import {
@@ -299,8 +333,9 @@ Keep the titlebar. People move a widget by it, because a selected widget gets th
 
 ## Files, collaboration and missing widgets
 
-- Files in a widget are stored where the board keeps its images (`assetStorageConfig`). A server for them has to accept every type of file that the widgets store, with up to 32 MB each.
-- Different parts of the data are merged. If two people change the same value, the last change wins. A sync provider of your own needs `synced` if its `connect()` resolves before the board has the server's data.
+- Files in a widget are stored where the board keeps its images (`assetStorageConfig`). A server for them has to accept every type of file that the widgets store, with up to 32 MB each. If it gives files ids of its own, use only letters from A to Z, digits, `-`, `_` and `.`, at most 128 characters, and no `.` at the beginning. Widgets can't read other files. Encode the id in `resolveUrl`: `/api/assets/${encodeURIComponent(id)}`.
+- On a shared board, everybody needs a `user` with an `id` of their own, also guests: `{ id: crypto.randomUUID(), displayName: 'Guest' }`. Otherwise people take each other's selection away and stop each other while they type in a widget.
+- Different parts of the data are merged. If two people change the same value, the last change wins. If somebody deletes a widget and undoes that, changes of others that hadn't arrived before are lost. A sync provider of your own needs `synced` if its `connect()` resolves before the board has the server's data.
 - A board stores the data of a widget, never its code. A widget that isn't registered, or whose data comes from a newer version of its package, shows a placeholder and keeps its data. Register or update the package. Don't delete the object.
 - PNG and SVG exports of the board show a card with the icon and the title of a widget.
 
@@ -387,10 +422,10 @@ The code in the iframe:
 
 ```ts
 // src/main.ts
-import { connect, newId, sortByOrder } from '@upmade/widget/client';
+import { connect, newId, sortByOrder, type UpmadeWidgetClient } from '@upmade/widget/client';
 import type { Checklist } from './types';
 
-const widget = await connect<Checklist>({
+const widget: UpmadeWidgetClient<Checklist> = await connect<Checklist>({
   actions: {
     add_items({ texts }, { data }) {
       const last = Math.max(0, ...Object.values(data.get().items).map(item => item.order));

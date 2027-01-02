@@ -274,7 +274,8 @@ Library: `@cfworker/json-schema` (MIT, 12.5 KB, no dependencies). Ajv generates 
 - If nothing of a step is left to undo, undo stops there. Yjs would otherwise continue with the step before, which can remove the whole widget. This happened in the prototype.
 - One exception: undoing the creation of an object inside the data, such as a text box, also hides what others changed in it. Redo brings it back.
 - **Creating a widget can only be undone while nobody else has changed it.** Otherwise the step is dropped; agents get `conflict`.
-- The Yjs document needs a `gcFilter` that keeps deleted shared types. Without it, undo crashed in about 1 % of the random runs.
+- **What others haven't synced yet when somebody deletes a widget is lost, even if the deletion is undone.** The widget comes back with the data it had at that moment.
+- The Yjs document collects its garbage as usual. Undo leaves out the steps that no longer have anything to bring back; without that, it crashed in about 1 % of the random runs.
 
 ### 2.5 Versions and missing widgets
 
@@ -513,7 +514,7 @@ Done when a checklist built with the kit can be placed, used, moved, zoomed and 
 ### Phase 3: data
 
 - `classes/structures/widget-data.structure.ts` (flat map, patches, differences), `helpers/json-schema.helper.ts`.
-- `object-map.structure.ts`: second map, observer, both kinds of undo managers, insert, delete, reset, revive, `gcFilter`.
+- `object-map.structure.ts`: second map, observer, both kinds of undo managers, insert, delete, reset, revive.
 - `agent-origin.class.ts`, clipboard, JSON export and import, `ISyncProvider.synced`, migrations.
 
 The prototype's random test still reports rare cases that have to be explained first: an agent's undo that replaces a person's newer value after a widget was deleted and restored, an undo of data that seems to move the widget, and a page copy that differs at the end of a run. Some of them are probably errors in the test itself.

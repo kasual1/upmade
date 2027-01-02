@@ -60,7 +60,7 @@ export class WidgetsServicesComponent {
   readonly themes = [angularThemeLight, angularThemeDark];
   /** Where the board finds its pictures: the photo "mug" is the file assets/mug.webp of this app. */
   readonly assetStorage = {
-    providers: [HttpAssetProvider.with({ resolveUrl: id => `assets/${id}.webp`, quiet: true })],
+    providers: [HttpAssetProvider.with({ resolveUrl: id => `assets/${encodeURIComponent(id)}.webp`, quiet: true })],
   };
   readonly widgets: UpmadeWidgetRegistration[] = [
     {

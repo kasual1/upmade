@@ -445,7 +445,7 @@ Passed to the `objectTitlebar` prop. The same configuration applies to every obj
 
 ```ts
 interface UpmadeObjectTitlebarConfig {
-  left?: UpmadeTitlebarElement[];   // defaults to [{ id: 'title', type: 'title' }]
+  left?: UpmadeTitlebarElement[];   // defaults to the title, which users can edit for widgets only
   center?: UpmadeTitlebarElement[];
   right?: UpmadeTitlebarElement[];
   visibility?: 'always' | 'active';
@@ -458,7 +458,7 @@ interface UpmadeObjectTitlebarConfig {
 
 Which objects get a titlebar is decided by [`UpmadeObjectConfig`](#upmadeobjectconfig) on the `objectConfig` prop, not by this configuration. See [Object Titlebar](../fundamentals/controls.md#object-titlebar).
 
-`UPMADE_DEFAULT_OBJECT_TITLEBAR` is a ready-made configuration that shows an icon for the object type followed by the title, and for a [widget](../advanced/widgets.md) its own icon and its exports. Pass it as is, or spread it and override individual options, for example `{ ...UPMADE_DEFAULT_OBJECT_TITLEBAR, visibility: 'active' }`.
+`UPMADE_DEFAULT_OBJECT_TITLEBAR` is a ready-made configuration that shows an icon for the object type followed by the title, and for a [widget](../advanced/widgets.md) its own icon, a title that users can edit, and its exports. Pass it as is, or spread it and override individual options, for example `{ ...UPMADE_DEFAULT_OBJECT_TITLEBAR, visibility: 'active' }`.
 
 ### `UpmadeTitlebarElement`
 

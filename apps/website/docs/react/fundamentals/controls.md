@@ -37,7 +37,7 @@ A titlebar is an optional bar rendered above an object, similar to the frame lab
   repoFiles={['src/pages/fundamentals/controls/TitlebarConfigurationPage.tsx']}
 />
 
-The configuration has `left`, `center`, and `right` sections, each holding an array of `title`, `text`, `icon`, `button`, `menu`, `spacer`, or `separator` elements. Most element options accept a function of the titlebar context, for example to show the size of an object. Button clicks and menu item selections emit `objectTitlebarAction`, which you can handle with the `onObjectTitlebarAction` prop. Set `isEditable` on a `title` element to let users rename objects from their titlebar.
+The configuration has `left`, `center`, and `right` sections, each holding an array of `title`, `text`, `icon`, `button`, `menu`, `spacer`, or `separator` elements. Most element options accept a function of the titlebar context, for example to show the size of an object. Button clicks and menu item selections emit `objectTitlebarAction`, which you can handle with the `onObjectTitlebarAction` prop. Set `isEditable` on a `title` element to let users rename objects from their titlebar. In the default titlebar, they can only rename widgets.
 
 Your own `hasTitlebar` function and your own `objectTitlebar` also apply to widgets. Include them in the function, and add `UPMADE_WIDGET_EXPORT_TITLEBAR_ELEMENTS` so that people still find the exports of a widget:
 

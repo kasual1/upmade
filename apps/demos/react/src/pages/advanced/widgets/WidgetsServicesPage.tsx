@@ -16,7 +16,7 @@ import { removeBackground } from "./remove-background";
 
 const THEMES = [reactThemeLight, reactThemeDark];
 /** Where the board finds its pictures: the photo "mug" is the file mug.webp of this app. */
-const ASSET_STORAGE = { providers: [HttpAssetProvider.with({ resolveUrl: (id) => `${id}.webp`, quiet: true })] };
+const ASSET_STORAGE = { providers: [HttpAssetProvider.with({ resolveUrl: (id) => `${encodeURIComponent(id)}.webp`, quiet: true })] };
 
 const describe = (image: Blob) => `${image.type}, ${Math.round(image.size / 1024)} KB`;
 

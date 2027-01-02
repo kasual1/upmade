@@ -147,7 +147,7 @@ onTitlebarAction(e: CustomEvent<UpmadeObjectTitlebarActionEvent>) {
 
 The proxies set inputs outside `NgZone`, so a button's `action` callback runs **outside the Angular zone**. Prefer the `(objectTitlebarAction)` output (runs in the zone) for state changes, or wrap the work in `this.ngZone.run(() => …)` inside `action`.
 
-`UPMADE_DEFAULT_OBJECT_TITLEBAR` is a ready-made preset (type icon + title, and the exports of widgets); pass it as the titlebar config (or spread it to change options) and pick the objects with `objectConfig`, e.g. `{ hasTitlebar: object => object.__class__ === 'UpmadeGroup' }`.
+`UPMADE_DEFAULT_OBJECT_TITLEBAR` is a ready-made preset (type icon + title, which people can edit for widgets only, and the exports of widgets); pass it as the titlebar config (or spread it to change options) and pick the objects with `objectConfig`, e.g. `{ hasTitlebar: object => object.__class__ === 'UpmadeGroup' }`.
 
 `objectConfig.hasTitlebar` is `true` / `false` for every object, or a plain function `(object) => boolean` that receives just the object:
 
